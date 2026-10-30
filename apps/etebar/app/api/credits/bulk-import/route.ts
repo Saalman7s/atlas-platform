@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import * as XLSX from 'xlsx'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN']
@@ -42,6 +43,7 @@ function parseExcel(buffer: Buffer): ExcelRow[] {
 
 export async function POST(req: NextRequest) {
   const user = await requireSession()
+  if (user && (await isCreditLocked(user))) return creditModuleDisabledResponse()
   if (!user || !FULL_ACCESS_ROLES.includes(user.role)) {
     return jsonError('دسترسی غیرمجاز', 403)
   }
@@ -245,6 +247,7 @@ async function processImport(importId: string) {
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
+  if (user && (await isCreditLocked(user))) return creditModuleDisabledResponse()
   if (!user || !FULL_ACCESS_ROLES.includes(user.role)) {
     return jsonError('دسترسی غیرمجاز', 403)
   }

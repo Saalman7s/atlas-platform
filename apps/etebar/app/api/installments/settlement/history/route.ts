@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
 import type { AtlasRole } from '@atlas/auth'
 
@@ -11,6 +12,7 @@ export async function GET(req: NextRequest) {
     if (!session?.user?.organizationId) {
       return NextResponse.json({ error: 'دسترسی غیرمجاز' }, { status: 401 })
     }
+    if (await isCreditLocked(session.user)) return creditModuleDisabledResponse()
     if (!FULL_ACCESS_ROLES.includes(session.user.role as AtlasRole)) {
       return NextResponse.json({ error: 'دسترسی غیرمجاز' }, { status: 403 })
     }
