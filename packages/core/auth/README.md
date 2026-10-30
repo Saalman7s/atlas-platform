@@ -48,6 +48,24 @@ export const authOptions = createAuthOptions({
 (از جمله مدیری که خودش پرسنل غایب است — نقشش `PERSONNEL` نیست) رد نمی‌شوند. جزئیات کامل:
 [`docs/etebar/features/IDENTITY_VERIFICATION.md`](../../../docs/etebar/features/IDENTITY_VERIFICATION.md) §۵.
 
+## `session` — جزیرهٔ کلاینتی و کوکی نشانگر برای صفحه‌های عمومی کش‌پذیر
+
+برای صفحه‌هایی مثل لندینگ که باید HTML یکسان و کش‌پذیر برای مهمان و کاربر واردشده بدهند و فقط
+چند ناحیهٔ کوچک را کلاینتی سوئیچ کنند — بدون این‌که `getServerSession` کل صفحه را پویا کند.
+
+| از | چه |
+|---|---|
+| `@atlas/auth/session` | `SESSION_INDICATOR_COOKIE` · `SESSION_INDICATOR_ATTR` · `SESSION_INDICATOR_ON` · `SessionAreaEnvelope<T>` · `SessionAreaStatus` · `<SessionIndicatorScript />` |
+| `@atlas/auth/session/client` | `hasSessionIndicator()` · `markSessionIndicator(maxAgeSeconds?)` · `clearSessionIndicator()` · `useSessionArea<T>(endpoint)` · `<SessionArea<T> />` |
+
+**چرا این‌جا و نه `@atlas/ui`؟** `packages/core/ui/index.ts` خودش `'use client'` است و ده‌ها
+`export *` (recharts، cmdk، vaul، radix) دارد — کشیدن آن به صفحه‌ای که قرار است سبک و کش‌پذیر
+بماند ریسک حجم باندل است. این پکیج از قبل `react` و `next-auth` را دارد، پس هیچ وابستگی تازه‌ای
+اضافه نمی‌شود. و موضوع این زیرمسیر «نشست» است، نه «ظاهر» — جایش همین‌جاست، نه `@atlas/ui`.
+
+جزئیات کامل الگو و تله‌هایش: `docs/etebar/tasks/landing-session/PACK.md` §۳/§۴ (و سند مشترک
+`docs/core/auth/SESSION_AREA.md` که کارت ۰۶ همان pack می‌نویسد).
+
 ### session باز با JWT ۳۰روزه
 
 `canSignIn` فقط لحظهٔ **ورود** چک می‌شود؛ کسی با session از قبل باز که بعداً شرایط رد شدنش پیش

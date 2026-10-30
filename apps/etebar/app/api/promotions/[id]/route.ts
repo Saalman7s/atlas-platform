@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { updatePromotionSchema } from '@/lib/validations/promotion'
 import { jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { PromotionType, PromotionChannel } from '@/lib/db'
 import { FINANCE_ADMIN_ROLES } from '@/lib/authz/roles'
 import type { AtlasRole } from '@atlas/auth'
@@ -13,6 +14,7 @@ function serialize(item: any) {
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   if (!FINANCE_ADMIN_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const { id } = await params
   const item = await db.promotion.findUnique({ where: { id }, include: { _count: { select: { expenses: true } }, expenses: { orderBy: { expenseDate: 'desc' }, take: 5 } } })
@@ -23,6 +25,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   if (!FINANCE_ADMIN_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const { id } = await params
   const parsed = updatePromotionSchema.safeParse(await req.json())
@@ -50,6 +53,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   if (!FINANCE_ADMIN_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const { id } = await params
   await db.promotion.delete({ where: { id } })

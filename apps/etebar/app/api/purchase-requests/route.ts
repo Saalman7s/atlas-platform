@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { buildPersonRelationOr, buildSupplierRelationOr, mergeSearchOr } from '@/lib/search/prisma-search'
 import { getAvailableCredit } from '@/lib/utils/credit-calc'
 import { z } from 'zod'
@@ -19,6 +20,7 @@ const createPurchaseRequestSchema = z.object({
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   const organizationId = getOrgFilter(user)
 
   const sp = req.nextUrl.searchParams
@@ -122,6 +124,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
 
   let body: unknown
   try { body = await req.json() } catch { return jsonError('بدنه درخواست نامعتبر است', 400) }

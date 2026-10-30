@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN']
 
@@ -9,6 +10,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const user = await requireSession()
+  if (user && (await isCreditLocked(user))) return creditModuleDisabledResponse()
   if (!user || !FULL_ACCESS_ROLES.includes(user.role)) {
     return jsonError('دسترسی غیرمجاز', 403)
   }

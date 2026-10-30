@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { creditFormSchema, creditRequestSchema } from '@/lib/validations/credit'
 import { getOrgFilter, jsonError, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { buildPersonRelationOr, mergeSearchOr } from '@/lib/search/prisma-search'
 import type { AtlasRole } from '@atlas/auth'
 
@@ -20,6 +21,7 @@ function serialize(item: Record<string, unknown> & { currentDebt: any; monthlyLi
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   // فهرست کامل اعتبارات مدیریتی است — پرسنل درخواست خودش را با POST می‌سازد، نه این‌جا می‌بیند
   if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
@@ -65,6 +67,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   // POST دوحالتی است: مدیریت فرم کامل می‌سازد، PERSONNEL فقط درخواست خودش را — محدودیت نقش
   // پایین‌تر بر اساس isFullAccess اعمال می‌شود، نه این‌جا
 
