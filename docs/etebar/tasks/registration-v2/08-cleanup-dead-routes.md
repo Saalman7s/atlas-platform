@@ -4,6 +4,7 @@
 `paths:`
 - `apps/etebar/app/api/auth/personnel/retired/` (حذف کل پوشه: `create/route.ts` و `register/route.ts`)
 - `apps/etebar/app/api/auth/register/route.ts` (حذف)
+- `apps/etebar/app/(auth)/register/actions.ts` (حذف — `registerAction` ی مرده، بی مصرف‌کننده؛ یافته‌ی ممیزی ۰۰ ردیف ۲۱)
 - `apps/etebar/lib/validations/auth.ts` (فقط حذف `registerSchema` و تایپش)
 
 > این کارت **فقط حذف** است. هیچ فایلی ساخته یا بازنویسی نمی‌شود، هیچ متنی نوشته نمی‌شود.
