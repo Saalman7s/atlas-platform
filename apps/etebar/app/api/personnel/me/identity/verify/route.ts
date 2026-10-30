@@ -6,6 +6,7 @@ import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
 import { getTenantName } from '@/lib/organization/tenant-name'
 import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
+import { normalizeNationalCode } from '@atlas/kyc/utils'
 import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
 
 /**
@@ -34,6 +35,11 @@ export async function POST(req: NextRequest) {
   const parsed = identitySelfVerifySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
   const { nationalCode, birthDate, mobile, consent } = parsed.data
+
+  // my-shares-v2 §۱.۶: کد ملی احرازشده را فقط مدیر عوض می‌کند — عضو فقط وقتی `!isIdentityCurrent` اصلاحش می‌کند
+  if (isIdentityCurrent(personnel) && normalizeNationalCode(nationalCode) !== personnel.identityVerifiedNationalCode) {
+    return jsonError('کد ملی احرازشده را فقط مدیر می‌تواند تغییر دهد', 409)
+  }
 
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000)
   const attempts = await db.identityCheck.count({
