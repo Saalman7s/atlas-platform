@@ -65,3 +65,9 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
 ## SMO-M20 (۱۴۰۵/۰۸/۰۶)
 - `2f2bdf3b`: PACK ۵۱/۵۲ ✅، کارت تازه‌ی **۵۰پ** (Sidebar ی core پارامتری + `md:hidden` ی session-detail)، کارت ۵۴ با پیام PMO-M26.
 - موج E (۵۴ + ۵۰پ) بار اول با قطع سشن از دست رفت (بی تغییر)؛ دوباره فرستاده شد.
+
+## SMO-M21 (۱۴۰۵/۰۸/۰۹) — tech01 روی ایستگاه saeed (فوری، از PMO-M26)
+- سنجیده: پنل 3019 (`svc-smart-org`) و runner ی `saeed` (`172.17.0.1:4030`، `CLAUDE_CONFIG_DIR=/home/saeed/.claude`) زنده‌اند و `saeed` در `SMART_ORG_CLAUDE_STATIONS` هست. ولی در `smart_org_db` هیچ کاربری برای tech01 نیست. MEMBER فقط ایستگاه grant‌شده را می‌بیند (`lib/ai/staff-access.ts`). cwd ی مسیر ۱ پوشه‌ی خود runner است، پس چت به worktree های `/home/tech01` نمی‌رسد.
+- **تصمیم سعید:** «در همون فولدر خودش با CWD مربوط به فولدرش با ssh بتونه وصل بشه ایستگاه سعید و کار کنه با همون یوزر و پروژه در tech01، نخواد هی جابجا کنیم حساب ها را». یعنی راه چت پنل نیست، ورود جداگانه‌ی CLI در خانه‌ی خود tech01 است.
+- روال (کاربر tech01 در خانه‌ی خودش، بی root): `mkdir -m700 ~/.claude-saeed` ⇒ `cp ~/.claude/{settings.json,CLAUDE.md} ~/.claude-saeed/` (اگر هست) ⇒ `CLAUDE_CONFIG_DIR=~/.claude-saeed claude auth login` (سعید در مرورگر با حساب saeed تأیید می‌کند) ⇒ `alias claude-saeed='CLAUDE_CONFIG_DIR=$HOME/.claude-saeed claude'` در `~/.bashrc`. سنجش: `claude-saeed auth status` ⇒ `orgId` = `c85831a4-…`. برگشت: `claude-saeed auth logout && rm -rf ~/.claude-saeed` و حذف alias. اختیاری، برای دیدن همان تاریخچه با `--resume` روی هر دو ایستگاه: `ln -s ~/.claude/projects ~/.claude-saeed/projects` پیش از نخستین اجرا.
+- اجرا نشد: من به `/home/tech01` دسترسی ندارم (0700) و تغییر روی کاربر دیگر فقط با CORE است. ورود هم تعاملی است.
