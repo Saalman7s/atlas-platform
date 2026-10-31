@@ -63,12 +63,19 @@ fi
 echo "[start] session-console[$SESSION_CONSOLE_INSTANCE]: starting on $SESSION_CONSOLE_HOST:$SESSION_CONSOLE_PORT"
 (
   cd "$DIR"
+  # SESSION_CONSOLE_STATE_FILE is intentionally inherited from the calling
+  # environment rather than forwarded via a ${VAR:+VAR="$VAR"} prefix.
+  # That expansion pattern is syntactically correct only for LITERAL tokens —
+  # a result from parameter expansion is not recognized as an env-var prefix
+  # by bash and is executed as a command instead, causing "No such file or
+  # directory" when STATE_FILE is set. Since env vars passed to bash as
+  # command-line assignments (VAR=val bash start.sh) are already exported to
+  # child processes, inheritance is the correct and safe mechanism here.
   SESSION_CONSOLE_TOKEN="$SESSION_CONSOLE_TOKEN" \
   SESSION_CONSOLE_STATIONS="$SESSION_CONSOLE_STATIONS" \
   CLAUDE_RUNNER_BIN="$CLAUDE_RUNNER_BIN" \
   SESSION_CONSOLE_HOST="$SESSION_CONSOLE_HOST" \
   SESSION_CONSOLE_PORT="$SESSION_CONSOLE_PORT" \
-  ${SESSION_CONSOLE_STATE_FILE:+SESSION_CONSOLE_STATE_FILE="$SESSION_CONSOLE_STATE_FILE"} \
   nohup node server.js >"$LOGFILE" 2>&1 &
   echo $! > "$PIDFILE"
 )
