@@ -21,6 +21,11 @@ import {
   Badge,
   Button,
   KeenIcon,
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  useIsMobile,
 } from '@atlas/ui'
 import { StepUpDialog } from '../../console/_security/step-up-dialog'
 import type { ConsoleVerbClass } from '../../console/_security/hooks'
@@ -55,6 +60,9 @@ import { MessageThread } from './message-thread'
 // منطقی آنجا نیست و `sidePanel` در این کارت پاس داده نمی‌شود، پس ستونِ سوم
 // اصلاً رندر نمی‌شود (م‌۳؛ محتوایش کارِ کارت ۵۳ است).
 import { WorkspaceShell } from './workspace-shell'
+// کارت ۵۳: پنل کناری کارگاه (محیط / تغییرات).
+import { WorkspaceSidePanel, useSidePanelOpen } from './side-panel'
+import { sidePanelStrings } from './side-panel/strings'
 
 /** Mirror of `shouldWakeFirst` from `lib/ai/console-bridge.ts` — pure, no
  * imports needed. Keeps the client bundle clean of server-only code. */
@@ -671,12 +679,26 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   // کلید سشن چسبیده برای نمایش indicator در ریل
   const attachedSessionKey = attachedStation && attachedShort ? `${attachedStation}:${attachedShort}` : null
 
+  // کارت ۵۳: حالت پنل کناری (باز/بسته — localStorage)
+  const [sidePanelOpen, setSidePanelOpen] = useSidePanelOpen()
+  // موبایل: Sheet برای پنل کناری
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
+  const isMobile = useIsMobile(768)
+
+  // کارت ۵۳: پنل کناری فقط وقتی گفتگو به یک سشن چسبیده و پنل باز است.
+  // موبایل (<768): shell ستون سوم را پنهان می‌کند؛ Sheet جای آن را می‌گیرد.
+  const sidePanelNode =
+    attachedSessionRow && sidePanelOpen && !isMobile ? (
+      <WorkspaceSidePanel row={attachedSessionRow} onClose={() => setSidePanelOpen(false)} />
+    ) : undefined
+
   return (
     <>
       {/* کارت ۵۲: ستون‌بندی در `workspace-shell.tsx` است — اینجا فقط منطق و
           محتوا می‌ماند. موبایل همچنان یک ستون در هر لحظه (`mobileView`). */}
       <WorkspaceShell
         railOnMobile={mobileView === 'list'}
+        sidePanel={sidePanelNode}
         banners={
           <>
             {/* 🔴 چ‌ت۲ — permanent, above the fold, read before anything is typed. */}
@@ -827,6 +849,32 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
                     {attachedSessionRow.station}
                   </Badge>
                 )}
+                {/* کارت ۵۳: دکمه‌ی موبایل — فقط زیر ۷۶۸px و وقتی سشن چسبیده */}
+                {attachedSessionRow && isMobile && (
+                  <Button
+                    variant="ghost"
+                    mode="icon"
+                    size="sm"
+                    className="md:hidden"
+                    aria-label={sidePanelStrings.openPanelSheet}
+                    onClick={() => setMobilePanelOpen(true)}
+                  >
+                    <KeenIcon icon="technology-4" />
+                  </Button>
+                )}
+                {/* کارت ۵۳: دکمه‌ی نمایش پنل — تبلت/دسکتاپ، فقط وقتی پنل بسته */}
+                {attachedSessionRow && !isMobile && !sidePanelOpen && (
+                  <Button
+                    variant="ghost"
+                    mode="icon"
+                    size="sm"
+                    className="hidden md:inline-flex"
+                    aria-label={sidePanelStrings.showPanel}
+                    onClick={() => setSidePanelOpen(true)}
+                  >
+                    <KeenIcon icon="sidebar-right" />
+                  </Button>
+                )}
                 {/* کارت ۵۰: «جداکردن» — فقط وقتی گفتگو چسبیده است */}
                 {attachedStation && attachedShort && !streaming && (
                   <Button
@@ -904,6 +952,21 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
           </>
         )}
       </WorkspaceShell>
+
+      {/* کارت ۵۳: Sheet موبایل — همان محتوای پنل کناری در یک کشو */}
+      {attachedSessionRow && (
+        <Sheet open={mobilePanelOpen} onOpenChange={setMobilePanelOpen}>
+          <SheetContent side="bottom" className="h-[80svh] p-0">
+            <SheetHeader className="sr-only">
+              <SheetTitle>{sidePanelStrings.panelTitle}</SheetTitle>
+            </SheetHeader>
+            <WorkspaceSidePanel
+              row={attachedSessionRow}
+              onClose={() => setMobilePanelOpen(false)}
+            />
+          </SheetContent>
+        </Sheet>
+      )}
 
       {/* کارت ۵۰: دیالوگ اتصال / جداکردن سشن */}
       {activeId && (
