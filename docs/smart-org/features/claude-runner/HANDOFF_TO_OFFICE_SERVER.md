@@ -140,18 +140,24 @@ and to act on.
   left to close in its own time rather than being torn down the instant the
   gateway considers the call finished.
 
-## Card ۶۴ addendum (۱۴۰۵/۰۸/۰۹) — per-user station tech01
+## Card ۶۴ addendum (۱۴۰۵/۰۸/۰۹) — ایستگاه tech01 (per-user)
 
-Per-user runners (card ۶۲–۶۳) let employees run their own `claude` CLI under their own uid. The tech01 user's per-user runner binds to port ۴۰۴۳ (session console) and ۴۰۳۴ (claude-runner), both loopback-only.
+هر کارمند runner و کنسول خودش را زیر uid ی خودش دارد (تصمیم ۲۰، `DESIGN-PERUSER.md`).
+برای tech01: runner روی `172.17.0.1:4034` (یونیت `claude-runner-tech01.service`، `User=tech01`، پروفایل `bypass` از کارت ۵۸) و کنسول روی `127.0.0.1:4043` (کارت ۵۹).
 
-**Per-user configuration** — the panel and gateway must each know the tech01 user's Linux username and where to reach their session console. First, fill `User.linuxUser` in the core database: `saeed → 'saeed'` and `tech01 → 'tech01'`, then set the env vars below. A missing user link closes the tech01 chat with `500 user.linuxUser not found`.
-
-| var | value (example) | service |
+| env | مقدار نمونه (همه‌ی ردیف‌ها، نه فقط tech01) | چه کسی می‌خواند |
 |---|---|---|
-| `CLAUDE_RUNNER_STATIONS` | tech01=http://host.docker.internal:4034 | gateway (ai-print-api) |
-| `CLAUDE_RUNNER_STATION_TOKENS` | tech01=<tech01s-own-token> | gateway (per-user token, card ۶۷) |
-| `SMART_ORG_CONSOLE_INSTANCES` | tech01=http://127.0.0.1:4043 | panel (smart-org) |
-| `SMART_ORG_CONSOLE_INSTANCE_TOKENS` | tech01=change-me-tech01-console | panel (per-user token) |
-| `SMART_ORG_STATION_LINUX_USERS` | tech01=tech01 | panel (station → user map, card ۶۳) |
+| `CLAUDE_RUNNER_STATIONS` | `saeed=…:4030,redman=…:4031,zeynali=…:4032,tech01=http://host.docker.internal:4034` | درگاه (ai-print-api) |
+| `CLAUDE_RUNNER_STATION_TOKENS` | `tech01=<توکن مخصوص tech01>` | درگاه (کارت ۶۷) |
+| `SMART_ORG_STATION_LINUX_USERS` | `saeed=saeed,redman=saeed,zeynali=saeed,tech01=tech01` | پنل (کارت ۶۳) |
+| `SMART_ORG_CONSOLE_INSTANCES` | `saeed=http://127.0.0.1:4033,tech01=http://127.0.0.1:4043` | پنل (کارت ۶۱) |
+| `SMART_ORG_CONSOLE_INSTANCE_TOKENS` | `saeed=<توکن 4033>,tech01=<توکن 4043>` | پنل (کارت ۶۱) |
 
-See `docs/smart-org/tasks/chat/CORE-REQ-PERUSER.md` for the database setup that enables per-user route ۱ access.
+🔴 ترتیب:
+۱. اول `User.linuxUser` را در پنل پر کن (سعید ⇒ `'saeed'`، tech01 ⇒ `'tech01'`).
+۲. بعد `SMART_ORG_STATION_LINUX_USERS` را بگذار. وگرنه گیت ۶۳ روشن می‌شود و چت خود سعید بسته می‌شود.
+۳. وقتی `SMART_ORG_CONSOLE_INSTANCES` ست شود، جای `SESSION_CONSOLE_URL`/`TOKEN` را می‌گیرد. پس ردیف `saeed` باید در آن باشد، وگرنه کنسول سعید از پنل می‌افتد.
+۴. `AI_HUB_STATION_POOL` به ایستگاه کارمند دست نمی‌زند.
+
+پذیرش زنده بودن: `GET /sessions` بی توکن ⇒ `401`، یا خط لاگ راه‌اندازی. هیچ‌کدام `/health` ندارند.
+کار CORE: `docs/smart-org/tasks/chat/CORE-REQ-PERUSER.md`.
