@@ -21,6 +21,19 @@ export interface ClaudeRunnerAdapterOptions {
    */
   stations: Map<string, string>;
   runnerToken: string;
+  /**
+   * Per-station override of `runnerToken` (card ۶۷ — "per-user runner, per-
+   * user token"): station id → its own shared secret. Exists because a
+   * per-user runner process reads its OWN env and so answers to its OWN
+   * `CLAUDE_RUNNER_TOKEN` — tech01's runner on `172.17.0.1:4034`
+   * (CORE-REQ-PERUSER row ۲-۳) deliberately has a different token than the
+   * owner stations' (4030/4031/4032). A station absent from this map keeps
+   * using `runnerToken` unchanged — see `tokenForStation` below. Built by
+   * `parseStationTokens` in `claude-runner-adapter.module.ts` from the
+   * optional `CLAUDE_RUNNER_STATION_TOKENS` env var; empty when unset, so
+   * every existing single/multi-station deployment is unaffected.
+   */
+  stationTokens: Map<string, string>;
 }
 
 /**
@@ -75,6 +88,18 @@ export class ClaudeRunnerAdapter implements AiHubAdapter {
     return this.options.stations.has(station);
   }
 
+  /**
+   * Card ۶۷: the station's own token when `stationTokens` names one,
+   * otherwise the shared `runnerToken` — same precedence `isKnownStation`'s
+   * caller never has to think about, because it only touches the URL half
+   * of the same per-station map pattern. Never logged, never put in an
+   * error message (grep this file: the only place either token value is
+   * read is this method and the one `authorization` header it feeds).
+   */
+  private tokenForStation(station: string): string {
+    return this.options.stationTokens.get(station) ?? this.options.runnerToken;
+  }
+
   async generate(req: AiHubGenerateRequest): Promise<AiHubGenerateResult> {
     let text = '';
     let usage: AiHubGenerateResult['usage'] = { inputTokens: 0, outputTokens: 0 };
@@ -117,12 +142,13 @@ export class ClaudeRunnerAdapter implements AiHubAdapter {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          // 🔴 The shared secret: lives only in this one header, for this
+          // 🔴 The shared secret (or this station's own, card ۶۷ —
+          // `tokenForStation`): lives only in this one header, for this
           // one request. Never logged, never echoed back in an error body,
           // never returned to the gateway's own caller — see the card's
           // explicit rule and this adapter's report for how that was
           // checked.
-          authorization: `Bearer ${this.options.runnerToken}`,
+          authorization: `Bearer ${this.tokenForStation(station)}`,
         },
         body: JSON.stringify({ prompt, sessionId: req.providerSessionId }),
         signal,

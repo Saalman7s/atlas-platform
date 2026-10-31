@@ -52,6 +52,51 @@ function parseStations(): Map<string, string> {
 }
 
 /**
+ * Parses `CLAUDE_RUNNER_STATION_TOKENS` (card ۶۷ — "per-user runner,
+ * per-user token"): `stationId=token,stationId=token`, the same shape
+ * `parseStations` above uses for `CLAUDE_RUNNER_STATIONS`. A station absent
+ * from the returned map falls back to the shared `CLAUDE_RUNNER_TOKEN` —
+ * see `readClaudeRunnerConfig` below and `ClaudeRunnerAdapter`'s
+ * `tokenForStation`. Exists because a per-user runner (e.g. tech01's on
+ * `172.17.0.1:4034`, CORE-REQ-PERUSER row ۲-۳) reads its OWN env and so
+ * expects its own `CLAUDE_RUNNER_TOKEN`, different from the owner
+ * stations' shared one.
+ *
+ * 🔴 Unlike `parseStations`'s malformed-entry warnings, this function NEVER
+ * logs the raw entry text — for `CLAUDE_RUNNER_STATIONS` that text is
+ * `id=url`, not a secret; here it is `id=token`, and logging it verbatim
+ * would print a token (or a token fragment) to the log. Malformed entries
+ * get a generic warning with no entry content at all; entries with a valid
+ * `=` but an empty id or token are warned about by id only (never by
+ * value) when an id was actually extracted.
+ */
+function parseStationTokens(): Map<string, string> {
+  const tokens = new Map<string, string>();
+
+  const raw = process.env['CLAUDE_RUNNER_STATION_TOKENS'];
+  if (!raw) return tokens;
+
+  for (const entry of raw.split(',')) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0 || eq === trimmed.length - 1) {
+      logger.warn('CLAUDE_RUNNER_STATION_TOKENS: skipping a malformed entry (expected "stationId=token")');
+      continue;
+    }
+    const id = trimmed.slice(0, eq).trim();
+    const token = trimmed.slice(eq + 1).trim();
+    if (!id || !token) {
+      logger.warn(`CLAUDE_RUNNER_STATION_TOKENS: skipping entry for station "${id}" — empty id or token`);
+      continue;
+    }
+    tokens.set(id, token);
+  }
+
+  return tokens;
+}
+
+/**
  * Decides whether route ۱'s real adapter registers at all.
  *
  * Card ۷'s explicit rule, unchanged by card ۱۸: refuse to register — not
@@ -72,6 +117,7 @@ function parseStations(): Map<string, string> {
 export function readClaudeRunnerConfig(): ClaudeRunnerAdapterOptions | null {
   const runnerToken = process.env['CLAUDE_RUNNER_TOKEN'];
   const stations = parseStations();
+  const stationTokens = parseStationTokens();
   if (stations.size === 0 || !runnerToken) {
     logger.warn(
       'Neither CLAUDE_RUNNER_STATIONS nor CLAUDE_RUNNER_URL names a usable station, and/or ' +
@@ -80,7 +126,7 @@ export function readClaudeRunnerConfig(): ClaudeRunnerAdapterOptions | null {
     );
     return null;
   }
-  return { stations, runnerToken };
+  return { stations, runnerToken, stationTokens };
 }
 
 /**
@@ -102,6 +148,10 @@ export class ClaudeRunnerAdapterModule implements OnModuleInit {
     if (!config) return;
     this.registry.register(new ClaudeRunnerAdapter(config));
     const stationsSummary = [...config.stations.entries()].map(([id, url]) => `${id}=${url}`).join(', ');
-    logger.log(`claude-runner adapter registered — stations: ${stationsSummary} (token redacted)`);
+    const dedicatedTokenStations = [...config.stationTokens.keys()];
+    logger.log(
+      `claude-runner adapter registered — stations: ${stationsSummary} (tokens redacted; dedicated ` +
+        `token for: ${dedicatedTokenStations.length > 0 ? dedicatedTokenStations.join(', ') : 'none — all use the shared token'})`,
+    );
   }
 }
