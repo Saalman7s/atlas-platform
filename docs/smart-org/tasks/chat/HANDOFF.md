@@ -71,3 +71,17 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
 - **تصمیم سعید:** «در همون فولدر خودش با CWD مربوط به فولدرش با ssh بتونه وصل بشه ایستگاه سعید و کار کنه با همون یوزر و پروژه در tech01، نخواد هی جابجا کنیم حساب ها را». یعنی راه چت پنل نیست، ورود جداگانه‌ی CLI در خانه‌ی خود tech01 است.
 - روال (کاربر tech01 در خانه‌ی خودش، بی root): `mkdir -m700 ~/.claude-saeed` ⇒ `cp ~/.claude/{settings.json,CLAUDE.md} ~/.claude-saeed/` (اگر هست) ⇒ `CLAUDE_CONFIG_DIR=~/.claude-saeed claude auth login` (سعید در مرورگر با حساب saeed تأیید می‌کند) ⇒ `alias claude-saeed='CLAUDE_CONFIG_DIR=$HOME/.claude-saeed claude'` در `~/.bashrc`. سنجش: `claude-saeed auth status` ⇒ `orgId` = `c85831a4-…`. برگشت: `claude-saeed auth logout && rm -rf ~/.claude-saeed` و حذف alias. اختیاری، برای دیدن همان تاریخچه با `--resume` روی هر دو ایستگاه: `ln -s ~/.claude/projects ~/.claude-saeed/projects` پیش از نخستین اجرا.
 - اجرا نشد: من به `/home/tech01` دسترسی ندارم (0700) و تغییر روی کاربر دیگر فقط با CORE است. ورود هم تعاملی است.
+- **پیگیری همان روز (به دستور سعید):**
+  - (۱) کاربر پنل tech01 در `smart_org_db` ساخته شد، با اطلاعات قرارداد emp04 (`aatilis_ops/تیم/04-…/قرارداد`):
+    - موبایل `09123774226`، MEMBER محیط «آتیلیس»، staffCode `tech01`.
+    - grant فقط `(saeed, CLAUDE_CODE_OWNER)` = `c6bb0571ae7ccf9e1eadac40e`. membership: `c040eb781266e6b9a7f118ded`.
+    - رمز در `~saeed/.config/smart-org-secrets/tech01-panel.txt` (0600)، در چت نه.
+    - سنجش روی 3019: ورود ۲۰۰ و `/api/chat/stations` ⇒ فقط «ایستگاه سعید» + Ollama. پیام واقعی هنوز فرستاده نشده.
+    - برگشت: `revokedAt` روی grant.
+  - (۲) «کارت‌های ظاهر پنل»: همه‌ی MVP (۵۰ب/۵۰پ/۵۱/۵۲/۵۴–۵۷) ✅ و 3019 روی `eb2b7176` بود.
+    - کارت ۵۳ نوشته شد (`234ae832`)، ساخته شد و audit شد (ردیف PACK).
+    - از CORE-M41 sync ی 3019 به `ff9e4ab8` خواسته شد.
+- **کار باز به ترتیب:**
+  1. خبر sync از CORE.
+  2. **یک** تست مرورگری پایانی (impl-tester روی 3019، فهرست بند ۴ ی «کار باز» ی SMO-M19 + پنل کناری ۵۳: `[data-slot="workshop-side-panel"]`، `aria-label` «پنهان کردن پنل»/«نمایش پنل»، Sheet موبایل).
+  3. پیگیری‌ها: مهاجرت `session-detail.tsx` به `useConsoleTimeline`؛ حساب منشی `sec01` (خواسته‌ی SMO-M19)؛ طراحی «۳۰-ب».
