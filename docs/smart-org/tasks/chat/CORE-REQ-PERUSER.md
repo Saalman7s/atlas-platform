@@ -30,6 +30,17 @@
 | ۱-۵ | `sudo -l -U tech01` خالی بماند (بازمانده از ۰۷/۲۷) | خروجی خالی | — |
 | ۱-۶ | وضع sync ی mirror ی `/srv/git/atlas-platform.git` (امروز نامعلوم است): هست؟ هر چند وقت؟ | `git -C /srv/git/atlas-platform.git log -1 --format=%ci` | — |
 | ۱-۷ | `claude-runner-sec01.service` در این فاز **inactive** بماند؛ پورت ۴۰۳۵/۴۰۴۵ رزرو و بی‌استفاده | `systemctl is-active claude-runner-sec01` ⇒ `inactive` | — |
+| ۱-۸ | 🔴 **تصمیم سعید ۱۴۰۵/۰۸/۰۹** (یافته‌ی ۱-۳ ی CORE-M41: postgres ی dev از uid 1001 روی `127.0.0.1:5432` باز است، و رمز dev در repo هست): «Block it for tech01». خط `5432 1000,999` در `/etc/dev-localport-guard.conf` (روی lo). `[::1]:5432` را هم ببند. | از uid 1001: `127.0.0.1:5432` و `[::1]:5432` ⇒ refused. از uid 1000: باز. کانتینرها (bridge) بی‌اثر. | حذف خط + reload ی guard |
+| ۱-۹ | تصمیم سعید: «Disable it». `systemctl disable claude-runner-sec01` (inactive هم بماند) | `systemctl is-enabled claude-runner-sec01` ⇒ `disabled` | `systemctl enable` |
+
+**نتیجه‌ی §۱ (CORE-M41، ۱۴۰۵/۰۸/۰۹):**
+- ۱-۱: پوشه ساخته شد. `claude auth login` در tmux ی `core41login` (tech01) منتظر کد است و لینک برای سعید رفت. **پیست کد و `auth status` با جانشین CORE است.**
+- ۱-۲: ✅
+- ۱-۳: `/etc/atlas` و `/srv/smart-org` بسته‌اند. redis منتشر نیست. ⇒ یافته‌ی DB به ردیف ۱-۸ رفت.
+- ۱-۴: localport-guard فقط `-o lo` را می‌گیرد. 4034 را `dev-runner-guard` (`/etc/dev-runner-guard.conf`) می‌بندد. خط 4043 در localport-guard می‌نشیند.
+- ۱-۵: ✅ (بی sudo)
+- ۱-۶: mirror ساعتی است (`dev-mirror-sync.timer`).
+- ۱-۷: inactive، ولی enabled بود ⇒ ردیف ۱-۹.
 
 ## ۲. پس از merge ی کارت ۵۸ — یونیت runner ی tech01 (گیت ۱: چت)
 
