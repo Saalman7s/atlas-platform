@@ -75,3 +75,15 @@ production = **`4a2c6db9`** (برچسب «سهام من» زیر دکمه‌ی �
 3. نمودار ترازنامه منتظر ارقام تعاونی. تست مرورگری production با سعید.
 4. منتظر سعید: دو trackId زیبال (`4688357609`، `4862524766`)؛ ۴ شناسه‌ی قالب SMS.ir.
 5. main: `git merge --ff-only etb-m9-phase-b` در checkout اصلی پس از کامیت دفتر کثیف. worktree ها: `.claude/worktrees/etb-m9` (شاخه `etb-m9-phase-b`)، `.claude/worktrees/etb-m9-ui` (ادغام‌شده، قابل حذف). tech01 از سر `etb-m9-phase-b` ادامه دهد.
+
+## deploy پنجم — ETB-M10 (۱۴۰۵/۰۸/۰۹ ۰۴:۵۵)
+
+production = **`94b2c2b7`** (بج هیروی پروفایل از `/api/auth/membership`: «سهامدار» یا «پرسنل»). بی migration، healthy، `/` `/login` 200؛ بقیه‌ی کانتینرها دست‌نخورده.
+برگشت: `atlas/etebar:rollback-14050809-b` (= `4a2c6db9`) + همان up.
+گیر راه: build اول در unpack با `disk quota exceeded` افتاد — rootfs ی CT 103 پر بود (Bash همه‌ی سشن‌ها از کار افتاد). سعید `pct resize 103 rootfs +4G` زد؛ تگ‌های dev `f2cff563` `3fb03651` `dd12ce98` پاک شد. استخر میزبان local-zfs ۹۴٪ ⇒ سپرده به CORE-M41 (`9d55c57a`).
+
+## کار باز برای جانشین (ETB) — به‌روز
+1. دیالوگ خرید هنوز ریال (صفحه تومان) — تصمیم سعید.
+2. نمودار ترازنامه منتظر ارقام تعاونی؛ تست مرورگری production با سعید.
+3. منتظر سعید: دو trackId زیبال (`4688357609`، `4862524766`)؛ ۴ شناسه‌ی قالب SMS.ir.
+4. main: `git merge --ff-only etb-m9-phase-b` در checkout اصلی پس از کامیت دفتر کثیف.
