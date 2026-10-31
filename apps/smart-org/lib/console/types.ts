@@ -17,6 +17,12 @@ export type ConsoleSessionKind = 'interactive' | 'background' | string
  * error channel). */
 export interface ConsoleSessionRow {
   station: string
+  /** which session-console INSTANCE this row came from (کارت ۶۱'s
+   * `getSessionsFor` fan-out) — absent on a row from a plain single-
+   * instance `getSessions()` call. Instance ≠ station (کارت ۶۱'s 🔴
+   * note): this is the Linux-user key (`ConsoleInstance.key`), `station`
+   * below stays that instance's own `SESSION_CONSOLE_STATIONS` key. */
+  instance?: string
   id?: string
   sessionId?: string
   cwd?: string
@@ -123,3 +129,18 @@ export type ConsoleTimelineSseEvent =
   // هنوز `error` واقعی می‌شود، که جریان را می‌بندد و کلاینت را به
   // reconnect-from-scratch با backoff می‌فرستد — همان رفتار قبلی.
   | { type: 'retry'; message: string }
+
+/** One session-console instance — one per Linux user
+ * (`DESIGN-PERUSER.md` §۱ row "کاربر لینوکس ⇒ کنسول", تصمیم ۲۰/۲۰-ت).
+ * `key` is the Linux username (same value `User.linuxUser`, کارت ۶۰,
+ * stores) — the only identifier `instances.ts` hands to `client.ts` and
+ * (کارت ۶۲'s) routes hand onward. Instance ≠ station (کارت ۶۱'s 🔴
+ * note): `key` selects WHICH session-console process/port to call;
+ * `station` (see `ConsoleSessionRow`) is that instance's own
+ * `SESSION_CONSOLE_STATIONS` key, e.g. tech01's instance has two
+ * stations, `tech01` and `tech01-redman`. */
+export interface ConsoleInstance {
+  key: string
+  baseUrl: string
+  token: string
+}

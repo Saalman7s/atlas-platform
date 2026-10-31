@@ -3,19 +3,30 @@
 // `claude` directly and never sees `CLAUDE_CONFIG_DIR` (card's 🔴 rule) —
 // every fact about a session arrives through this HTTP client.
 //
-// Reads exactly two env vars: `SESSION_CONSOLE_URL` (default
-// `http://127.0.0.1:4033`, per DESIGN.md §۴) and `SESSION_CONSOLE_TOKEN`
-// (no default — it is a secret). Card ۳۱ documents both in
-// `apps/smart-org/.env.example`, a path this card does not own.
+// Card ۶۱: every request function now takes a resolved `ConsoleInstance`
+// (URL + token, one per Linux user — `lib/console/instances.ts`) as its
+// FIRST argument. This module itself never reads the environment directly
+// — that is `instances.ts`'s one job (checked by card's own grep for the
+// env-read call in this file ⇒ zero hits, 🔴 non-negotiable test).
+//
+// Back-compat: every pre-card-۶۱ caller (`app/api/console/**` and others,
+// outside this card's paths — کارت ۶۲'s job to migrate) called these
+// functions with NO instance argument at all. Those call sites still
+// compile and still behave bit-for-bit as before: an omitted instance
+// resolves to `instances.ts`'s own back-compat row (`listConsoleInstances()[0]`,
+// which is the `'saeed'`/`SESSION_CONSOLE_URL`/`SESSION_CONSOLE_TOKEN` row
+// when neither multi-instance env is set — DESIGN.md §۴ default,
+// unchanged). `getTimeline`/`getTranscript` use an overload pair for this
+// since TS forbids an optional parameter before required ones.
+import { listConsoleInstances } from './instances'
 import type {
   ConsoleChainRow,
+  ConsoleInstance,
   ConsoleRoleRow,
   ConsoleSessionRow,
   ConsoleTimelineLine,
   ConsoleTranscriptMessage,
 } from './types'
-
-const DEFAULT_BASE_URL = 'http://127.0.0.1:4033'
 
 /** `station` keys into session-console's own `SESSION_CONSOLE_STATIONS`
  * map; `short` is the 8-hex job id. Same regexes as that service's own
@@ -34,9 +45,9 @@ export function isValidShortId(value: string): boolean {
   return SHORT_ID_PATTERN.test(value)
 }
 
-/** Thrown when `SESSION_CONSOLE_TOKEN` is unset — distinct from a network
- * failure so a route can answer "کنسول تنظیم نشده" instead of a generic
- * error. Card's 🔴 rule: never a crash, never a bare 500. */
+/** Thrown when the resolved instance has no token — distinct from a
+ * network failure so a route can answer "کنسول تنظیم نشده" instead of a
+ * generic error. Card's 🔴 rule: never a crash, never a bare 500. */
 export class ConsoleNotConfiguredError extends Error {
   constructor() {
     super('SESSION_CONSOLE_TOKEN تنظیم نشده است')
@@ -56,21 +67,30 @@ export class ConsoleUpstreamError extends Error {
   }
 }
 
+/** Same truth as before card ۶۱ (`SESSION_CONSOLE_TOKEN` set), now phrased
+ * over instances: at least one configured instance carries a token. */
 export function isConsoleConfigured(): boolean {
-  return Boolean(process.env.SESSION_CONSOLE_TOKEN)
+  return listConsoleInstances().some((instance) => Boolean(instance.token))
 }
 
-function baseUrl(): string {
-  return (process.env.SESSION_CONSOLE_URL || DEFAULT_BASE_URL).replace(/\/+$/, '')
+/** An omitted instance (every pre-card-۶۱ call site) resolves to
+ * `instances.ts`'s own first/back-compat row. Never falls back silently
+ * across a NAMED instance — this only covers the "caller didn't know
+ * about instances yet" case, not a missing-token instance (that still
+ * throws `ConsoleNotConfiguredError` below, same as always). */
+function resolveInstance(instance: ConsoleInstance | undefined): ConsoleInstance {
+  if (instance) return instance
+  const [fallback] = listConsoleInstances()
+  return fallback ?? { key: 'saeed', baseUrl: '', token: '' }
 }
 
-async function consoleFetch(path: string, init?: RequestInit): Promise<Response> {
-  const token = process.env.SESSION_CONSOLE_TOKEN
-  if (!token) throw new ConsoleNotConfiguredError()
+async function consoleFetch(instance: ConsoleInstance | undefined, path: string, init?: RequestInit): Promise<Response> {
+  const resolved = resolveInstance(instance)
+  if (!resolved.token) throw new ConsoleNotConfiguredError()
   try {
-    return await fetch(`${baseUrl()}${path}`, {
+    return await fetch(`${resolved.baseUrl}${path}`, {
       ...init,
-      headers: { ...(init?.headers ?? {}), authorization: `Bearer ${token}` },
+      headers: { ...(init?.headers ?? {}), authorization: `Bearer ${resolved.token}` },
       cache: 'no-store',
     })
   } catch (error) {
@@ -85,11 +105,38 @@ async function errorBody(res: Response): Promise<string> {
   return body.slice(0, 500) || res.statusText || `HTTP ${res.status}`
 }
 
-export async function getSessions(): Promise<ConsoleSessionRow[]> {
-  const res = await consoleFetch('/sessions')
+export async function getSessions(instance?: ConsoleInstance): Promise<ConsoleSessionRow[]> {
+  const res = await consoleFetch(instance, '/sessions')
   if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
   const data = (await res.json().catch(() => null)) as { sessions?: unknown } | null
   return Array.isArray(data?.sessions) ? (data!.sessions as ConsoleSessionRow[]) : []
+}
+
+export interface SessionsFanOutResult {
+  sessions: ConsoleSessionRow[]
+  failed: { instance: string; message: string }[]
+}
+
+/** Fan out `getSessions` over several instances at once (card ۶۱) — one
+ * instance's failure (network down, 500, missing token) never drops the
+ * others' rows; it is reported in `failed` instead. Every returned row is
+ * tagged `instance: <that instance's key>` so a caller rendering several
+ * users' sessions together can tell them apart (`ConsoleSessionRow.instance`,
+ * additive field, کارت ۶۱). */
+export async function getSessionsFor(instances: ConsoleInstance[]): Promise<SessionsFanOutResult> {
+  const results = await Promise.allSettled(instances.map((instance) => getSessions(instance)))
+  const sessions: ConsoleSessionRow[] = []
+  const failed: { instance: string; message: string }[] = []
+  results.forEach((result, index) => {
+    const instance = instances[index]
+    if (result.status === 'fulfilled') {
+      for (const row of result.value) sessions.push({ ...row, instance: instance.key })
+    } else {
+      const reason = result.reason
+      failed.push({ instance: instance.key, message: reason instanceof Error ? reason.message : String(reason) })
+    }
+  })
+  return { sessions, failed }
 }
 
 export interface RolesPage {
@@ -104,8 +151,8 @@ export interface RolesPage {
  * means `roles_unavailable` (the registry file itself is missing or
  * malformed) — distinct from `ConsoleUpstreamError`'s other statuses only
  * in the Persian message the route picks for it, never here. */
-export async function getRoles(): Promise<RolesPage> {
-  const res = await consoleFetch('/roles')
+export async function getRoles(instance?: ConsoleInstance): Promise<RolesPage> {
+  const res = await consoleFetch(instance, '/roles')
   if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
   const data = (await res.json().catch(() => null)) as { roles?: unknown; skipped?: unknown } | null
   return {
@@ -120,8 +167,8 @@ export async function getRoles(): Promise<RolesPage> {
  * just the Bearer token every read verb uses. The "جدید" bridge route
  * calls this to decide wake vs successor FROM THE SERVICE's own state —
  * never from the client's request body (م‌۶/م‌۷). */
-export async function getChains(): Promise<ConsoleChainRow[]> {
-  const res = await consoleFetch('/chains')
+export async function getChains(instance?: ConsoleInstance): Promise<ConsoleChainRow[]> {
+  const res = await consoleFetch(instance, '/chains')
   if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
   const data = (await res.json().catch(() => null)) as { chains?: unknown } | null
   return Array.isArray(data?.chains) ? (data!.chains as ConsoleChainRow[]) : []
@@ -132,8 +179,20 @@ export interface TimelinePage {
   nextOffset: number
 }
 
-export async function getTimeline(station: string, shortId: string, offset: number): Promise<TimelinePage> {
-  const res = await consoleFetch(`/sessions/${station}/${shortId}/timeline?offset=${Math.max(0, offset)}`)
+export function getTimeline(station: string, shortId: string, offset: number): Promise<TimelinePage>
+export function getTimeline(instance: ConsoleInstance, station: string, shortId: string, offset: number): Promise<TimelinePage>
+export async function getTimeline(
+  a: ConsoleInstance | string,
+  b: string,
+  c: string | number,
+  d?: number,
+): Promise<TimelinePage> {
+  const instance = typeof a === 'string' ? undefined : a
+  const station = typeof a === 'string' ? a : b
+  const shortId = typeof a === 'string' ? b : (c as string)
+  const offset = typeof a === 'string' ? (c as number) : (d as number)
+
+  const res = await consoleFetch(instance, `/sessions/${station}/${shortId}/timeline?offset=${Math.max(0, offset)}`)
   if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
   const text = await res.text()
   const headerOffset = res.headers.get('x-session-console-next-offset')
@@ -154,9 +213,21 @@ export async function getTimeline(station: string, shortId: string, offset: numb
   return { lines, nextOffset }
 }
 
-export async function getTranscript(station: string, shortId: string, tail = 20): Promise<ConsoleTranscriptMessage[]> {
-  const clampedTail = Math.min(50, Math.max(1, Math.trunc(tail) || 20))
-  const res = await consoleFetch(`/sessions/${station}/${shortId}/transcript?tail=${clampedTail}`)
+export function getTranscript(station: string, shortId: string, tail?: number): Promise<ConsoleTranscriptMessage[]>
+export function getTranscript(instance: ConsoleInstance, station: string, shortId: string, tail?: number): Promise<ConsoleTranscriptMessage[]>
+export async function getTranscript(
+  a: ConsoleInstance | string,
+  b: string,
+  c?: string | number,
+  d?: number,
+): Promise<ConsoleTranscriptMessage[]> {
+  const instance = typeof a === 'string' ? undefined : a
+  const station = typeof a === 'string' ? a : b
+  const shortId = typeof a === 'string' ? b : (c as string)
+  const tail = typeof a === 'string' ? (c as number | undefined) : d
+
+  const clampedTail = Math.min(50, Math.max(1, Math.trunc(tail ?? 20) || 20))
+  const res = await consoleFetch(instance, `/sessions/${station}/${shortId}/transcript?tail=${clampedTail}`)
   if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
   const data = (await res.json().catch(() => null)) as { messages?: unknown } | null
   return Array.isArray(data?.messages) ? (data!.messages as ConsoleTranscriptMessage[]) : []
