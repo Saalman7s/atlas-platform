@@ -166,3 +166,56 @@ its clone under `/srv/claude/`, its `~/.claude` login, its systemd unit, and the
 Proof the flags above are exactly what gets spawned, for both profiles, with no
 real `claude` binary and no network: `__checks__/profile-readonly.check.sh`
 (uses `__checks__/fake-claude-print-args.sh`, which just echoes its own argv).
+
+## پروفایل bypass (card 58)
+
+`CLAUDE_RUNNER_PROFILE=bypass` is the per-user-panel-access profile (decision
+۲۰, `PACK.md` «تصمیم‌های سعید ۱۴۰۵/۰۸/۰۹»): a panel user gets full device and
+station access on **their own linux user only**, with `bypassPermissions` —
+never `owner`'s access to anyone else's. It gives `claude`:
+
+```
+--permission-mode bypassPermissions --permission-prompts none
+--add-dir <CLAUDE_RUNNER_CWD> --strict-mcp-config
+--append-system-prompt <contents of route-one-instructions.md>
+```
+
+No `--restricted`, no `--tools` — unlike `readonly` above, `bypass` does not
+narrow the tool list at all; `Bash`, `WebFetch`, everything the CLI has, is
+open, in the same breath as `bypassPermissions`. That is deliberate (SMO-M22
+question ۱ ⇒ option ۱): the boundary is this process's own **uid**
+(`DESIGN-PERUSER.md` §۳ — 0700 homes, no sudo/docker, the port guard, the
+`--uid-owner` rule on 4030-4032, and the egress guard below), never a tool
+allow-list this profile does not carry. `CLAUDE_RUNNER_EGRESS_GUARDED=yes` is
+required for exactly the same reason it is for `readonly`: the per-uid egress
+guard (card 34) is the real SSRF/network boundary for the `WebFetch` (and
+here, outbound `Bash` traffic) this profile leaves open — missing or any
+other value refuses to start.
+
+🔴 **The `CLAUDE.md` trap this card exists to close:** `services/claude-
+runner/CLAUDE.md` (decision ۱۹ — never call `AskUserQuestion`, ask in plain
+text instead) only loads when `cwd` is this service's own directory. A bypass
+instance's `cwd` is the station user's own project directory (e.g.
+`/home/tech01/projects`), so that file never loads for it — the panel chat
+has no UI for `AskUserQuestion`, so an agent that calls it anyway shows
+nothing in the panel. `route-one-instructions.md` (this directory, tracked in
+git) carries the identical rule in plain text, with no reference to this
+service's own directory; `profiles.js` reads it with `fs.readFileSync` (size-
+capped, same pattern `session-console/lib/roles.js` uses for its roles file)
+and appends it with `--append-system-prompt <text>` — deliberately **not**
+`--append-system-prompt-file <path>` (exists on this CLI, verified, but its
+path must be readable by the **child's own uid**, which differs per station
+clone; reading the file here, as this process's own uid, removes that
+variable). Missing or empty ⇒ refuses to start, never "start without the
+rule".
+
+This profile is **not** added to `owner` or `readonly` — both already get
+`services/claude-runner/CLAUDE.md` from their own `cwd` today, and changing
+that is out of scope (and forbidden — see `profiles.js`'s own comments on
+those two functions).
+
+Full reasoning on the guard order, the uid-vs-cwd security boundary, and what
+"no human approval in the loop" means for this profile:
+`docs/smart-org/features/claude-runner/BYPASS_PROFILE.md`. Proof of the flags
+above, for both `bypass` and (unchanged) `owner`, with no real `claude` binary
+and no network: `__checks__/profile-bypass.check.sh`.
