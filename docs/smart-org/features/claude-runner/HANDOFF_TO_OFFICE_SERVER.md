@@ -139,3 +139,19 @@ and to act on.
   WAS in this card's control: previously the underlying fetch to the runner was
   left to close in its own time rather than being torn down the instant the
   gateway considers the call finished.
+
+## Card ۶۴ addendum (۱۴۰۵/۰۸/۰۹) — per-user station tech01
+
+Per-user runners (card ۶۲–۶۳) let employees run their own `claude` CLI under their own uid. The tech01 user's per-user runner binds to port ۴۰۴۳ (session console) and ۴۰۳۴ (claude-runner), both loopback-only.
+
+**Per-user configuration** — the panel and gateway must each know the tech01 user's Linux username and where to reach their session console. First, fill `User.linuxUser` in the core database: `saeed → 'saeed'` and `tech01 → 'tech01'`, then set the env vars below. A missing user link closes the tech01 chat with `500 user.linuxUser not found`.
+
+| var | value (example) | service |
+|---|---|---|
+| `CLAUDE_RUNNER_STATIONS` | tech01=http://host.docker.internal:4034 | gateway (ai-print-api) |
+| `CLAUDE_RUNNER_STATION_TOKENS` | tech01=<tech01s-own-token> | gateway (per-user token, card ۶۷) |
+| `SMART_ORG_CONSOLE_INSTANCES` | tech01=http://127.0.0.1:4043 | panel (smart-org) |
+| `SMART_ORG_CONSOLE_INSTANCE_TOKENS` | tech01=change-me-tech01-console | panel (per-user token) |
+| `SMART_ORG_STATION_LINUX_USERS` | tech01=tech01 | panel (station → user map, card ۶۳) |
+
+See `docs/smart-org/tasks/chat/CORE-REQ-PERUSER.md` for the database setup that enables per-user route ۱ access.
