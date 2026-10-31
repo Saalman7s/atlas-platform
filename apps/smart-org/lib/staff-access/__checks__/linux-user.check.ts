@@ -35,6 +35,10 @@ function main() {
   check('۳۲ نویسه‌ی مجاز (a + 31 more) ⇒ قبول',
     normalizeLinuxUser('a' + 'a'.repeat(31)) === 'a' + 'a'.repeat(31))
 
+  totalTests++
+  check('"tech01\\n" (trailing newline trimmed) ⇒ "tech01"',
+    normalizeLinuxUser('tech01\n') === 'tech01')
+
   // ── null: خالی/فاصله یا null/undefined ──────────────────────────────
   totalTests++
   check('"" ⇒ null', normalizeLinuxUser('') === null)
@@ -78,8 +82,8 @@ function main() {
     normalizeLinuxUser('a' + 'a'.repeat(39)) === INVALID_LINUX_USER)
 
   totalTests++
-  check('"tech01\\n" (newline) ⇒ INVALID_LINUX_USER',
-    normalizeLinuxUser('tech01\n') === INVALID_LINUX_USER)
+  check('"tech\\n01" (embedded newline) ⇒ INVALID_LINUX_USER',
+    normalizeLinuxUser('tech\n01') === INVALID_LINUX_USER)
 
   totalTests++
   check('42 (عدد) ⇒ INVALID_LINUX_USER',
