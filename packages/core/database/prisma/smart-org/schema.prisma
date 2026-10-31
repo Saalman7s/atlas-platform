@@ -72,6 +72,7 @@ model User {
   fullName     String
   email        String?   @unique
   nationalCode String?
+  linuxUser    String? // کاربر لینوکسِ اجرای چت/کنسول این شخص؛ `null` = بی دستگاه
   passwordHash String? // ورود پیش‌فرض OTP است؛ رمز fallback
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?

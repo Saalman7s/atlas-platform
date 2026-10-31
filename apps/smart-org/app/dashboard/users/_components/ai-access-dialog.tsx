@@ -65,16 +65,30 @@ export function AiAccessDialog({ open, onOpenChange, member }: Props) {
   const qc = useQueryClient()
   const [rows, setRows] = useState<Record<string, RowState>>({})
   const [saveError, setSaveError] = useState<string | null>(null)
+  // کارت ۶۰ — ستون `User.linuxUser`. این دیالوگ تنها جایی است که نقش
+  // بیننده را می‌داند (`member` prop چیزی از نقش بیننده نمی‌گوید، و
+  // `_hooks.ts`/`users-table.tsx` مال این کارت نیستند) پس `viewerRole` از
+  // همین GET می‌آید، نه از جای دیگر.
+  const [linuxUser, setLinuxUser] = useState('')
 
   const { data, isLoading } = useQuery({
     queryKey: ['staff-ai-access', member?.id],
     queryFn: async () => {
       const res = await fetch(`/api/staff-access?membershipId=${member?.id}`)
       if (!res.ok) throw new Error('خطا در دریافت دسترسی‌ها')
-      return res.json() as Promise<{ success: boolean; data: GrantRow[] }>
+      return res.json() as Promise<{
+        success: boolean
+        data: GrantRow[]
+        linuxUser: string | null
+        viewerRole: string
+      }>
     },
     enabled: open && !!member?.id,
   })
+
+  // فقط OWNER می‌تواند `linuxUser` را بنویسد (کارت ۶۰، غیرقابل‌مذاکره) —
+  // ADMIN این بخش را فقط می‌بیند، غیرفعال.
+  const isOwnerViewer = data?.viewerRole === 'OWNER'
 
   useEffect(() => {
     if (!open) {
@@ -94,6 +108,7 @@ export function AiAccessDialog({ open, onOpenChange, member }: Props) {
       }
     }
     setRows(next)
+    setLinuxUser(data?.linuxUser ?? '')
   }, [open, data])
 
   const saveMutation = useMutation({
@@ -139,6 +154,21 @@ export function AiAccessDialog({ open, onOpenChange, member }: Props) {
           }
         }
       }
+
+      // کارت ۶۰ — فقط وقتی بیننده OWNER است درخواست PATCH می‌رود؛ برای
+      // ADMIN فیلد غیرفعال است و سرور هم ۴۰۳ می‌داد، پس اصلاً تلاش نمی‌کنیم.
+      if (isOwnerViewer) {
+        const res = await fetch('/api/staff-access', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ membershipId: member.id, linuxUser }),
+        })
+        if (!res.ok) {
+          const e = await res.json()
+          throw new Error(e.error || 'خطا در ذخیره‌ی کاربر لینوکس')
+        }
+      }
+
       return results
     },
     onSuccess: (results) => {
@@ -216,6 +246,22 @@ export function AiAccessDialog({ open, onOpenChange, member }: Props) {
                   </div>
                 )
               })}
+              <div className="rounded-lg border p-3 space-y-1.5">
+                <Label htmlFor="linux-user">کاربر لینوکس</Label>
+                <Input
+                  id="linux-user"
+                  dir="ltr"
+                  placeholder="مثلاً tech01"
+                  value={linuxUser}
+                  disabled={!isOwnerViewer}
+                  onChange={(e) => setLinuxUser(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {isOwnerViewer
+                    ? 'خالی = این شخص دستگاهی ندارد.'
+                    : 'فقط مالک محیط کاری می‌تواند کاربر لینوکس را تغییر دهد.'}
+                </p>
+              </div>
               {anyOwnerRouteNotLive && (
                 <p className="text-xs text-muted-foreground">
                   نکته: فعال‌شدن مسیر ۱ برای کارمندان یک تنظیم سمت سرور است و با ذخیره‌ی این دیالوگ انجام نمی‌شود.
