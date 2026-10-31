@@ -196,6 +196,56 @@ the nft/WireGuard gate DESIGN.md §۳ threat T1 requires before this may ever
 answer a real request) is the office-server session's job, same convention
 as `claude-runner`.
 
+## نمونه به‌ازای کاربر لینوکس (card 59)
+
+### چرا یک نمونه کافی نیست
+
+کنسول saeed برای `claude agents --json --all` سه config-dir زیر `/home/saeed`
+را می‌بیند — چون هر سه متعلق به uid 1000 است و از همان فرآیند قابل خواندن‌اند.
+کنسول tech01 باید config-dir های `/home/tech01/.claude-saeed` و
+`/home/tech01/.claude` را ببیند — هر دو زیر uid 1001 (خانه‌ی tech01 مود 0700 است).
+یک نمونه‌ی واحد که زیر uid 1000 اجرا می‌شود از این مسیرها خوانده نمی‌تواند؛
+یک نمونه‌ی واحد که زیر uid 1001 اجرا می‌شود config-dir های saeed را از دست
+می‌دهد. تنها راه: **یک نمونه‌ی جداگانه per کاربر لینوکس، با `User=` همان کاربر در
+یونیت systemd**.
+
+دلیل دوم: توکن. هر نمونه توکن مخصوص خودش را دارد (env فرآیند، uid خودش؛
+`/proc/self/environ` خودش). توکن مشترک بین دو نمونه = دادن دسترسی به سشن‌های
+مدیرهای saeed به کاربر tech01.
+
+### جدول نمونه‌ها
+
+| کاربر لینوکس | پورت | `SESSION_CONSOLE_INSTANCE` | ایستگاه‌ها |
+|---|---|---|---|
+| saeed | 4033 | `default` | saeed, redman, zeynali |
+| tech01 | 4043 | `tech01` | tech01 (`/home/tech01/.claude-saeed`), tech01-redman (`/home/tech01/.claude`) |
+| sec01 | 4045 | `sec01` | رزرو — **خارج از این فاز** |
+
+ردیف اول (tech01 در ستون ایستگاه‌ها): حساب saeed که tech01 با آن وارد شده
+(SMO-M21). ردیف دوم (tech01-redman): حساب redman که کار امروزش (بازار/onboarding)
+روی آن است. هر دو زیر uid 1001 اجرا می‌شوند — به همین دلیل نمونه‌ی مستقل لازم است.
+
+برای پذیرش هر ردیف از این جدول: `curl -s -o /dev/null -w '%{http_code}' 127.0.0.1:<port>/sessions` بدون توکن ⇒ `401` (نه `/health` — این سرویس مسیر `/health` ندارد).
+
+### تغییر نام pidfile (توجه اپراتور)
+
+پیش از card 59، `start.sh` مسیر ثابت `.runtime/session-console.pid` می‌ساخت.
+پس از card 59، مسیر `.runtime/session-console-<INSTANCE>.pid` است (برای نمونه‌ی
+پیش‌فرض: `.runtime/session-console-default.pid`). اگر `session-console.pid` روی
+دیسک موجود بود **پاک نکنید** — pidfile قدیمی فقط تا restart بعدی سرویس اهمیت
+دارد؛ پس از restart، سرویس pidfile جدید می‌سازد.
+
+### یونیت systemd
+
+نوشتن یونیت systemd برای نمونه‌ی tech01 کار CORE است، نه این کارت.
+ارجاع: `docs/smart-org/tasks/chat/CORE-REQ-PERUSER.md`.
+
+### گزینه‌ی ۱ (تصمیم ۲۰-ج): همه‌ی فعل‌ها با unlock ی OTP + دستگاه
+
+کنسول tech01 همه‌ی فعل‌های نوشتن (message/stop/successor/wake) را دارد، با
+unlock class OTP + دستگاه — همان‌طور که کنسول saeed دارد. پیاده‌سازی این
+unlock کار کارت ۶۲ است.
+
 ## Acceptance test (card 27's seven `test:` items) — run on the host, 2026-10-15
 
 All seven run against the real binary (`/usr/local/bin/claude`) and the
