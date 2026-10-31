@@ -6,7 +6,7 @@
 // مسیرهای نسبی مستقیم (نه alias) چون tsx بدون next.config alias نمی‌شناسد.
 
 import { buildEnvironmentRows, orderTimeline } from '../utils'
-import type { ConsoleSessionRow, ConsoleTimelineLine } from '../../../../../lib/console/types'
+import type { ConsoleSessionRow, ConsoleTimelineLine } from '../../../../../../lib/console/types'
 
 // ─── کمکی ─────────────────────────────────────────────────────────────────
 
