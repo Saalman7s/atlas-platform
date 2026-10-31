@@ -87,3 +87,9 @@ production = **`94b2c2b7`** (بج هیروی پروفایل از `/api/auth/memb
 2. نمودار ترازنامه منتظر ارقام تعاونی؛ تست مرورگری production با سعید.
 3. منتظر سعید: دو trackId زیبال (`4688357609`، `4862524766`)؛ ۴ شناسه‌ی قالب SMS.ir.
 4. main: `git merge --ff-only etb-m9-phase-b` در checkout اصلی پس از کامیت دفتر کثیف.
+
+## deploy ششم — باگ دکمه‌ی تأیید (۱۴۰۵/۰۸/۰۹ ۱۵:۰۰، از سعید با PMO-M26)
+
+باگ: عضو کامل که فقط تأیید نکرده بود (`PROFILE_NOT_CONFIRMED`) در کارت «سهام من» هشدار «مرور و تأیید کنید» بی‌دکمه و دکمه‌ی خرید غیرفعال می‌دید؛ تأیید خودش مرحله‌ی اول دیالوگ خرید است ⇒ راهی به درگاه نبود.
+اصلاح `f53a38f8`: `lib/personnel/share-plan-state.ts` (`purchaseBlockingReason`) — این دلیل کارت را نمی‌بندد؛ سرور (`/api/shares/purchase`) گیت را مثل قبل نگه می‌دارد. vitest ۲۵۹/۲۵۹، tsc ۰.
+production = **`f53a38f8`**، healthy، `/` `/login` 200. بکاپ `etebar_db-pre-confirmfix-20261031T1129Z.dump`؛ برگشت `atlas/etebar:rollback-14050809-c` (= `94b2c2b7`). تست مرورگری production: سعید.
