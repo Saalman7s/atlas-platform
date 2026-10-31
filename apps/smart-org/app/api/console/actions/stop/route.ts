@@ -12,16 +12,12 @@ import {
   CONSOLE_NONCE_HEADER,
   verifyUnlockToken,
   UNLOCK_COOKIE,
+  assertInstanceInScope,
+  defaultInstanceKey,
 } from '@/lib/console/auth'
+import { getConsoleInstance } from '@/lib/console/instances'
 import { logConsoleAudit } from '@/lib/console/audit'
-import {
-  isValidStation,
-  isValidShortId,
-  isConsoleConfigured,
-  consoleWriteFetch,
-  clientIp,
-  ConsoleUpstreamError,
-} from '../_lib'
+import { isValidStation, isValidShortId, consoleWriteFetch, clientIp, ConsoleUpstreamError } from '../_lib'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +25,9 @@ interface StopBody {
   station?: string
   short?: string
   confirmWorking?: boolean
+  /** کارت ۶۲: نمونه‌ی هدف — بی این فیلد (UI کارت ۶۶ هنوز نمی‌فرستدش)
+   * پیش‌فرض نمونه‌ی پیش‌فرض/پس‌روی‌سازگار است. */
+  instance?: string
 }
 
 export async function POST(req: NextRequest) {
@@ -85,7 +84,8 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  if (!isConsoleConfigured()) {
+  const instanceKey = body?.instance?.trim() || defaultInstanceKey()
+  if (!assertInstanceInScope(gate, instanceKey)) {
     await logConsoleAudit({
       actorUserId: gate.user.id,
       actorIp: ip,
@@ -94,13 +94,27 @@ export async function POST(req: NextRequest) {
       sessionShortId: short,
       verb: 'STOP',
       result: 'ERROR',
-      argv: { reason: 'not_configured' },
+      argv: { reason: 'instance_out_of_scope', instance: instanceKey, scope: gate.scope.kind },
+    })
+    return consoleNotFound()
+  }
+  const instance = getConsoleInstance(instanceKey)
+  if (!instance || !instance.token) {
+    await logConsoleAudit({
+      actorUserId: gate.user.id,
+      actorIp: ip,
+      userAgent: ua,
+      station,
+      sessionShortId: short,
+      verb: 'STOP',
+      result: 'ERROR',
+      argv: { reason: 'not_configured', instance: instanceKey },
     })
     return NextResponse.json({ success: false, configured: false, error: 'کنسول تنظیم نشده است' })
   }
 
   try {
-    const { status, json } = await consoleWriteFetch(`/sessions/${station}/${short}/stop`, unlockToken as string, {
+    const { status, json } = await consoleWriteFetch(instance, `/sessions/${station}/${short}/stop`, unlockToken as string, {
       confirmWorking,
     })
 
@@ -112,7 +126,7 @@ export async function POST(req: NextRequest) {
       sessionShortId: short,
       verb: 'STOP',
       result: status === 200 ? 'OK' : 'ERROR',
-      argv: { confirmWorking, upstreamStatus: status, state: json?.state ?? null },
+      argv: { confirmWorking, upstreamStatus: status, state: json?.state ?? null, instance: instanceKey, scope: gate.scope.kind },
     })
 
     if (status === 409) {

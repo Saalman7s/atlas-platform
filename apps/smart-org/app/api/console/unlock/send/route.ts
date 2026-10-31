@@ -3,8 +3,15 @@
 // بود؛ ارسال خودِ کد باید از جایی شروع شود — این زیرمسیر همان نقطه‌ی شروع
 // است (هنوز زیر api/console/unlock/** است، در مالکیت همین کارت).
 import { NextRequest, NextResponse } from 'next/server'
-import { currentUser } from '@/lib/current-user'
-import { isAllowedOrigin, consumeConsoleNonce, CONSOLE_NONCE_HEADER } from '@/lib/console/auth'
+import {
+  getConsoleGate,
+  consoleNotFound,
+  isAllowedOrigin,
+  consumeConsoleNonce,
+  CONSOLE_NONCE_HEADER,
+  assertInstanceInScope,
+  defaultInstanceKey,
+} from '@/lib/console/auth'
 import { sendConsoleOTP } from '@/lib/console/auth/otp'
 import { logConsoleAudit } from '@/lib/console/audit'
 
@@ -19,15 +26,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'origin نامعتبر' }, { status: 403 })
   }
 
-  const user = await currentUser()
-  if (!user?.id || !(user.role === 'OWNER' || user.isPlatformAdmin)) {
-    return NextResponse.json({ success: false, error: 'یافت نشد' }, { status: 404 })
-  }
+  // کارت ۶۲: هنوز پیش از پین‌شدن دستگاه ممکن است صدا شود — بی چکِ دستگاه،
+  // دقیقاً مثل `nonce`/`unlock`.
+  const gate = await getConsoleGate(req, { requireDevice: false })
+  if (!gate.ok) return consoleNotFound()
+  const user = gate.user
 
   const nonce = req.headers.get(CONSOLE_NONCE_HEADER)
   if (!consumeConsoleNonce(nonce, user.id)) {
     return NextResponse.json({ success: false, error: 'nonce نامعتبر' }, { status: 403 })
   }
+
+  // بدون هدف‌گیری نمونه‌ی خاصی (ارسال کد فقط به موبایلِ خودِ کاربر) —
+  // فراخوانیِ دفاعی/یکدستی با بقیه‌ی ۱۱ route.
+  const scopeInstance = gate.scope.kind === 'own' ? gate.scope.instance : defaultInstanceKey()
+  if (!assertInstanceInScope(gate, scopeInstance)) return consoleNotFound()
 
   const ip = clientIp(req)
   const ua = req.headers.get('user-agent')
@@ -39,6 +52,7 @@ export async function POST(req: NextRequest) {
     userAgent: ua,
     verb: 'UNLOCK_SEND',
     result: result.ok ? 'OK' : 'ERROR',
+    argv: { instance: scopeInstance, scope: gate.scope.kind },
   })
 
   if (!result.ok) return NextResponse.json({ success: false, error: result.error }, { status: 400 })

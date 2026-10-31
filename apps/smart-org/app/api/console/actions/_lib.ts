@@ -1,4 +1,4 @@
-// Shared plumbing for the three write-verb action routes (this card's own
+// Shared plumbing for the five write-verb action routes (this card's own
 // path, `api/console/actions/**`). Deliberately NOT `lib/console/client.ts`
 // (card ۲۸'s path — read-only verbs, GET only, not owned by this card):
 // posting to session-console's write verbs needs the `X-Console-Unlock`
@@ -7,6 +7,13 @@
 // the three small pieces of `client.ts` every route here still needs
 // (station/short validation, the "not configured" error type) rather than
 // duplicating their logic.
+//
+// 🔴 کارت ۶۲: پیش از این کارت، `consoleWriteFetch` فقط
+// `SESSION_CONSOLE_URL`/`SESSION_CONSOLE_TOKEN` ی سراسری را می‌خواند —
+// یعنی هر نوشتن، حتی برای کاربری که گیت به نمونه‌ی دیگری محدودش کرده بود،
+// همیشه همان نمونه‌ی ۴۰۳۳ را می‌زد. اکنون `ConsoleInstance`ی resolve‌شده
+// (کارت ۶۱'s shape — `getConsoleInstance`/`defaultInstanceKey` در خودِ
+// route) را می‌گیرد؛ وگرنه تنگ‌کردنِ گیت در `gate.ts` فقط تزئینی بود.
 import { NextRequest } from 'next/server'
 import {
   isValidStation,
@@ -15,14 +22,10 @@ import {
   ConsoleNotConfiguredError,
   ConsoleUpstreamError,
 } from '@/lib/console/client'
+import { listConsoleInstances } from '@/lib/console/instances'
+import type { ConsoleInstance } from '@/lib/console/types'
 
 export { isValidStation, isValidShortId, isConsoleConfigured, ConsoleNotConfiguredError, ConsoleUpstreamError }
-
-const DEFAULT_BASE_URL = 'http://127.0.0.1:4033'
-
-function baseUrl(): string {
-  return (process.env.SESSION_CONSOLE_URL || DEFAULT_BASE_URL).replace(/\/+$/, '')
-}
 
 export function clientIp(req: NextRequest): string | null {
   return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null
@@ -34,26 +37,48 @@ export interface ConsoleWriteResponse {
 }
 
 /**
- * POSTs to one of session-console's three write verbs. `unlockToken` is the
- * RAW `console_unlock` cookie value — the exact HMAC string
- * `services/session-console/lib/unlock-token.js` independently re-verifies
- * (card ۳۰ bullet ۱۰: "خودِ سرویس HMAC کارت ۲۹ را چک می‌کند"), forwarded
- * byte-for-byte as `X-Console-Unlock`, never re-derived here.
+ * POSTs to one of session-console's write verbs, against the resolved
+ * INSTANCE's own `baseUrl`/`token` — never a global env var (کارت ۶۲).
+ * `unlockToken` is the RAW `console_unlock` cookie value — the exact HMAC
+ * string `services/session-console/lib/unlock-token.js` independently
+ * re-verifies (card ۳۰ bullet ۱۰: "خودِ سرویس HMAC کارت ۲۹ را چک می‌کند"),
+ * forwarded byte-for-byte as `X-Console-Unlock`, never re-derived here.
+ *
+ * Back-compat overload (کارت ۶۲): `lib/ai/console-bridge.ts` (card ۴۹'s
+ * own path, not this card's to edit) still calls this with no instance —
+ * an omitted instance resolves to `listConsoleInstances()`'s own
+ * back-compat row, bit-for-bit the pre-card-۶۲ single-instance behaviour.
  */
-export async function consoleWriteFetch(
+export function consoleWriteFetch(
   path: string,
   unlockToken: string,
   body: Record<string, unknown>
+): Promise<ConsoleWriteResponse>
+export function consoleWriteFetch(
+  instance: ConsoleInstance,
+  path: string,
+  unlockToken: string,
+  body: Record<string, unknown>
+): Promise<ConsoleWriteResponse>
+export async function consoleWriteFetch(
+  a: ConsoleInstance | string,
+  b: string,
+  c: string | Record<string, unknown>,
+  d?: Record<string, unknown>
 ): Promise<ConsoleWriteResponse> {
-  const token = process.env.SESSION_CONSOLE_TOKEN
-  if (!token) throw new ConsoleNotConfiguredError()
+  const instance = typeof a === 'string' ? listConsoleInstances()[0] : a
+  const path = typeof a === 'string' ? a : b
+  const unlockToken = typeof a === 'string' ? b : (c as string)
+  const body = typeof a === 'string' ? (c as Record<string, unknown>) : (d as Record<string, unknown>)
+
+  if (!instance?.token) throw new ConsoleNotConfiguredError()
 
   let res: Response
   try {
-    res = await fetch(`${baseUrl()}${path}`, {
+    res = await fetch(`${instance.baseUrl}${path}`, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${token}`,
+        authorization: `Bearer ${instance.token}`,
         'x-console-unlock': unlockToken,
         'content-type': 'application/json',
       },

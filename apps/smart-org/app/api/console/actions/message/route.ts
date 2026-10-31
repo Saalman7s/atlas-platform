@@ -12,16 +12,12 @@ import {
   CONSOLE_NONCE_HEADER,
   verifyUnlockToken,
   UNLOCK_COOKIE,
+  assertInstanceInScope,
+  defaultInstanceKey,
 } from '@/lib/console/auth'
+import { getConsoleInstance } from '@/lib/console/instances'
 import { logConsoleAudit } from '@/lib/console/audit'
-import {
-  isValidStation,
-  isValidShortId,
-  isConsoleConfigured,
-  consoleWriteFetch,
-  clientIp,
-  ConsoleUpstreamError,
-} from '../_lib'
+import { isValidStation, isValidShortId, consoleWriteFetch, clientIp, ConsoleUpstreamError } from '../_lib'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +25,9 @@ interface MessageBody {
   station?: string
   short?: string
   text?: string
+  /** کارت ۶۲: نمونه‌ی هدف — بی این فیلد (UI کارت ۶۶ هنوز نمی‌فرستدش)
+   * پیش‌فرض نمونه‌ی پیش‌فرض/پس‌روی‌سازگار است. */
+  instance?: string
 }
 
 export async function POST(req: NextRequest) {
@@ -89,7 +88,11 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  if (!isConsoleConfigured()) {
+  // کارت ۶۲ — نمونه‌ی هدف از ورودی، نه از گیت: اگر در دامنه نیست ⇒ ۴۰۴ (نه
+  // ۴۰۳) و نه خطای «تنظیم نشده». «این تابع، یک جا»: تصمیم فقط اینجا و فقط
+  // با `assertInstanceInScope`.
+  const instanceKey = body?.instance?.trim() || defaultInstanceKey()
+  if (!assertInstanceInScope(gate, instanceKey)) {
     await logConsoleAudit({
       actorUserId: gate.user.id,
       actorIp: ip,
@@ -98,13 +101,27 @@ export async function POST(req: NextRequest) {
       sessionShortId: short,
       verb: 'MESSAGE',
       result: 'ERROR',
-      argv: { reason: 'not_configured' },
+      argv: { reason: 'instance_out_of_scope', instance: instanceKey, scope: gate.scope.kind },
+    })
+    return consoleNotFound()
+  }
+  const instance = getConsoleInstance(instanceKey)
+  if (!instance || !instance.token) {
+    await logConsoleAudit({
+      actorUserId: gate.user.id,
+      actorIp: ip,
+      userAgent: ua,
+      station,
+      sessionShortId: short,
+      verb: 'MESSAGE',
+      result: 'ERROR',
+      argv: { reason: 'not_configured', instance: instanceKey },
     })
     return NextResponse.json({ success: false, configured: false, error: 'کنسول تنظیم نشده است' })
   }
 
   try {
-    const { status, json } = await consoleWriteFetch(`/sessions/${station}/${short}/message`, unlockToken as string, {
+    const { status, json } = await consoleWriteFetch(instance, `/sessions/${station}/${short}/message`, unlockToken as string, {
       text,
     })
     const delivered = status === 200 && json?.delivered === true
@@ -121,7 +138,15 @@ export async function POST(req: NextRequest) {
       sessionShortId: short,
       verb: 'MESSAGE',
       result: delivered ? 'OK' : 'ERROR',
-      argv: { text, upstreamStatus: status, delivered, evidence: json?.evidence ?? null, reason: json?.reason ?? null },
+      argv: {
+        text,
+        upstreamStatus: status,
+        delivered,
+        evidence: json?.evidence ?? null,
+        reason: json?.reason ?? null,
+        instance: instanceKey,
+        scope: gate.scope.kind,
+      },
     })
 
     if (status !== 200) {

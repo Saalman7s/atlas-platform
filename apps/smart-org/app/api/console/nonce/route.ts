@@ -1,10 +1,11 @@
 // GET /api/console/nonce — نانس یک‌بارمصرف CSRF برای فعل‌های POST کنسول
 // (DESIGN.md §۳ T3، کارت ۲۹). خودِ این مسیر device-gated نیست — باید قبل از
 // پین‌شدن اولین دستگاه هم کار کند (بدون نانس، unlock حتی برای اولین بار
-// ممکن نیست).
+// ممکن نیست) — کارت ۶۲: `getConsoleGate(req, { requireDevice: false })`،
+// نه یک چکِ نقشِ جداگانه، تا دامنه (`scope`) همان‌جا که برای همه‌ی ۱۲
+// route تصمیم می‌گیرد تصمیم بگیرد.
 import { NextRequest, NextResponse } from 'next/server'
-import { currentUser } from '@/lib/current-user'
-import { isAllowedOrigin, issueConsoleNonce } from '@/lib/console/auth'
+import { getConsoleGate, consoleNotFound, isAllowedOrigin, issueConsoleNonce, assertInstanceInScope, defaultInstanceKey } from '@/lib/console/auth'
 import { logConsoleAudit } from '@/lib/console/audit'
 
 export const dynamic = 'force-dynamic'
@@ -21,20 +22,24 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'origin نامعتبر' }, { status: 403 })
   }
 
-  const user = await currentUser()
-  if (!user?.id || !(user.role === 'OWNER' || user.isPlatformAdmin)) {
-    // ۴۰۴ نه ۴۰۱: وجود کنسول برای کاربر غیرمجاز لو نمی‌رود
-    return NextResponse.json({ success: false, error: 'یافت نشد' }, { status: 404 })
-  }
+  const gate = await getConsoleGate(req, { requireDevice: false })
+  if (!gate.ok) return consoleNotFound()
 
-  const nonce = issueConsoleNonce(user.id)
+  // این route هیچ نمونه‌ی مشخصی را هدف نمی‌گیرد (نانس فقط برای خودِ کاربر
+  // است) — فراخوانیِ دفاعی/برای یکدستیِ الگو با بقیه‌ی ۱۱ route؛ با
+  // `kind:'all'` یا نمونه‌ی خودِ کاربر همیشه قبول است.
+  const instance = gate.scope.kind === 'own' ? gate.scope.instance : defaultInstanceKey()
+  if (!assertInstanceInScope(gate, instance)) return consoleNotFound()
+
+  const nonce = issueConsoleNonce(gate.user.id)
 
   await logConsoleAudit({
-    actorUserId: user.id,
+    actorUserId: gate.user.id,
     actorIp: clientIp(req),
     userAgent: req.headers.get('user-agent'),
     verb: 'NONCE',
     result: 'OK',
+    argv: { instance, scope: gate.scope.kind },
   })
 
   return NextResponse.json({ success: true, nonce })
