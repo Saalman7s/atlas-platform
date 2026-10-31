@@ -14,6 +14,7 @@ import { useTranslation } from '@/hooks/useTranslation'
 import { useTenantName } from '@/hooks/use-tenant-name'
 import { BuySharesDialog } from './buy-shares-dialog'
 import type { ShareEligibilityReason } from '@/lib/personnel/share-eligibility'
+import { purchaseBlockingReason, type ShareEligibilityView } from '@/lib/personnel/share-plan-state'
 import { remainingPurchasable, type PurchaseQuantityRule } from '@/lib/personnel/share-purchase-rules'
 import { DEFAULT_SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 
@@ -28,7 +29,7 @@ interface ShareData {
   profileComplete: boolean
   profileConfirmed?: boolean
   missingProfileFields: string[]
-  shareEligibility?: { ok: true } | { ok: false; reason: ShareEligibilityReason; message: string }
+  shareEligibility?: ShareEligibilityView
   latestOpenPurchase?: { status: 'AWAITING_APPROVAL' | 'REJECTED' | 'REFUNDED'; rejectReason: string | null; refundReference: string | null } | null
 }
 
@@ -50,8 +51,8 @@ export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessa
   const org = useTenantName()
   const [showBuy, setShowBuy] = useState(false)
 
-  const eligibility = share?.shareEligibility
-  const blockedReason = eligibility && !eligibility.ok ? eligibility : null
+  // PROFILE_NOT_CONFIRMED مسدود نمی‌کند — تأیید مرحلهٔ اول دیالوگ خرید است
+  const blockedReason = purchaseBlockingReason(share?.shareEligibility)
   const openPurchase = share?.latestOpenPurchase ?? null
 
   const quantity = share?.quantity ?? 0
