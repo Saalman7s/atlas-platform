@@ -400,9 +400,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // after revoke" gap). Station is the one the conversation was created
   // with (`ChatConversation.model` — `pool` or a named station), never
   // re-derived from this request: route ۱'s station is locked at creation
-  // (card ۱۸ (c)'s own rule, unchanged by this card). OWNER is exempt,
-  // same as everywhere else this gate runs.
-  if (conversation.route === AiRoute.CLAUDE_CODE_OWNER && user.role !== WorkspaceRole.OWNER) {
+  // (card ۱۸ (c)'s own rule, unchanged by this card). Card ۶۳: OWNER is
+  // now also checked (linux-user gate inside requireRouteOneAccess runs
+  // before the OWNER early-return — cross-user route ۱ is rejected even
+  // for OWNER, decision ۲۰-پ).
+  if (conversation.route === AiRoute.CLAUDE_CODE_OWNER) {
     const access = await requireRouteOneAccess({ id: user.membershipId, role: user.role }, conversation.model)
     if (!access.ok) {
       return jsonResponse(

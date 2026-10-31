@@ -71,3 +71,53 @@ export const POOL_STATION_LABEL = 'استخر ایستگاه‌ها'
 export function isSelectableStation(id: string): boolean {
   return id === POOL_STATION_ID || isKnownClaudeStation(id)
 }
+
+// ── Card ۶۳: linux-user gate ─────────────────────────────────────────────
+
+/**
+ * Whether the per-user linux-user gate (card ۶۳) is active. True iff
+ * `SMART_ORG_STATION_LINUX_USERS` is set and non-empty.
+ *
+ * When false the gate is completely off: `requireRouteOneAccess` behaves
+ * bit-for-bit as it did before card ۶۳ — no regression for a deployment
+ * that has not yet added this env var.
+ */
+export function isLinuxUserGateActive(): boolean {
+  const raw = process.env.SMART_ORG_STATION_LINUX_USERS
+  return !!(raw && raw.trim())
+}
+
+/**
+ * Parses `SMART_ORG_STATION_LINUX_USERS`, e.g.
+ * `saeed=saeed,redman=saeed,zeynali=saeed,tech01=tech01`.
+ * Format: `stationId=linuxUsername` pairs, comma-separated (same shape as
+ * `SESSION_CONSOLE_STATIONS`). n→1: multiple station ids can map to the
+ * same linux username (saeed/redman/zeynali all map to `saeed`).
+ *
+ * Returns the linux username for `stationId`, or `null` when the station
+ * is not in the map. 🔴 No fallback to the station name itself —
+ * `redman` maps to `saeed`, NOT to `redman`. A station not in the map is
+ * an unknown station, not a pass-through.
+ *
+ * Callers should first check `isLinuxUserGateActive()` before using this;
+ * when the gate is off this function still works but its return value is
+ * irrelevant.
+ *
+ * A malformed entry (no `=`, empty id or value) is skipped, never thrown.
+ */
+export function getStationLinuxUser(stationId: string): string | null {
+  const raw = process.env.SMART_ORG_STATION_LINUX_USERS
+  if (!raw) return null
+
+  for (const entry of raw.split(',')) {
+    const trimmed = entry.trim()
+    if (!trimmed) continue
+    const sep = trimmed.indexOf('=')
+    if (sep <= 0) continue
+    const id = trimmed.slice(0, sep).trim()
+    const user = trimmed.slice(sep + 1).trim()
+    if (!id || !user) continue
+    if (id === stationId) return user
+  }
+  return null
+}

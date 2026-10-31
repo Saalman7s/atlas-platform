@@ -9,6 +9,10 @@
 // rows ۱–۴, not here — faking a DB result for that branch would just be
 // testing the fake, not the gate.
 //
+// Card ۶۳ adds section (ز): the linux-user gate. `db.membership.findUnique`
+// is stubbed in the same in-process style as `db.staffAiAccess.findFirst`
+// in section (ه) — the gate's logic is what we're testing, not Prisma.
+//
 //   node_modules/.bin/tsx lib/ai/__checks__/route-one-access.check.ts
 import { AiRoute, WorkspaceRole, db } from '@/lib/db'
 import { resolveRouteOneStation, requireRouteOneAccess } from '../staff-access'
@@ -117,6 +121,142 @@ async function main() {
   } finally {
     db.staffAiAccess.findFirst = originalFindFirst
   }
+
+  // ── (ز) Card ۶۳: linux-user gate ──────────────────────────────────────
+  // All cases exercised TWICE: once with the gate active (env set) and once
+  // with it off (env unset) to prove backward-compat.
+  //
+  // The gate reads `User.linuxUser` from DB via `db.membership.findUnique`.
+  // We stub that call here exactly as (ه) stubs `db.staffAiAccess.findFirst`
+  // — we're testing the gate's decision logic, not Prisma connectivity.
+  //
+  // Mapping used: saeed=saeed, redman=saeed, zeynali=saeed, tech01=tech01
+  // (matches the env value set in DESIGN-PERUSER.md §۱ example).
+  const GATE_ENV = 'saeed=saeed,redman=saeed,zeynali=saeed,tech01=tech01'
+
+  // Stub db.membership.findUnique to return a configurable linuxUser.
+  // The real Prisma call path is:
+  //   db.membership.findUnique({ where: { id }, select: { user: { select: { linuxUser: true } } } })
+  // The stub ignores where.id and returns whatever linuxUser we configure.
+  type MembershipFindUniqueArgs = { where?: { id?: string }; select?: unknown }
+  const originalMembershipFindUnique = db.membership.findUnique.bind(db.membership)
+
+  async function withLinuxUserStub<T>(
+    linuxUser: string | null,
+    fn: () => Promise<T>,
+  ): Promise<T> {
+    // @ts-expect-error — intentional in-process stub, restored right after use
+    db.membership.findUnique = async (_args: MembershipFindUniqueArgs) => {
+      if (linuxUser === null) return null
+      return { user: { linuxUser } }
+    }
+    try {
+      return await fn()
+    } finally {
+      db.membership.findUnique = originalMembershipFindUnique
+    }
+  }
+
+  // ── (ז-۱) gate ACTIVE ───────────────────────────────────────────────
+  process.env.SMART_ORG_STATION_LINUX_USERS = GATE_ENV
+
+  // Case 1: linuxUser='saeed' + station 'tech01' ⇒ REJECT, even for OWNER
+  // (decision ۲۰-پ: owner runs code as their own linux user, not tech01's).
+  const ownerSaeedTech01 = await withLinuxUserStub('saeed', () =>
+    requireRouteOneAccess({ id: 'owner-1', role: WorkspaceRole.OWNER }, 'tech01'),
+  )
+  check(
+    '(ز-۱) gate active: OWNER, linuxUser=saeed, station=tech01 → REJECT',
+    ownerSaeedTech01.ok === false && ownerSaeedTech01.station === 'tech01',
+    JSON.stringify(ownerSaeedTech01),
+  )
+
+  // Case 2: linuxUser='tech01' + station 'tech01' ⇒ ACCEPT (match).
+  const tech01Tech01 = await withLinuxUserStub('tech01', () =>
+    requireRouteOneAccess({ id: 'tech01-member', role: WorkspaceRole.OWNER }, 'tech01'),
+  )
+  check(
+    '(ז-۲) gate active: OWNER, linuxUser=tech01, station=tech01 → ACCEPT',
+    tech01Tech01.ok === true && tech01Tech01.station === 'tech01',
+    JSON.stringify(tech01Tech01),
+  )
+
+  // Case 3: linuxUser='saeed' + station 'redman' ⇒ ACCEPT (n→1: redman→saeed).
+  const saeedRedman = await withLinuxUserStub('saeed', () =>
+    requireRouteOneAccess({ id: 'owner-1', role: WorkspaceRole.OWNER }, 'redman'),
+  )
+  check(
+    '(ז-۳) gate active: OWNER, linuxUser=saeed, station=redman → ACCEPT (n→1 mapping)',
+    saeedRedman.ok === true && saeedRedman.station === 'redman',
+    JSON.stringify(saeedRedman),
+  )
+
+  // Case 4: linuxUser=null (no device) + station 'saeed' ⇒ REJECT.
+  const nullLinuxSaeedStation = await withLinuxUserStub(null, () =>
+    requireRouteOneAccess({ id: 'no-device-member', role: WorkspaceRole.MEMBER }, 'saeed'),
+  )
+  check(
+    '(ז-۴) gate active: linuxUser=null, station=saeed → REJECT (no device)',
+    nullLinuxSaeedStation.ok === false && nullLinuxSaeedStation.station === 'saeed',
+    JSON.stringify(nullLinuxSaeedStation),
+  )
+
+  // Case 5: station 'qqq' (not in mapping) ⇒ REJECT (fail closed, not open).
+  const unknownStation = await withLinuxUserStub('saeed', () =>
+    requireRouteOneAccess({ id: 'owner-1', role: WorkspaceRole.OWNER }, 'qqq'),
+  )
+  check(
+    '(ז-۵) gate active: station qqq (not in map) → REJECT (fail closed)',
+    unknownStation.ok === false && unknownStation.station === 'qqq',
+    JSON.stringify(unknownStation),
+  )
+
+  // Case 6: station 'pool' ⇒ gate NOT applied (gateway picks real station).
+  // For non-OWNER with no membership this still fails on the grant check —
+  // we test OWNER here to isolate "gate skipped for pool".
+  const poolStationOwner = await withLinuxUserStub(null, () =>
+    requireRouteOneAccess({ id: 'owner-1', role: WorkspaceRole.OWNER }, 'pool'),
+  )
+  check(
+    '(ז-۶) gate active: OWNER, station=pool → ACCEPT (gate not applied to pool)',
+    poolStationOwner.ok === true && poolStationOwner.station === 'pool',
+    JSON.stringify(poolStationOwner),
+  )
+
+  // ── (ז-۷) gate OFF (env unset) ⇒ backward-compat: same as before card ۶۳
+  delete process.env.SMART_ORG_STATION_LINUX_USERS
+
+  // 7a: OWNER + mismatched station ⇒ ok (gate is off, OWNER always passes).
+  const ownerGateOff = await withLinuxUserStub(null, () =>
+    requireRouteOneAccess({ id: 'owner-1', role: WorkspaceRole.OWNER }, 'tech01'),
+  )
+  check(
+    '(ז-۷a) gate off: OWNER + any station → ACCEPT (no regression)',
+    ownerGateOff.ok === true,
+    JSON.stringify(ownerGateOff),
+  )
+
+  // 7b: linuxUser=null + named station ⇒ ok (gate is off — no device check).
+  // Use no membershipId so we don't need a DB call for the grant check.
+  const nullLinuxGateOff = await withLinuxUserStub(null, () =>
+    requireRouteOneAccess({ id: 'owner-2', role: WorkspaceRole.OWNER }, 'saeed'),
+  )
+  check(
+    '(ז-۷b) gate off: linuxUser=null, station=saeed → ACCEPT for OWNER (no regression)',
+    nullLinuxGateOff.ok === true,
+    JSON.stringify(nullLinuxGateOff),
+  )
+
+  // 7c: unmapped station ⇒ ok for OWNER (gate is off).
+  const unmappedGateOff = await withLinuxUserStub('saeed', () =>
+    requireRouteOneAccess({ id: 'owner-1', role: WorkspaceRole.OWNER }, 'qqq'),
+  )
+  check(
+    '(ז-۷c) gate off: unmapped station → ACCEPT for OWNER (no regression)',
+    unmappedGateOff.ok === true,
+    JSON.stringify(unmappedGateOff),
+  )
+  // ── end card ۶۳ section ────────────────────────────────────────────────
 
   if (failed) {
     console.error('\nroute-one-access.check.ts: at least one case FAILED')

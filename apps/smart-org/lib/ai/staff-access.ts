@@ -7,7 +7,7 @@
 // path; see the doc comment on `assertStationAllowed`) all call into it
 // instead of querying `db.staffAiAccess` ad hoc.
 import { db, AiRoute, WorkspaceRole } from '@/lib/db'
-import { isKnownClaudeStation } from './stations'
+import { isKnownClaudeStation, isLinuxUserGateActive, getStationLinuxUser } from './stations'
 import { getWorkspaceAiTenant } from './workspace-link'
 import { resolveChatRoute } from './hub-client'
 
@@ -102,6 +102,48 @@ export async function requireRouteOneAccess(
 ): Promise<{ ok: boolean; station: string }> {
   const station = resolveRouteOneStation(requestedStation)
   const role = membership.role ?? WorkspaceRole.MEMBER
+
+  // ── Card ۶۳: linux-user gate ─────────────────────────────────────────
+  // Runs BEFORE the OWNER early-return — decision ۲۰-پ: the owner runs
+  // code as their own linux user; cross-user route ۱ access is not
+  // allowed even for OWNER. Gate is entirely off when the env var is
+  // unset, preserving today's behaviour for deployments that have not yet
+  // added it (backward-compat requirement).
+  if (isLinuxUserGateActive() && station !== POOL_STATION_ID) {
+    // pool: gate not applied here — the gateway resolves the real station
+    // at forwarding time and this app does not know which one it will
+    // pick. Restricting pool membership to a linux user is a future card
+    // (noted in the card ۶۳ report).
+
+    const stationLinuxUser = getStationLinuxUser(station)
+    // Station not in the mapping ⇒ reject. "No mapping" means the station
+    // was added to SMART_ORG_CLAUDE_STATIONS without registering its linux
+    // user, which is an unsafe default — fail closed, not open.
+    if (stationLinuxUser === null) return { ok: false, station }
+
+    // Read the requesting user's linux username from DB via their
+    // membership row. Not stored in session/JWT by design (card ۶۰) —
+    // always a fresh DB read so a stale session cannot bypass a change.
+    const linuxUser = membership.id
+      ? await db.membership
+          .findUnique({
+            where: { id: membership.id },
+            select: { user: { select: { linuxUser: true } } },
+          })
+          .then((m) => m?.user?.linuxUser ?? null)
+      : null
+
+    // No device assigned (linuxUser === null) ⇒ reject for any named
+    // station.
+    if (linuxUser === null) return { ok: false, station }
+
+    // Linux-user mismatch ⇒ reject, even for OWNER (decision ۲۰-پ: the
+    // only place OWNER is MORE restricted than before this card — and it
+    // is intentional).
+    if (linuxUser !== stationLinuxUser) return { ok: false, station }
+  }
+  // ── end linux-user gate ──────────────────────────────────────────────
+
   if (role === WorkspaceRole.OWNER) return { ok: true, station }
   const ok =
     !!membership.id &&
