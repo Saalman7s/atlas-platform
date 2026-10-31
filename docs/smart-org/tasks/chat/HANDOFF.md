@@ -102,3 +102,20 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
   1. موج C نسنجیده: فقط با تأیید سعید و یک verify ی کوتاه (OTP ≤۵/ساعت، wake ≤۵/روز).
   2. پیگیری‌ها، فقط با تأیید سعید: مهاجرت `session-detail.tsx` به `useConsoleTimeline`، حساب `sec01`، «۳۰-ب» (تصمیم ۱۹: بعداً)، سؤال باز ۳ (cwd/ابزار مسیر ۱).
 - دروازه‌ی جانشین (PMO-M26): **منتظر سعید** — SMO-M23 ساخته نشد.
+
+### SMO-M22 ادامه — تصمیم ۲۰ (per-user)، پیش از restart برای RC
+- بعد از «منتظر سعید»، سعید کار تازه داد. تصمیم‌های ۲۰ تا ۲۰-ث در PACK آمده‌اند (`ba51ea55` `a68cbbdc`).
+  - طرح: `DESIGN-PERUSER.md` (`7e642512`).
+  - کارت‌ها: `cards/58.md`–`65.md` (`20dfdc80`).
+  - CORE: `CORE-REQ-PERUSER.md` (§۱ انجام شد، و تصمیم‌های ۱-۸ = بستن 5432 و ۱-۹ = disable ی sec01: `edb2d3e2`).
+- موج A ✅ (audit پاک):
+  - ۵۸ = `d1d46707` `eeb4c8de` (check ۱۰/۱۰).
+  - ۶۰ = `ea0ed609`. migration روی `smart_org_db` اعمال شد. ⚠️ پذیرش ۳ اجرا نشد (check ی `normalizeLinuxUser`) ⇒ کارت chore ی کوچک: `apps/smart-org/app/api/staff-access/__checks__/linux-user.check.ts`.
+- CORE-M42 (`role_addr.py CORE`): login ی tech01 منتظر کد سعید است (tmux `core41login`). §۲ پس از ۵۸ قابل شروع است.
+- **ادامه:**
+  1. خبر §۲ به CORE.
+  2. موج B: ۶۱ (impl-build) ‖ ۶۳ (impl-feature)، با wave-runner. wave-runner نمی‌تواند کارگر را resume کند ⇒ اگر قطع شد، مدیر مستقیم به شناسه‌ی کارگر SendMessage می‌زند.
+  3. موج C: ۶۲ ‖ ۵۹.
+  4. کارت تازه‌ی **۶۶** (UI ی چندنمونه‌ای کنسول در `app/dashboard/**`، از گزارش ۶۲). بدون آن tech01 کنسولش را در پنل نمی‌بیند.
+  5. موج D: ۶۴ ‖ ۶۵.
+  6. CORE §۳ ⇒ یک تست مرورگری پایانی ⇒ تحویل tech01.
