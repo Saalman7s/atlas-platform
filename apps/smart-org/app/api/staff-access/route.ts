@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db, AiRoute, WorkspaceRole } from '@/lib/db'
 import { currentUser } from '@/lib/current-user'
 import { isValidStaffStation, isValidAiRoute, probeOwnerRouteLive } from '@/lib/ai/staff-access'
+import { INVALID_LINUX_USER, normalizeLinuxUser } from '@/lib/staff-access/linux-user'
 
 /**
  * Card ۴۳: `station` (per the schema's own comment on `StaffAiAccess.station`)
@@ -30,32 +31,6 @@ function isValidStationRouteCombo(route: AiRoute): boolean {
   return route === AiRoute.CLAUDE_CODE_OWNER
 }
 
-/**
- * کارت ۶۰ — شکل نام کاربر لینوکس (قاعده‌ی `useradd`): با حرف کوچک یا `_`
- * شروع شود، سپس حداکثر ۳۱ نویسه از حروف کوچک/رقم/`_`/`-` (جمعاً ≤۳۲).
- */
-const LINUX_USER_PATTERN = /^[a-z_][a-z0-9_-]{0,31}$/
-
-/** برگشتیِ `normalizeLinuxUser` برای ورودی رد‌شده — تمایزش از `null` (یعنی
- * «عمداً خالی شد») لازم است چون هر دو یک مقدار falsy نیستند. */
-export const INVALID_LINUX_USER = Symbol('invalid-linux-user')
-
-/**
- * کارت ۶۰ — نرمال‌سازی + اعتبارسنجی سمت سرور برای `User.linuxUser`. این
- * مقدار یک هویت امنیتی است (تعیین می‌کند چت/کنسول این شخص با کدام uid
- * اجرا شود)، پس فقط چک UI کافی نیست. رشته‌ی خالی/فقط‌فاصله یا `null`/
- * `undefined` ⇒ `null` (یعنی «این شخص دستگاهی ندارد»)؛ هر چیز دیگر که با
- * الگوی بالا جور نشود ⇒ `INVALID_LINUX_USER`. تابع خالص و بی وابستگی به DB
- * یا next/server — برای تست بدون سرور (کارت ۶۰، تست ۳) از همین فایل صادر
- * می‌شود.
- */
-export function normalizeLinuxUser(raw: unknown): string | null | typeof INVALID_LINUX_USER {
-  if (raw === null || raw === undefined) return null
-  if (typeof raw !== 'string') return INVALID_LINUX_USER
-  const trimmed = raw.trim()
-  if (trimmed === '') return null
-  return LINUX_USER_PATTERN.test(trimmed) ? trimmed : INVALID_LINUX_USER
-}
 
 export const dynamic = 'force-dynamic'
 
