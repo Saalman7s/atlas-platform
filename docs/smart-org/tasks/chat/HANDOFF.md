@@ -119,3 +119,28 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
   4. کارت تازه‌ی **۶۶** (UI ی چندنمونه‌ای کنسول در `app/dashboard/**`، از گزارش ۶۲). بدون آن tech01 کنسولش را در پنل نمی‌بیند.
   5. موج D: ۶۴ ‖ ۶۵.
   6. CORE §۳ ⇒ یک تست مرورگری پایانی ⇒ تحویل tech01.
+
+### SMO-M22 — تحویل به SMO-M23 (کانتکس ~۲۰۰k)
+- **انجام‌شده، audit پاک، روی main:**
+  - ۵۸ = `d1d46707` `eeb4c8de`
+  - ۶۰ = `ea0ed609`
+  - ۶۳ = `7d4cd0b9`. گیت مسیر ۱ تا وقتی `SMART_ORG_STATION_LINUX_USERS` خالی است خاموش است، و OWNER را هم می‌گیرد.
+  - ۶۱ = `08cd72d0`
+  - **۶۷ (تازه)** = `a9ea4aca`. توکن هر ایستگاه در درگاه: `CLAUDE_RUNNER_STATION_TOKENS`.
+  - ۵۹ = `d45320e5` `94940bbf`. pidfile های آزمایشی پاک شدند.
+- **در جریان هنگام تحویل: کارت ۶۲** (گیت کنسول per کاربر لینوکس، impl-build). نتیجه را با `git log -- apps/smart-org/lib/console/auth apps/smart-org/app/api/console` ببین. اگر کامیت نکرده بود، `git status` روی همان مسیرها را بخوان. audit: `card-audit.sh --commit <sha> --paths "apps/smart-org/lib/console/auth/,apps/smart-org/app/api/console/" --app smart-org`. گزارش ۶۲ فهرست فایل‌های UI برای ۶۶ را دارد. اگر گم شد، impl-scout بفرست.
+- **CORE-M42** (`role_addr.py CORE`):
+  - ✅ ۱-۱ (login ی tech01)، ۱-۸ (5432 بسته)، ۱-۹ (sec01 disabled).
+  - ✅ ۲-۱ تا ۲-۳: runner ی tech01 با bypass روی 4034. egress-guard برای پاسخ به درگاه گسترده شد.
+  - ⏳ ۲-۴ را دارد: env ی ۶۷ + ردیف tech01 + restart ی `atlas-ai-print-api-dev` (watch نیست).
+  - به CORE گفته شد: در §۳، **اول** `User.linuxUser` را برای سعید `'saeed'` و برای tech01 `'tech01'` پر کند، بعد `SMART_ORG_STATION_LINUX_USERS` را بگذارد؛ وگرنه چت سعید بسته می‌شود.
+- **ادامه، بی سؤال (پیام PMO از قول سعید: «پیش ببر تا کارش تمام بشه»):**
+  1. audit ی ۶۲.
+  2. کارت **۶۶**: UI ی چندنمونه‌ای کنسول (`app/dashboard/**`، فهرست از گزارش ۶۲)، با impl-feature. tech01 باید هر دو ایستگاه `tech01` و `tech01-redman` را ببیند.
+  3. کارت chore ی کوچک: check ی `normalizeLinuxUser` (پذیرش ۳ ی کارت ۶۰).
+  4. موج D: ۶۴ ‖ ۶۵. در ۶۴ env ی ۶۷ (`CLAUDE_RUNNER_STATION_TOKENS`) و `SMART_ORG_STATION_LINUX_USERS` ی ۶۳ را هم بیاور.
+  5. §۳ ی CORE-REQ-PERUSER را به CORE بده.
+  6. **یک** تست مرورگری پایانی روی 3019 (impl-tester): ورود tech01 ⇒ چت روی `~/projects` با bypass، و کنسول هر دو ایستگاهش. سعید چت خودش را روی saeed دارد.
+  7. تحویل به سعید: آدرس، شناسه، روال ورود. رمز در چت نه.
+  8. سپس موج C ی نسنجیده و مهاجرت `session-detail` ⇒ `useConsoleTimeline`.
+- تله: wave-runner نمی‌تواند کارگر قطع‌شده را resume کند. در این نوبت کارگرها را مستقیم و دوتادوتا فرستادم و قطع‌شده را با SendMessage به شناسه‌اش ادامه دادم.
