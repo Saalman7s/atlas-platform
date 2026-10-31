@@ -113,21 +113,19 @@ export async function POST(req: NextRequest) {
   // 🔴 Card ۳۶ (SMO-M13 transfer): `isSelectableStation` also accepts the
   // reserved `pool` id (card ۱۸'s `isKnownClaudeStation` keeps meaning
   // exactly "a real, named station" for its other callers — never widened
-  // here). A non-OWNER's choice is then checked against their own active
-  // `StaffAiAccess` grant for THIS EXACT station (card ۱۷'s
-  // `assertStationAllowed`, via card ۴۱'s `requireRouteOneAccess`) — a
-  // grant for `pool` does not imply a grant for `saeed`, and vice versa, by
-  // design (DESIGN.md §۵'s "org-boundary leak" trap: the pool only ever
-  // picks a station route ۱ would already give this subject, it never
-  // widens WHO may use route ۱ at all). The OWNER is unchanged, exactly as
-  // the card specifies — not gated by any grant row, today or after this
-  // card.
+  // here). Every subject (including OWNER since card ۶۳) is then checked
+  // via `requireRouteOneAccess` — the linux-user gate inside that function
+  // runs before the OWNER early-return, so a saeed-linux-user OWNER cannot
+  // use a tech01 station even with a valid grant. A non-OWNER is further
+  // checked against their active `StaffAiAccess` grant (card ۱۷'s
+  // `assertStationAllowed`). Grant for `pool` ≠ grant for `saeed` by
+  // design (DESIGN.md §۵).
   //
   // 🔴 Card ۴۱ fix: this check used to be `&& station` — a request that
   // simply omitted `station` skipped the grant check entirely and got
   // route ۱ for free (verify ی ۳۶'s finding). The gate now runs for EVERY
-  // non-OWNER subject resolved to `CLAUDE_CODE_OWNER`, station given or
-  // not — `requireRouteOneAccess` supplies the same `pool` default the UI
+  // subject resolved to `CLAUDE_CODE_OWNER`, station given or not —
+  // `requireRouteOneAccess` supplies the same `pool` default the UI
   // already uses when no station is omitted.
   let model = resolved.value.model
   if (resolved.value.route === AiRoute.CLAUDE_CODE_OWNER) {
@@ -137,7 +135,9 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       )
     }
-    if (user.role !== WorkspaceRole.OWNER) {
+    // Card ۶۳: call for ALL subjects including OWNER — the linux-user gate
+    // inside requireRouteOneAccess now runs before the OWNER early-return.
+    {
       const access = await requireRouteOneAccess({ id: user.membershipId, role: user.role }, station)
       if (!access.ok) {
         return NextResponse.json(
@@ -147,9 +147,13 @@ export async function POST(req: NextRequest) {
           { status: 403 },
         )
       }
-      model = access.station
-    } else if (station) {
-      model = station
+      if (user.role !== WorkspaceRole.OWNER) {
+        model = access.station
+      } else if (station) {
+        // OWNER: use the explicit station (not the pool default) — same
+        // behaviour as before card ۶۳.
+        model = station
+      }
     }
   }
   // Card 26: the Ollama model the owner picked, stored the same way a
