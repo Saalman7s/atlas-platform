@@ -34,7 +34,14 @@ const config = require('./config');
  * uses for its other required-env checks.
  */
 
-const KNOWN_PROFILES = new Set(['owner', 'readonly']);
+const KNOWN_PROFILES = new Set(['owner', 'readonly', 'bypass']);
+
+// Card 58 — sanity cap on `route-one-instructions.md` (resolveBypassProfile,
+// below), same pattern `services/session-console/lib/roles.js` uses for its
+// roles file: `statSync` the size BEFORE `readFileSync`, so a corrupted or
+// absurdly large file is a clean refuse-to-start, never an attempt to read
+// an unbounded amount of data into one CLI argument.
+const MAX_ROUTE_ONE_INSTRUCTIONS_BYTES = 200_000;
 
 function resolveProfile(fail) {
   const raw = process.env.CLAUDE_RUNNER_PROFILE;
@@ -43,12 +50,15 @@ function resolveProfile(fail) {
   if (!KNOWN_PROFILES.has(profile)) {
     fail(
       `CLAUDE_RUNNER_PROFILE="${profile}" is not recognised. Use "owner" (the ` +
-        'default) or "readonly" — refusing to start and guess at an unknown value.'
+        'default), "readonly" or "bypass" — refusing to start and guess at an ' +
+        'unknown value.'
     );
     return null; // unreachable once fail() exits; keeps this function's shape explicit.
   }
 
-  return profile === 'owner' ? resolveOwnerProfile() : resolveReadonlyProfile(fail);
+  if (profile === 'owner') return resolveOwnerProfile();
+  if (profile === 'readonly') return resolveReadonlyProfile(fail);
+  return resolveBypassProfile(fail);
 }
 
 // 🔴 Owner default must not change. This reads the exact same `config.js`
@@ -148,6 +158,131 @@ function resolveReadonlyProfile(fail) {
       '--add-dir',
       resolvedCwd,
       '--strict-mcp-config',
+    ],
+  };
+}
+
+// Card 58 (`DESIGN-PERUSER.md` §۱/§۳, `PACK.md` decision ۲۰/۲۰-الف and SMO-M22
+// question ۱ ⇒ option ۱): "every panel user gets full device+station access,
+// bypassPermissions, on their OWN linux user only — except owner (saeed),
+// who sees everyone's". `bypass` is that non-owner station's runner profile:
+// no `--restricted`, no `--tools` allow-list at all — every tool the CLI has,
+// including `Bash`/`WebFetch`, in the same breath as `bypassPermissions`
+// below. That is deliberately wide; the boundary is this process's own uid
+// (DESIGN-PERUSER.md §۳: uid + 0700 homes, no sudo/docker, port guard,
+// `--uid-owner` on 4030-4032, and the egress guard checked below) — never a
+// tool list, because bypass does not have one to narrow.
+//
+// Four startup guards, all with `fail()`, all BEFORE server.js ever binds a
+// port — same contract as resolveReadonlyProfile's guards above, in the
+// order the card lists them:
+//   1) CLAUDE_RUNNER_CWD unset.
+//   2) the path it names does not exist.
+//   3) the resolved path is /home/saeed or under it — SECURITY-MEANING, not
+//      style: `~saeed/.ssh/claude_agent_ed25519` under there is root on the
+//      Proxmox host, so this is checked on the `realpathSync`-resolved path,
+//      never the raw string (a symlink inside an otherwise-fine station
+//      directory could otherwise point back into /home/saeed).
+//   4) CLAUDE_RUNNER_EGRESS_GUARDED !== 'yes' — bypass opens WebFetch/Bash;
+//      the SSRF/network boundary for that is the per-uid egress guard
+//      (card 34's dev-egress-guard.service), never this tool list.
+//
+// A fifth guard follows, for a trap this card exists to close: this
+// service's own `CLAUDE.md` (decision ۱۹ — never call `AskUserQuestion`, ask
+// in plain text instead) only loads when `cwd` IS this service's own
+// directory. With `CLAUDE_RUNNER_CWD` pointed at the station user's own
+// project directory it never loads, so the agent calls `AskUserQuestion`
+// again and the panel chat (which has no UI for that tool) shows nothing.
+// `route-one-instructions.md` carries the identical rule in plain text, read
+// here in Node and appended with `--append-system-prompt <text>` — never
+// `--append-system-prompt-file <path>` (verified to exist on this CLI, but
+// its path must be readable by the CHILD's own uid, which varies per clone;
+// reading it here, as this process's own uid, removes that variable
+// entirely). Missing or empty ⇒ `fail()`, never "start without the rule".
+function resolveBypassProfile(fail) {
+  const rawCwd = process.env.CLAUDE_RUNNER_CWD;
+  if (!rawCwd) {
+    fail(
+      'CLAUDE_RUNNER_PROFILE=bypass requires CLAUDE_RUNNER_CWD (no default — ' +
+        "this must name the station user's own project directory explicitly, " +
+        'e.g. /home/tech01/projects, never guessed).'
+    );
+    return null;
+  }
+
+  let resolvedCwd;
+  try {
+    resolvedCwd = fs.realpathSync(rawCwd);
+  } catch {
+    fail(`CLAUDE_RUNNER_CWD="${rawCwd}" does not exist.`);
+    return null;
+  }
+
+  const forbiddenRoot = '/home/saeed';
+  const isUnderForbiddenRoot =
+    resolvedCwd === forbiddenRoot || resolvedCwd.startsWith(forbiddenRoot + path.sep);
+  if (isUnderForbiddenRoot) {
+    fail(
+      `CLAUDE_RUNNER_CWD="${resolvedCwd}" is under ${forbiddenRoot} — refusing to ` +
+        "start. The bypass profile is for a station user's own project " +
+        "directory (e.g. /home/tech01/projects), never Saeed's own home " +
+        'directory.'
+    );
+    return null;
+  }
+
+  if (process.env.CLAUDE_RUNNER_EGRESS_GUARDED !== 'yes') {
+    fail(
+      'CLAUDE_RUNNER_PROFILE=bypass requires CLAUDE_RUNNER_EGRESS_GUARDED=yes. ' +
+        'This profile opens every tool, including WebFetch and Bash, under ' +
+        'bypassPermissions; the SSRF/network boundary for that is the per-uid ' +
+        'egress guard (card 34), never a tool list. Refusing to start rather ' +
+        'than running an unguarded bypass.'
+    );
+    return null;
+  }
+
+  const instructionsPath = path.join(__dirname, 'route-one-instructions.md');
+  let stat;
+  try {
+    stat = fs.statSync(instructionsPath);
+  } catch (err) {
+    fail(`route-one-instructions.md could not be read: ${err.message}`);
+    return null;
+  }
+  if (stat.size > MAX_ROUTE_ONE_INSTRUCTIONS_BYTES) {
+    fail(
+      `route-one-instructions.md is ${stat.size} bytes, over the ` +
+        `${MAX_ROUTE_ONE_INSTRUCTIONS_BYTES}-byte sanity cap.`
+    );
+    return null;
+  }
+
+  let instructions;
+  try {
+    instructions = fs.readFileSync(instructionsPath, 'utf8');
+  } catch (err) {
+    fail(`route-one-instructions.md could not be read: ${err.message}`);
+    return null;
+  }
+  if (!instructions.trim()) {
+    fail('route-one-instructions.md is empty — refusing to start without it.');
+    return null;
+  }
+
+  return {
+    profile: 'bypass',
+    cwd: resolvedCwd,
+    extraArgs: [
+      '--permission-mode',
+      'bypassPermissions',
+      '--permission-prompts',
+      'none',
+      '--add-dir',
+      resolvedCwd,
+      '--strict-mcp-config',
+      '--append-system-prompt',
+      instructions,
     ],
   };
 }
