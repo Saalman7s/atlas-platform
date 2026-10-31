@@ -1,0 +1,245 @@
+'use client'
+
+// side-panel/index.tsx — کارت ۵۳
+//
+// پنل کناری کارگاه: فقط وقتی گفتگوی فعال به یک سشن کنسول چسبیده است
+// (`attachedSessionRow` غیر null). سه اصل:
+//   ۱. «محیط» — از همان `row` که ریل قبلاً poll کرده (بدون fetch جدید).
+//   ۲. «تغییرات» — از `useConsoleTimeline` که SSE را می‌خواند.
+//   ۳. «کانتکست» نمایش داده نمی‌شود (م‌۳ — سرویس هنوز عدد را نمی‌دهد).
+//
+// 🔴 بسته‌ی «۳۰-ب» (ابزارها/دانلود فایل) ساخته نمی‌شود — هیچ placeholder.
+import { useEffect, useState } from 'react'
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  KeenIcon,
+  ScrollArea,
+} from '@atlas/ui'
+import { cn } from '@/lib/utils'
+import { classifySession, SESSION_CLASS_BADGE } from '@/app/dashboard/console/components/session-classify'
+import { stateLabelFa, relativeTimeFa, toPersianDigits } from '@/app/dashboard/console/strings'
+import { useConsoleTimeline, type TimelineStatus } from '@/lib/console/use-console-timeline'
+import type { ConsoleSessionRow } from '@/app/dashboard/console/types'
+import { sidePanelStrings } from './strings'
+import { buildEnvironmentRows, orderTimeline } from './utils'
+
+// توابع خالص را re-export می‌کنیم تا check.ts از `../index` بخواند.
+export type { EnvironmentRow } from './utils'
+export { buildEnvironmentRows, orderTimeline } from './utils'
+
+// ─── کلید localStorage ───────────────────────────────────────────────────────
+const STORAGE_KEY = 'smart-org.sidePanel.open'
+
+function readStoredOpen(): boolean {
+  try {
+    const val = localStorage.getItem(STORAGE_KEY)
+    if (val === null) return true // پیش‌فرض: باز
+    return val === 'true'
+  } catch {
+    return true
+  }
+}
+
+function writeStoredOpen(open: boolean): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, String(open))
+  } catch {
+    // write failed — ignore (private browsing etc.)
+  }
+}
+
+// ─── هوک مدیریت حالت باز/بسته ─────────────────────────────────────────────
+
+/**
+ * حالت باز/بسته‌ی پنل را با localStorage همگام می‌کند.
+ * خوانده شدن اول از localStorage — هیدراسیون بی‌مشکل.
+ */
+export function useSidePanelOpen(): [boolean, (v: boolean) => void] {
+  const [open, setOpenState] = useState<boolean>(true)
+
+  useEffect(() => {
+    setOpenState(readStoredOpen())
+  }, [])
+
+  const setOpen = (v: boolean) => {
+    setOpenState(v)
+    writeStoredOpen(v)
+  }
+
+  return [open, setOpen]
+}
+
+// ─── زیر‌جزء: نشان وضعیت اتصال ─────────────────────────────────────────────
+
+function ConnBadge({ status }: { status: TimelineStatus }) {
+  switch (status) {
+    case 'idle':
+      return null
+    case 'connecting':
+      return (
+        <Badge variant="secondary" appearance="light" size="sm">
+          {sidePanelStrings.timelineConnecting}
+        </Badge>
+      )
+    case 'live':
+      return (
+        <Badge variant="success" appearance="light" size="sm">
+          زنده
+        </Badge>
+      )
+    case 'disconnected':
+      return (
+        <Badge variant="destructive" appearance="light" size="sm">
+          {sidePanelStrings.timelineDisconnected}
+        </Badge>
+      )
+    case 'closed-done':
+      return (
+        <Badge variant="outline" appearance="light" size="sm">
+          {sidePanelStrings.timelineClosedDone}
+        </Badge>
+      )
+    case 'closed-stopped':
+      return (
+        <Badge variant="outline" appearance="light" size="sm">
+          {sidePanelStrings.timelineClosedStopped}
+        </Badge>
+      )
+    case 'error':
+      return (
+        <Badge variant="destructive" appearance="light" size="sm">
+          {sidePanelStrings.timelineError}
+        </Badge>
+      )
+    default:
+      return null
+  }
+}
+
+// ─── پراپ‌های اصلی ───────────────────────────────────────────────────────────
+
+export interface WorkspaceSidePanelProps {
+  /** ردیف سشن چسبیده — از `consoleSessions` که ریل poll می‌کند. */
+  row: ConsoleSessionRow
+  /** دکمه‌ی بستن پنل — `chat-workspace.tsx` حالت را نگه می‌دارد. */
+  onClose: () => void
+}
+
+// ─── کامپوننت اصلی ───────────────────────────────────────────────────────────
+
+export function WorkspaceSidePanel({ row, onClose }: WorkspaceSidePanelProps) {
+  const { lines, status } = useConsoleTimeline(row.station, row.id)
+  const envRows = buildEnvironmentRows(row)
+  const timelineRows = orderTimeline(lines, 50)
+
+  const sessionClass = classifySession(row)
+  const badgeVariant = SESSION_CLASS_BADGE[sessionClass]
+
+  return (
+    <div
+      className="flex h-full flex-col overflow-hidden border-s border-border bg-background"
+      data-slot="workshop-side-panel-inner"
+    >
+      {/* هدر پنل با دکمه‌ی بستن */}
+      <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+        <span className="text-sm font-medium text-foreground">{sidePanelStrings.panelTitle}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="size-8 p-0 text-muted-foreground"
+          aria-label={sidePanelStrings.hidePanel}
+          onClick={onClose}
+        >
+          <KeenIcon icon="cross" className="text-xs" />
+        </Button>
+      </div>
+
+      <ScrollArea className="flex-1">
+        <div className="flex flex-col gap-4 p-4">
+          {/* ─── بخش «محیط» ─────────────────────────── */}
+          <Card>
+            <CardHeader className="pb-2 pt-4">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                {sidePanelStrings.envSectionTitle}
+                <Badge variant={badgeVariant} appearance="light" size="sm">
+                  {stateLabelFa(row.state)}
+                </Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pb-4">
+              <dl className="flex flex-col gap-2">
+                {envRows.map((r) => (
+                  <div key={r.label} className="flex flex-col gap-0.5">
+                    <dt className="text-[0.7rem] uppercase tracking-wide text-muted-foreground">
+                      {r.label}
+                    </dt>
+                    <dd
+                      dir={r.ltr ? 'ltr' : undefined}
+                      className={cn(
+                        'break-all text-sm text-foreground',
+                        r.ltr && 'text-start font-mono text-xs',
+                      )}
+                    >
+                      {/* وضعیت و زمان شروع را قبل از نمایش فرمت می‌کنیم */}
+                      {r.label === sidePanelStrings.labelState
+                        ? stateLabelFa(r.value)
+                        : r.label === sidePanelStrings.labelStartedAt
+                          ? relativeTimeFa(Number(r.value))
+                          : r.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </CardContent>
+          </Card>
+
+          {/* ─── بخش «تغییرات» ──────────────────────── */}
+          <Card>
+            <CardHeader className="pb-2 pt-4">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                {sidePanelStrings.timelineSectionTitle}
+                <ConnBadge status={status} />
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pb-4">
+              {timelineRows.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{sidePanelStrings.timelineEmpty}</p>
+              ) : (
+                <ul className="flex flex-col gap-1.5">
+                  {timelineRows.map((line, i) => (
+                    <li key={`${line.at}-${i}`} className="flex flex-col gap-0.5">
+                      <div className="flex items-center gap-2">
+                        {line.state && (
+                          <Badge variant="secondary" appearance="light" size="sm">
+                            {stateLabelFa(line.state)}
+                          </Badge>
+                        )}
+                        <span className="text-[0.65rem] text-muted-foreground" dir="ltr">
+                          {toPersianDigits(new Date(line.at).toLocaleTimeString('fa-IR'))}
+                        </span>
+                      </div>
+                      {line.detail && (
+                        <p className="text-xs text-muted-foreground">{line.detail}</p>
+                      )}
+                      {line.text && (
+                        <p className="truncate text-xs text-foreground">{line.text}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* «کانتکست» نمایش داده نمی‌شود — م‌۳ (تصمیم ۱۰ سعید): سرویس
+              هنوز درصد context را نمی‌دهد؛ هیچ بلوک خالی یا عدد ساختگی. */}
+        </div>
+      </ScrollArea>
+    </div>
+  )
+}
