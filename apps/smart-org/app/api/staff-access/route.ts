@@ -30,6 +30,33 @@ function isValidStationRouteCombo(route: AiRoute): boolean {
   return route === AiRoute.CLAUDE_CODE_OWNER
 }
 
+/**
+ * کارت ۶۰ — شکل نام کاربر لینوکس (قاعده‌ی `useradd`): با حرف کوچک یا `_`
+ * شروع شود، سپس حداکثر ۳۱ نویسه از حروف کوچک/رقم/`_`/`-` (جمعاً ≤۳۲).
+ */
+const LINUX_USER_PATTERN = /^[a-z_][a-z0-9_-]{0,31}$/
+
+/** برگشتیِ `normalizeLinuxUser` برای ورودی رد‌شده — تمایزش از `null` (یعنی
+ * «عمداً خالی شد») لازم است چون هر دو یک مقدار falsy نیستند. */
+export const INVALID_LINUX_USER = Symbol('invalid-linux-user')
+
+/**
+ * کارت ۶۰ — نرمال‌سازی + اعتبارسنجی سمت سرور برای `User.linuxUser`. این
+ * مقدار یک هویت امنیتی است (تعیین می‌کند چت/کنسول این شخص با کدام uid
+ * اجرا شود)، پس فقط چک UI کافی نیست. رشته‌ی خالی/فقط‌فاصله یا `null`/
+ * `undefined` ⇒ `null` (یعنی «این شخص دستگاهی ندارد»)؛ هر چیز دیگر که با
+ * الگوی بالا جور نشود ⇒ `INVALID_LINUX_USER`. تابع خالص و بی وابستگی به DB
+ * یا next/server — برای تست بدون سرور (کارت ۶۰، تست ۳) از همین فایل صادر
+ * می‌شود.
+ */
+export function normalizeLinuxUser(raw: unknown): string | null | typeof INVALID_LINUX_USER {
+  if (raw === null || raw === undefined) return null
+  if (typeof raw !== 'string') return INVALID_LINUX_USER
+  const trimmed = raw.trim()
+  if (trimmed === '') return null
+  return LINUX_USER_PATTERN.test(trimmed) ? trimmed : INVALID_LINUX_USER
+}
+
 export const dynamic = 'force-dynamic'
 
 const MANAGER_ROLES: WorkspaceRole[] = [WorkspaceRole.OWNER, WorkspaceRole.ADMIN]
@@ -54,7 +81,13 @@ const grantSelect = {
  * of another workspace's membership is not confirmed either way (same
  * reasoning as `lib/ai/authz.ts`'s read rule). */
 async function loadMembershipInWorkspace(membershipId: string, workspaceId: string) {
-  return db.membership.findFirst({ where: { id: membershipId, workspaceId }, select: { id: true, userId: true } })
+  return db.membership.findFirst({
+    where: { id: membershipId, workspaceId },
+    // `user.linuxUser` اینجا هم بار می‌شود چون GET (کارت ۶۰) آن را در پاسخ
+    // برمی‌گرداند و PATCH (کارت ۶۰) بی یک کوئری جدا به `userId` برای
+    // نوشتن نیاز دارد — POST/DELETE این فیلد را نادیده می‌گیرند.
+    select: { id: true, userId: true, user: { select: { linuxUser: true } } },
+  })
 }
 
 // GET /api/staff-access?membershipId=... — active grants for one member.
@@ -90,6 +123,13 @@ export async function GET(req: NextRequest) {
       ...g,
       gatewayLive: g.route === AiRoute.CLAUDE_CODE_OWNER ? gatewayLive : null,
     })),
+    // کارت ۶۰: در سطح بالای پاسخ، نه داخل `grantSelect` — این فیلد روی
+    // `User` است، نه `StaffAiAccess`. `viewerRole` هم همین‌جا برمی‌گردد چون
+    // دیالوگ (`ai-access-dialog.tsx`) هیچ راه دیگری برای دانستن نقش بیننده
+    // ندارد (فقط `member` prop می‌گیرد؛ `_hooks.ts`/`users-table.tsx` مال
+    // این کارت نیستند) و «فقط OWNER می‌نویسد» باید در UI هم اعمال شود.
+    linuxUser: membership.user.linuxUser,
+    viewerRole: user.role,
   })
 }
 
@@ -214,4 +254,61 @@ export async function DELETE(req: NextRequest) {
   })
 
   return NextResponse.json({ success: true, data: revoked })
+}
+
+// PATCH /api/staff-access — body: { membershipId, linuxUser }. Writes
+// `User.linuxUser` for the membership's user (کارت ۶۰). A new method
+// rather than a branch inside POST: POST/DELETE manage `StaffAiAccess`
+// grant rows (station/route pairs) and already validate `station`+`route`
+// as a pair unconditionally — folding an unrelated `User` field into that
+// body would mean every POST call has to thread an "am I only setting
+// linuxUser" escape hatch through logic that has nothing to do with it.
+// PATCH keeps the two resources (and their very different write gates)
+// apart in the same file, per the card's "either is fine, say why".
+export async function PATCH(req: NextRequest) {
+  const viewer = await currentUser()
+  if (!viewer?.id) return err('احراز هویت نشدید', 401)
+  if (!viewer.workspaceId) return err('محیط کاری مشخص نشده', 400)
+  // 🔴 فقط OWNER می‌نویسد (کارت ۶۰، غیرقابل‌مذاکره) — این مقدار هویت
+  // امنیتی است (کدام uid چت/کنسول این شخص را اجرا می‌کند)، نه یک فیلد
+  // پروفایل؛ ADMIN با ۴۰۳ رد می‌شود، حتی اگر مدیر همین محیط کاری باشد.
+  if (viewer.role !== WorkspaceRole.OWNER) {
+    return err('فقط مالک محیط کاری می‌تواند کاربر لینوکس را تغییر دهد', 403)
+  }
+
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return err('داده نامعتبر', 422)
+  }
+  const b = body as Record<string, unknown>
+  const membershipId = (b.membershipId as string | undefined)?.trim() ?? ''
+  if (!membershipId) return err('membershipId الزامی است', 422)
+  if (!('linuxUser' in b)) return err('فیلد linuxUser الزامی است', 422)
+
+  const membership = await loadMembershipInWorkspace(membershipId, viewer.workspaceId)
+  if (!membership) return err('عضو یافت نشد', 404)
+
+  const normalized = normalizeLinuxUser(b.linuxUser)
+  if (normalized === INVALID_LINUX_USER) {
+    return err(
+      'کاربر لینوکس نامعتبر است: فقط حروف کوچک انگلیسی، رقم، «_» و «-»؛ باید با حرف یا «_» شروع شود و حداکثر ۳۲ نویسه باشد',
+      422,
+    )
+  }
+
+  await db.user.update({ where: { id: membership.userId }, data: { linuxUser: normalized } })
+
+  await db.accessLog.create({
+    data: {
+      userId: viewer.id,
+      workspaceId: viewer.workspaceId,
+      action: 'UPDATE',
+      entity: 'User.linuxUser',
+      entityId: membership.userId,
+    },
+  })
+
+  return NextResponse.json({ success: true, data: { linuxUser: normalized } })
 }
