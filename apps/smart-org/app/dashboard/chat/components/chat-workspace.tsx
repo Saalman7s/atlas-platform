@@ -872,7 +872,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
                     aria-label={sidePanelStrings.showPanel}
                     onClick={() => setSidePanelOpen(true)}
                   >
-                    <KeenIcon icon="sidebar-right" />
+                    <KeenIcon icon="technology-4" />
                   </Button>
                 )}
                 {/* کارت ۵۰: «جداکردن» — فقط وقتی گفتگو چسبیده است */}
