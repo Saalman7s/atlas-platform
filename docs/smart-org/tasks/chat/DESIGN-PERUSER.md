@@ -82,18 +82,15 @@ owner چت/کد را با کاربر saeed اجرا می‌کند. روی دیگ
 
 ## ۵. درخواست‌ها به CORE (کارت repo نیست)
 
-| # | خواسته | تأیید دیدنی |
-|---|---|---|
-| ۱ | 🔴 **تعاملی:** `mkdir -m700 ~tech01/.claude-saeed` ⇒ به‌عنوان tech01 `CLAUDE_CONFIG_DIR=~/.claude-saeed claude auth login`؛ سعید در مرورگر با حساب saeed تأیید کند | `claude auth status` ⇒ `orgId=c85831a4-…` |
-| ۲ | `/home/tech01/projects` باشد، مالک tech01 (۲۰-الف) | `stat -c "%a %U"` |
-| ۳ | یونیت runner tech01: `PROFILE=bypass`، `CWD=/home/tech01/projects`، `CONFIG_DIR=…/.claude-saeed`، توکن مخصوص؛ `User=tech01` و پورت 4034 دست‌نخورده | لاگ: `profile=bypass, cwd=/home/tech01/projects` |
-| ۴ | 🔴 یونیت از **کلون** `/srv/claude/tech01/…` اجرا می‌شود نه checkout اصلی ⇒ بعد از merge ی ۵۸ `git pull` لازم است وگرنه «پروفایل ناشناخته» و بالا نمی‌آید | `git -C … log -1` شامل کامیت ۵۸ |
-| ۵ | یونیت تازه `…-session-console-tech01`: `User=tech01`، `127.0.0.1:4043`، `STATIONS=tech01=…/.claude-saeed`، توکن مخصوص (≠ توکن runner — سرویس چک می‌کند)، همان state-file سراسری | `curl …:4043/sessions` ⇒ 401؛ `ps -o user=` ⇒ tech01. **`/health` نخواه** |
-| ۶ | خط `4043:4043 1001,999` در نگهبان پورت؛ + تأیید کتبی معنای نگهبان و اینکه کدام قاعده 4034 را از uid 1000 refused می‌کند | از uid 1001 به 4030-4033/3019 ⇒ reject؛ از uid 999 به 4043 ⇒ 401 نه refused |
-| ۷ | سنجش «نباید»های §۳ از uid 1001: مود `/etc/atlas/*`، `/srv/smart-org/**`، پورت DB | `su -s /bin/sh tech01 -c '…'` |
-| ۸ | `sudo -l -U tech01` خالی (باز از ۰۷/۲۷) · ۹: sync ی mirror `/srv/git/atlas-platform.git` (وضع نامعلوم) · ۱۰: sec01 در این فاز خاموش | خروجی خالی · `log -1` تازه · `is-active` ⇒ inactive |
+جدولِ ردیف‌ها از این سند **منتقل شد** به فایل خودبسنده‌ی [`CORE-REQ-PERUSER.md`](./CORE-REQ-PERUSER.md)
+(۱۴۰۵/۰۸/۰۹) — همان‌جا به سه بخشِ زمانی شکسته شده («پیش از موج A» / «پس از merge ی ۵۸» / «پیش از تحویل»)،
+هر ردیف با **تأیید دیدنی و راه برگشت**، و دو گامِ تعاملی که تأیید مرورگری سعید می‌خواهند علامت‌دار.
+منبع یگانه همان فایل است؛ این‌جا تکرار نمی‌شود.
 
-## ۶. سؤال‌های باز
+## ۶. سؤال‌ها — 🔴 **همه بسته شدند (۱۴۰۵/۰۸/۰۹)، دوباره نپرس**
+
+جواب‌ها در [`PACK.md`](./PACK.md) §«تصمیم‌های سعید ۱۴۰۵/۰۸/۰۹»: ۱ ⇒ گزینه‌ی ۱ · ۲ ⇒ گزینه‌ی ۱ (با unlock ی OTP+دستگاه) ·
+۳ ⇒ گزینه‌ی ۱ · ۴ ⇒ تصمیم ۲۰-ت ی سعید: «Yes, both» (دو ردیف ایستگاه) · ۵ ⇒ گزینه‌ی ۲. متن زیر فقط تاریخچه‌ی گزینه‌ها است.
 
 **۱) bypass بیرون cwd هم بخواند؟** بی `--restricted` کل uid 1001 خوانده می‌شود، از جمله اعتبارنامه و `~/.ssh`. ۱ باز بماند · ۲ فقط cwd (با bypass ناسازگار ⇒ برگشت به پروفایل محدود) · ۳ باز ولی `.ssh` خالی. **پیشنهاد ۱** — ۲ خودِ تصمیم ۲۰ را نقض می‌کند، ۳ نمایشی است.
 
@@ -105,19 +102,11 @@ owner چت/کد را با کاربر saeed اجرا می‌کند. روی دیگ
 
 **۵) کلون tech01 را بعد از merge کی pull می‌کند؟** ۱ sync ساعتی CORE (نامعلوم) · ۲ گام صریح در چک‌لیست تحویل. **پیشنهاد ۲ به‌عنوان گیت، ۱ موازی.**
 
-## ۷. کارت‌ها (۵۸–۶۵) — مسیرها مجزا، سقف ۲ کارگر هم‌زمان
+## ۷. کارت‌ها (۵۸–۶۵)
 
-متن کارت‌ها مرحله‌ی ۲ است، **پس از جواب سؤال ۱/۲/۳** (۴ و ۵ فقط env و چک‌لیست را عوض می‌کنند).
+جدولِ کارت‌ها از این سند **منتقل شد** به جدول Ownership ی [`PACK.md`](./PACK.md) (ردیف‌های ۵۸–۶۵) و
+متن کامل هر کارت به `cards/58.md`–`cards/65.md` (مرحله‌ی ۲، ۱۴۰۵/۰۸/۰۹).
 
-| # | عنوان · کارگر (دلیل) | مسیرهای مالک | پذیرش دیدنی | موج |
-|---|---|---|---|---|
-| ۵۸ | پروفایل `bypass` + حل `CLAUDE.md` ی cwd تازه · **impl-build** (ساخت argv و «راه نیفت و حدس نزن» امنیتی است) | `services/claude-runner/{profiles.js,.env.example,README.md,__checks__/}`؛ `docs/smart-org/features/claude-runner/BYPASS_PROFILE.md` | بی `CWD` ⇒ exit 1؛ cwd زیر `/home/saeed` ⇒ exit 1؛ درست ⇒ لاگ `profile=bypass` و argv (از `fake-claude-print-args.sh`) شامل `bypassPermissions`+`--add-dir`. 🔴 `config.js` بی تغییر. host | A |
-| ۵۹ | نمونه‌ی کنسول به‌ازای کاربر لینوکس · **impl-feature** (کد عوض نمی‌شود، ولی توکن/state-file/مالکیت چند قضاوت است، نه sed) | `services/session-console/{scripts/start.sh,.env.example,README.md}` | نمونه‌ی دوم روی 4043 بالا می‌آید؛ بی توکن ⇒ 401؛ با توکن نمونه‌ی اول ⇒ 401. host | C |
-| ۶۰ | ستون `User.linuxUser` + migration + فیلد UI · **impl-build** (migration واقعی Prisma) | `packages/core/database/prisma/smart-org/{schema.prisma,migrations/**}`؛ `apps/smart-org/app/dashboard/users/_components/ai-access-dialog.tsx` | `db:migrate`+`db:generate` پاس؛ مقدار `tech01` در پنل ذخیره/بازخوانی شود | A |
-| ۶۱ | کلاینت چندنمونه‌ای کنسول · **impl-build** (یک اشتباه = توکن یک نمونه به نمونه‌ی دیگر) | `apps/smart-org/lib/console/{instances.ts (تازه),client.ts,__checks__/ (تازه)}` | دو نمونه ⇒ هر درخواست با توکن خودش؛ کلید ناشناخته ⇒ خطای نام‌دار نه fallback؛ env خالی ⇒ رفتار امروز | B |
-| ۶۲ | محدودسازی دروازه‌ی کنسول به کاربر لینوکس خودش · **impl-build** (همین کارت OWNER-only بودن را باز می‌کند؛ گیت امنیتی) | `apps/smart-org/lib/console/auth/{gate.ts,capabilities.ts,__checks__/}`؛ `app/api/console/sessions/route.ts` | غیر-OWNER با `linuxUser=tech01` ⇒ فقط نمونه‌ی خودش؛ `null` ⇒ همان `consoleNotFound()`؛ OWNER ⇒ همه؛ یک ردیف audit به ازای هر درخواست | C |
-| ۶۳ | گیت «ایستگاه مسیر ۱ = کاربر لینوکس خودت» (شامل OWNER) · **impl-feature** (الگو هست — `requireRouteOneAccess`؛ کار وفادار دنبال‌کردنش است) | `apps/smart-org/lib/ai/{stations.ts,staff-access.ts,__checks__/}` | `saeed`+ایستگاه `tech01` ⇒ رد **حتی برای OWNER**؛ `tech01`+`tech01` ⇒ قبول؛ env خالی ⇒ بی رگرسیون | B |
-| ۶۴ | ثبت ایستگاه tech01 در env درگاه و پنل · **impl-chore** (پارسرها عمومی‌اند؛ افزودن ردیف و یک جدول) | `services/ai-print-api/.env.example`؛ `apps/smart-org/.env.example`؛ `docs/smart-org/features/claude-runner/HANDOFF_TO_OFFICE_SERVER.md` | `grep tech01` در هر سه؛ typecheck پاس | D |
-| ۶۵ | handoff ی CORE + چک‌لیست تحویل tech01 (۲۰-ب) · **impl-feature** (رابط CORE با اعداد سنجیده؛ فهرست قضاوت است نه سند ساده — درس فاز ۱۶) | `docs/smart-org/features/staff-access/HANDOFF_TO_OFFICE_SERVER_PERUSER.md` (تازه)؛ `docs/smart-org/tasks/chat/HANDOFF.md` (فقط بخش SMO-M22) | ده ردیف §۵ با تأیید دیدنی؛ چک‌لیست **دو** گیت (چت 4034 و کنسول 4043)؛ هیچ ردیفی `/health` نگوید | D |
-
-**موج‌ها:** A = ۵۸ ‖ ۶۰ · B = ۶۱ ‖ ۶۳ · C = ۶۲ ‖ ۵۹ · D = ۶۴ ‖ ۶۵. (۶۲ ← ۶۰+۶۱؛ ۶۳ ← ۶۰ فقط.) بعد از D: درخواست‌های CORE، و در پایان **یک** تست مرورگری روی 3019 — نه به‌ازای هر موج.
+**موج‌ها:** ۲۵ (I) = ۵۸ ‖ ۶۰ · ۲۶ (J) = ۶۱ ‖ ۶۳ · ۲۷ (K) = ۵۹ ‖ ۶۲ · ۲۸ (L) = ۶۴ ‖ ۶۵.
+وابستگی: ۶۳ ← ۶۰ · ۶۲ ← ۶۰+۶۱ · ۶۴ ← ۶۱+۶۳ · ۶۵ ← ۵۸–۶۴. سقف ۲ کارگر هم‌زمان.
+پس از موج ۲۸: بخش‌های §۲ و §۳ ی `CORE-REQ-PERUSER.md`، و در پایان **یک** تست مرورگری روی ۳۰۱۹ — نه به‌ازای هر موج.
