@@ -9,8 +9,9 @@
 // همه‌ی مسیرهای کنسول ۴۰۴ حتی با session معتبر و کد درست»). این دقیقاً آن
 // قاعده است؛ تنها راهِ ورود، نبودِ کوکی از همان ابتدا است (ثبت دستگاه تازه).
 import { NextRequest, NextResponse } from 'next/server'
-import { currentUser } from '@/lib/current-user'
 import {
+  getConsoleGate,
+  consoleNotFound,
   isAllowedOrigin,
   consumeConsoleNonce,
   CONSOLE_NONCE_HEADER,
@@ -24,6 +25,8 @@ import {
   UNLOCK_COOKIE,
   UNLOCK_TTL_MS,
   CONSOLE_VERB_CLASSES,
+  assertInstanceInScope,
+  defaultInstanceKey,
   type ConsoleVerbClass,
 } from '@/lib/console/auth'
 import { verifyConsoleOTP } from '@/lib/console/auth/otp'
@@ -47,15 +50,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'origin نامعتبر' }, { status: 403 })
   }
 
-  const user = await currentUser()
-  if (!user?.id || !(user.role === 'OWNER' || user.isPlatformAdmin)) {
-    return NextResponse.json({ success: false, error: 'یافت نشد' }, { status: 404 })
-  }
+  // کارت ۶۲: دستگاه هنوز پین نشده (یا در حال پین‌شدن است) ⇒ `getConsoleGate`
+  // باید بی چکِ دستگاه صدا شود — دامنه (`scope`) همان‌جا تصمیم می‌گیرد.
+  const gate = await getConsoleGate(req, { requireDevice: false })
+  if (!gate.ok) return consoleNotFound()
+  const user = gate.user
 
   const nonce = req.headers.get(CONSOLE_NONCE_HEADER)
   if (!consumeConsoleNonce(nonce, user.id)) {
     return NextResponse.json({ success: false, error: 'nonce نامعتبر' }, { status: 403 })
   }
+
+  // این route هیچ نمونه‌ی مشخصی را هدف نمی‌گیرد (unlock فقط هویت/دستگاهِ
+  // خودِ کاربر را تأیید می‌کند) — فراخوانیِ دفاعی/برای یکدستیِ الگو با
+  // بقیه‌ی ۱۱ route.
+  const scopeInstance = gate.scope.kind === 'own' ? gate.scope.instance : defaultInstanceKey()
+  if (!assertInstanceInScope(gate, scopeInstance)) return consoleNotFound()
 
   const body = (await req.json().catch(() => null)) as UnlockBody | null
   const code = body?.code?.trim()
@@ -79,7 +89,7 @@ export async function POST(req: NextRequest) {
         userAgent: ua,
         verb: 'UNLOCK_DENY',
         result: 'DENY',
-        argv: { reason: 'unknown-device' },
+        argv: { reason: 'unknown-device', instance: scopeInstance, scope: gate.scope.kind },
       })
       return NextResponse.json({ success: false, error: 'یافت نشد' }, { status: 404 })
     }
@@ -92,7 +102,7 @@ export async function POST(req: NextRequest) {
       userAgent: ua,
       verb: 'UNLOCK_DENY',
       result: 'DENY',
-      argv: { reason: 'rate-limited' },
+      argv: { reason: 'rate-limited', instance: scopeInstance, scope: gate.scope.kind },
     })
     return NextResponse.json({ success: false, error: 'تعداد تلاش بیش از حد مجاز — ۱۰ دقیقه بعد دوباره تلاش کنید' }, { status: 429 })
   }
@@ -106,7 +116,7 @@ export async function POST(req: NextRequest) {
       userAgent: ua,
       verb: 'UNLOCK_DENY',
       result: 'DENY',
-      argv: { reason: verify.error },
+      argv: { reason: verify.error, instance: scopeInstance, scope: gate.scope.kind },
     })
     return NextResponse.json({ success: false, error: verify.error }, { status: 401 })
   }
@@ -134,7 +144,7 @@ export async function POST(req: NextRequest) {
       userAgent: ua,
       verb: 'DEVICE_ENROLL',
       result: 'OK',
-      argv: { deviceId: device.id, label: device.label },
+      argv: { deviceId: device.id, label: device.label, instance: scopeInstance, scope: gate.scope.kind },
     })
   }
 
@@ -144,7 +154,7 @@ export async function POST(req: NextRequest) {
     userAgent: ua,
     verb: 'UNLOCK_OK',
     result: 'OK',
-    argv: { verbClass, enrolledNewDevice },
+    argv: { verbClass, enrolledNewDevice, instance: scopeInstance, scope: gate.scope.kind },
   })
 
   const res = NextResponse.json({ success: true, enrolledNewDevice })

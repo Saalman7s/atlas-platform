@@ -10,10 +10,14 @@
 // imported or called in this file. Those guard `wake`/`successor` (card
 // ۵۷ — picking a role spends them); a read of the registry spends
 // nothing and needs none of them. Not an omission.
+// کارت ۶۲: نمونه‌ی هدف از `?instance=` (ورودی) + دامنه — بی ورودی، پیش‌فرض
+// نمونه‌ی خودِ عضو (own) یا نمونه‌ی پیش‌فرض/پس‌روی‌سازگار (all، رفتار امروزِ
+// OWNER بیت‌به‌بیت).
 import { NextRequest, NextResponse } from 'next/server'
-import { getConsoleGate, consoleNotFound } from '@/lib/console/auth'
+import { getConsoleGate, consoleNotFound, assertInstanceInScope, defaultInstanceKey } from '@/lib/console/auth'
+import { getConsoleInstance } from '@/lib/console/instances'
 import { logConsoleAudit } from '@/lib/console/audit'
-import { getRoles, isConsoleConfigured, ConsoleUpstreamError } from '@/lib/console/client'
+import { getRoles, ConsoleUpstreamError } from '@/lib/console/client'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,17 +42,26 @@ export async function GET(req: NextRequest) {
       userAgent: ua,
       verb: 'ROLES_LIST',
       result,
-      argv: extra,
+      argv: { scope: gate.scope.kind, ...extra },
     })
 
-  if (!isConsoleConfigured()) {
-    await audit('ERROR', { reason: 'not_configured' })
+  const requestedInstance = req.nextUrl.searchParams.get('instance')?.trim()
+  const instanceKey =
+    requestedInstance || (gate.scope.kind === 'own' ? gate.scope.instance : defaultInstanceKey())
+
+  if (!assertInstanceInScope(gate, instanceKey)) {
+    await audit('ERROR', { reason: 'instance_out_of_scope', instance: instanceKey })
+    return consoleNotFound()
+  }
+  const instance = getConsoleInstance(instanceKey)
+  if (!instance || !instance.token) {
+    await audit('ERROR', { reason: 'not_configured', instance: instanceKey })
     return NextResponse.json({ success: false, configured: false, error: 'کنسول تنظیم نشده است' })
   }
 
   try {
-    const { roles, skipped } = await getRoles()
-    await audit('OK', { count: roles.length, skipped })
+    const { roles, skipped } = await getRoles(instance)
+    await audit('OK', { count: roles.length, skipped, instance: instanceKey })
     return NextResponse.json({ success: true, configured: true, roles, skipped })
   } catch (error) {
     await audit('ERROR', { message: error instanceof Error ? error.message : String(error) })

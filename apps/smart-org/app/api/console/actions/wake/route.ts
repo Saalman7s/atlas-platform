@@ -20,16 +20,12 @@ import {
   CONSOLE_NONCE_HEADER,
   verifyUnlockToken,
   UNLOCK_COOKIE,
+  assertInstanceInScope,
+  defaultInstanceKey,
 } from '@/lib/console/auth'
+import { getConsoleInstance } from '@/lib/console/instances'
 import { logConsoleAudit } from '@/lib/console/audit'
-import {
-  isValidStation,
-  isValidShortId,
-  isConsoleConfigured,
-  consoleWriteFetch,
-  clientIp,
-  ConsoleUpstreamError,
-} from '../_lib'
+import { isValidStation, isValidShortId, consoleWriteFetch, clientIp, ConsoleUpstreamError } from '../_lib'
 // Single source of truth for the code ⇒ Persian-sentence table (card ۴۸'s
 // own translation requirement): this route calls it too, not just the
 // dialog, so a plain `curl` against this endpoint ALSO shows the Persian
@@ -44,6 +40,9 @@ interface WakeBody {
   station?: string
   short?: string
   confirmNoProcess?: boolean
+  /** کارت ۶۲: نمونه‌ی هدف — بی این فیلد (UI کارت ۶۶ هنوز نمی‌فرستدش)
+   * پیش‌فرض نمونه‌ی پیش‌فرض/پس‌روی‌سازگار است. */
+  instance?: string
 }
 
 /**
@@ -163,7 +162,8 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  if (!isConsoleConfigured()) {
+  const instanceKey = body?.instance?.trim() || defaultInstanceKey()
+  if (!assertInstanceInScope(gate, instanceKey)) {
     await logConsoleAudit({
       actorUserId: gate.user.id,
       actorIp: ip,
@@ -172,7 +172,21 @@ export async function POST(req: NextRequest) {
       sessionShortId: short,
       verb: 'WAKE',
       result: 'ERROR',
-      argv: { station, short, confirmNoProcess, reason: 'not_configured' },
+      argv: { station, short, confirmNoProcess, reason: 'instance_out_of_scope', instance: instanceKey, scope: gate.scope.kind },
+    })
+    return consoleNotFound()
+  }
+  const instance = getConsoleInstance(instanceKey)
+  if (!instance || !instance.token) {
+    await logConsoleAudit({
+      actorUserId: gate.user.id,
+      actorIp: ip,
+      userAgent: ua,
+      station,
+      sessionShortId: short,
+      verb: 'WAKE',
+      result: 'ERROR',
+      argv: { station, short, confirmNoProcess, reason: 'not_configured', instance: instanceKey },
     })
     return NextResponse.json({ success: false, configured: false, error: 'کنسول تنظیم نشده است' })
   }
@@ -188,11 +202,11 @@ export async function POST(req: NextRequest) {
     sessionShortId: short,
     verb: 'WAKE',
     result: 'OK',
-    argv: { station, short, confirmNoProcess },
+    argv: { station, short, confirmNoProcess, instance: instanceKey, scope: gate.scope.kind },
   })
 
   try {
-    const { status, json } = await consoleWriteFetch(`/sessions/${station}/${short}/wake`, unlockToken as string, {
+    const { status, json } = await consoleWriteFetch(instance, `/sessions/${station}/${short}/wake`, unlockToken as string, {
       confirmNoProcess,
     })
 
@@ -208,7 +222,15 @@ export async function POST(req: NextRequest) {
       sessionShortId: short,
       verb: 'WAKE',
       result: status === 200 ? 'OK' : 'ERROR',
-      argv: { station, short, confirmNoProcess, upstreamStatus: status, woken: (json?.woken as boolean) ?? null },
+      argv: {
+        station,
+        short,
+        confirmNoProcess,
+        upstreamStatus: status,
+        woken: (json?.woken as boolean) ?? null,
+        instance: instanceKey,
+        scope: gate.scope.kind,
+      },
     })
 
     if (status === 200) {

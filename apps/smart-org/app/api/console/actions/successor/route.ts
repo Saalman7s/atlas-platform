@@ -16,11 +16,14 @@ import {
   UNLOCK_COOKIE,
   hasCapability,
   CONSOLE_APPROVE_SUCCESSOR,
+  assertInstanceInScope,
+  defaultInstanceKey,
 } from '@/lib/console/auth'
+import { getConsoleInstance } from '@/lib/console/instances'
 import { logConsoleAudit } from '@/lib/console/audit'
 import { currentUser } from '@/lib/current-user'
 import { db } from '@/lib/db'
-import { isConsoleConfigured, consoleWriteFetch, clientIp, ConsoleUpstreamError } from '../_lib'
+import { consoleWriteFetch, clientIp, ConsoleUpstreamError } from '../_lib'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +32,9 @@ const CODE_PATTERN = /^[A-Za-z][A-Za-z0-9]*$/
 interface SuccessorBody {
   code?: string
   prompt?: string
+  /** کارت ۶۲: نمونه‌ی هدف — بی این فیلد (UI کارت ۶۶ هنوز نمی‌فرستدش)
+   * پیش‌فرض نمونه‌ی پیش‌فرض/پس‌روی‌سازگار است. */
+  instance?: string
 }
 
 export async function POST(req: NextRequest) {
@@ -119,7 +125,8 @@ export async function POST(req: NextRequest) {
     argv: { code, prompt, outcome: 'approved', selfApproved: true },
   })
 
-  if (!isConsoleConfigured()) {
+  const instanceKey = body?.instance?.trim() || defaultInstanceKey()
+  if (!assertInstanceInScope(gate, instanceKey)) {
     await logConsoleAudit({
       actorUserId: gate.user.id,
       actorIp: ip,
@@ -127,13 +134,26 @@ export async function POST(req: NextRequest) {
       sessionShortId: code,
       verb: 'SPAWN',
       result: 'ERROR',
-      argv: { reason: 'not_configured' },
+      argv: { reason: 'instance_out_of_scope', instance: instanceKey, scope: gate.scope.kind },
+    })
+    return consoleNotFound()
+  }
+  const instance = getConsoleInstance(instanceKey)
+  if (!instance || !instance.token) {
+    await logConsoleAudit({
+      actorUserId: gate.user.id,
+      actorIp: ip,
+      userAgent: ua,
+      sessionShortId: code,
+      verb: 'SPAWN',
+      result: 'ERROR',
+      argv: { reason: 'not_configured', instance: instanceKey },
     })
     return NextResponse.json({ success: false, configured: false, error: 'کنسول تنظیم نشده است' })
   }
 
   try {
-    const { status, json } = await consoleWriteFetch(`/chains/${code}/successor`, unlockToken as string, { prompt })
+    const { status, json } = await consoleWriteFetch(instance, `/chains/${code}/successor`, unlockToken as string, { prompt })
 
     await logConsoleAudit({
       actorUserId: gate.user.id,
@@ -143,7 +163,7 @@ export async function POST(req: NextRequest) {
       sessionName: (json?.name as string) ?? null,
       verb: 'SPAWN',
       result: status === 200 ? 'OK' : 'ERROR',
-      argv: { code, prompt, upstreamStatus: status, newShortId: json?.shortId ?? null },
+      argv: { code, prompt, upstreamStatus: status, newShortId: json?.shortId ?? null, instance: instanceKey, scope: gate.scope.kind },
     })
 
     if (status === 422) {
@@ -161,7 +181,7 @@ export async function POST(req: NextRequest) {
       sessionShortId: code,
       verb: 'SPAWN',
       result: 'ERROR',
-      argv: { code, prompt, message: error instanceof Error ? error.message : String(error) },
+      argv: { code, prompt, message: error instanceof Error ? error.message : String(error), instance: instanceKey, scope: gate.scope.kind },
     })
     if (error instanceof ConsoleUpstreamError) {
       return NextResponse.json({ success: false, error: 'کنسول در دسترس نیست' }, { status: 200 })

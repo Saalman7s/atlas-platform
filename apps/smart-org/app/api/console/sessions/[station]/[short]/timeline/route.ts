@@ -3,10 +3,20 @@
 // session-console's offset-based tail (card ۲۷) and relays new lines —
 // see `lib/console/sse.ts`'s doc comment for why polling, not a true
 // upstream push. Read-only: no POST in this directory, anywhere.
+//
+// 🔴 کارت ۶۲ — محدودیتِ شناخته‌شده: `lib/console/sse.ts` (مسیر کارت ۶۱،
+// اینجا دست‌نخورده طبق قاعده‌ی این کارت) هنوز overload ی نمونه ندارد —
+// `createTimelineSseStream` همیشه نمونه‌ی پیش‌فرض/پس‌روی‌سازگار را می‌زند.
+// گیت این‌جا هم‌الگوی بقیه‌ی ۱۱ route تصمیم می‌گیرد، ولی چون داده‌ی واقعی
+// نمی‌تواند از نمونه‌ی دیگری بیاید، هر `instanceKey` غیر از پیش‌فرض ⇒
+// `consoleNotFound()` (نه سرو کردن نمونه‌ی غلط). در گزارش کارت: کارت ۶۶/
+// بعدی باید `sse.ts` را هم overload ی نمونه بدهد تا عضوهای معمولی هم
+// تایم‌لاینِ زنده‌ی خودشان را ببینند.
 import { NextRequest, NextResponse } from 'next/server'
-import { getConsoleGate, consoleNotFound } from '@/lib/console/auth'
+import { getConsoleGate, consoleNotFound, assertInstanceInScope, defaultInstanceKey } from '@/lib/console/auth'
+import { getConsoleInstance } from '@/lib/console/instances'
 import { logConsoleAudit } from '@/lib/console/audit'
-import { isConsoleConfigured, isValidStation, isValidShortId } from '@/lib/console/client'
+import { isValidStation, isValidShortId } from '@/lib/console/client'
 import { createTimelineSseStream } from '@/lib/console/sse'
 
 export const dynamic = 'force-dynamic'
@@ -43,7 +53,10 @@ export async function GET(
     return NextResponse.json({ success: false, error: 'ورودی نامعتبر' }, { status: 400 })
   }
 
-  if (!isConsoleConfigured()) {
+  const requestedInstance = req.nextUrl.searchParams.get('instance')?.trim()
+  const defaultKey = defaultInstanceKey()
+  const instanceKey = requestedInstance || (gate.scope.kind === 'own' ? gate.scope.instance : defaultKey)
+  if (!assertInstanceInScope(gate, instanceKey)) {
     await logConsoleAudit({
       actorUserId: gate.user.id,
       actorIp: ip,
@@ -52,7 +65,36 @@ export async function GET(
       sessionShortId: short,
       verb: 'TIMELINE_TAIL',
       result: 'ERROR',
-      argv: { reason: 'not_configured' },
+      argv: { reason: 'instance_out_of_scope', instance: instanceKey, scope: gate.scope.kind },
+    })
+    return consoleNotFound()
+  }
+  // `sse.ts` (کارت ۶۱'s path) هنوز فقط نمونه‌ی پیش‌فرض را می‌زند — هدف‌گیری
+  // واقعی نمونه‌ی دیگر اینجا ممکن نیست، به‌جای سروکردنِ نمونه‌ی غلط، ۴۰۴.
+  if (instanceKey !== defaultKey) {
+    await logConsoleAudit({
+      actorUserId: gate.user.id,
+      actorIp: ip,
+      userAgent: ua,
+      station,
+      sessionShortId: short,
+      verb: 'TIMELINE_TAIL',
+      result: 'ERROR',
+      argv: { reason: 'instance_not_supported_yet', instance: instanceKey },
+    })
+    return consoleNotFound()
+  }
+  const instance = getConsoleInstance(instanceKey)
+  if (!instance || !instance.token) {
+    await logConsoleAudit({
+      actorUserId: gate.user.id,
+      actorIp: ip,
+      userAgent: ua,
+      station,
+      sessionShortId: short,
+      verb: 'TIMELINE_TAIL',
+      result: 'ERROR',
+      argv: { reason: 'not_configured', instance: instanceKey },
     })
     return NextResponse.json({ success: false, error: 'کنسول تنظیم نشده است' })
   }
@@ -68,7 +110,7 @@ export async function GET(
     sessionShortId: short,
     verb: 'TIMELINE_TAIL',
     result: 'OK',
-    argv: { offset },
+    argv: { offset, instance: instanceKey, scope: gate.scope.kind },
   })
 
   const abort = new AbortController()

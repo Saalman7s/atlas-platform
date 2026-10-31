@@ -20,9 +20,12 @@ import {
   CONSOLE_NONCE_HEADER,
   verifyUnlockToken,
   UNLOCK_COOKIE,
+  assertInstanceInScope,
+  defaultInstanceKey,
 } from '@/lib/console/auth'
+import { getConsoleInstance } from '@/lib/console/instances'
 import { logConsoleAudit } from '@/lib/console/audit'
-import { getChains, getRoles, isConsoleConfigured, ConsoleUpstreamError } from '@/lib/console/client'
+import { getChains, getRoles, ConsoleUpstreamError } from '@/lib/console/client'
 import { consoleWriteFetch, clientIp } from '../_lib'
 import { newSessionErrorMessage } from '@/app/dashboard/chat/components/new-session/strings'
 
@@ -32,6 +35,9 @@ const CODE_PATTERN = /^[A-Za-z][A-Za-z0-9]*$/
 
 interface NewBody {
   code?: string
+  /** کارت ۶۲: نمونه‌ی هدف — بی این فیلد (UI کارت ۶۶ هنوز نمی‌فرستدش)
+   * پیش‌فرض نمونه‌ی پیش‌فرض/پس‌روی‌سازگار است. */
+  instance?: string
 }
 
 /** Upstream HTTP statuses this route trusts and forwards as-is (`wake`'s
@@ -98,26 +104,35 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  if (!isConsoleConfigured()) {
-    await audit('ERROR', upperCode, { reason: 'not_configured' })
+  const instanceKey = body?.instance?.trim() || defaultInstanceKey()
+  if (!assertInstanceInScope(gate, instanceKey)) {
+    await audit('ERROR', upperCode, { reason: 'instance_out_of_scope', instance: instanceKey, scope: gate.scope.kind })
+    return consoleNotFound()
+  }
+  const instance = getConsoleInstance(instanceKey)
+  if (!instance || !instance.token) {
+    await audit('ERROR', upperCode, { reason: 'not_configured', instance: instanceKey })
     return NextResponse.json({ success: false, configured: false, error: 'کنسول تنظیم نشده است' })
   }
 
-  if (inFlightCodes.has(upperCode)) {
-    await audit('DENY', upperCode, { code: upperCode, reason: 'request_in_progress' })
+  // کلیدِ قفل به نمونه هم مقید است — دو کاربرِ نمونه‌های جداگانه با کدِ
+  // تصادفاً یکسان نباید قفل همدیگر را بگیرند.
+  const lockKey = `${instanceKey}:${upperCode}`
+  if (inFlightCodes.has(lockKey)) {
+    await audit('DENY', upperCode, { code: upperCode, reason: 'request_in_progress', instance: instanceKey })
     return NextResponse.json(
       { success: false, code: 'request_in_progress', error: newSessionErrorMessage('request_in_progress') },
       { status: 409 }
     )
   }
-  inFlightCodes.add(upperCode)
+  inFlightCodes.add(lockKey)
 
   try {
     // م‌۷: تصمیمِ wake-یا-successor از `GET /chains` سرویس خوانده می‌شود،
     // نه از ورودیِ کلاینت.
     let chains
     try {
-      chains = await getChains()
+      chains = await getChains(instance)
     } catch (error) {
       await audit('ERROR', upperCode, { message: error instanceof Error ? error.message : String(error) })
       if (error instanceof ConsoleUpstreamError) {
@@ -139,13 +154,15 @@ export async function POST(req: NextRequest) {
       // مسیر wake (م‌۷: عضوِ زنده یا نیمه‌کاره).
       const station = chain.self.station
       const short = chain.self.id
-      const { status, json } = await consoleWriteFetch(`/sessions/${station}/${short}/wake`, unlockToken as string, {})
+      const { status, json } = await consoleWriteFetch(instance, `/sessions/${station}/${short}/wake`, unlockToken as string, {})
       await audit(status === 200 ? 'OK' : 'ERROR', upperCode, {
         code: upperCode,
         mode: 'wake',
         station,
         short,
         upstreamStatus: status,
+        instance: instanceKey,
+        scope: gate.scope.kind,
       })
       if (status === 200) {
         return NextResponse.json({ success: true, mode: 'wake', station, short, woken: json?.woken === true })
@@ -173,7 +190,7 @@ export async function POST(req: NextRequest) {
     let roleLabel: string | null = null
     let firstTurnHint: string | null = null
     try {
-      const { roles } = await getRoles()
+      const { roles } = await getRoles(instance)
       const role = roles.find((r) => r.code === upperCode) ?? null
       roleLabel = role?.label ?? null
       firstTurnHint = role?.firstTurnHint?.trim() || null
@@ -182,12 +199,14 @@ export async function POST(req: NextRequest) {
     }
     const prompt = firstTurnHint || (roleLabel ? `نقش «${roleLabel}» را ادامه بده.` : 'کارتابل نقش را بخوان و ادامه بده.')
 
-    const { status, json } = await consoleWriteFetch(`/chains/${upperCode}/successor`, unlockToken as string, { prompt })
+    const { status, json } = await consoleWriteFetch(instance, `/chains/${upperCode}/successor`, unlockToken as string, { prompt })
     await audit(status === 200 ? 'OK' : 'ERROR', upperCode, {
       code: upperCode,
       mode: 'successor',
       upstreamStatus: status,
       newShortId: json?.shortId ?? null,
+      instance: instanceKey,
+      scope: gate.scope.kind,
     })
     if (status === 200) {
       return NextResponse.json({
@@ -211,6 +230,6 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ success: false, error: 'خطای غیرمنتظره' }, { status: 200 })
   } finally {
-    inFlightCodes.delete(upperCode)
+    inFlightCodes.delete(lockKey)
   }
 }
