@@ -689,7 +689,11 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   // موبایل (<768): shell ستون سوم را پنهان می‌کند؛ Sheet جای آن را می‌گیرد.
   const sidePanelNode =
     attachedSessionRow && sidePanelOpen && !isMobile ? (
-      <WorkspaceSidePanel row={attachedSessionRow} onClose={() => setSidePanelOpen(false)} />
+      <WorkspaceSidePanel
+        key={`${attachedSessionRow.station}:${attachedSessionRow.id}`}
+        row={attachedSessionRow}
+        onClose={() => setSidePanelOpen(false)}
+      />
     ) : undefined
 
   return (
@@ -961,6 +965,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
               <SheetTitle>{sidePanelStrings.panelTitle}</SheetTitle>
             </SheetHeader>
             <WorkspaceSidePanel
+              key={`${attachedSessionRow.station}:${attachedSessionRow.id}`}
               row={attachedSessionRow}
               onClose={() => setMobilePanelOpen(false)}
             />

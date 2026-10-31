@@ -32,27 +32,21 @@ export function useConsoleTimeline(
   station: string | null | undefined,
   shortId: string | null | undefined,
 ): UseConsoleTimelineResult {
+  // 🔴 بی setState همزمان در effect (`react-hooks/set-state-in-effect`):
+  // حالت اولیه از ورودی می‌آید، و عوض شدن سشن یعنی mount تازه — مصرف‌کننده
+  // باید با `key={station:short}` صدا بزند (`side-panel/index.tsx` چنین می‌کند).
   const [lines, setLines] = useState<ConsoleTimelineLine[]>([])
-  const [status, setStatus] = useState<TimelineStatus>('idle')
+  const [status, setStatus] = useState<TimelineStatus>(station && shortId ? 'connecting' : 'idle')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!station || !shortId) {
-      setLines([])
-      setStatus('idle')
-      setErrorMessage(null)
-      return
-    }
+    if (!station || !shortId) return
 
     let cancelled = false
     let offset = 0
     let attempt = 0
     let controller: AbortController | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
-
-    setLines([])
-    setErrorMessage(null)
-    setStatus('connecting')
 
     function scheduleReconnect() {
       if (cancelled) return

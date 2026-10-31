@@ -9,7 +9,7 @@
 //   ۳. «کانتکست» نمایش داده نمی‌شود (م‌۳ — سرویس هنوز عدد را نمی‌دهد).
 //
 // 🔴 بسته‌ی «۳۰-ب» (ابزارها/دانلود فایل) ساخته نمی‌شود — هیچ placeholder.
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import {
   Badge,
   Button,
@@ -35,43 +35,50 @@ export { buildEnvironmentRows, orderTimeline } from './utils'
 // ─── کلید localStorage ───────────────────────────────────────────────────────
 const STORAGE_KEY = 'smart-org.sidePanel.open'
 
+// حالت در حافظه — وقتی localStorage در دسترس نیست (پنجره‌ی خصوصی و…)
+// دکمه همچنان کار کند.
+let memoryOpen = true
+const listeners = new Set<() => void>()
+
 function readStoredOpen(): boolean {
   try {
     const val = localStorage.getItem(STORAGE_KEY)
-    if (val === null) return true // پیش‌فرض: باز
+    if (val === null) return memoryOpen // پیش‌فرض: باز
     return val === 'true'
   } catch {
-    return true
+    return memoryOpen
   }
 }
 
 function writeStoredOpen(open: boolean): void {
+  memoryOpen = open
   try {
     localStorage.setItem(STORAGE_KEY, String(open))
   } catch {
     // write failed — ignore (private browsing etc.)
+  }
+  listeners.forEach((l) => l())
+}
+
+function subscribeStoredOpen(onChange: () => void): () => void {
+  listeners.add(onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    listeners.delete(onChange)
+    window.removeEventListener('storage', onChange)
   }
 }
 
 // ─── هوک مدیریت حالت باز/بسته ─────────────────────────────────────────────
 
 /**
- * حالت باز/بسته‌ی پنل را با localStorage همگام می‌کند.
- * خوانده شدن اول از localStorage — هیدراسیون بی‌مشکل.
+ * حالت باز/بسته‌ی پنل، همگام با localStorage. `useSyncExternalStore` به‌جای
+ * `useEffect` + setState: سرور «باز» می‌بیند، کلاینت مقدار ذخیره‌شده را —
+ * بی رندر آبشاری (`react-hooks/set-state-in-effect`).
  */
 export function useSidePanelOpen(): [boolean, (v: boolean) => void] {
-  const [open, setOpenState] = useState<boolean>(true)
-
-  useEffect(() => {
-    setOpenState(readStoredOpen())
-  }, [])
-
-  const setOpen = (v: boolean) => {
-    setOpenState(v)
-    writeStoredOpen(v)
-  }
-
-  return [open, setOpen]
+  const open = useSyncExternalStore(subscribeStoredOpen, readStoredOpen, () => true)
+  return [open, writeStoredOpen]
 }
 
 // ─── زیر‌جزء: نشان وضعیت اتصال ─────────────────────────────────────────────
