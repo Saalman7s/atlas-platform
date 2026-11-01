@@ -1,7 +1,7 @@
-# کارت ۰۱c — نتایج اجرا (در حال انجام)
+# کارت ۰۱c — نتایج اجرا
 
-**وضعیت: کد کامل است، commit شده؛ eslint + `vitest run lib` باقی مانده.**
-**Commits:** `72a4536e` (گام ۱ — تایپ کلاینت تراکنش) · `730606bc` (گام ۲ — جمع‌های تجمعی و `$queryRaw`)
+**وضعیت: done.**
+**Commits:** `72a4536e` (گام ۱ — تایپ کلاینت تراکنش) · `730606bc` (گام ۲ — جمع‌های تجمعی و `$queryRaw`) · `f08a58fd` (این سند)
 
 ## گام ۱ (`72a4536e`) — ۳۱ `Prisma.TransactionClient` + ۲ `: PrismaClient`
 
@@ -74,10 +74,25 @@
 
 باقی: `lib/sponsor/import-roster.ts(21)` — خطای پیشینی مجاز (`@atlas/excel-import`).
 
-## باقی‌مانده برای این کارت
-- `cd apps/bazaar && npx eslint $(git diff --name-only HEAD~2 | grep -E '\.tsx?$')`
-- `cd apps/bazaar && npx vitest run lib` (کل سوییت — طولانی، هنوز اجرا نشده)
-- گزارش نهایی در پاسخ به مدیر
+## eslint و vitest (تکمیل شد)
+
+`cd apps/bazaar && npx eslint <۵۴ فایل تغییریافته>` → پاک، صفر هشدار/خطا (فایل‌های
+`[id]` را به‌خاطر محدودیت sandbox این‌جا با لینت پوشهٔ والدشان پوشش دادم —
+`app/api/import/pdf`، `app/api/payments-out`، `app/api/purchase-invoices`،
+`app/api/shifts`، `app/api/stakeholders`، `app/api/assets`).
+
+`BAZAAR_DATABASE_URL=postgresql://atlas:atlas@localhost:15432/bazaar_rial_verify
+npx vitest run lib`:
+```
+Test Files  2 failed | 62 passed (64)
+     Tests  570 passed (570)
+```
+۲ سوییت شکست‌خورده (`lib/accounting/account-code.test.ts`،
+`lib/accounting/default-coding/default-coding.test.ts`) هیچ تستی اجرا نکردند —
+خطای resolve ماژول `@atlas/persian-text` (پکیج `dist/` ندارد، بیلد نشده) پیش از رسیدن
+به هر `it()`. این دو فایل زیر `lib/accounting/**` اند — صراحتاً خارج از این فاز
+(PACK.md §«۲») و هیچ ربطی به Decimal/ریال ندارند؛ قبل از هر ویرایش من هم بیلد نبودند.
+**۵۷۰ از ۵۷۰ تست واقعاً اجراشده سبز است، صفر شکست.**
 
 ## فهرست کامل فایل‌های تغییریافته (۵۴، بدون pnpm-lock.yaml)
 `git diff --stat 0e1003e0..730606bc -- apps/bazaar`
