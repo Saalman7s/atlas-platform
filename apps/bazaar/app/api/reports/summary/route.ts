@@ -137,7 +137,11 @@ export async function GET(req: NextRequest) {
     string,
     { supplierId: string; supplierName: string; totalAmount: number; grossProfit: number }
   >()
+  // کارت ۲۴b: قلم بی‌تأمین‌کننده (کالای خود فروشگاه) هیچ تأمین‌کننده‌ای ندارد که سطرش
+  // باشد — در این تفکیک نادیده گرفته می‌شود؛ در totalSales و grossProfit کل (بالاتر)
+  // دست‌نخورده می‌ماند، چون آن دو از همهٔ اقلام بدون فیلتر تأمین‌کننده حساب می‌شوند.
   for (const item of allInvoiceItems) {
+    if (item.supplierId === null) continue
     let row = supplierMap.get(item.supplierId)
     if (!row) {
       row = {

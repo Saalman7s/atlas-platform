@@ -43,7 +43,9 @@ export interface InvoiceItemRow {
   qty: number
   lineTotal: number
   discountAmount: number
-  supplierId: string
+  // کارت ۲۴b: null یعنی کالای بی‌تأمین‌کننده (کالای خود فروشگاه) — فعلاً مرجوعی چنین
+  // قلمی سمت سرور رد می‌شود (app/api/returns/route.ts)
+  supplierId: string | null
   purchaseUnitCost: number
 }
 
