@@ -4,14 +4,11 @@
 // see `lib/console/sse.ts`'s doc comment for why polling, not a true
 // upstream push. Read-only: no POST in this directory, anywhere.
 //
-// 🔴 کارت ۶۲ — محدودیتِ شناخته‌شده: `lib/console/sse.ts` (مسیر کارت ۶۱،
-// اینجا دست‌نخورده طبق قاعده‌ی این کارت) هنوز overload ی نمونه ندارد —
-// `createTimelineSseStream` همیشه نمونه‌ی پیش‌فرض/پس‌روی‌سازگار را می‌زند.
-// گیت این‌جا هم‌الگوی بقیه‌ی ۱۱ route تصمیم می‌گیرد، ولی چون داده‌ی واقعی
-// نمی‌تواند از نمونه‌ی دیگری بیاید، هر `instanceKey` غیر از پیش‌فرض ⇒
-// `consoleNotFound()` (نه سرو کردن نمونه‌ی غلط). در گزارش کارت: کارت ۶۶/
-// بعدی باید `sse.ts` را هم overload ی نمونه بدهد تا عضوهای معمولی هم
-// تایم‌لاینِ زنده‌ی خودشان را ببینند.
+// کارت ۶۹ — حفره‌ی بسته‌شده (گزارش ۶۲): `lib/console/sse.ts` حالا یک
+// `instance?` اختیاری می‌گیرد؛ این route آن را به نمونه‌ی حل‌شده‌ی خودش
+// می‌دهد، پس عضو معمولی (tech01) هم تایم‌لاینِ زنده‌ی نمونه‌ی خودش را
+// می‌بیند — نه فقط نمونه‌ی پیش‌فرض. تصمیمِ «در دامنه است؟» همچنان فقط
+// `assertInstanceInScope` است.
 import { NextRequest, NextResponse } from 'next/server'
 import { getConsoleGate, consoleNotFound, assertInstanceInScope, defaultInstanceKey } from '@/lib/console/auth'
 import { getConsoleInstance } from '@/lib/console/instances'
@@ -69,21 +66,6 @@ export async function GET(
     })
     return consoleNotFound()
   }
-  // `sse.ts` (کارت ۶۱'s path) هنوز فقط نمونه‌ی پیش‌فرض را می‌زند — هدف‌گیری
-  // واقعی نمونه‌ی دیگر اینجا ممکن نیست، به‌جای سروکردنِ نمونه‌ی غلط، ۴۰۴.
-  if (instanceKey !== defaultKey) {
-    await logConsoleAudit({
-      actorUserId: gate.user.id,
-      actorIp: ip,
-      userAgent: ua,
-      station,
-      sessionShortId: short,
-      verb: 'TIMELINE_TAIL',
-      result: 'ERROR',
-      argv: { reason: 'instance_not_supported_yet', instance: instanceKey },
-    })
-    return consoleNotFound()
-  }
   const instance = getConsoleInstance(instanceKey)
   if (!instance || !instance.token) {
     await logConsoleAudit({
@@ -116,7 +98,7 @@ export async function GET(
   const abort = new AbortController()
   req.signal.addEventListener('abort', () => abort.abort(), { once: true })
 
-  const stream = createTimelineSseStream(station, short, offset, abort.signal)
+  const stream = createTimelineSseStream(station, short, offset, abort.signal, instance)
   return new Response(stream, {
     status: 200,
     headers: {

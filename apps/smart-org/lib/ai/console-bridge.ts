@@ -14,7 +14,15 @@
 // `isTerminalSessionState`, `shouldWakeFirst`) are the testable core and
 // are exercised with no DB/HTTP in `__checks__/console-bridge.check.ts`.
 // Everything else here is glue that calls those three.
-import type { ConsoleSessionRow, ConsoleTimelineLine } from '@/lib/console/types'
+//
+// کارت ۶۹ — حفره‌ی بسته‌شده: `resolveConsoleSendTarget`/`buildConsoleBridgeStream`
+// قبلاً همیشه نمونه‌ی پیش‌فرض (۴۰۳۳) را می‌زدند (`getSessions()`/
+// `consoleWriteFetch(path, …)` بی‌نمونه)، یعنی گفتگوی هر کاربر به سشن‌های
+// نمونه‌ی سعید می‌رسید. اکنون هر دو یک `instance: ConsoleInstance` حل‌شده
+// می‌گیرند (caller — شاخه‌ی کنسول `messages/route.ts` — همان نمونه‌ای که
+// `assertInstanceInScope` تأییدش کرده) و هیچ فراخوانی بی‌نمونه‌ای در این
+// فایل نمانده.
+import type { ConsoleInstance, ConsoleSessionRow, ConsoleTimelineLine } from '@/lib/console/types'
 import { getSessions, getTimeline } from '@/lib/console/client'
 import { consoleWriteFetch } from '@/app/api/console/actions/_lib'
 import { verifyUnlockToken, issueUnlockToken, type ConsoleVerbClass } from '@/lib/console/auth'
@@ -105,10 +113,15 @@ export async function resolveConsoleSendTarget(params: {
   rawUnlockToken: string | null
   userId: string
   audit: ConsoleSendAuditContext
+  /** کارت ۶۹ — نمونه‌ی حل‌شده‌ی همین گفتگو (`conversation.consoleInstance ??
+   * defaultInstanceKey()`، گرفته‌شده و `assertInstanceInScope` شده در
+   * caller). هیچ fan-out ی بی‌نمونه‌ای اینجا نیست — همیشه دقیقاً همین یک
+   * نمونه. */
+  instance: ConsoleInstance
 }): Promise<ConsoleSendResolution> {
   let sessions: ConsoleSessionRow[]
   try {
-    sessions = await getSessions()
+    sessions = await getSessions(params.instance)
   } catch (error) {
     return { kind: 'upstream_error', message: error instanceof Error ? error.message : String(error) }
   }
@@ -139,6 +152,7 @@ export async function resolveConsoleSendTarget(params: {
   if (!spawnUnlock) return { kind: 'requires_unlock', verbClass: 'spawn' }
 
   const { status, json } = await consoleWriteFetch(
+    params.instance,
     `/sessions/${params.station}/${params.short}/wake`,
     params.rawUnlockToken as string,
     {},
@@ -173,6 +187,9 @@ export interface ConsoleBridgeStreamParams {
   abortSignal: AbortSignal
   audit: ConsoleSendAuditContext
   pollIntervalMs?: number
+  /** کارت ۶۹ — همان نمونه‌ی `resolveConsoleSendTarget` این ارسال را روی آن
+   * حل کرد؛ caller این را عیناً از آن نتیجه عبور می‌دهد، دوباره حل نمی‌شود. */
+  instance: ConsoleInstance
 }
 
 /**
@@ -222,7 +239,7 @@ export function buildConsoleBridgeStream(params: ConsoleBridgeStreamParams): Rea
 
       let offset: number
       try {
-        offset = (await getTimeline(params.station, params.short, 0)).nextOffset
+        offset = (await getTimeline(params.instance, params.station, params.short, 0)).nextOffset
       } catch (error) {
         finish({ type: 'error', message: error instanceof Error ? error.message : String(error) })
         return
@@ -230,6 +247,7 @@ export function buildConsoleBridgeStream(params: ConsoleBridgeStreamParams): Rea
       if (closed) return
 
       const { status, json } = await consoleWriteFetch(
+        params.instance,
         `/sessions/${params.station}/${params.short}/message`,
         params.messageUnlockToken,
         { text: params.text },
@@ -279,7 +297,7 @@ export function buildConsoleBridgeStream(params: ConsoleBridgeStreamParams): Rea
           return
         }
         try {
-          const { lines, nextOffset } = await getTimeline(params.station, params.short, offset)
+          const { lines, nextOffset } = await getTimeline(params.instance, params.station, params.short, offset)
           if (closed) return
           offset = nextOffset
           consecutiveFailures = 0
