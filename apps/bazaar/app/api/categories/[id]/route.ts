@@ -121,7 +121,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 
   if (productCount > 0) {
     return jsonError(
-      `این دسته‌بندی به ${productCount} محصول متصل است و قابل حذف نیست. ابتدا محصولات را به دستهٔ دیگری منتقل کنید.`,
+      `این دسته‌بندی به ${productCount} کالا متصل است و قابل حذف نیست. ابتدا کالاها را به دستهٔ دیگری منتقل کنید.`,
       409,
     )
   }

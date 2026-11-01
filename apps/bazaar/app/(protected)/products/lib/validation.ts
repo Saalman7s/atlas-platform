@@ -8,7 +8,7 @@ export const barcodeFieldSchema = z
   .refine((v) => isValidBarcode(v), 'بارکد نامعتبر است (باید ۸ تا ۳۰ رقم باشد)')
 
 const productScalarFields = {
-  name: z.string().trim().min(1, 'نام محصول الزامی است'),
+  name: z.string().trim().min(1, 'نام کالا الزامی است'),
   price: z.number().int('قیمت باید عدد صحیح باشد').min(0, 'قیمت نمی‌تواند منفی باشد').nullable(),
   // فاز ۴ بند ۲: دسته‌بندی اجباری ماند — categoryName متنی جای خود را به categoryId
   // واقعی داد (فقط منبع backfill قدیمی روی مدل باقی مانده، در فرم استفاده نمی‌شود)
@@ -60,7 +60,7 @@ export const productFormSchema = z
     barcodes: z.array(z.object({ value: barcodeFieldSchema })),
   })
   .refine((data) => !data.trackInventory || data.stockQty !== null, {
-    message: 'برای محصولات دارای مدیریت موجودی، تعداد الزامی است',
+    message: 'برای کالاها دارای مدیریت موجودی، تعداد الزامی است',
     path: ['stockQty'],
   })
   .refine((data) => !data.trackInventory || (data.stockQty ?? 0) >= 0, {
@@ -110,7 +110,7 @@ export const productApiSchema = z
     barcodes: z.array(barcodeFieldSchema),
   })
   .refine((data) => !data.trackInventory || data.stockQty !== null, {
-    message: 'برای محصولات دارای مدیریت موجودی، تعداد الزامی است',
+    message: 'برای کالاها دارای مدیریت موجودی، تعداد الزامی است',
     path: ['stockQty'],
   })
   .refine((data) => !data.trackInventory || (data.stockQty ?? 0) >= 0, {

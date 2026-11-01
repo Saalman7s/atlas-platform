@@ -133,8 +133,8 @@ export function ProductFormSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="left" className="sm:max-w-lg">
         <SheetHeader>
-          {/* ۰۴ ۱۴۰۵/۰۸/۱۰ (کارت ۲۴): عنوان ایجاد — تغییر «محصول»→«کالا» سراسری کار کارت ۲۵ است */}
-          <SheetTitle>{isNewMode ? 'ایجاد کالای جدید' : 'ویرایش محصول'}</SheetTitle>
+          {/* ۰۴ ۱۴۰۵/۰۸/۱۰ (کارت ۲۴): عنوان ایجاد — تغییر «کالا»→«کالا» سراسری کار کارت ۲۵ است */}
+          <SheetTitle>{isNewMode ? 'ایجاد کالای جدید' : 'ویرایش کالا'}</SheetTitle>
         </SheetHeader>
         <SheetBody>
           <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-5">
@@ -143,7 +143,7 @@ export function ProductFormSheet({
             )}
             <div className="space-y-1.5">
               <Label htmlFor={`${formId}-name`}>
-                نام محصول <span className="text-destructive">*</span>
+                نام کالا <span className="text-destructive">*</span>
               </Label>
               <Input id={`${formId}-name`} {...register('name')} />
               <FieldError message={errors.name?.message} />
@@ -315,7 +315,7 @@ export function ProductFormSheet({
                 )}
               />
               <Label htmlFor={`${formId}-trackInventory`} className="cursor-pointer font-normal">
-                مدیریت موجودی برای این محصول فعال باشد
+                مدیریت موجودی برای این کالا فعال باشد
               </Label>
             </div>
 
@@ -366,7 +366,7 @@ export function ProductFormSheet({
             انصراف
           </Button>
           <Button form={formId} type="submit" variant="primary" disabled={isSaving}>
-            {isSaving ? 'در حال ذخیره...' : isNewMode ? 'ثبت محصول' : 'ذخیره'}
+            {isSaving ? 'در حال ذخیره...' : isNewMode ? 'ثبت کالا' : 'ذخیره'}
           </Button>
         </SheetFooter>
       </SheetContent>

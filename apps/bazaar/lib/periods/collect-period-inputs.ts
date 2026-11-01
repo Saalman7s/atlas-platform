@@ -540,7 +540,7 @@ export async function runPeriodPreflight(
     findings.push({
       code: 'PRODUCT_COST_LEAK',
       severity: 'blocker',
-      message: `سند هزینهٔ «${doc.title}» (${toJalali(doc.occurredAt)}) از نوع هزینهٔ محصول هیچ سرشکنی ندارد و در هیچ سمت صورت سود شمرده نمی‌شود — پیش از بستن اصلاح کنید`,
+      message: `سند هزینهٔ «${doc.title}» (${toJalali(doc.occurredAt)}) از نوع هزینهٔ کالا هیچ سرشکنی ندارد و در هیچ سمت صورت سود شمرده نمی‌شود — پیش از بستن اصلاح کنید`,
     })
   }
 

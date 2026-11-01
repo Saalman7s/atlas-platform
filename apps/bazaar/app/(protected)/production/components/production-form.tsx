@@ -51,7 +51,7 @@ interface DraftInput {
   productName: string
   unit: string | null
   unitCode: string | null
-  /** مقدار **نمایشی** (اعشاری، به واحد خودِ محصول) — سرور به واحد پایه تبدیل می‌کند */
+  /** مقدار **نمایشی** (اعشاری، به واحد خودِ کالا) — سرور به واحد پایه تبدیل می‌کند */
   qty: number
   /** بهای شناخته‌شدهٔ فعلی — فقط پیش‌نمایش؛ اسنپ‌شات واقعی سر تأیید گرفته می‌شود */
   unitCost: number
@@ -308,12 +308,12 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
                 />
               )}
               {outputProductId && recipeQuery.isLoading && (
-                <p className="text-xs text-muted-foreground">در حال بررسی ترکیب این محصول…</p>
+                <p className="text-xs text-muted-foreground">در حال بررسی ترکیب این کالا…</p>
               )}
               {outputProductId && !recipeQuery.isLoading && !recipe && (
                 <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3 text-xs">
                   <span className="text-muted-foreground">
-                    این محصول ترکیب تعریف‌شده‌ای ندارد — ورودی‌ها را دستی اضافه کنید، یا
+                    این کالا ترکیب تعریف‌شده‌ای ندارد — ورودی‌ها را دستی اضافه کنید، یا
                     ترکیبش را تعریف کنید تا از این پس خودکار پر شود.
                   </span>
                   <Button variant="outline" size="sm" asChild>
@@ -325,7 +325,7 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
               )}
               {outputProductId && recipe && (
                 <p className="text-xs text-muted-foreground">
-                  ترکیب این محصول تعریف شده — با واردکردن تعداد، ورودی‌ها خودکار پر می‌شوند
+                  ترکیب این کالا تعریف شده — با واردکردن تعداد، ورودی‌ها خودکار پر می‌شوند
                   (بعدش کاملاً قابل ویرایش).
                 </p>
               )}

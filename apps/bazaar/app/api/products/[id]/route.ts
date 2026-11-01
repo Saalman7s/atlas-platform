@@ -16,7 +16,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const { id } = await params
   const existing = await db.product.findFirst({ where: { id, organizationId } })
-  if (!existing) return jsonError('محصول یافت نشد', 404)
+  if (!existing) return jsonError('کالا یافت نشد', 404)
 
   let body: unknown
   try {
@@ -108,7 +108,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 
   const { id } = await params
   const existing = await db.product.findFirst({ where: { id, organizationId } })
-  if (!existing) return jsonError('محصول یافت نشد', 404)
+  if (!existing) return jsonError('کالا یافت نشد', 404)
 
   // خود محصول soft delete می‌شود (قابل‌بازگشت، مثل بقیهٔ مدل‌های پلتفرم)، ولی بارکدهایش
   // hard delete می‌شوند. دلیل: قید @@unique([organizationId, barcode]) در سطح دیتابیس مطلق

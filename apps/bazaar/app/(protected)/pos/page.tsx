@@ -267,7 +267,7 @@ function PosPageContent() {
       addItem(res.data)
       setScanError(null)
     } catch (err) {
-      setScanError(err instanceof Error ? err.message : `محصولی با بارکد «${barcode}» یافت نشد`)
+      setScanError(err instanceof Error ? err.message : `کالایی با بارکد «${barcode}» یافت نشد`)
     } finally {
       // چه پیدا شد چه نشد، اپراتور باید بدون کلیک اضافه بتواند کالای بعدی را بزند
       refocusBarcode()
@@ -383,8 +383,8 @@ function PosPageContent() {
                     mode="icon"
                     size="lg"
                     className="h-12 w-12"
-                    aria-label="محصول جدید"
-                    title="محصول جدید"
+                    aria-label="کالای جدید"
+                    title="کالای جدید"
                     onClick={() => setIsCreateProductOpen(true)}
                   >
                     <KeenIcon icon="plus" className="size-4" />

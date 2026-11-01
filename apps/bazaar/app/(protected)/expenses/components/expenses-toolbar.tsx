@@ -15,7 +15,7 @@ export function ExpensesToolbar() {
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-bold text-foreground">هزینه‌ها</h1>
           <span className="text-sm text-muted-foreground">
-            هزینهٔ محصول روی بهای تمام‌شده سرشکن می‌شود؛ هزینهٔ دوره مستقیم از سود کم می‌شود
+            هزینهٔ کالا روی بهای تمام‌شده سرشکن می‌شود؛ هزینهٔ دوره مستقیم از سود کم می‌شود
           </span>
         </div>
         <div className="flex items-center gap-3">
