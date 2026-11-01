@@ -52,6 +52,8 @@ function throwIfStepUp(status: number, data: any): void {
 
 export interface NewSessionInput {
   code: string
+  /** کارت ۶۶: اختیاری — فقط وقتی چند نمونه در دامنه است. */
+  instance?: string
 }
 
 export type NewSessionResult =
@@ -61,6 +63,8 @@ export type NewSessionResult =
 export function useNewSessionAction() {
   return useMutation({
     mutationFn: async (input: NewSessionInput): Promise<NewSessionResult> => {
+      // کارت ۶۶: instance در body — سرور آن را به نمونه‌ی درخواست‌شده می‌دهد.
+      // اگر نباشد، سرور defaultInstanceKey() را می‌گذارد.
       const { status, data } = await postJson('/api/console/actions/new', input)
       throwIfStepUp(status, data)
       if (!data?.success) {

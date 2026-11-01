@@ -140,7 +140,8 @@ export interface WorkspaceSidePanelProps {
 // ─── کامپوننت اصلی ───────────────────────────────────────────────────────────
 
 export function WorkspaceSidePanel({ row, onClose }: WorkspaceSidePanelProps) {
-  const { lines, status } = useConsoleTimeline(row.station, row.id)
+  // کارت ۶۶: instance اختیاری — ردیف بی instance سرور defaultInstanceKey() می‌گذارد.
+  const { lines, status } = useConsoleTimeline(row.station, row.id, row.instance)
   const envRows = buildEnvironmentRows(row)
   const timelineRows = orderTimeline(lines, 50)
 

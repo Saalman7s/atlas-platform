@@ -83,10 +83,16 @@ export function AttachSessionDialog({
     setError(null)
     try {
       const nonce = await fetchNonce()
+      // کارت ۶۶: instance اختیاری — سرور defaultInstanceKey() می‌گذارد اگر نباشد.
+      const attachBody: { station: string; short: string; instance?: string } = {
+        station: row.station,
+        short: row.id,
+      }
+      if (row.instance) attachBody.instance = row.instance
       const res = await fetch(`/api/chat/${conversationId}/attach`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', [CONSOLE_NONCE_HEADER]: nonce },
-        body: JSON.stringify({ station: row.station, short: row.id }),
+        body: JSON.stringify(attachBody),
       })
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null

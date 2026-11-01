@@ -16,6 +16,12 @@ const MAX_BACKOFF_MS = 30_000
 
 export type ConsoleSessionsVisibility = 'unknown' | 'visible' | 'hidden'
 
+/** نمونه‌ای که پاسخ نداد — برای هشدار یک‌خطی بالای فهرست (کارت ۶۶). */
+export interface FailedInstance {
+  instance: string
+  message: string
+}
+
 export interface ConsoleSessionsState {
   /**
    * 🔴 هدف ۴ سعید: `'visible'` فقط با پاسخِ **۲۰۰ و `success:true`**.
@@ -27,6 +33,11 @@ export interface ConsoleSessionsState {
   visibility: ConsoleSessionsVisibility
   sessions: ConsoleSessionRow[]
   stationErrors: ConsoleSessionRow[]
+  /** کارت ۶۶: کلید همه‌ی نمونه‌های درون دامنه — از `instances` ی پاسخ sessions.
+   * آرایه‌ی خالی تا اولین پاسخ موفق. برای نمایش badge ی نمونه (> ۱). */
+  instances: string[]
+  /** کارت ۶۶: نمونه‌هایی که پاسخ ندادند — هشدار یک‌خطی بالای فهرست. */
+  failedInstances: FailedInstance[]
   /** اولین بار‌گیری، پیش از رسیدن هر داده‌ای. */
   loading: boolean
   /** کارت ۴۰: یک شکستِ گذرا ⇒ ردیف‌های قبلی می‌مانند و فقط این `true` می‌شود. */
@@ -36,6 +47,8 @@ export interface ConsoleSessionsState {
 export function useConsoleSessions(): ConsoleSessionsState {
   const [visibility, setVisibility] = useState<ConsoleSessionsVisibility>('unknown')
   const [rows, setRows] = useState<ConsoleSessionRow[]>([])
+  const [instances, setInstances] = useState<string[]>([])
+  const [failedInstances, setFailedInstances] = useState<FailedInstance[]>([])
   const [loading, setLoading] = useState(true)
   const [disconnected, setDisconnected] = useState(false)
 
@@ -59,7 +72,16 @@ export function useConsoleSessions(): ConsoleSessionsState {
         return
       }
       const data = (await res.json().catch(() => null)) as
-        | { success?: boolean; configured?: boolean; sessions?: ConsoleSessionRow[]; error?: string }
+        | {
+            success?: boolean
+            configured?: boolean
+            sessions?: ConsoleSessionRow[]
+            error?: string
+            /** کارت ۶۶: کلید همه‌ی نمونه‌های درون دامنه */
+            instances?: string[]
+            /** کارت ۶۶: نمونه‌هایی که پاسخ ندادند */
+            failed?: FailedInstance[]
+          }
         | null
       if (!data) {
         failTransiently()
@@ -79,6 +101,9 @@ export function useConsoleSessions(): ConsoleSessionsState {
       failureStreakRef.current = 0
       everVisibleRef.current = true
       setRows(Array.isArray(data.sessions) ? data.sessions : [])
+      // کارت ۶۶: instances و failed را هم به‌روز کن.
+      setInstances(Array.isArray(data.instances) ? (data.instances as string[]) : [])
+      setFailedInstances(Array.isArray(data.failed) ? (data.failed as FailedInstance[]) : [])
       setVisibility('visible')
       setDisconnected(false)
       setLoading(false)
@@ -124,7 +149,7 @@ export function useConsoleSessions(): ConsoleSessionsState {
   // بدون این، rail.tsx's useEffect([sessions, stationErrors, onSessionsChange])
   // هر بار reference جدیدی می‌بیند ⇒ حلقه‌ی «Maximum update depth exceeded».
   const { sessions, stationErrors } = useMemo(() => splitSessionRows(rows), [rows])
-  return { visibility, sessions, stationErrors, loading, disconnected }
+  return { visibility, sessions, stationErrors, instances, failedInstances, loading, disconnected }
 }
 
 /** متنِ «ایستگاه X در دسترس نیست» — از رشته‌های موجودِ کنسول، نه نسخه‌ی دوم. */

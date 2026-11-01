@@ -135,8 +135,10 @@ export function SessionRail({
     updateRailFilter(patch)
   }, [])
 
-  const { visibility, sessions, stationErrors, loading: loadingSessions, disconnected } = useConsoleSessions()
+  const { visibility, sessions, stationErrors, instances, failedInstances, loading: loadingSessions, disconnected } = useConsoleSessions()
   const sessionsVisible = visibility === 'visible'
+  // کارت ۶۶: badge ی نمونه فقط وقتی بیش از یک نمونه در دامنه است.
+  const showInstanceBadge = instances.length > 1
 
   const conversationItems = useMemo<RailItem[]>(
     () => conversations.map((conversation) => conversationToRailItem(conversation)),
@@ -151,7 +153,9 @@ export function SessionRail({
     () => [...conversationItems, ...sessionItems],
     [conversationItems, sessionItems],
   )
-  /** ردیفِ خامِ هر سشن، برای رندرِ کاملِ ردیف (وضعیت، `detail`، زمان). */
+  /** ردیفِ خامِ هر سشن، برای رندرِ کاملِ ردیف (وضعیت، `detail`، زمان).
+   * کلید: `station:shortId` (برای lookup از RailItem که instance ندارد).
+   * مقایسه‌ی active/attached با کلید سه‌تایی — از خودِ `row` مشتق می‌شود. */
   const sessionRowByKey = useMemo(() => {
     const map = new Map<string, ConsoleSessionRow>()
     for (const row of sessions) if (typeof row.id === 'string') map.set(`${row.station}:${row.id}`, row)
@@ -191,16 +195,20 @@ export function SessionRail({
                 />
               )
             }
-            const key = `${item.env}:${item.id}`
-            const row = sessionRowByKey.get(key)
+            const lookupKey = `${item.env}:${item.id}`
+            const row = sessionRowByKey.get(lookupKey)
             if (!row) return null
+            // کارت ۶۶: کلید سه‌تایی `instance:station:shortId` برای active/attached.
+            // ردیف بی instance با '' — سرور defaultInstanceKey() را می‌گذارد.
+            const tripleKey = `${row.instance ?? ''}:${row.station}:${row.id ?? ''}`
             return (
               <SessionRow
                 key={railItemKey(item)}
                 row={row}
-                active={selectedSessionKey === key}
+                active={selectedSessionKey === tripleKey}
                 onSelect={() => onSelectSession(row)}
-                isAttached={attachedSessionKey !== null && attachedSessionKey === key}
+                isAttached={attachedSessionKey !== null && attachedSessionKey === tripleKey}
+                showInstance={showInstanceBadge}
               />
             )
           })}
@@ -222,8 +230,9 @@ export function SessionRail({
         <div className="flex shrink-0 items-center gap-1">
           <RailFilterMenu filter={filter} onChange={updateFilter} sessionsVisible={sessionsVisible} />
           {/* کارت ۵۷ — «نوبتِ مدیر»، نه گفتگو؛ دکمه‌ی «گفتگوی تازه»ی پایین
-              دست‌نخورده می‌ماند (کارت ۴۵). خودش تصمیم می‌گیرد رندر شود یا نه. */}
-          <NewSessionButton onCreated={onNewSessionCreated} />
+              دست‌نخورده می‌ماند (کارت ۴۵). خودش تصمیم می‌گیرد رندر شود یا نه.
+              کارت ۶۶: instances برای انتخاب نمونه در دیالوگ «نوبت تازه». */}
+          <NewSessionButton onCreated={onNewSessionCreated} instances={instances} />
           <Button size="sm" variant="primary" onClick={onNewClick} disabled={creating}>
             <KeenIcon icon="plus" />
             {creating ? chatStrings.newConversationPending : chatStrings.newConversation}
@@ -335,6 +344,12 @@ export function SessionRail({
             </Badge>
           </div>
         )}
+        {/* کارت ۶۶: هشدار نمونه‌های بی‌دسترس — یک‌خطی، نه خطای کل صفحه */}
+        {sessionsVisible && failedInstances.map((fi) => (
+          <p key={`failed-instance:${fi.instance}`} dir="auto" className="px-1 py-0.5 text-[0.6875rem] text-destructive">
+            {`کنسول ${fi.instance} در دسترس نیست`}
+          </p>
+        ))}
         {sessionsVisible && stationErrors.map((row) => (
           <p key={`station-error:${row.station}`} dir="auto" className="px-1 py-0.5 text-[0.6875rem] text-destructive">
             {stationErrorText(row)}

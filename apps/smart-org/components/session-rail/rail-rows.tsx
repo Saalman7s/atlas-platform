@@ -73,9 +73,11 @@ export interface SessionRowProps {
   onSelect: () => void
   /** کارت ۵۰ (افزایشی): این سشن به گفتگوی فعال چسبیده است — نشان «متصل» نشان داده شود. */
   isAttached?: boolean
+  /** کارت ۶۶: وقتی OWNER بیش از یک نمونه می‌بیند، نام نمونه کنار ایستگاه نشان داده شود. */
+  showInstance?: boolean
 }
 
-export function SessionRow({ row, active, onSelect, isAttached = false }: SessionRowProps) {
+export function SessionRow({ row, active, onSelect, isAttached = false, showInstance = false }: SessionRowProps) {
   const cls = classifySession(row)
   const isQuestion = cls === 'question'
   const isDisconnected = cls === 'disconnected'
@@ -112,6 +114,12 @@ export function SessionRow({ row, active, onSelect, isAttached = false }: Sessio
       <div className="mt-1 flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
         <KeenIcon icon="technology-4" className="text-[0.8125rem]" />
         <span>{row.station}</span>
+        {/* کارت ۶۶: badge ی نمونه — فقط وقتی OWNER بیش از یک نمونه می‌بیند */}
+        {showInstance && row.instance && (
+          <Badge variant="secondary" appearance="light" size="sm" className="shrink-0 font-mono font-normal">
+            {row.instance}
+          </Badge>
+        )}
         <span className="opacity-60">·</span>
         <span dir="ltr" className="truncate">
           {shortenCwd(row.cwd)}
