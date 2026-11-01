@@ -930,13 +930,17 @@ model SalesReturnItem {
   // پیوست ۱ بند ۱-۲ (بازنویسی ۱۴۰۵/۰۶/۰۷): سهم این ردیف از discountAmount قلم اصلی، به
   // نسبت qty برگشتی — همان اسنپ‌شات دقیقی که InvoiceItem.discountAmount نگه می‌دارد
   discountAmount   Int    @default(0)
-  supplierId       String
+  // کارت ۲۴c (۰۴ ۱۴۰۵/۰۸/۱۰): «مرجوعی مجاز شود» — مرجوعی قلمی که در لحظهٔ فروش
+  // بی‌تأمین‌کننده بوده (InvoiceItem.supplierId null، کارت ۲۴b) هم باید انجام شود؛
+  // supplierId این ردیف همان null را از قلم اصلی کپی می‌کند و در تسویهٔ هیچ
+  // تأمین‌کننده‌ای شمرده نمی‌شود — همان قاعدهٔ ۲۴b، این‌جا برای مرجوعی تکرار شده.
+  supplierId       String?
   purchaseUnitCost Int
 
   salesReturn      SalesReturn @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
   invoiceItem      InvoiceItem @relation(fields: [invoiceItemId], references: [id])
   product          Product     @relation(fields: [productId], references: [id])
-  supplier         Supplier    @relation(fields: [supplierId], references: [id])
+  supplier         Supplier?   @relation(fields: [supplierId], references: [id])
 
   @@index([salesReturnId])
   @@index([invoiceItemId])

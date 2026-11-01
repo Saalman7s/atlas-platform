@@ -88,16 +88,6 @@ export async function POST(req: NextRequest) {
     if (!invoiceItem) {
       return jsonError(`قلم ${ri.invoiceItemId} در این فاکتور وجود ندارد`, 422)
     }
-    // کارت ۲۴b: قلمی که در لحظهٔ فروش بی‌تأمین‌کننده ثبت شده (کالای خود فروشگاه،
-    // InvoiceItem.supplierId === null) را هنوز نمی‌توان مرجوع کرد — SalesReturnItem
-    // (مدل دیگری، بیرون از مالکیت این کارت) هنوز supplierId را فیلد اجباری نگه داشته.
-    // باز کردنش یک تصمیم مدل جداست؛ این‌جا رد صریح به‌جای شکست خاموش روی NOT NULL.
-    if (invoiceItem.supplierId === null) {
-      return jsonError(
-        `قلم «${invoiceItem.productName}» کالای بی‌تأمین‌کننده (کالای خود فروشگاه) است — مرجوعی این نوع قلم هنوز پشتیبانی نمی‌شود`,
-        422,
-      )
-    }
   }
 
   // مرجوعی‌های تأییدشدهٔ قبلی همین فاکتور — برای سقف تعداد و محاسبهٔ سهم
@@ -138,8 +128,9 @@ export async function POST(req: NextRequest) {
       unitPrice: inv.unitPrice,
       lineTotal: inv.unitPrice * ri.qty,
       discountAmount: Math.round((inv.discountAmount * ri.qty) / inv.qty),
-      // غیر-null تضمین‌شده: حلقهٔ بالا هر قلم بی‌تأمین‌کننده را پیش از این‌جا با ۴۲۲ رد کرده
-      supplierId: inv.supplierId!,
+      // کارت ۲۴c: اسنپ‌شات مستقیم قلم اصلی — null یعنی کالای بی‌تأمین‌کننده (کالای خود
+      // فروشگاه، کارت ۲۴b) و null همین‌جا هم می‌ماند؛ در تسویهٔ هیچ تأمین‌کننده‌ای شمرده نمی‌شود.
+      supplierId: inv.supplierId,
       purchaseUnitCost: inv.purchaseUnitCost,
     }
   })
