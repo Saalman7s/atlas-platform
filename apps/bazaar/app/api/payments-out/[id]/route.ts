@@ -21,6 +21,8 @@ import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api
 import { startOfTehranDay } from '@/lib/reports/date-range'
 import { closeCreditForPayment } from '@/lib/capital/credit-moves'
 import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
+import { toRial, sumRial } from '@/lib/money/decimal'
+import type { Prisma } from '@prisma/bazaar-client'
 
 const paymentOutUpdateSchema = z.object({
   amount: z.number().int('مبلغ باید عدد صحیح باشد').min(1, 'مبلغ باید بزرگ‌تر از صفر باشد').optional(),
@@ -105,7 +107,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       if (existing.purchaseInvoiceId) {
         // همان قفل ردیف POST — تا ویرایش هم‌زمان این پرداخت با تأیید/حذف فاکتور
         // سریالایز شود، نه با هم برخورد کنند.
-        const rows = await tx.$queryRaw<{ total: number; status: string }[]>`
+        // کارت ۰۱c — مثل POST: `"total"` حالا `numeric(20,0)` ⟹ `Prisma.Decimal`
+        // واقعی، نه `number`. تبدیل به ریال همین یک‌جا، همان لحظهٔ خوانش.
+        const rows = await tx.$queryRaw<{ total: Prisma.Decimal; status: string }[]>`
           SELECT "total", "status"::text AS "status"
           FROM "PurchaseInvoice"
           WHERE "id" = ${existing.purchaseInvoiceId} AND "organizationId" = ${organizationId}
@@ -115,14 +119,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         if (!row) throw new Error('NOT_FOUND_INVOICE')
         if (row.status === 'CANCELLED') throw new Error('INVOICE_CANCELLED')
         invoiceStatus = row.status
+        const invoiceTotal = toRial(row.total)
 
         const paidSum = await tx.paymentOut.aggregate({
           where: { purchaseInvoiceId: existing.purchaseInvoiceId, id: { not: existing.id } },
           _sum: { amount: true },
         })
-        const otherPaid = paidSum._sum.amount ?? 0
-        if (otherPaid + nextAmount > row.total) {
-          throw new Error(`OVERPAY_INVOICE:${row.total - otherPaid}`)
+        const otherPaid = sumRial(paidSum._sum.amount)
+        if (otherPaid + nextAmount > invoiceTotal) {
+          throw new Error(`OVERPAY_INVOICE:${invoiceTotal - otherPaid}`)
         }
       }
 
@@ -136,7 +141,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           where: { expenseDocId: existing.expenseDocId, id: { not: existing.id } },
           _sum: { amount: true },
         })
-        const otherPaid = paidSum._sum.amount ?? 0
+        const otherPaid = sumRial(paidSum._sum.amount)
         if (otherPaid + nextAmount > doc.amount) {
           throw new Error(`OVERPAY_EXPENSE:${doc.amount - otherPaid}`)
         }

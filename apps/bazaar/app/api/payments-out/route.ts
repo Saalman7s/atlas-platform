@@ -25,6 +25,8 @@ import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api
 import { startOfTehranDay, tehranDateRangeToUtc } from '@/lib/reports/date-range'
 import { closeCreditForPayment } from '@/lib/capital/credit-moves'
 import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
+import { toRial, sumRial } from '@/lib/money/decimal'
+import type { Prisma } from '@prisma/bazaar-client'
 
 const paymentOutCreateSchema = z
   .object({
@@ -153,7 +155,10 @@ export async function POST(req: NextRequest) {
         // با قفلی که تأیید فاکتور می‌گیرد (purchase-invoices/[id]/confirm) سریالایز
         // می‌شود، پس یا این پرداخت زودتر می‌نشیند و تأیید آن را در محاسبهٔ مانده می‌بیند،
         // یا تأیید زودتر تمام می‌شود و این پرداخت از شاخهٔ CONFIRMED زیر عبور می‌کند.
-        const rows = await tx.$queryRaw<{ id: string; total: number; status: string }[]>`
+        // کارت ۰۱c — `"total"` حالا `numeric(20,0)` است؛ آنچه واقعاً برمی‌گردد
+        // `Prisma.Decimal` است، نه `number` — تایپ قدیمی دروغ می‌گفت و tsc راضی بود.
+        // تبدیل به ریال همین یک‌جا، همان لحظهٔ خوانش.
+        const rows = await tx.$queryRaw<{ id: string; total: Prisma.Decimal; status: string }[]>`
           SELECT "id", "total", "status"::text AS "status"
           FROM "PurchaseInvoice"
           WHERE "id" = ${data.purchaseInvoiceId} AND "organizationId" = ${organizationId}
@@ -162,14 +167,15 @@ export async function POST(req: NextRequest) {
         const row = rows[0]
         if (!row) throw new Error('NOT_FOUND_INVOICE')
         if (row.status === 'CANCELLED') throw new Error('INVOICE_CANCELLED')
+        const invoiceTotal = toRial(row.total)
 
         const paid = await tx.paymentOut.aggregate({
           where: { purchaseInvoiceId: row.id },
           _sum: { amount: true },
         })
-        const alreadyPaid = paid._sum.amount ?? 0
-        if (alreadyPaid + data.amount > row.total) {
-          throw new Error(`OVERPAY_INVOICE:${row.total - alreadyPaid}`)
+        const alreadyPaid = sumRial(paid._sum.amount)
+        if (alreadyPaid + data.amount > invoiceTotal) {
+          throw new Error(`OVERPAY_INVOICE:${invoiceTotal - alreadyPaid}`)
         }
 
         purchaseInvoiceId = row.id
@@ -186,7 +192,7 @@ export async function POST(req: NextRequest) {
           where: { expenseDocId: doc.id },
           _sum: { amount: true },
         })
-        const alreadyPaid = paid._sum.amount ?? 0
+        const alreadyPaid = sumRial(paid._sum.amount)
         if (alreadyPaid + data.amount > doc.amount) {
           throw new Error(`OVERPAY_EXPENSE:${doc.amount - alreadyPaid}`)
         }

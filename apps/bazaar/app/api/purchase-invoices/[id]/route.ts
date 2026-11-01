@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
+import { sumRial } from '@/lib/money/decimal'
 import { startOfTehranDay } from '@/lib/reports/date-range'
 import { computePurchaseItems } from '@/lib/purchasing/compute-items'
 import { convertDisplayQty } from '@/lib/units/convert-request-qty'
@@ -165,7 +166,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       where: { purchaseInvoiceId: id },
       _sum: { amount: true },
     })
-    const alreadyPaid = paidSum._sum.amount ?? 0
+    const alreadyPaid = sumRial(paidSum._sum.amount)
     if (totals.total < alreadyPaid) {
       return jsonError(
         `مبلغ فاکتور نمی‌تواند از مجموع پرداخت‌های ثبت‌شده (${alreadyPaid.toLocaleString('en-US')} تومان) کمتر شود`,

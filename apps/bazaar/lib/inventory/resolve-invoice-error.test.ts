@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
 import { applyMoneyExtension } from '@/lib/db'
+import { sumRial } from '@/lib/money/decimal'
 import {
   PurchaseInvoiceErrorDiscountExceedsAmountError,
   PurchaseInvoiceErrorInvoiceNotFoundError,
@@ -247,7 +248,7 @@ describe('correctPurchaseInvoiceLine / resolveInvoiceError (فاز ۱۹ کارت
     expect(invoice.total).toBe(25_000)
     // ق۷: مانده مشتق است، total − Σ PaymentOut.amount — بدون پرداخت، مانده = total.
     const paid = await db.paymentOut.aggregate({ where: { purchaseInvoiceId: invoiceId }, _sum: { amount: true } })
-    const balanceAfter = invoice.total - (paid._sum.amount ?? 0)
+    const balanceAfter = invoice.total - sumRial(paid._sum.amount)
     expect(balanceAfter).toBe(25_000)
 
     const move = await db.stockMove.findUniqueOrThrow({ where: { id: result.stockMoveId! } })

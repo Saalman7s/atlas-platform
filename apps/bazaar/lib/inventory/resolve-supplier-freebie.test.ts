@@ -19,6 +19,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
 import { applyMoneyExtension } from '@/lib/db'
+import { sumRial } from '@/lib/money/decimal'
 import { movingAverageCostAt } from './valuation'
 import {
   SupplierFreebieInvoiceNotConfirmedError,
@@ -259,7 +260,7 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
       where: { expenseDocId: expenseDoc.id },
       _sum: { amount: true },
     })
-    expect(expenseTotalAfter._sum.amount).toBe(2_500) // هیچ تومانی در بازسرشکن گم نشده
+    expect(sumRial(expenseTotalAfter._sum.amount)).toBe(2_500) // هیچ تومانی در بازسرشکن گم نشده
   })
 
   it('بدون حمل: حرکت انبار اشانتیون unitCost=0 دارد، نه null، و به مغایرت/فاکتور لینک می‌شود', async () => {

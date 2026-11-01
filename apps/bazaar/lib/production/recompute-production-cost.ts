@@ -7,6 +7,7 @@
 // با خواندن دوبارهٔ Σ از دفتر، عدد همیشه با دفتر می‌خواند.
 import type { Tx } from '@/lib/db'
 import { computeProductionCost } from '@/lib/production/compute-production-cost'
+import { sumRial } from '@/lib/money/decimal'
 
 
 /**
@@ -35,7 +36,7 @@ export async function recomputeProductionCost(tx: Tx, productionOrderId: string)
     }),
   ])
 
-  const result = computeProductionCost(inputs, expenseAgg._sum.amount ?? 0, order.outputQty)
+  const result = computeProductionCost(inputs, sumRial(expenseAgg._sum.amount), order.outputQty)
 
   await tx.productionOrder.update({
     where: { id: productionOrderId },

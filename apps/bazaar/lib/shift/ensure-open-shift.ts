@@ -17,6 +17,7 @@
  * مغایرت‌گیری واقعی همچنان از صفحهٔ شیفت‌ها و با شمارش دستی انجام می‌شود.
  */
 import type { Tx } from '@/lib/db'
+import { sumRial } from '@/lib/money/decimal'
 import { computeExpectedCash } from './compute-expected-cash'
 import { isStaleShift } from './is-stale-shift'
 import { endOfTehranDay } from '../reports/date-range'
@@ -48,8 +49,8 @@ export async function autoCloseStaleShift(
 
   const expectedCash = computeExpectedCash({
     openingCash: shift.openingCash,
-    cashPaymentsTotal: cashPaymentsAgg._sum.amount ?? 0,
-    cashRefundsTotal: cashRefundsAgg._sum.refundCustomer ?? 0,
+    cashPaymentsTotal: sumRial(cashPaymentsAgg._sum.amount),
+    cashRefundsTotal: sumRial(cashRefundsAgg._sum.refundCustomer),
   })
 
   await tx.shift.update({
