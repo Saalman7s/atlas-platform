@@ -480,9 +480,11 @@ model Product {
   category       Category @relation(fields: [categoryId], references: [id])
   brandId        String?
   brand          Brand?    @relation(fields: [brandId], references: [id])
-  // فاز ۴ بند ۲: تأمین‌کنندهٔ همین کالا (نه فقط کد حسابداری‌اش — ProductSupplierCode برای آن می‌ماند)
-  supplierId     String
-  supplier       Supplier @relation(fields: [supplierId], references: [id])
+  // ۰۴ ۱۴۰۵/۰۸/۱۰ (BZR-M27، کارت ۲۴): تأمین‌کنندهٔ کالا اختیاری شد — کادر تأمین‌کننده از
+  // فرم ایجاد/ویرایش کالا حذف شد. nullable یعنی «این کالا به یک تأمین‌کننده مشخص وصل
+  // نیست»؛ ProductSupplierCode (کد حسابداری فروشنده) همچنان مستقل می‌ماند.
+  supplierId     String?
+  supplier       Supplier? @relation(fields: [supplierId], references: [id])
   // فاز ۴ بند ۳: مقدار شمارندهٔ عددیِ SKU همین کالا در بستر (organizationId, categoryId) —
   // در ستون جدا نگه داشته می‌شود تا تولید SKU بعدی از MAX این ستون بیاید، نه parse رشتهٔ sku
   skuSeq         Int
