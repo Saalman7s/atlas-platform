@@ -65,3 +65,15 @@ Same worktree **`bzr-m24`**, branch `bazaar/bzr-m23-phase19`, same rules (no git
 - **DB state:** `bazaar_phase19_verify` rebuilt by 19d, then card 23 resolved one org-A row (freebie). Figures in `VERIFY_ENV.md` (re-pasted by 19d).
 - **Rate limits:** two rounds of workers died on the session limit this session; on resume, agent ids from an earlier process can't be resumed — re-dispatch fresh.
 - **Reminder for ۰۴:** browser review of phases 17 and 21 (`docs/bazaar/tasks/BROWSER_REVIEW_17_21.md`, PRs #71/#72) still pending; `:4105`/`:4106` not listening — restart only with his approval.
+
+## BZR-M27 → BZR-M28 (1405/08/10, written at ~205k context)
+
+Same worktree **`bzr-m24`**, branch `bazaar/bzr-m23-phase19`; second worktree **`bzr-rial`**, branch `bazaar/bzr-m27-rial` (rial phase, docs only so far). Same rules as above. Every row's status is in PACK (phase-19) and `docs/bazaar/tasks/rial/PACK.md`.
+- **Done this session:** 22g audited ✅ · 19e `73957bb7` ✅ · card 23 row ۲ uncosted half proven live ✅ (`verify-results/card23-row2-rerun.md`) · card 20 `cfd3c10f` ✅ · ۰۴ UI fixes: 24 `accb7ae2` (Product.supplierId optional, supplier controls off product form) ✅ · 24b `66175d0c` (InvoiceItem.supplierId optional; null = store's own goods, out of supplier settlement) ✅.
+- **In flight when I stopped (my subagents — they die with me if not finished):**
+  1. **24c** (SalesReturnItem.supplierId optional, returns allowed) — check `git log` for `کارت 24c`; if absent, re-dispatch `impl-build` with `cards/24c.md`. Audit with `card-audit.sh`.
+  2. **rial pack revision** (impl-architect in `bzr-rial`, revising cards 01/02 for `Decimal(20,0)` and all 15 answers). Check `git log` in `bzr-rial`; if absent, re-dispatch. ⚠️ it may have overwritten the last lines of rial `PACK.md` — make sure both blocks «پاسخ‌های ۰۴، ۱۴۰۵/۰۸/۱۰» and «۰۴، ۱۴۰۵/۰۸/۱۰ (پس از پاسخ‌ها)» (commits `cca534e5`, `fbc55166`) survive.
+- **Next:** card 25 (محصول→کالا everywhere incl. `customers/**`, ۰۴ explicit) after 24c → audit → impl-verify a short browser pass on product form + one sale → **then PR** `tech01:bazaar/bzr-m23-phase19` → `main` (۰۴: PR after the UI fixes). Then merge phase-19 branch into `bazaar/bzr-m27-rial` and start rial cards wave 1.
+- **۰۴ decisions 1405/08/10:** supplier optional on product; supplier-less sale line = store's own goods; returns of them allowed; «محصول»→«کالا» everywhere; rial = separate phase/branch; all 15 rial OQs answered (see rial PACK); unit choice for invoice/print must be in the software's initial settings, storage/calculation always rial.
+- **Env:** `:4107` restarted by workers after migrations (cached Prisma client 500s otherwise). The 22g/24* workers hit the 110-turn limit — tell them to write results files first and commit before live checks; resume with SendMessage.
+- **Reminder for ۰۴:** browser review of phases 17/21 (`docs/bazaar/tasks/BROWSER_REVIEW_17_21.md`, PRs #71/#72) still pending; `:4105`/`:4106` down — restart only with his approval.
