@@ -52,8 +52,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const category = await db.category.findFirst({ where: { id: data.categoryId, organizationId } })
   if (!category) return jsonError('دسته‌بندی یافت نشد', 422)
-  const supplier = await db.supplier.findFirst({ where: { id: data.supplierId, organizationId } })
-  if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
+  // ۰۴ ۱۴۰۵/۰۸/۱۰ (کارت ۲۴): فرم ویرایش دیگر supplierId نمی‌فرستد — نبودش یعنی «تأمین‌کنندهٔ
+  // فعلی دست نخورد»، نه «تأمین‌کننده را پاک کن». فقط وقتی مقدار فرستاده شده مرز سازمانی
+  // چک می‌شود و در data تغییر وارد می‌شود.
+  if (data.supplierId) {
+    const supplier = await db.supplier.findFirst({ where: { id: data.supplierId, organizationId } })
+    if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
+  }
 
   try {
     const product = await db.$transaction(async (tx) => {
@@ -66,7 +71,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           nameNormalized,
           price: data.price,
           categoryId: data.categoryId,
-          supplierId: data.supplierId,
+          ...(data.supplierId ? { supplierId: data.supplierId } : {}),
           discountPercent: data.discountPercent,
           brandName: data.brandName || null,
           unit: data.unit || null,

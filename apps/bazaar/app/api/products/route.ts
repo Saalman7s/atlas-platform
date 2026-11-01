@@ -101,8 +101,13 @@ export async function POST(req: NextRequest) {
 
   const category = await db.category.findFirst({ where: { id: data.categoryId, organizationId } })
   if (!category) return jsonError('دسته‌بندی یافت نشد', 422)
-  const supplier = await db.supplier.findFirst({ where: { id: data.supplierId, organizationId } })
-  if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
+  // ۰۴ ۱۴۰۵/۰۸/۱۰ (کارت ۲۴): تأمین‌کننده روی کالا اختیاری شد — فرم دیگر این فیلد را
+  // نمی‌فرستد، ولی اگر کلاینتی (import، hypermarket-quick-add و مشابه) یکی بفرستد،
+  // مرز سازمانی‌اش همچنان چک می‌شود؛ نبودش یعنی کالا بدون تأمین‌کننده ساخته می‌شود.
+  if (data.supplierId) {
+    const supplier = await db.supplier.findFirst({ where: { id: data.supplierId, organizationId } })
+    if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
+  }
 
   try {
     const product = await db.$transaction(async (tx) => {
@@ -116,7 +121,7 @@ export async function POST(req: NextRequest) {
           skuSeq,
           price: data.price,
           categoryId: data.categoryId,
-          supplierId: data.supplierId,
+          supplierId: data.supplierId ?? null,
           discountPercent: data.discountPercent,
           brandName: data.brandName || null,
           unit: data.unit || null,
