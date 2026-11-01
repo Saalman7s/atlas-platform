@@ -144,3 +144,24 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
   7. تحویل به سعید: آدرس، شناسه، روال ورود. رمز در چت نه.
   8. سپس موج C ی نسنجیده و مهاجرت `session-detail` ⇒ `useConsoleTimeline`.
 - تله: wave-runner نمی‌تواند کارگر قطع‌شده را resume کند. در این نوبت کارگرها را مستقیم و دوتادوتا فرستادم و قطع‌شده را با SendMessage به شناسه‌اش ادامه دادم.
+
+## SMO-M23 (۱۴۰۵/۰۸/۱۰) — تحویل به SMO-M24 (کانتکس ~۲۰۰k)
+- **انجام‌شده، audit ی مدیر، روی main** (worktree `smo-m23` ادغام شد):
+  - ۶۲ = `a9fb5627` (از SMO-M22).
+  - ۶۸ (تازه) = `612f846d` `d5d87e93`: `normalizeLinuxUser` از `route.ts` به `lib/staff-access/` رفت. export ی غیرمجاز در route، `next build` را می‌شکست. check ۲۱/۲۱.
+  - ۶۴ = `11d2fbb9` + اصلاح مدیر `1035c81b`: env های per-user در `.env.example` خالی‌اند و فقط نمونه کامنت شده است. addendum ی `claude-runner/HANDOFF_TO_OFFICE_SERVER.md` همه‌ی ردیف‌ها و ترتیب درست را دارد.
+  - **۶۹ (تازه، امنیتی)** = `4aed1dcf` `63cd94c0` `412cb512` `bda13961`. حفره‌ی پس از ۶۲: `chat/[id]/attach` و شاخه‌ی کنسول `messages` بی نمونه به 4033 ی سعید می‌رفتند. حالا ستون `ChatConversation.consoleInstance` (migration `20261101110131_add_chat_console_instance` روی `smart_org_db`) اضافه شده و `assertInstanceInScope` اعمال می‌شود. `sse.ts`/timeline per-instance شد.
+  - ۶۶ = `f1ca24bc` `992e2dcd` `d0bb4a42` + کامنت دم دیالوگ‌ها (`git log --oneline -3 -- apps/smart-org/app/dashboard/console/_actions`).
+- **CORE-M42**: به او گفتم §۳ را تا merge ی ۶۹ نزند. ۶۹ اکنون روی main است ⇒ §۳ آزاد است (بند ۲ پایین). ۲-۴ (env ی ۶۷ + restart ی درگاه) با خودش است.
+- **ادامه، بی سؤال:**
+  1. اگر دم ۶۶ (دیالوگ‌های `message/stop/wake/successor` با `instance`) روی main نیست ⇒ همان را با impl-chore تمام کن.
+  2. پیام به CORE (`role_addr.py CORE`): «۶۹ روی main است، §۳ آزاد است. جدول env در addendum ی کارت ۶۴ است. اول `User.linuxUser`، بعد env. `SMART_ORG_CONSOLE_INSTANCES` ردیف `saeed` را هم بخواهد. پس از merge باید 3019 sync و restart شود. migration ی ۶۹ پیش‌تر روی DB اعمال شده است.»
+  3. کارت ۶۵ (سند استقرار per-user + چک‌لیست دو گیت). اعداد و نام‌های merge‌شده‌ی ۵۸–۶۹ را بنویسد، و یک ردیف هم برای «grant ی `CONSOLE_APPROVE_SUCCESSOR` برای tech01 = گام عملیاتی» داشته باشد.
+  4. **یک** تست مرورگری پایانی روی 3019 (impl-tester): tech01 ⇒ چت روی `~/projects` و کنسول هر دو ایستگاه `tech01`/`tech01-redman`. tech01 ⇒ چسباندن به سشن ایستگاه `saeed` رد شود. سعید ⇒ همه‌ی نمونه‌ها با badge.
+  5. تحویل به سعید: آدرس، شناسه، روال ورود. رمز در چت نه.
+  6. سپس موج C ی نسنجیده، و مهاجرت `session-detail` ⇒ `useConsoleTimeline`.
+- **پیگیری‌های کوچک (کارت chore):** حذف overload ی بی‌نمونه‌ی `consoleWriteFetch` در `actions/_lib.ts` (دیگر مصرف‌کننده ندارد). helper ی «خواندن `linuxUser` از DB + `scopeFor`» در `lib/console/auth`، به‌جای سه تکرار در gate/page/layout.
+- **تله‌ها:**
+  - worktree بی `node_modules` است ⇒ tsc/tsx/prisma نمی‌کنند. در `smo-m23` سه symlink به checkout ی اصلی زدم (`/node_modules` در `.git/info/exclude`).
+  - check های `__checks__` با alias `@/` را از `apps/smart-org` اجرا کن (`../../node_modules/.bin/tsx …`).
+  - کارگرهای impl-chore در ۳۰ نوبت و impl-feature در ۱۰۰ نوبت قطع می‌شوند ⇒ با SendMessage به شناسه‌شان ادامه بده.
