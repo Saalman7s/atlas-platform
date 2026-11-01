@@ -36,6 +36,9 @@ export interface NewSessionDialogProps {
    * `rail.tsx`'s own `onSessionsChange`/`onConsoleAvailabilityChange`
    * props use (card ۴۶/۵۰): the dialog works with no listener at all. */
   onCreated?: (result: NewSessionResult) => void
+  /** کارت ۶۶: کلیدِ نمونه‌های در دامنه. اگر بیش از یک عنصر دارد، ابتدا انتخابگر
+   * نمونه نشان داده می‌شود و roles برای همان نمونه خوانده می‌شوند. */
+  instances?: string[]
 }
 
 type RolesFetchState =
@@ -43,7 +46,12 @@ type RolesFetchState =
   | { phase: 'error'; message: string }
   | { phase: 'ready'; roles: ConsoleRoleRow[] }
 
-export function NewSessionDialog({ open, onOpenChange, onCreated }: NewSessionDialogProps) {
+export function NewSessionDialog({ open, onOpenChange, onCreated, instances = [] }: NewSessionDialogProps) {
+  // کارت ۶۶: اگر بیش از یک نمونه وجود دارد، ابتدا نمونه انتخاب شود.
+  const multiInstance = instances.length > 1
+  const [selectedInstance, setSelectedInstance] = useState<string | null>(
+    multiInstance ? null : (instances[0] ?? null)
+  )
   const [rolesState, setRolesState] = useState<RolesFetchState>({ phase: 'loading' })
   const [search, setSearch] = useState('')
   const [selectedCode, setSelectedCode] = useState<string | null>(null)
@@ -55,10 +63,13 @@ export function NewSessionDialog({ open, onOpenChange, onCreated }: NewSessionDi
 
   // یک fetch در هر بازشدن — نه یک‌بار در mount (نقش‌ها ممکن است بین دو
   // بازکردن عوض شده باشند، همان posture سرویس خودش: «هر بار تازه بخوان»).
+  // کارت ۶۶: اگر چند نمونه هست، منتظر انتخاب نمونه باش.
   useEffect(() => {
     if (!open) return
+    if (multiInstance && !selectedInstance) return // منتظر انتخاب نمونه
     let cancelled = false
-    fetch('/api/console/roles')
+    const instanceParam = selectedInstance ? `?instance=${encodeURIComponent(selectedInstance)}` : ''
+    fetch(`/api/console/roles${instanceParam}`)
       .then(async (res) => {
         const data = (await res.json().catch(() => null)) as
           | { success?: boolean; roles?: ConsoleRoleRow[]; error?: string }
@@ -81,7 +92,7 @@ export function NewSessionDialog({ open, onOpenChange, onCreated }: NewSessionDi
     return () => {
       cancelled = true
     }
-  }, [open])
+  }, [open, multiInstance, selectedInstance])
 
   function reset() {
     setSearch('')
@@ -90,12 +101,15 @@ export function NewSessionDialog({ open, onOpenChange, onCreated }: NewSessionDi
     setStepUp(null)
     setResult(null)
     setRolesState({ phase: 'loading' })
+    // کارت ۶۶: reset انتخاب نمونه — اگر تک‌نمونه است، بازسازی می‌کنیم.
+    setSelectedInstance(multiInstance ? null : (instances[0] ?? null))
   }
 
   function start(code: string) {
     setError(null)
+    // کارت ۶۶: instance اختیاری — فقط وقتی چند نمونه هست.
     mutation.mutate(
-      { code },
+      { code, instance: selectedInstance ?? undefined },
       {
         onSuccess: (data) => {
           setResult(data)
@@ -138,7 +152,30 @@ export function NewSessionDialog({ open, onOpenChange, onCreated }: NewSessionDi
             <DialogDescription dir="auto">{t.dialogDescription}</DialogDescription>
           </DialogHeader>
 
-          {rolesState.phase === 'loading' && (
+          {/* کارت ۶۶: انتخابگر نمونه — فقط وقتی بیش از یک نمونه هست */}
+          {multiInstance && !selectedInstance && (
+            <div className="flex flex-col gap-2">
+              <p dir="auto" className="text-sm text-muted-foreground">{t.chooseInstance}</p>
+              <div className="flex flex-wrap gap-2">
+                {instances.map((inst) => (
+                  <Button
+                    key={inst}
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSelectedInstance(inst)}
+                  >
+                    {inst}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {rolesState.phase === 'loading' && selectedInstance && (
+            <p className="px-1 py-4 text-center text-sm text-muted-foreground">…</p>
+          )}
+          {/* نمایش spinner اولیه بدون انتخاب نمونه (تک‌نمونه‌ای) */}
+          {rolesState.phase === 'loading' && !multiInstance && (
             <p className="px-1 py-4 text-center text-sm text-muted-foreground">…</p>
           )}
 

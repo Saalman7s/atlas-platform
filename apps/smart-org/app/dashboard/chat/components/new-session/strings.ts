@@ -4,6 +4,8 @@
 import { toPersianDigits } from '@/app/dashboard/console/strings'
 
 export const newSessionStrings = {
+  /** کارت ۶۶: وقتی بیش از یک نمونه هست، ابتدا نمونه انتخاب می‌شود. */
+  chooseInstance: 'نمونه را انتخاب کنید:',
   buttonLabel: 'نوبت تازه',
   buttonPending: 'در حال ساخت…',
 

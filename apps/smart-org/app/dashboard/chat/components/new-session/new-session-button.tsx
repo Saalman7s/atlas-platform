@@ -15,11 +15,14 @@ import { newSessionStrings as t } from './strings'
 export interface NewSessionButtonProps {
   /** Optional — forwarded straight to `NewSessionDialog`'s `onCreated`. */
   onCreated?: (result: NewSessionResult) => void
+  /** کارت ۶۶: کلیدِ نمونه‌های در دامنه — از use-console-sessions. وقتی بیش از یک
+   * نمونه هست، دیالوگ ابتدا نمونه‌انتخابگر نشان می‌دهد. */
+  instances?: string[]
 }
 
 type Visibility = 'checking' | 'hidden' | 'visible'
 
-export function NewSessionButton({ onCreated }: NewSessionButtonProps) {
+export function NewSessionButton({ onCreated, instances }: NewSessionButtonProps) {
   const [visibility, setVisibility] = useState<Visibility>('checking')
   const [open, setOpen] = useState(false)
 
@@ -49,7 +52,7 @@ export function NewSessionButton({ onCreated }: NewSessionButtonProps) {
         <KeenIcon icon="plus" />
         {t.buttonLabel}
       </Button>
-      <NewSessionDialog open={open} onOpenChange={setOpen} onCreated={onCreated} />
+      <NewSessionDialog open={open} onOpenChange={setOpen} onCreated={onCreated} instances={instances} />
     </>
   )
 }

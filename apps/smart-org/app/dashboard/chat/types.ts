@@ -20,6 +20,11 @@ export interface ConversationSummary {
    * which returns the full Prisma row; the list endpoint omits these columns. */
   consoleStation?: string | null
   consoleShortId?: string | null
+  /** Card ۶۶ / card ۶۹ (موازی): نمونه‌ی کنسولی که این گفتگو به آن چسبیده.
+   * `null` یعنی سشنی چسبیده نشده یا از نمونه‌ی پیش‌فرض است (backward-compat).
+   * کارت ۶۹ این فیلد را در `ChatConversation` می‌سازد؛ این ایجا mirror ی سمتِ
+   * کلاینت است — از Prisma import نمی‌شود. */
+  consoleInstance?: string | null
 }
 
 export interface ChatMessageRow {

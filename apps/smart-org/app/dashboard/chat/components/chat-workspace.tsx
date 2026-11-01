@@ -452,11 +452,13 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     }
 
     // کارت ۵۰: وضعیت بیدارکردن — فقط برای گفتگوی چسبیده به سشن کنسول
-    const attachedStation = activeConversation?.consoleStation ?? null
-    const attachedShort = activeConversation?.consoleShortId ?? null
-    if (attachedStation && attachedShort) {
+    // کارت ۶۶: کلید سه‌تایی برای پیدا کردن سشن چسبیده
+    const sendAttachedStation = activeConversation?.consoleStation ?? null
+    const sendAttachedShort = activeConversation?.consoleShortId ?? null
+    const sendAttachedInstance = activeConversation?.consoleInstance ?? null
+    if (sendAttachedStation && sendAttachedShort) {
       const attachedSession = consoleSessions.find(
-        (s) => s.station === attachedStation && s.id === attachedShort,
+        (s) => sessionKey(s.instance, s.station, s.id ?? '') === sessionKey(sendAttachedInstance, sendAttachedStation, sendAttachedShort)
       )
       if (!attachedSession || sessionNeedsWake(attachedSession)) {
         setWakeStatus('waking')
@@ -662,22 +664,35 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   // برداشته شد — کارگاه تمام‌صفحه است و `WorkspaceShell` ارتفاع را از
   // `app/dashboard/chat/layout.tsx` می‌گیرد.
 
+  // کارت ۶۶: تابع سازنده‌ی کلید سه‌تایی — ردیف بی instance با ''
+  function sessionKey(instance: string | null | undefined, station: string, shortId: string): string {
+    return `${instance ?? ''}:${station}:${shortId}`
+  }
+
   // کارت ۴۶: ردیف سشن انتخاب‌شده — از consoleSessions (که ریل آن‌ها را تحویل می‌دهد).
-  // وقتی sessions هنوز load نشده‌اند row = null است؛ SessionDetail خودش حالت خالی دارد.
+  // کارت ۶۶: کلید سه‌تایی `instance:station:shortId`.
   const selectedSession: ConsoleSessionRow | null = activeSessionKey
-    ? (consoleSessions.find((r) => typeof r.id === 'string' && `${r.station}:${r.id}` === activeSessionKey) ?? null)
+    ? (consoleSessions.find((r) =>
+        typeof r.id === 'string' && sessionKey(r.instance, r.station, r.id) === activeSessionKey
+      ) ?? null)
     : null
 
   // کارت ۵۰: اطلاعات سشن چسبیده
   const attachedStation = activeConversation?.consoleStation ?? null
   const attachedShort = activeConversation?.consoleShortId ?? null
+  // کارت ۶۶: instance گفتگوی چسبیده — از کارت ۶۹ می‌آید در DB، اینجا mirror کلاینت
+  const attachedInstance = activeConversation?.consoleInstance ?? null
   const attachedSessionRow = attachedStation && attachedShort
-    ? (consoleSessions.find((s) => s.station === attachedStation && s.id === attachedShort) ?? null)
+    ? (consoleSessions.find((s) =>
+        sessionKey(s.instance, s.station, s.id ?? '') === sessionKey(attachedInstance, attachedStation, attachedShort)
+      ) ?? null)
     : null
   // دکمه فقط برای کسی که سشن می‌بیند (visibility=visible از ریل)
   const showAttachButton = consoleVisible && !!activeId && !activeSessionKey && viewerIsOwner
-  // کلید سشن چسبیده برای نمایش indicator در ریل
-  const attachedSessionKey = attachedStation && attachedShort ? `${attachedStation}:${attachedShort}` : null
+  // کلید سشن چسبیده برای نمایش indicator در ریل — کارت ۶۶: سه‌تایی
+  const attachedSessionKey = attachedStation && attachedShort
+    ? sessionKey(attachedInstance, attachedStation, attachedShort)
+    : null
 
   // کارت ۵۳: حالت پنل کناری (باز/بسته — localStorage)
   const [sidePanelOpen, setSidePanelOpen] = useSidePanelOpen()
@@ -689,8 +704,9 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   // موبایل (<768): shell ستون سوم را پنهان می‌کند؛ Sheet جای آن را می‌گیرد.
   const sidePanelNode =
     attachedSessionRow && sidePanelOpen && !isMobile ? (
+      // کارت ۶۶: کلید سه‌تایی
       <WorkspaceSidePanel
-        key={`${attachedSessionRow.station}:${attachedSessionRow.id}`}
+        key={`${attachedSessionRow.instance ?? ''}:${attachedSessionRow.station}:${attachedSessionRow.id}`}
         row={attachedSessionRow}
         onClose={() => setSidePanelOpen(false)}
       />
@@ -759,8 +775,9 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
             selectedSessionKey={activeSessionKey}
             // کارت ۴۶: سشن انتخاب شد ⇒ SessionDetail در ستون اصلی رندر می‌شود.
             // بی redirect به /dashboard/console — یک کارگاه، یک ریل.
+            // کارت ۶۶: کلید سه‌تایی `instance:station:shortId`.
             onSelectSession={(row) => {
-              const key = `${row.station}:${row.id}`
+              const key = `${row.instance ?? ''}:${row.station}:${row.id ?? ''}`
               setActiveSessionKey(key)
               setActiveId(null)
               setPendingChoice(undefined)
