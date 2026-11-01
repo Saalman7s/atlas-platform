@@ -37,6 +37,25 @@
 
 ---
 
+## §۲-الف. کارت‌های merge‌شده ۵۸–۶۹ (روی main)
+
+| کارت | sha(ها) | چه آورده |
+|---|---|---|
+| ۵۸ | `d1d46707` `eeb4c8de` | `CLAUDE_RUNNER_PROFILE=bypass` در `profiles.js`؛ `route-one-instructions.md`؛ `BYPASS_PROFILE.md` |
+| ۵۹ | `d45320e5` `94940bbf` | `SESSION_CONSOLE_INSTANCE` در `start.sh`؛ pidfile/logfile per-instance؛ بلوک tech01 در `.env.example` |
+| ۶۰ | `ea0ed609` | ستون `User.linuxUser` در Prisma؛ migration `20261031072128_add_user_linux_user`؛ `GET/PATCH /api/staff-access` |
+| ۶۱ | `08cd72d0` | `SMART_ORG_CONSOLE_INSTANCES` + `SMART_ORG_CONSOLE_INSTANCE_TOKENS` در `lib/console/instances.ts` |
+| ۶۲ | `a9fb5627` | `assertInstanceInScope` در `gate.ts`؛ ConsoleScope per-request از DB |
+| ۶۳ | `7d4cd0b9` | `SMART_ORG_STATION_LINUX_USERS` در `lib/smart-org/stations.ts`؛ linux-user gate در `requireRouteOneAccess` |
+| ۶۴ | `11d2fbb9` `1035c81b` | ردیف‌های tech01 در `.env.example` ی درگاه + پنل؛ addendum ی `claude-runner/HANDOFF_TO_OFFICE_SERVER.md` |
+| ۶۵ | `5d2e0481` | این سند |
+| ۶۶ | `f1ca24bc` `992e2dcd` `d0bb4a42` `7adcc16d` | UI چندنمونه‌ای کنسول؛ `consoleInstance` در چت؛ badge نمونه در ریل |
+| ۶۷ | `a9ea4aca` | `CLAUDE_RUNNER_STATION_TOKENS` در `services/ai-print-api` (توکن هر ایستگاه) |
+| ۶۸ | `612f846d` `d5d87e93` | `normalizeLinuxUser` ⇒ `lib/staff-access/linux-user.ts`؛ check ۲۱/۲۱ |
+| ۶۹ | `4aed1dcf` `63cd94c0` `412cb512` `bda13961` | ستون `ChatConversation.consoleInstance`؛ migration `20261101110131_add_chat_console_instance`؛ `assertInstanceInScope` در `console-bridge.ts` |
+
+---
+
 ## §۳. چک‌لیست تحویل tech01 — دو گیت
 
 ### پیش از هر دو گیت — `git pull` کلون
@@ -93,10 +112,10 @@ ps -o user= -p $(systemctl show smart-org-session-console-tech01 --property=Main
 
 ---
 
-### گام عملیاتی — grant برای `console.successor.approve`
+### گام عملیاتی — grant ی `CONSOLE_APPROVE_SUCCESSOR` برای tech01 = گام عملیاتی
 
-کارت ۶۲ auto-grant نمی‌کند. اگر tech01 باید جانشین بسازد: permission `console.successor.approve`
-را از UI ی roles پنل به tech01 بده (فقط OWNER می‌تواند).
+`CONSOLE_APPROVE_SUCCESSOR = 'console.successor.approve'` (`apps/smart-org/lib/console/auth/capabilities.ts:5`)
+کارت ۶۲ auto-grant نمی‌کند. اگر tech01 باید جانشین بسازد این permission را از UI ی roles پنل یا `/api/console/roles` به tech01 بده (فقط OWNER می‌تواند).
 
 ---
 
