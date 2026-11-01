@@ -59,10 +59,12 @@ function throwIfStepUp(status: number, data: any, fallbackVerbClass: ConsoleVerb
   }
 }
 
+/** کارت ۶۶: همه‌ی verbهای تک‌سشنی — instance اختیاری (ردیف بی instance سرور defaultInstanceKey می‌گذارد) */
 export interface SendMessageInput {
   station: string
   short: string
   text: string
+  instance?: string
 }
 export interface SendMessageResult {
   delivered: boolean
@@ -85,6 +87,7 @@ export interface StopSessionInput {
   station: string
   short: string
   confirmWorking?: boolean
+  instance?: string
 }
 export interface StopSessionResult {
   state: string
@@ -119,6 +122,7 @@ export interface WakeSessionInput {
   station: string
   short: string
   confirmNoProcess?: boolean
+  instance?: string
 }
 export type WakeSessionResult =
   | { woken: true; state: string | null; pid: number | null }
@@ -147,6 +151,7 @@ export function useWakeConsoleSessionAction() {
 export interface RequestSuccessorInput {
   code: string
   prompt: string
+  instance?: string
 }
 export interface RequestSuccessorResult {
   name: string | null
