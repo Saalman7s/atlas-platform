@@ -105,6 +105,13 @@ enum StockMoveType {
   PRODUCTION_OUT  // خروج مواد اولیه/بسته‌بندی مصرف‌شده (ورودی سند تولید)
 }
 
+// کارت ۰۱ (۰۴، ۱۴۰۵/۰۸/۱۰): دامنهٔ تنظیم «نمایش تومان به‌جای ریال» روی Organization —
+// نمایشی محض، نه واحد ذخیره‌سازی. ../../docs/bazaar/tasks/rial/PACK.md §۴.
+enum TomanDisplayScope {
+  INVOICE_AND_PRINT
+  WHOLE_APP
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -193,9 +200,9 @@ model Organization {
   // ضریب به‌صورت **درصد صحیح** ذخیره می‌شود نه اعشار: کل بازار Int تومان است و
   // Prisma.Decimal از route handler به کامپوننت کلاینت تمیز serialize نمی‌شود (تصمیم ۱۱ سند).
   pricingMarkupPercent Int @default(160)    // ۱۶۰٪ ⟺ ضریب ۱.۶
-  pricingThreshold     Int @default(100000) // آستانه — روی **بهای تمام‌شده** سنجیده می‌شود
-  pricingStepBelow     Int @default(5000)   // پلهٔ گرد کردن زیر آستانه
-  pricingStepAtOrAbove Int @default(10000)  // پلهٔ گرد کردن روی/بالای آستانه
+  pricingThreshold     Decimal @default(100000) @db.Decimal(20,0) // آستانه — روی **بهای تمام‌شده** سنجیده می‌شود
+  pricingStepBelow     Decimal @default(5000) @db.Decimal(20,0)   // پلهٔ گرد کردن زیر آستانه
+  pricingStepAtOrAbove Decimal @default(10000) @db.Decimal(20,0)  // پلهٔ گرد کردن روی/بالای آستانه
   featureExhibition Boolean @default(true)
 
   // فاز ۱۷ افزودهٔ ۱۴۰۵/۰۶/۱۵: ماژول سرمایه و ذی‌نفعان. خاموش یعنی این فروشگاه اصلاً
@@ -234,10 +241,22 @@ model Organization {
   // مرکز هزینه ساخته نمی‌شود، در هیچ حالت پرچم.
   showCostCenterAsSubsidiary Boolean @default(false)
 
+  // ریال/تومان — **فقط نمایشی** (۰۴، ۱۴۰۵/۰۸/۱۰). وقتی true، مبلغ‌ها با ÷۱۰ و برچسب
+  // «تومان» نشان داده می‌شوند و ورودی کاربر با ×۱۰ به ریال برمی‌گردد. ذخیره، محاسبه و
+  // هر payload API همیشه **ریال** است — داده بایت‌به‌بایت یکسان است در هر دو حالت،
+  // عیناً قرارداد showCostCenterAsSubsidiary بالا.
+  // پیش‌فرض false = ریال: سازمان **تازه** ریال می‌بیند (OQ-8). سه نصب موجود مقدارشان
+  // را در migration کارت ۰۲ می‌گیرند، نه از این @default.
+  displayTomanInsteadOfRial Boolean           @default(false)
+  // دامنهٔ نمایش تومان. INVOICE_AND_PRINT = فقط فیش فروش و برگهٔ چاپ لیبل (OQ-5 = الف،
+  // فهرست بسته است) · WHOLE_APP = همهٔ صفحه‌ها. وقتی displayTomanInsteadOfRial خاموش
+  // است این ستون بی‌اثر است و خوانده نمی‌شود.
+  tomanDisplayScope         TomanDisplayScope @default(INVOICE_AND_PRINT)
+
   // گرد کردن مبلغ دریافتی نقدی به نزدیک‌ترین مضرب (تومان). ۰ = خاموش.
   // در ایران عملاً هیچ فروشگاهی زیر ۱۰۰۰ تومان خرد نمی‌دهد؛ ولی پیش‌فرض عمداً خاموش
   // است تا نصب موجود (تعاونی) رفتارش تغییر نکند.
-  cashRoundingStep Int @default(0)
+  cashRoundingStep Decimal @default(0) @db.Decimal(20,0)
 
   // ─── دورهٔ جاری فروش (فاز ۱۵، افزودهٔ ۱۴۰۵/۰۶/۱۱) ────────────────────────────
   // محرک از میدان: در نمایشگاه، اپراتور باید سر **هر فاکتور** نمایشگاه را از کشو
@@ -372,9 +391,9 @@ model Category {
   // بالا. ولی برخلاف آن **nullable** است، چون «تعریف‌نشده» باید از «صفر» قابل تفکیک
   // بماند: ضریب صفر یعنی قیمت فروش صفر، در حالی که null یعنی «از سازمان ارث ببر».
   pricingMarkupPercent Int?
-  pricingThreshold     Int?
-  pricingStepBelow     Int?
-  pricingStepAtOrAbove Int?
+  pricingThreshold     Decimal? @db.Decimal(20,0)
+  pricingStepBelow     Decimal? @db.Decimal(20,0)
+  pricingStepAtOrAbove Decimal? @db.Decimal(20,0)
   // بازطراحی ۱۴۰۵/۰۶/۱۹ (سعید): محصولات دسته‌هایی مثل «مواد بسته‌بندی» و «ظروف برگشتی و
   // تجهیزات» تولید/فرآوری نمی‌شوند و نباید در فهرست «ترکیب محصولات» بیایند. روی نام
   // دسته هاردکد نمی‌شود (per-organization و قابل تغییر است) — همین فلگ per-دسته است.
@@ -424,8 +443,8 @@ model PriceCampaign {
   organizationId String
   title          String
   percent        Int
-  roundStep      Int      @default(0) // صفر یعنی گرد نکن
-  charmDelta     Int      @default(0) // صفر یعنی خاموش
+  roundStep      Decimal  @default(0) @db.Decimal(20,0) // صفر یعنی گرد نکن
+  charmDelta     Decimal  @default(0) @db.Decimal(20,0) // صفر یعنی خاموش
   startsAt       DateTime
   endsAt         DateTime? // null یعنی بی‌پایان تا خاموش‌شدن دستی
   isActive       Boolean  @default(true)
@@ -447,8 +466,8 @@ model Product {
   name           String
   nameNormalized String   // خروجی normalizePersianText(name) — کلید تطبیق دستی/جست‌وجو (پیوست ۱: کلید اول import، کد فروشنده است)
   sku            String   // شناسهٔ داخلی پایدار، مستقل از فروشنده — مثل BZ-00001 (پیوست ۱-۳)
-  price          Int?     // تومان — عمداً Int نه Decimal — قیمت فروش
-  purchasePrice  Int?     // تومان — قیمت خرید، از آخرین فاکتور ورودی
+  price          Decimal? @db.Decimal(20,0) // ریال — قیمت فروش
+  purchasePrice  Decimal? @db.Decimal(20,0) // ریال — قیمت خرید، از آخرین فاکتور ورودی
   // فاز ۱۷ بخش ج (سند بند ۴-۳، جدول «دو عدد سود»): آخرین **بهای تمام‌شدهٔ** شناخته‌شده —
   // landedUnitCost اگر آخرین رویداد یک فاکتور خرید بوده، outputUnitCost اگر سند تولید.
   //
@@ -460,7 +479,7 @@ model Product {
   // ⚠️ جای purchasePrice را **نمی‌گیرد**: آن «آخرین قیمت خرید خام» است و اسنپ‌شات
   // InvoiceItem.purchaseUnitCost سر صندوق از همان می‌آید. این یکی حمل و بسته‌بندی و لیبل
   // را هم دیده و مبنای پیشنهاد قیمت فروش است.
-  currentUnitCost Int?
+  currentUnitCost Decimal? @db.Decimal(20,0)
   unit           String?  // واحد کالا: «عدد» / «بسته» / «جلد» / ... — برچسب آزاد، حذف نشد
   // فیچر «واحد واقعی اندازه‌گیری» (docs/bazaar/features/real-units.md): ارجاع به
   // apps/bazaar/lib/units/catalog.ts (کاتالوگ در کد است، نه جدول). `null` یعنی کالا هنوز
@@ -630,10 +649,10 @@ model ImportBatchItem {
   nameNormalized   String
   unit             String?
   qty              Int
-  unitPrice        Int
-  amount           Int             // مقدار × قیمت واحد، مبنای تخفیف
-  discountAmount   Int             @default(0)
-  netAmount        Int
+  unitPrice        Decimal         @db.Decimal(20,0)
+  amount           Decimal         @db.Decimal(20,0) // مقدار × قیمت واحد، مبنای تخفیف
+  discountAmount   Decimal         @default(0) @db.Decimal(20,0)
+  netAmount        Decimal         @db.Decimal(20,0)
   packQty          Int?            // اگر واحد «بسته» بود و از نام استخراج شد
   status           ImportRowStatus
   problemReason    String?
@@ -674,9 +693,9 @@ model Invoice {
   status         InvoiceStatus @default(DRAFT)
   customerName   String?
   customerPhone  String?
-  subtotal       Int           // تومان
-  discount       Int           // تومان
-  total          Int           // تومان
+  subtotal       Decimal       @db.Decimal(20,0) // ریال
+  discount       Decimal       @db.Decimal(20,0) // ریال
+  total          Decimal       @db.Decimal(20,0) // ریال
   createdById    String
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
@@ -685,13 +704,13 @@ model Invoice {
   // تقسیم پرداخت با شرکت پشتیبان (فاز ۳ بخش ب) — beneficiaryId فقط وقتی پر می‌شود که
   // مشتری کد ملی/پرسنلی داده و قرارداد فعالی برای این نمایشگاه پیدا شده باشد
   beneficiaryId  String?
-  sponsorAmount  Int           @default(0) // تومان — سهم شرکت
-  customerAmount Int           @default(0) // تومان — سهم مشتری
-  discountAmount Int           @default(0) // تومان — تخفیف ما
+  sponsorAmount  Decimal       @default(0) @db.Decimal(20,0) // ریال — سهم شرکت
+  customerAmount Decimal       @default(0) @db.Decimal(20,0) // ریال — سهم مشتری
+  discountAmount Decimal       @default(0) @db.Decimal(20,0) // ریال — تخفیف ما
   // مبلغ مشمولی که این فاکتور از سقف شخص مصرف کرد (eligibleAmount خروجی computeSponsorSplit).
   // منبع حقیقت واقعیِ SponsorBeneficiary.usedCeiling همین مجموع است، نه sponsorAmount —
   // چون سهم شرکت با ضرب درصد گرد می‌شود و برای بازسازی/لغو دقیق قابل‌برگشت نیست.
-  eligibleAmount Int           @default(0)
+  eligibleAmount Decimal       @default(0) @db.Decimal(20,0)
 
   organization   Organization @relation(fields: [organizationId], references: [id])
   exhibition     Exhibition?  @relation(fields: [exhibitionId], references: [id])
@@ -733,7 +752,7 @@ model SponsorAgreement {
   sponsorCompanyId String
   exhibitionId     String?  // اگر null باشد، قاعدهٔ پیش‌فرض همان شرکت است
   companyPercent   Int      @default(40)
-  ceilingPerPerson Int      @default(5000000) // تومان، مجموع در کل رویداد
+  ceilingPerPerson Decimal  @default(5000000) @db.Decimal(20,0) // ریال، مجموع در کل رویداد
   isActive         Boolean  @default(true)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -758,7 +777,7 @@ model SponsorBeneficiary {
   // دو سقف جدا می‌گرفت — به همین دلیل مسیر ثبت، کلید را از روی memberId یکدست می‌کند.
   nationalId       String
   fullName         String?
-  usedCeiling      Int      @default(0)
+  usedCeiling      Decimal  @default(0) @db.Decimal(20,0)
   // عضو فهرست سفیدی که این ردیف به آن گره خورده. null فقط برای ردیف‌های تاریخیِ پیش از
   // سفیدلیست (فاز باز) — ردیف جدید بدون عضو ساخته نمی‌شود.
   memberId         String?
@@ -861,12 +880,12 @@ model InvoiceItem {
   productId       String
   barcodeScanned  String? // بارکدی که واقعاً در لحظهٔ فروش اسکن شد
   productName     String  // اسنپ‌شات نام محصول در لحظهٔ فروش — نام محصول ممکن است بعداً عوض شود
-  unitPrice       Int     // تومان
+  unitPrice       Decimal @db.Decimal(20,0) // ریال
   qty             Int
-  lineTotal       Int     // تومان
+  lineTotal       Decimal @db.Decimal(20,0) // ریال
   // پیوست ۱ بند ۱-۲ (بازنویسی ۱۴۰۵/۰۶/۰۷): اسنپ‌شات تخفیف همین قلم، از Category.discountPercent
   // در لحظهٔ فروش — بدون این، تغییر بعدی درصد دسته تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد
-  discountAmount   Int    @default(0) // تومان
+  discountAmount   Decimal @default(0) @db.Decimal(20,0) // ریال
   // فیچر «کمپین قیمت جشنواره»: اسنپ‌شات برچسبِ منبع تخفیفِ همین قلم در لحظهٔ فروش —
   // «کمپین: <عنوان>» یا «تخفیف کالا» یا «تخفیف دسته». null یعنی بدون تخفیف. فیش/UI
   // همین را نشان می‌دهد، نه محاسبهٔ دوبارهٔ منبع از روی کمپین/محصول/دستهٔ فعلی — که ممکن
@@ -877,7 +896,7 @@ model InvoiceItem {
   // کارت ۲۴b (۰۴ ۱۴۰۵/۰۸/۱۰): null یعنی کالای بی‌تأمین‌کننده (کالای خود فروشگاه) —
   // در هیچ تسویهٔ تأمین‌کننده‌ای شمرده نمی‌شود، در جمع‌های کل فروشگاه بدون تغییر می‌ماند.
   supplierId       String?
-  purchaseUnitCost Int    // تومان
+  purchaseUnitCost Decimal @db.Decimal(20,0) // ریال
   // فاز ۱۹، پ۳: اشانتیونِ داده‌شده به مشتری — قلم با unitPrice صریحاً ۰ روی فاکتور/فیش
   // فروش (OQ-5 تعیین می‌کند نمایشش چطور باشد)، بهایش هنوز از موجودی کم می‌شود. همان
   // تمایز ق۱۰: unitPrice=0 یک قیمت شناخته‌شده است، نه «قیمت نامعلوم».
@@ -900,11 +919,11 @@ model SalesReturn {
   invoiceId        String
   status           ReturnStatus @default(DRAFT)
   reason           String?
-  refundCustomer   Int          @default(0)
-  refundSponsor    Int          @default(0)
-  reversedDiscount Int          @default(0)
-  eligibleAmount   Int          @default(0)
-  totalAmount      Int          @default(0)
+  refundCustomer   Decimal      @default(0) @db.Decimal(20,0)
+  refundSponsor    Decimal      @default(0) @db.Decimal(20,0)
+  reversedDiscount Decimal      @default(0) @db.Decimal(20,0)
+  eligibleAmount   Decimal      @default(0) @db.Decimal(20,0)
+  totalAmount      Decimal      @default(0) @db.Decimal(20,0)
   createdById      String
   createdAt        DateTime     @default(now())
   confirmedAt      DateTime?
@@ -925,17 +944,17 @@ model SalesReturnItem {
   invoiceItemId    String
   productId        String
   qty              Int
-  unitPrice        Int
-  lineTotal        Int
+  unitPrice        Decimal @db.Decimal(20,0)
+  lineTotal        Decimal @db.Decimal(20,0)
   // پیوست ۱ بند ۱-۲ (بازنویسی ۱۴۰۵/۰۶/۰۷): سهم این ردیف از discountAmount قلم اصلی، به
   // نسبت qty برگشتی — همان اسنپ‌شات دقیقی که InvoiceItem.discountAmount نگه می‌دارد
-  discountAmount   Int    @default(0)
+  discountAmount   Decimal @default(0) @db.Decimal(20,0)
   // کارت ۲۴c (۰۴ ۱۴۰۵/۰۸/۱۰): «مرجوعی مجاز شود» — مرجوعی قلمی که در لحظهٔ فروش
   // بی‌تأمین‌کننده بوده (InvoiceItem.supplierId null، کارت ۲۴b) هم باید انجام شود؛
   // supplierId این ردیف همان null را از قلم اصلی کپی می‌کند و در تسویهٔ هیچ
   // تأمین‌کننده‌ای شمرده نمی‌شود — همان قاعدهٔ ۲۴b، این‌جا برای مرجوعی تکرار شده.
   supplierId       String?
-  purchaseUnitCost Int
+  purchaseUnitCost Decimal @db.Decimal(20,0)
 
   salesReturn      SalesReturn @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
   invoiceItem      InvoiceItem @relation(fields: [invoiceItemId], references: [id])
@@ -957,10 +976,10 @@ model Shift {
   closedById     String?
   closedAt       DateTime?
   status         ShiftStatus @default(OPEN)
-  openingCash    Int         @default(0)
-  countedCash    Int?
-  expectedCash   Int?
-  difference     Int?
+  openingCash    Decimal     @default(0) @db.Decimal(20,0)
+  countedCash    Decimal? @db.Decimal(20,0)
+  expectedCash   Decimal? @db.Decimal(20,0)
+  difference     Decimal? @db.Decimal(20,0)
   note           String?
 
   organization   Organization @relation(fields: [organizationId], references: [id])
@@ -979,7 +998,7 @@ model Payment {
   organizationId String
   invoiceId      String
   method         PaymentMethod
-  amount         Int           // تومان
+  amount         Decimal       @db.Decimal(20,0) // ریال
   status         PaymentStatus @default(SUCCESS)
   // فقط برای CARD_READER (فاز ۱۱) و CARD_TRANSFER
   terminalRef    String?       // شمارهٔ پیگیری
@@ -1016,7 +1035,7 @@ model StockMove {
   product        Product       @relation(fields: [productId], references: [id])
   type           StockMoveType
   qty            Int           // مثبت = ورود، منفی = خروج
-  unitCost       Int?          // تومان — برای ورودی‌ها
+  unitCost       Decimal? @db.Decimal(20,0) // ریال — برای ورودی‌ها
   // ارجاع به سند مبدأ، هر کدام که مربوط است
   invoiceId      String?
   salesReturnId  String?
@@ -1042,7 +1061,7 @@ model StockMove {
 // گام ۱ (خرید + پرداخت خروجی)، گام ۲ (هزینه + سرشکن)، گام ۴ (ذی‌نفع + دفتر سرمایه).
 // گام ۳ (Recipe/ProductionOrder) و گام ۵ (دوره و تقسیم سود) عمداً این‌جا نیستند.
 //
-// ⚠️ همهٔ مبالغ `Int` تومان‌اند، نه Decimal — تصمیم ۱۱ سند و تصمیم تثبیت‌شدهٔ بازار.
+// ⚠️ همهٔ مبالغ `Decimal(20,0)` ریالی‌اند (کارت ۰۱، ۱۴۰۵/۰۸/۱۰) — پیش از آن Int تومان بود؛ تصمیم ۱۱ سند و تصمیم تثبیت‌شدهٔ بازار بود.
 // ─────────────────────────────────────────────────────────────────────────────
 
 enum PurchaseInvoiceStatus {
@@ -1067,9 +1086,9 @@ model PurchaseInvoice {
   // مانده هرگز ذخیره نمی‌شود، مشتق است:  مانده = total − Σ PaymentOut.amount
   // (تلهٔ «دو منبع حقیقت» — در بازار قبلاً یک بار سر stockQty خورده‌ایم.)
   dueDate        DateTime?  // مهلت تسویهٔ **مانده** — برای هر فاکتوری معنا دارد
-  subtotal       Int      // تومان، پیش از تخفیف
-  discount       Int      @default(0)
-  total          Int      // مبلغ نهایی فاکتور
+  subtotal       Decimal  @db.Decimal(20,0) // ریال، پیش از تخفیف
+  discount       Decimal  @default(0) @db.Decimal(20,0)
+  total          Decimal  @db.Decimal(20,0) // مبلغ نهایی فاکتور
   status         PurchaseInvoiceStatus @default(DRAFT)
   importBatchId  String?  // اگر از import PDF ساخته شده — پل به خط لولهٔ موجود
   note           String?
@@ -1097,14 +1116,14 @@ model PurchaseInvoiceItem {
   productId         String
   product           Product @relation(fields: [productId], references: [id])
   qty               Int
-  unitPrice         Int    // تومان
-  amount            Int    // qty × unitPrice
-  discountAmount    Int    @default(0)
-  netAmount         Int    // amount − discountAmount — **مبنای سرشکن هزینه**
+  unitPrice         Decimal @db.Decimal(20,0) // ریال
+  amount            Decimal @db.Decimal(20,0) // qty × unitPrice
+  discountAmount    Decimal @default(0) @db.Decimal(20,0)
+  netAmount         Decimal @db.Decimal(20,0) // amount − discountAmount — **مبنای سرشکن هزینه**
   // ⚠️ محاسبه‌شده و ذخیره‌شده، نه مشتق در لحظهٔ خواندن: با آمدن هر سند هزینهٔ جدید
   // به‌روز می‌شود و باید قابل ممیزی باشد که در لحظهٔ فروش چه عددی بوده
-  allocatedExpense  Int    @default(0)
-  landedUnitCost    Int    @default(0) // (netAmount + allocatedExpense) ÷ qty
+  allocatedExpense  Decimal @default(0) @db.Decimal(20,0)
+  landedUnitCost    Decimal @default(0) @db.Decimal(20,0) // (netAmount + allocatedExpense) ÷ qty
   // فاز ۱۹، پ۳: اشانتیون تأمین‌کننده — قلم با unitPrice/netAmount صریحاً ۰، نه حذف از
   // فاکتور. ق۱۰ پک: unitPrice صفر یک بهای **شناخته‌شده** است، با unitCost=null («بهای
   // ناشناخته»، valuation.ts:111) یکی نیست — این قلم باید وارد میانگین موزون شود
@@ -1132,7 +1151,7 @@ model PaymentOut {
   // ثبت‌نشدنی می‌ماند.
   fixedAssetId      String?
   fixedAsset        FixedAsset? @relation(fields: [fixedAssetId], references: [id])
-  amount            Int
+  amount            Decimal @db.Decimal(20,0)
   method            PaymentMethod  // همان enum موجود: CASH / CARD_TRANSFER / CARD_READER
   paidAt            DateTime
   // ⚠️ null یعنی «از صندوق شرکت». اگر پر باشد یعنی این شخص مستقیماً پول را داده و
@@ -1231,7 +1250,7 @@ model ExpenseDoc {
   expenseCategoryId String
   expenseCategory   ExpenseCategory @relation(fields: [expenseCategoryId], references: [id])
   title             String
-  amount            Int
+  amount            Decimal @db.Decimal(20,0)
   occurredAt        DateTime
   supplierId        String?   // اگر طرف حساب یک تأمین‌کنندهٔ ثبت‌شده است
   supplier          Supplier? @relation(fields: [supplierId], references: [id])
@@ -1312,7 +1331,7 @@ model ExpenseAllocation {
   purchaseInvoiceItem   PurchaseInvoiceItem? @relation(fields: [purchaseInvoiceItemId], references: [id], onDelete: Cascade)
   productionOrderId     String?
   productionOrder       ProductionOrder? @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
-  amount                Int    // سهم این قلم — ذخیره می‌شود تا ممیزی‌پذیر بماند
+  amount                Decimal @db.Decimal(20,0) // سهم این قلم — ذخیره می‌شود تا ممیزی‌پذیر بماند
 
   @@unique([expenseDocId, purchaseInvoiceItemId])
   @@unique([expenseDocId, productionOrderId])
@@ -1419,10 +1438,10 @@ model ProductionOrder {
   // باشد (کل ۱۰۰۱ و خروجی ۳ ⟹ ۳۳۴×۳ = ۱۰۰۲). همان مسئله‌ای که انحراف ۶ سند برای
   // landedUnitCost پذیرفت. پس عدد دقیق جدا ذخیره می‌شود و ناوردای تست‌شده روی همین است:
   //     totalCost === Σ ProductionInput.amount + Σ ExpenseAllocation.amount
-  totalCost       Int      @default(0)
+  totalCost       Decimal  @default(0) @db.Decimal(20,0)
   // Math.round(totalCost ÷ outputQty) — برای نمایش و unitCost حرکت انبار.
   // هر دو هنگام CONFIRMED محاسبه و ثبت می‌شوند.
-  outputUnitCost  Int      @default(0)
+  outputUnitCost  Decimal  @default(0) @db.Decimal(20,0)
 
   // ⚠️ فیلد `conversionCost` سند (بند ۳-۳) عمداً **ساخته نشد**. سعید صراحتاً چند ردیف
   // هزینهٔ جدا خواست (اجرت تولید · هزینهٔ بسته‌بندی · هزینهٔ ظرف · هزینهٔ لیبل + دلخواه)
@@ -1456,8 +1475,8 @@ model ProductionInput {
   qty               Int     // مقدار **واقعاً مصرف‌شده**، ممکن است با فرمول فرق کند
   // ⚠️ اسنپ‌شات بهای ورودی در لحظهٔ مصرف، نه ارجاع زنده به Product.currentUnitCost:
   // اگر بعداً قیمت خرید همان کالا عوض شود، بهای این تولید نباید عقب‌گرد کند.
-  unitCost          Int
-  amount            Int     // qty × unitCost
+  unitCost          Decimal @db.Decimal(20,0)
+  amount            Decimal @db.Decimal(20,0) // qty × unitCost
 
   // ─── کمبود ورودی (تصمیم سعید: بلاک نکن، ثبت کن) ─────────────────────────────
   // تولید با موجودی ناکافی **مجاز** است و بلاک نمی‌شود — سازگار با تصمیم تثبیت‌شدهٔ
@@ -1525,7 +1544,7 @@ model CapitalMove {
   stakeholderId     String
   stakeholder       Stakeholder @relation(fields: [stakeholderId], references: [id])
   kind              CapitalMoveKind
-  amount            Int      // مثبت = افزایش سرمایه، منفی = کاهش
+  amount            Decimal  @db.Decimal(20,0) // مثبت = افزایش سرمایه، منفی = کاهش
   occurredAt        DateTime // ⚠️ تاریخ **رویداد**، نه تاریخ ثبت — مبنای وزن زمانی (تلهٔ ۶-۵)
   // سند مبدأ — سبک، فقط برای لینک در دفتر
   purchaseInvoiceId String?
@@ -1603,14 +1622,14 @@ model AccountingPeriod {
   status         PeriodStatus @default(OPEN)
 
   // اسنپ‌شات لحظهٔ بستن — بعد از بستن هرگز دوباره محاسبه نمی‌شود (BRIEF ت۶)
-  openingInventoryValue Int @default(0)
-  purchasesValue        Int @default(0)  // تمام‌شدهٔ خریدها + تولیدها
-  closingInventoryValue Int @default(0)
-  cogs                  Int @default(0)
-  revenue               Int @default(0)  // فروش تأییدشده منهای مرجوعی
-  grossProfit           Int @default(0)
-  periodExpenses        Int @default(0)
-  netProfit             Int @default(0)  // می‌تواند منفی باشد
+  openingInventoryValue Decimal @default(0) @db.Decimal(20,0)
+  purchasesValue        Decimal @default(0) @db.Decimal(20,0)  // تمام‌شدهٔ خریدها + تولیدها
+  closingInventoryValue Decimal @default(0) @db.Decimal(20,0)
+  cogs                  Decimal @default(0) @db.Decimal(20,0)
+  revenue               Decimal @default(0) @db.Decimal(20,0)  // فروش تأییدشده منهای مرجوعی
+  grossProfit           Decimal @default(0) @db.Decimal(20,0)
+  periodExpenses        Decimal @default(0) @db.Decimal(20,0)
+  netProfit             Decimal @default(0) @db.Decimal(20,0)  // می‌تواند منفی باشد
 
   // فاز ۲۱، ق۱۰ (افزودهٔ ۱۴۰۵/۰۷/۲۸ به پاسخ س۲ بخش ۸): اتحاد یک‌بار، همین‌جا —
   // netProfit = operatingProfit + nonOperatingIncome − nonOperatingExpense.
@@ -1622,22 +1641,22 @@ model AccountingPeriod {
   // دو ردیف جدا (سود واگذاری، زیان واگذاری) می‌خواهد و از یک عدد علامت‌دار دو ردیف
   // نمی‌شود ساخت بی‌کوئری دوم. منبعشان امروز فقط AssetDisposal.result است (کارت‌های
   // ۲۰/۲۱)؛ نام‌ها عمداً عمومی‌اند تا فاز ۲۴ منبع دوم اضافه کند بی‌آنکه ستون عوض شود.
-  operatingProfit       Int @default(0)
-  nonOperatingIncome    Int @default(0)
-  nonOperatingExpense   Int @default(0)
+  operatingProfit       Decimal @default(0) @db.Decimal(20,0)
+  nonOperatingIncome    Decimal @default(0) @db.Decimal(20,0)
+  nonOperatingExpense   Decimal @default(0) @db.Decimal(20,0)
 
   // فاز ۲۱، بند ۵-۴ سند fixed-assets.md: Σ ExpenseDoc سیستم‌ساختهٔ استهلاک داخل این
   // دوره. 🔴 این یک کسر اضافه نیست — عددش از قبل داخل periodExpenses است (همان راهی
   // که اجاره و حقوق هم periodExpenses را رسیده‌اند)؛ فقط تفکیک **نمایشی** است برای
   // قید روی صفحهٔ بستن. `netProfit − depreciationExpense` حساب‌کردن دوباره‌شماری
   // است — همان ق۱ فاز ۱۷ از یک زاویهٔ دیگر.
-  depreciationExpense   Int @default(0)
+  depreciationExpense   Decimal @default(0) @db.Decimal(20,0)
   // فاز ۱۹، پ۱۱: Σ ExpenseDoc سیستم‌ساختهٔ ضایعات (resolve-wastage، کارت ۰۸) داخل این
   // دوره. 🔴 این یک کسر اضافه نیست — عددش از قبل داخل periodExpenses است (همان راهی
   // که استهلاک و اجاره و حقوق هم periodExpenses را رسیده‌اند)؛ فقط تفکیک **نمایشی**
   // است برای ردیف جدای گزارش. `netProfit − wastageExpense` حساب‌کردن دوباره‌شماری
   // است — همان ق۱ فاز ۱۷ از یک زاویهٔ دیگر.
-  wastageExpense        Int @default(0)
+  wastageExpense        Decimal @default(0) @db.Decimal(20,0)
   // NO_ASSET_REGISTER: سازمان هیچ FixedAsset ندارد (قید صادق، نه هشدار) · COVERED:
   // هر ماه جلالیِ داخل دوره یک DepreciationRun دارد (قید برداشته می‌شود) · PARTIAL:
   // ≥۱ دارایی هست ولی ≥۱ ماه اجرا نشده (قید فاز ۱۷ می‌ماند + blocker بستن، کد
@@ -1696,14 +1715,14 @@ model ProfitDistribution {
   period           AccountingPeriod @relation(fields: [periodId], references: [id])
   stakeholderId    String
   stakeholder      Stakeholder @relation(fields: [stakeholderId], references: [id])
-  weightedCapital  Int    // مبنای محاسبه — ذخیره می‌شود تا عدد قابل توضیح باشد
-  managementAmount Int    @default(0)
-  capitalAmount    Int    @default(0)
-  total            Int
+  weightedCapital  Decimal @db.Decimal(20,0) // مبنای محاسبه — ذخیره می‌شود تا عدد قابل توضیح باشد
+  managementAmount Decimal @default(0) @db.Decimal(20,0)
+  capitalAmount    Decimal @default(0) @db.Decimal(20,0)
+  total            Decimal @db.Decimal(20,0)
   // ق۹: total سهم ناخالص می‌ماند؛ lossRecoveryAmount چقدرش صرف پر کردن مانده‌ی منفی
   // سرمایه شده را ثبت می‌کند (BRIEF ت۱۰). پرداختی = total − lossRecoveryAmount،
   // مشتق، هرگز ذخیره نمی‌شود.
-  lossRecoveryAmount Int  @default(0)
+  lossRecoveryAmount Decimal @default(0) @db.Decimal(20,0)
   settlement       DistributionSettlement @default(RETAINED)
 
   @@unique([periodId, stakeholderId])
@@ -1719,7 +1738,7 @@ model InventoryValuationSnapshot {
   organization   Organization @relation(fields: [organizationId], references: [id])
   asOf           DateTime
   basis          ValuationBasis
-  totalValue     Int
+  totalValue     Decimal @db.Decimal(20,0)
   uncostedProductCount    Int @default(0)
   negativeQtyProductCount Int @default(0)
   createdById    String
@@ -1739,8 +1758,8 @@ model InventoryValuationLine {
   productId  String
   product    Product @relation(fields: [productId], references: [id])
   qty        Int      // می‌تواند منفی باشد — همان چیزی که negativeQtyProductCount می‌شمارد
-  unitCost   Int?     // null یعنی بهای شناخته‌شده‌ای نیست؛ با صفر یکی نیست
-  value      Int      // qty × unitCost وقتی unitCost شناخته‌شده باشد، وگرنه ۰
+  unitCost   Decimal? @db.Decimal(20,0) // null یعنی بهای شناخته‌شده‌ای نیست؛ با صفر یکی نیست
+  value      Decimal  @db.Decimal(20,0) // qty × unitCost وقتی unitCost شناخته‌شده باشد، وگرنه ۰
 
   @@unique([snapshotId, productId])
   @@index([snapshotId])
@@ -1883,8 +1902,8 @@ model FixedAsset {
   supplierId     String?
   supplier       Supplier? @relation(fields: [supplierId], references: [id])
   acquiredAt     DateTime
-  cost           Int
-  salvageValue   Int @default(0)
+  cost           Decimal @db.Decimal(20,0)
+  salvageValue   Decimal @default(0) @db.Decimal(20,0)
   method         DepreciationMethod @default(STRAIGHT_LINE)
   usefulLifeYears     Int?  // برای STRAIGHT_LINE
   annualRatePercent   Int?  // برای DECLINING_BALANCE
@@ -1897,7 +1916,7 @@ model FixedAsset {
   // 🔴 استهلاک انباشتهٔ پیش از ورود دارایی به سیستم. هزینهٔ هیچ دوره‌ای نیست — فقط
   // ارزش دفتری آغازین را کم می‌کند. دوره‌های بستهٔ قبلی را بازنویسی نمی‌کند، چون
   // سودشان از قبل تقسیم شده است (بند ۳-۲).
-  priorAccumulatedDepreciation Int @default(0)
+  priorAccumulatedDepreciation Decimal @default(0) @db.Decimal(20,0)
   status         AssetStatus @default(ACTIVE)
   note           String?
   createdById    String
@@ -1925,7 +1944,7 @@ model DepreciationRun {
   jalaliMonth    Int
   periodStart    DateTime
   periodEnd      DateTime
-  totalAmount    Int
+  totalAmount    Decimal @db.Decimal(20,0)
   // سند هزینهٔ PERIOD_COST ای که این اجرا ساخته — ایدمپوتنسی اجرای خودِ run را
   // @@unique زیر تضمین می‌کند؛ این ستون یکتا فقط یک run را به دقیقاً یک سند می‌بندد.
   expenseDocId   String @unique
@@ -1952,9 +1971,9 @@ model DepreciationEntry {
   run      DepreciationRun @relation(fields: [runId], references: [id])
   assetId  String
   asset    FixedAsset @relation(fields: [assetId], references: [id])
-  amount   Int
-  openingBookValue Int
-  closingBookValue Int
+  amount   Decimal @db.Decimal(20,0)
+  openingBookValue Decimal @db.Decimal(20,0)
+  closingBookValue Decimal @db.Decimal(20,0)
 
   // عمداً organizationId ندارد — از راه runId به سازمان می‌رسد، همان استدلال
   // ProfitDistribution که از راه periodId به سازمان می‌رسد.
@@ -1971,15 +1990,15 @@ model AssetDisposal {
   asset          FixedAsset @relation(fields: [assetId], references: [id])
   disposedAt     DateTime
   kind           AssetDisposalKind
-  proceeds       Int @default(0)
-  bookValueAtDisposal Int
+  proceeds       Decimal @default(0) @db.Decimal(20,0)
+  bookValueAtDisposal Decimal @db.Decimal(20,0)
   // result = proceeds − bookValueAtDisposal. ق۱۰ (افزودهٔ ۱۴۰۵/۰۷/۲۸ به پاسخ س۲):
   // تنها منبع هر دو ستون غیرعملیاتی AccountingPeriod — result < 0 ⟹ قدرِ مطلقش به
   // nonOperatingExpense دورهٔ disposedAt می‌رود، result > 0 ⟹ به nonOperatingIncome
   // همان دوره. در هر دو حالت دیگر هیچ ExpenseDoc ساخته نمی‌شود (کارت ۲۱ نویسندهٔ این
   // منطق است). expenseDocId پایین فقط برای سند زیانِ **قدیمی** (پیش از این تاریخ) پر
   // می‌ماند — بند ۶ سند fixed-assets.md.
-  result         Int
+  result         Decimal @db.Decimal(20,0)
   expenseDocId   String? @unique
   expenseDoc     ExpenseDoc? @relation("AssetDisposalExpenseDoc", fields: [expenseDocId], references: [id])
   // طرف دیگر نشانِ ق۵ روی ExpenseDoc (جهت مخالف — از سند به‌سوی واگذاری)
