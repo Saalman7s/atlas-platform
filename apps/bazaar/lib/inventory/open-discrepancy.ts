@@ -8,9 +8,7 @@
 // را از مسیر دیگری صدا می‌زند که تأیید دوباره واقعی است. upsert اینجا غلط است چون
 // می‌تواند حکم بررسی‌ای که کسی قبلاً روی همین ردیف ثبت کرده را رونویسی کند؛ گرفتن
 // P2002 و دوباره‌خواندن، ردیف موجود را دست‌نخورده برمی‌گرداند.
-import type { Prisma } from '@prisma/bazaar-client'
-
-type Tx = Prisma.TransactionClient
+import type { Tx } from '@/lib/db'
 
 export interface OpenProductionShortageDiscrepancyInput {
   organizationId: string

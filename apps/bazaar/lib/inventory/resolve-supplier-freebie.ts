@@ -67,12 +67,11 @@
 // حرکت را با applyStockMove بساز (ق۸ — تنها راه مجاز)، بعد با یک یادداشتِ محدودِ-به-همین-
 // مغایرت (freebieNote) درون همان تراکنش دوباره پیدایش کن و `inventoryDiscrepancyId` را
 // روی آن بنویس.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { reallocatePurchaseInvoiceExpenseLines } from '@/lib/costing/expense-lines'
 import { applyStockMove } from './apply-stock-move'
 import type { ResolutionContext, ResolutionEffectResult, ResolutionKindHandler, SupplierFreebiePayload } from './resolve-discrepancy'
 
-type Tx = Prisma.TransactionClient
 
 export class SupplierFreebieInvoiceNotFoundError extends Error {
   constructor(public readonly purchaseInvoiceId: string) {

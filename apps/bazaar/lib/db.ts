@@ -15,11 +15,12 @@ const adapter = new PrismaPg({ connectionString: process.env.BAZAAR_DATABASE_URL
 //   ۲) JournalEntry.totalDebit/totalCredit و JournalLine.debit/credit — این‌ها
 //      BigInt اند و مرز string موجودشان را در app/api/journal-entries/shared.ts
 //      نگه می‌دارند؛ آن فایل دست نمی‌خورد.
-function buildClient() {
-  const client = new PrismaClient({
-    adapter,
-    log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
-  })
+// کارت ۰۱c — تست‌های یکپارچهٔ `lib/**/*.test.ts` کلاینت خودشان را مستقیم با
+// `new PrismaClient(...)` می‌سازند (اتصال جدا از singleton این فایل)، نه از `db` صادرشدهٔ
+// پایین. بدون همین extension آن کلاینت خام `Prisma.Decimal` پس می‌داد و نه با تایپ تازهٔ
+// `Tx`/`Db` جور می‌شد، نه با روخوانی `number`ایِ بقیهٔ برنامه — پس همین تابع صادر شده تا
+// هر تست با `applyMoneyExtension(new PrismaClient(...))` همان مرز را بگیرد.
+export function applyMoneyExtension<T extends PrismaClient>(client: T) {
   return client.$extends({
     result: {
       organization: {
@@ -208,9 +209,24 @@ function buildClient() {
   })
 }
 
+function buildClient() {
+  const client = new PrismaClient({
+    adapter,
+    log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
+  })
+  return applyMoneyExtension(client)
+}
+
 export type Db = ReturnType<typeof buildClient>
+// کارت ۰۱c — دنی‌لیست واقعی `Prisma.TransactionClient` (`ITXClientDenyList` در
+// @prisma/client/runtime) فقط `$connect`/`$disconnect`/`$on`/`$use`/`$extends` است؛
+// `$transaction` در آن نیست، چون Prisma تراکنش‌های تودرتو (savepoint) را از همان
+// `tx` می‌پذیرد. فهرست قبلی این‌جا اشتباهاً `$transaction` را هم حذف می‌کرد —
+// lib/inventory/wastage-expense-category.ts و دو فایل دیگر از همین Tx یک
+// savepoint می‌گیرند (`tx.$transaction((sp) => …)`) و با دنی‌لیست نادرست کامپایل
+// نمی‌شد.
 /** داخل $transaction — همان کلاینت گسترده، منهای متدهای سطح-اتصال. جایگزین Prisma.TransactionClient. */
-export type Tx = Omit<Db, '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends' | '$use'>
+export type Tx = Omit<Db, '$connect' | '$disconnect' | '$on' | '$extends' | '$use'>
 
 const globalForPrisma = globalThis as unknown as { db: Db | undefined }
 

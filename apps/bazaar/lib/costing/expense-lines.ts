@@ -21,7 +21,7 @@
 //   • چون به همان سند گره خورده، لازم نیست هدفش CONFIRMED باشد — انحراف ۹ سند برای
 //     جلوگیری از «سرشکن به قلمی که با ویرایش پیش‌نویس حذف شده» بود، و این‌جا آن ریسک
 //     وجود ندارد چون با هر ویرایش خودکار بازسرشکن می‌شود.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { splitProportional } from '@/lib/money/allocate'
 import { recomputeLandedCost } from '@/lib/costing/recompute-landed-cost'
 import {
@@ -30,7 +30,6 @@ import {
   expenseKindForStage,
 } from '@/lib/costing/expense-stage'
 
-type Tx = Prisma.TransactionClient
 
 // ⚠️ اصلاح ۱۴۰۵/۰۶/۱۵: پیش‌فرض ردیف‌ها دیگر یک **فهرست هاردکدِ نام** نیست. فرم هر سند
 // دسته‌های همان `stage` را پیشنهاد می‌دهد (`DEFAULT_STAGE_FOR_SOURCE` در

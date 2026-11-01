@@ -2,9 +2,8 @@
 // Product.stockQty، هر دو در یک تراکنش. کسر/افزایش هرگز با خواندن-و-نوشتن انجام نمی‌شود —
 // دقیقاً همان الگوی Category.localBarcodeSeq در apps/bazaar/lib/barcode/ean13.ts:
 // UPDATE اتمیک (col = col + qty) که خودش قفل ردیف می‌گیرد، نه pg_advisory_xact_lock.
-import type { $Enums, Prisma } from '@prisma/bazaar-client'
-
-type Tx = Prisma.TransactionClient
+import type { $Enums } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 
 // ⚠️ فاز ۱۷ گام ۳: این تایپ قبلاً یک union دست‌نویس بود که مقادیر enum را تکرار می‌کرد،
 // و با افزوده‌شدن PRODUCTION_IN/PRODUCTION_OUT بی‌صدا از اسکیما عقب افتاد. حالا مستقیم

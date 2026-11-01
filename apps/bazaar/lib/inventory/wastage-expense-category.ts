@@ -20,10 +20,9 @@
 //      `@prisma/adapter-pg`)، نه مستقیم روی `tx` — system-expense-category.ts این لایه
 //      را ندارد چون آن تابع فقط از ریشهٔ تراکنش استهلاک صدا زده می‌شود، نه از دل یک
 //      تراکنش دیگر؛ اینجا دقیقاً برعکس است.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { expenseKindForStage } from '@/lib/costing/expense-stage'
 
-type Tx = Prisma.TransactionClient
 
 export const WASTAGE_EXPENSE_CATEGORY_NAME = 'ضایعات انبار'
 

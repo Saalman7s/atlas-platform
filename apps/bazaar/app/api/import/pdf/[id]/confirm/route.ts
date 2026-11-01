@@ -11,7 +11,8 @@ import { resolvePricingForCategory } from '@/lib/pricing/resolve-pricing.server'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { computeRepresentativeUnitCost } from '@/lib/inventory/unpack-cost'
 import { jsonError, requireOrgId, requireSession, requireStaff } from '@/lib/api-helpers'
-import type { ImportBatchItem, Prisma } from '@prisma/bazaar-client'
+import type { ImportBatchItem } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 
 /**
  * فاز ۱۰ بند ۴ (تصمیم سعید: مدل «الف» — یک کالا، دو واحد، همیشه یک قیمت): وقتی واحد
@@ -20,7 +21,12 @@ import type { ImportBatchItem, Prisma } from '@prisma/bazaar-client'
  * به‌ازای هر تکی ذخیره می‌شود (رند‌شده — جمع دقیق در lib/inventory/unpack-cost تست شده،
  * ولی Product.purchasePrice مثل همیشهٔ این پروژه فقط «آخرین قیمت» تک‌مقداری است).
  */
-function resolvePurchaseUnits(item: ImportBatchItem): { qty: number; unitCost: number } {
+// کارت ۰۱c — `ImportBatchItem.unitPrice` در تایپ خام Prisma هنوز `Decimal` است؛ مرز
+// خواندن db.ts آن را به `number` تبدیل می‌کند، پس item واقعی (از db.importBatch.findUnique)
+// همین الان number می‌دهد.
+function resolvePurchaseUnits(
+  item: Pick<ImportBatchItem, 'qty' | 'unit' | 'packQty'> & { unitPrice: number },
+): { qty: number; unitCost: number } {
   if (item.unit === 'بسته' && item.packQty && item.packQty > 1) {
     return { qty: item.qty * item.packQty, unitCost: computeRepresentativeUnitCost(item.unitPrice, item.packQty) }
   }
@@ -35,7 +41,7 @@ function resolvePurchaseUnits(item: ImportBatchItem): { qty: number; unitCost: n
  * آن ردیف فقط از تطبیق با کد محروم می‌ماند، تطبیق بعدی‌اش با نام انجام می‌شود.
  */
 async function linkSupplierCodeIfFree(
-  tx: Prisma.TransactionClient,
+  tx: Tx,
   organizationId: string,
   supplierId: string,
   code: string,

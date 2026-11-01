@@ -9,10 +9,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
+import { applyMoneyExtension } from '@/lib/db'
 import { openProductionShortageDiscrepancy } from './open-discrepancy'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) })
+const db = applyMoneyExtension(new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) }))
 
 describe('openProductionShortageDiscrepancy (فاز ۱۹ کارت ۰۲)', () => {
   let organizationId: string

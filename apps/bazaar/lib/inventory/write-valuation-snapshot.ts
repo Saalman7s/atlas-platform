@@ -16,11 +16,10 @@
 // `DELETE /api/inventory/valuation/[id]` ممکن است که عمداً در این کارت ساخته نمی‌شود؛
 // حذف اسنپ‌شات PERIOD_END یک دورهٔ بازگشایی‌شده هم کار تراکنش بازگشایی کارت ۱۵ است،
 // نه این مسیر.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import type { ValuationBasis } from './valuation-as-of'
 import { valueStockAt, type StockValuation } from './valuation'
 
-type Tx = Prisma.TransactionClient
 
 /**
  * دفتر StockMove سازمان را تا asOf می‌خواند و valueStockAt (کارت ۰۴) را روی آن اجرا

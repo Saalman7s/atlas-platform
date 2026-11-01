@@ -1,4 +1,7 @@
 import type { Product } from '@/lib/db'
+// کارت ۰۱c — `Product.price` در تایپ خام Prisma (`@prisma/bazaar-client`) هنوز
+// `Decimal | null` است؛ مرز خواندن db.ts آن را به `number | null` تبدیل می‌کند، پس
+// هر فراخوان واقعی (و هر mock تست) همین الان `number` می‌دهد، نه `Decimal`.
 import {
   DEFAULT_SELL_PRICING_SETTINGS,
   type SellPricingSettings,
@@ -71,7 +74,7 @@ export function roundSellPrice(
 
 export function computeSellPrice(
   costBasisToman: number,
-  product: Pick<Product, 'id' | 'price'> | null,
+  product: (Pick<Product, 'id'> & { price: number | null }) | null,
   settings: SellPricingSettings = DEFAULT_SELL_PRICING_SETTINGS,
 ): ComputeSellPriceResult {
   // کالای تکراری که قیمت فروشش قبلاً (احتمالاً دستی) تعیین شده: همان پیشنهاد شود.

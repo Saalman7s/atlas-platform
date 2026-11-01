@@ -42,7 +42,7 @@
 // نه `resolveCostBasis`/`Product.currentUnitCost` (ممنوع طبق کامنت بالای valuation.ts:
 // آن کش لحظه‌ای تقریبی است، نه تاریخچه). این کوئری پیش از `applyStockMove` اجرا می‌شود
 // تا حرکتِ تازه‌ای که همین الان نوشته می‌شود در میانگین خودش شرکت نکند.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { applyStockMove } from './apply-stock-move'
 import { movingAverageCostAt } from './valuation'
 import { ensureWastageExpenseCategory } from './wastage-expense-category'
@@ -53,7 +53,6 @@ import type {
   WastagePayload,
 } from './resolve-discrepancy'
 
-type Tx = Prisma.TransactionClient
 
 /**
  * پرتاب می‌شود اگر بهای واحد کالا در لحظهٔ اصلاح هنوز شناخته نیست (هیچ ورودی باقیمتی در

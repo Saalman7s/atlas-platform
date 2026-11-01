@@ -51,14 +51,13 @@
 // هیچ‌کدام صریحاً منبع PRODUCTION_SHORTAGE (qty همیشه مثبت، open-discrepancy.ts) را
 // از این نوع نتیجه رد نکرده‌اند. رد کردن یک‌طرفه این‌جا یک تصمیم طراحی تازه بود، نه
 // پیاده‌سازی کارت — در گزارش به مدیر گفته شده، این فایل خودش قفلش نمی‌کند.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { applyStockMove } from './apply-stock-move'
 import { openCreditForInvoice } from '@/lib/capital/credit-moves'
 import { computePurchaseItems, type PurchaseItemInput } from '@/lib/purchasing/compute-items'
 import { startOfTehranDay } from '@/lib/reports/date-range'
 import type { ResolutionContext, ResolutionEffectResult, ResolutionKindHandler, UnrecordedPurchasePayload } from './resolve-discrepancy'
 
-type Tx = Prisma.TransactionClient
 
 const MAX_NUMBER_ATTEMPTS = 5
 

@@ -27,12 +27,12 @@
 // 🔴 هیچ JournalEntry، هیچ PaymentOut، و هیچ delete/update روی CapitalMove در این
 // فایل نیست (گرپ پذیرش کارت ۱۵ همین را اثبات می‌کند).
 import { createHash } from 'node:crypto'
-import type { Prisma, PrismaClient } from '@prisma/bazaar-client'
+import type { Prisma } from '@prisma/bazaar-client'
+import type { Db, Tx } from '@/lib/db'
 import { periodCloseLockKey } from './period-lock'
 import { checkReopenPreconditions, type ReopenActorRole, type ReopenFinding } from './reopen-preconditions'
 
-type Tx = Prisma.TransactionClient
-type DbOrTx = PrismaClient | Tx
+type DbOrTx = Db | Tx
 
 // ─────────────────────────── بخش خالص — بدون DB، زیر تست مستقیم ───────────────────────
 
@@ -293,8 +293,18 @@ export interface ReopenPeriodInput {
   acknowledgedWarnings: string[]
 }
 
+// کارت ۰۱c — مثل close-period.ts: از خودِ کوئری واقعی مشتق می‌شود تا با چیزی که `tx`
+// گسترده‌شده برمی‌گرداند (number) هم‌قدم بماند، نه با Prisma.AccountingPeriodGetPayload
+// خام (هنوز Decimal).
+function loadReopenedPeriod(tx: Tx, periodId: string) {
+  return tx.accountingPeriod.findUniqueOrThrow({
+    where: { id: periodId },
+    include: { distributions: true, capitalMoves: true },
+  })
+}
+
 export interface ReopenPeriodResult {
-  period: Prisma.AccountingPeriodGetPayload<{ include: { distributions: true; capitalMoves: true } }>
+  period: Awaited<ReturnType<typeof loadReopenedPeriod>>
   backupId: string
 }
 
@@ -322,7 +332,7 @@ export class ReopenWarningsNotAcknowledgedError extends Error {
  *   - `ReopenWarningsNotAcknowledgedError` — تاییدیه با اخطارهای همین لحظه یکی نیست
  *   - `Error('REOPEN_RACE_LOST')` — claim با یک بازگشایی/تغییر هم‌زمان باخت
  */
-export async function reopenPeriod(db: PrismaClient, input: ReopenPeriodInput): Promise<ReopenPeriodResult> {
+export async function reopenPeriod(db: Db, input: ReopenPeriodInput): Promise<ReopenPeriodResult> {
   return db.$transaction(async (tx) => {
     // ق۵ گام ۱ — قفل اول، پیش از هر خواندنی.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${periodCloseLockKey(input.organizationId)}))`
@@ -457,10 +467,7 @@ export async function reopenPeriod(db: PrismaClient, input: ReopenPeriodInput): 
     })
     if (claimed.count === 0) throw new Error('REOPEN_RACE_LOST')
 
-    const result = await tx.accountingPeriod.findUniqueOrThrow({
-      where: { id: period.id },
-      include: { distributions: true, capitalMoves: true },
-    })
+    const result = await loadReopenedPeriod(tx, period.id)
 
     return { period: result, backupId: backup.id }
   })

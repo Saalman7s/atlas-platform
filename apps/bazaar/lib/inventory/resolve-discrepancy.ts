@@ -62,7 +62,8 @@
 // لازم نبود). گارد پایین («effect بی‌اثر یعنی ممیزی‌ناپذیر») این حالت را فقط برای همین
 // یک نوع نادیده می‌گیرد — برای چهار نوع دیگر effect خالی همچنان خطا است، دقیقاً سند کارت
 // ۱۱w («keep the guard for every other kind»).
-import type { $Enums, Prisma } from '@prisma/bazaar-client'
+import type { $Enums } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { assertPeriodOpen } from '@/lib/periods/closed-period-guard'
 import { allowedResolutionKinds, DiscrepancyResolutionKindNotAllowedError } from './allowed-resolution-kinds'
 import { resolveWastage } from './resolve-wastage'
@@ -71,7 +72,6 @@ import { resolveSupplierFreebie } from './resolve-supplier-freebie'
 import { resolveUnrecordedPurchase } from './resolve-unrecorded-purchase'
 import { resolveInvoiceError } from './resolve-invoice-error'
 
-type Tx = Prisma.TransactionClient
 export type DiscrepancyResolutionKind = $Enums.DiscrepancyResolutionKind
 
 // ─────────────────────────────────────────────────────────────────────────────

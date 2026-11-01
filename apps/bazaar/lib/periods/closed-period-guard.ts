@@ -18,10 +18,9 @@
 // بازگشایی شده دوباره `OPEN` است و این محافظ برایش هیچ کاری نمی‌کند — همان نتیجه‌ای که
 // بازگشایی برایش ساخته شده. `reopenCount`/`entriesReissueRequired` عمداً در شرط زیر
 // نیستند.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { periodCloseLockKey } from '@/lib/periods/period-lock'
 
-type Tx = Prisma.TransactionClient
 
 /** پرتاب می‌شود وقتی `at` داخل یک `AccountingPeriod` با وضعیت CLOSED می‌افتد. */
 export class ClosedPeriodError extends Error {

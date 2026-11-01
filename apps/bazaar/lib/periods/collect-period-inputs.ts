@@ -32,7 +32,7 @@
 //
 // Preflight به‌جای confirmedAt از تاریخ **سند** استفاده می‌کند (invoiceDate/producedAt)
 // چون DRAFT هیچ confirmedAt ندارد — و `<= endDate`، نه «داخل دوره» (ق۳).
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { getJalaliMonth, getJalaliYear, toJalali } from '@atlas/persian-date'
 import type { JalaliRange } from './jalali-quarter'
 import type { PeriodPLInput } from './period-pl'
@@ -48,7 +48,6 @@ import {
   type PeriodDepreciationRunFact,
 } from '@/lib/assets/period-depreciation'
 
-type Tx = Prisma.TransactionClient
 
 /** عیناً `JALALI_MONTH_NAMES` در `lib/assets/run-depreciation.ts` (کارت ۰۵) — آن ثابت
  *  export نشده و آن فایل مالِ این کارت نیست، پس این‌جا دوباره، نه import شده. */

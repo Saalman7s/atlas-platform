@@ -14,7 +14,8 @@
 // تولیدها») **ترکیب** purchasesValue و productionConversionValue است — مدل هیچ ستون
 // سومی برای تولید ندارد. اگر این دو جدا نوشته شوند، cogs منتشرشده دیگر با همین دو عدد
 // قابل بازسازی نیست (دقیقاً تله‌ای که ق۴ در فرمول خودش حل کرده بود، این‌جا دوباره).
-import type { Prisma, PrismaClient } from '@prisma/bazaar-client'
+import type { Prisma } from '@prisma/bazaar-client'
+import type { Db, Tx } from '@/lib/db'
 import { periodCloseLockKey } from './period-lock'
 import {
   collectPeriodInputs,
@@ -26,8 +27,6 @@ import type { DepreciationCoverage } from '@/lib/assets/period-depreciation'
 import { computePeriodPL } from './period-pl'
 import { computeWeightedCapital, type CapitalMoveForWeight } from '@/lib/capital/weighted-capital'
 import { splitPeriodProfit, type StakeholderShareInput } from '@/lib/capital/profit-split'
-
-type Tx = Prisma.TransactionClient
 
 /** پرتاب می‌شود وقتی preflight حداقل یک یافته دارد — پاسخ ۴۲۲ روت باید همین `findings` را نشان بدهد. */
 export class PeriodPreflightFailedError extends Error {
@@ -100,8 +99,19 @@ export interface ClosePeriodInput {
   approveDepreciation?: boolean
 }
 
+// کارت ۰۱c — این تایپ قبلاً از `Prisma.AccountingPeriodGetPayload` خام مشتق می‌شد که
+// فیلدهای پولی (۱۳ فیلد خودِ AccountingPeriod + CapitalMove.amount) را هنوز Decimal
+// می‌دانست. مشتق‌کردن از خودِ کوئری واقعی (`loadClosedPeriod` پایین) تایپ را با چیزی که
+// `tx` گسترده‌شده واقعاً برمی‌گرداند (number) هم‌قدم نگه می‌دارد، بدون شمارش دستی فیلدها.
+function loadClosedPeriod(tx: Tx, periodId: string) {
+  return tx.accountingPeriod.findUniqueOrThrow({
+    where: { id: periodId },
+    include: { distributions: true, capitalMoves: true },
+  })
+}
+
 export interface ClosePeriodResult {
-  period: Prisma.AccountingPeriodGetPayload<{ include: { distributions: true; capitalMoves: true } }>
+  period: Awaited<ReturnType<typeof loadClosedPeriod>>
 }
 
 const fa = (n: number) => n.toLocaleString('fa-IR')
@@ -120,7 +130,7 @@ const fa = (n: number) => n.toLocaleString('fa-IR')
  *     فعال؛ در عمل preflight زودتر همین را می‌گیرد، این فقط دفاع دوم است
  */
 export async function closePeriod(
-  db: PrismaClient,
+  db: Db,
   input: ClosePeriodInput,
 ): Promise<ClosePeriodResult> {
   const settlement = input.settlement ?? 'RETAINED'
@@ -224,10 +234,7 @@ export async function closePeriod(
       })
     }
 
-    const result = await tx.accountingPeriod.findUniqueOrThrow({
-      where: { id: period.id },
-      include: { distributions: true, capitalMoves: true },
-    })
+    const result = await loadClosedPeriod(tx, period.id)
     return { period: result }
   })
 }
