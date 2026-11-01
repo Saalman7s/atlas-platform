@@ -23,12 +23,11 @@
 // دوبل WASTAGE به کار برده تکرار می‌شود: بلافاصله پس از applyStockMove، آخرین حرکت
 // ADJUSTMENT همان کالا با orderBy(createdAt desc) خوانده می‌شود — چون این فراخوان
 // تنها نویسندهٔ این تراکنش برای این کالاست، ابهامی در شناسایی نیست.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { applyStockMove } from './apply-stock-move'
 import { movingAverageCostAt } from './valuation'
 import type { RecipeInaccuratePayload, ResolutionKindHandler } from './resolve-discrepancy'
 
-type Tx = Prisma.TransactionClient
 
 /** پ۵ ب: زنجیرهٔ productionInputId → ProductionOrder وجود ندارد یا سند تولید فرمولی
  *  ندارد (`ProductionOrder.recipeId` قابل null است — «تولید موردی بدون فرمول»،

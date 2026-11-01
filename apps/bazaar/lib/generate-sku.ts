@@ -7,9 +7,7 @@
 // ⚠️ برخلاف نسخهٔ قبلی، بیشینه دیگر با regexp از رشتهٔ sku پارس نمی‌شود — از ستون عددی
 // Product.skuSeq خوانده می‌شود. دلیل: بعد از عبور از ۹۹۹۹۹، padStart(5,'0') روی ۱۰۰۰۰۰
 // درست کار می‌کند ولی مرتب‌سازی متنی رشتهٔ SKU به‌هم می‌ریزد؛ ستون عددی این مشکل را ندارد.
-import type { Prisma } from '@prisma/bazaar-client'
-
-type Tx = Prisma.TransactionClient
+import type { Tx } from '@/lib/db'
 
 export interface GeneratedSku {
   sku: string

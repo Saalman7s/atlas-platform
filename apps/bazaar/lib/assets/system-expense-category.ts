@@ -19,10 +19,9 @@
 // اگر همان تابع روزی تغییر کند، این فایل خودکار همراهش می‌رود؛ یک literal این
 // هم‌ترازیِ «یک نگاشت، یک‌جا» را می‌شکند (کارت این فایل: «هرگز یک literal
 // 'PERIOD_COST'»).
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { expenseKindForStage } from '@/lib/costing/expense-stage'
 
-type Tx = Prisma.TransactionClient
 
 export const DEPRECIATION_EXPENSE_CATEGORY_NAME = 'استهلاک دارایی ثابت'
 

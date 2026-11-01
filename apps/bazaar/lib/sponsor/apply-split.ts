@@ -6,7 +6,7 @@
 // راه‌حل تثبیت‌شده (پیوست ب-۴): تلاش مجدد به‌تنهایی کافی نیست — دو اپراتور هم‌زمان هر دو
 // همان «مصرف‌شدهٔ قبلی» را می‌خوانند و هر دو زیر سقف حساب می‌کنند. pg_advisory_xact_lock
 // سریال‌سازی واقعی ایجاد می‌کند: دومی تا پایان تراکنش اولی معطل می‌ماند و مقدار به‌روز را می‌خواند.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { computeSponsorSplit, type InvoiceTotals, type SponsorTerms } from '../pricing/compute-sponsor-split'
 import { findSponsorMember, parseMemberKey } from './member-lookup'
 
@@ -24,7 +24,7 @@ export interface SponsorSplitResult {
  * فاکتور CONFIRMED مصرف می‌شود (بند ب-۳)، نه پیش‌فاکتور.
  */
 export async function applySponsorSplitAndConsume(
-  tx: Prisma.TransactionClient,
+  tx: Tx,
   params: {
     organizationId: string
     exhibitionId: string
@@ -105,7 +105,7 @@ export async function applySponsorSplitAndConsume(
 
 /** لغو فاکتور CONFIRMED‌ای که سهم شرکت داشت — سهمش باید به سقف برگردد (بند ب-۳). */
 export async function releaseSponsorSplit(
-  tx: Prisma.TransactionClient,
+  tx: Tx,
   params: { organizationId: string; exhibitionId: string; nationalId: string; beneficiaryId: string; eligibleAmount: number },
 ) {
   const { organizationId, exhibitionId, nationalId, beneficiaryId, eligibleAmount } = params
@@ -137,7 +137,7 @@ export async function releaseSponsorSplit(
  * یا پیدا می‌شود تا پیش‌فاکتور بتواند به آن اشاره کند.
  */
 export async function linkBeneficiaryWithoutConsuming(
-  tx: Prisma.TransactionClient,
+  tx: Tx,
   params: {
     organizationId: string
     exhibitionId: string

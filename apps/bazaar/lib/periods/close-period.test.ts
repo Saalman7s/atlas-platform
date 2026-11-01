@@ -8,6 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
+import { applyMoneyExtension } from '@/lib/db'
 import { assertDepreciationApprovable, closePeriod, DepreciationApprovalNotCoveredError, preflightBlocksClose } from './close-period'
 import { runPeriodPreflight, type PreflightFinding } from './collect-period-inputs'
 import { jalaliQuarterRange } from './jalali-quarter'
@@ -112,7 +113,7 @@ describe('assertDepreciationApprovable', () => {
 // lib/inventory/open-discrepancy.test.ts؛ هر `it` مغایرت‌های خودش را بعد پاک می‌کند
 // تا بازهٔ یکسانِ range بین تست‌ها تداخل نکند.
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) })
+const db = applyMoneyExtension(new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) }))
 
 describe('runPeriodPreflight — OPEN_INVENTORY_DISCREPANCY (فاز ۱۹ کارت ۱۴)', () => {
   // فصل ثابت، بی‌ربط به تاریخ امروز — فقط یک بازهٔ معتبر برای آزمایش مرز createdAt.
@@ -273,7 +274,7 @@ describe('runPeriodPreflight — OPEN_INVENTORY_DISCREPANCY (فاز ۱۹ کار�
 // disconnect می‌کند و Prisma 7 + adapter-pg پس از pool.end() اتصال جدید نمی‌زند.
 describe('closePeriod — frozen wastageExpense (فاز ۱۹ کارت 22g)', () => {
   const DATABASE_URL2 = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
-  const db2 = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL2 }) })
+  const db2 = applyMoneyExtension(new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL2 }) }))
   // فصل ثابت گذشته — همان انتخاب کارت ۱۴ تا timing حساسیتی نداشته باشد.
   const range = jalaliQuarterRange(1405, 2)
   let organizationId: string

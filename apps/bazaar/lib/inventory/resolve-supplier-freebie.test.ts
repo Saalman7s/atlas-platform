@@ -18,6 +18,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
+import { applyMoneyExtension } from '@/lib/db'
 import { movingAverageCostAt } from './valuation'
 import {
   SupplierFreebieInvoiceNotConfirmedError,
@@ -29,7 +30,7 @@ import type { DiscrepancyRecordSnapshot, ResolutionContext, SupplierFreebiePaylo
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL
 if (!DATABASE_URL) throw new Error('BAZAAR_DATABASE_URL لازم است — روی یک دیتابیس scratch اجرا کنید')
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) })
+const db = applyMoneyExtension(new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) }))
 
 describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
   let organizationId: string

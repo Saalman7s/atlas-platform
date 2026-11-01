@@ -4,10 +4,9 @@
 // بخورد (حمل، بعداً گمرک، بعداً بسته‌بندی) و یکی از آن‌ها هم می‌تواند حذف شود. اگر
 // افزایشی حساب شود، حذف یک هزینه باید معکوس دقیق همان محاسبه باشد و هر خطای گرد کردن
 // برای همیشه در عدد می‌ماند. با خواندن دوبارهٔ Σ allocations، عدد همیشه با دفتر می‌خواند.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { landedUnitCost } from '@/lib/money/allocate'
 
-type Tx = Prisma.TransactionClient
 
 /** باید داخل همان `$transaction`ِ ثبت/حذف سند هزینه صدا زده شود. */
 export async function recomputeLandedCost(tx: Tx, purchaseInvoiceItemIds: string[]) {

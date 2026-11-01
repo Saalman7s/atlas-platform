@@ -37,10 +37,9 @@
 // ساخته می‌شد، حذف یا کم‌کردن مبلغ پیش‌نویس یک حرکت یتیم در دفتر جا می‌گذاشت که مانده
 // را غلط می‌کرد. به همین دلیل مسیر پرداخت (`payments-out/route.ts`) برای فاکتور
 // DRAFT فقط خودِ `PaymentOut` را ثبت می‌کند و این فایل اصلاً صدا زده نمی‌شود.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { splitProportional } from '@/lib/money/allocate'
 
-type Tx = Prisma.TransactionClient
 
 /** پرتاب می‌شود وقتی featureCapital روشن است ولی سازمان هیچ شریک فعالی ندارد. */
 export class NoActivePartnersError extends Error {

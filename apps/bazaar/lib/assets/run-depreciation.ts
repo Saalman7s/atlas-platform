@@ -13,13 +13,12 @@
 // (فاز ۱۷ کارت ۰۵) — `computeDepreciationRun` این‌جا همان نقشِ `computeStockValuation`
 // آن‌جا را دارد: هم GET (روی `db` معمولی) هم POST (روی `tx` داخل `$transaction`) از
 // همین یک تابع عبور می‌کنند تا عدد پیش‌نمایش و عدد ذخیره‌شده هرگز واگرا نشوند (ق۶ پک).
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { assertPeriodOpen } from '@/lib/periods/closed-period-guard'
 import { jalaliMonthRange, type JalaliRange } from '@/lib/periods/jalali-quarter'
 import { monthlyDepreciation, type DepreciableAsset } from '@/lib/assets/depreciation-schedule'
 import { ensureDepreciationExpenseCategory } from '@/lib/assets/system-expense-category'
 
-type Tx = Prisma.TransactionClient
 
 /** عیناً ترتیب `jalaliQuarterRange`/تقویم فارسی — فروردین اول، اسفند آخر. */
 const JALALI_MONTH_NAMES = [

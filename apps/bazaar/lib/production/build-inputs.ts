@@ -3,14 +3,13 @@
 // چرا جدا از route: همین منطق در سه جا لازم است — ثبت سند، ویرایش سند، و **تأیید**
 // سند (که بها را در «لحظهٔ مصرف» دوباره اسنپ‌شات می‌گیرد). سه کپی یعنی روزی یکی از
 // آن‌ها `?? purchasePrice` را جا می‌اندازد و بهای همان تولید بی‌صدا صفر می‌شود.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import {
   computeShortage,
   productionInputAmount,
 } from '@/lib/production/compute-production-cost'
 import { resolveCostBasis } from '@/lib/pricing/pricing-settings'
 
-type Tx = Prisma.TransactionClient
 
 export interface ProductionInputRequest {
   productId: string

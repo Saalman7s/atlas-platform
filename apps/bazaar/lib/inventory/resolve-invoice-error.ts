@@ -29,7 +29,7 @@
 // + recompute-landed-cost.ts (بازمحاسبه، نه افزایشی) + ق۸ (فقط applyStockMove) +
 // resolve-supplier-freebie.ts (الگوی یادداشتِ‌یکتا برای پیداکردن شناسهٔ حرکت تازه،
 // چون applyStockMove شناسه برنمی‌گرداند).
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { applyStockMove } from './apply-stock-move'
 import { recomputeLandedCost } from '@/lib/costing/recompute-landed-cost'
 import { getUnit } from '@/lib/units/catalog'
@@ -41,7 +41,6 @@ import type {
   ResolutionKindHandler,
 } from './resolve-discrepancy'
 
-type Tx = Prisma.TransactionClient
 
 /** فاکتور خرید با این شناسه در این سازمان یافت نشد. */
 export class PurchaseInvoiceErrorInvoiceNotFoundError extends Error {

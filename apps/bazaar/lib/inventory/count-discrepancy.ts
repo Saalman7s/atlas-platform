@@ -17,10 +17,9 @@
 // برای ردیف‌های STOCK_COUNT، و NULL در ایندکس یکتای Postgres با NULL دیگر برخورد
 // نمی‌کند، هیچ رقابتی روی ساخت دوبرابر این ردیف‌ها از این مسیر وجود ندارد — برخلاف
 // کمبود تولید (کارت ۰۲) که رقابتش از یک تأیید *دوبارهٔ* همان سند تولید می‌آمد.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { movingAverageCostAt } from './valuation'
 
-type Tx = Prisma.TransactionClient
 
 /**
  * بهای واحدِ حرکت ADJUSTMENT ورودی شمارش — OQ-2 الف: میانگین موزون متحرک همان کالا در

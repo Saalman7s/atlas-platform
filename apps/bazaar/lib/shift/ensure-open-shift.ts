@@ -16,7 +16,7 @@
  * `expectedCash` نوشته می‌شود تا اگر بعداً کسی خواست مغایرت بگیرد عدد مرجع را داشته باشد.
  * مغایرت‌گیری واقعی همچنان از صفحهٔ شیفت‌ها و با شمارش دستی انجام می‌شود.
  */
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { computeExpectedCash } from './compute-expected-cash'
 import { isStaleShift } from './is-stale-shift'
 import { endOfTehranDay } from '../reports/date-range'
@@ -30,7 +30,7 @@ type ShiftRow = { id: string; openedAt: Date; openingCash: number; openedById: s
  * `/api/shifts/active` صدا زده می‌شود.
  */
 export async function autoCloseStaleShift(
-  tx: Prisma.TransactionClient,
+  tx: Tx,
   params: { organizationId: string; shift: ShiftRow },
 ): Promise<void> {
   const { organizationId, shift } = params
@@ -70,7 +70,7 @@ export async function autoCloseStaleShift(
  * باید داخل همان تراکنشی صدا زده شود که فاکتور/پرداخت در آن ثبت می‌شود.
  */
 export async function ensureOpenShift(
-  tx: Prisma.TransactionClient,
+  tx: Tx,
   params: { organizationId: string; userId: string; now?: Date },
 ): Promise<{ id: string }> {
   const { organizationId, userId, now = new Date() } = params
