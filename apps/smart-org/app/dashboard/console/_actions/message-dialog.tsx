@@ -17,9 +17,10 @@ export interface MessageDialogProps {
   station: string
   short: string
   targetName: string
+  instance?: string
 }
 
-export function MessageDialog({ open, onOpenChange, station, short, targetName }: MessageDialogProps) {
+export function MessageDialog({ open, onOpenChange, station, short, targetName, instance }: MessageDialogProps) {
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<SendMessageResult | null>(null)
@@ -38,7 +39,7 @@ export function MessageDialog({ open, onOpenChange, station, short, targetName }
     setError(null)
     setResult(null)
     mutation.mutate(
-      { station, short, text },
+      { station, short, text, instance },
       {
         onSuccess: (data) => setResult(data),
         onError: (err) => {

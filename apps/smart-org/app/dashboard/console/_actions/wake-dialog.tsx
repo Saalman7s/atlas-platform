@@ -23,9 +23,10 @@ export interface WakeDialogProps {
   name: string
   state: string
   cwd: string
+  instance?: string
 }
 
-export function WakeDialog({ open, onOpenChange, station, short, name, state, cwd }: WakeDialogProps) {
+export function WakeDialog({ open, onOpenChange, station, short, name, state, cwd, instance }: WakeDialogProps) {
   const [needsConfirm, setNeedsConfirm] = useState(false)
   const [confirmNoProcess, setConfirmNoProcess] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +46,7 @@ export function WakeDialog({ open, onOpenChange, station, short, name, state, cw
   function wake() {
     setError(null)
     mutation.mutate(
-      { station, short, confirmNoProcess },
+      { station, short, confirmNoProcess, instance },
       {
         onSuccess: (data) => setResult({ woken: data.woken }),
         onError: (err) => {
