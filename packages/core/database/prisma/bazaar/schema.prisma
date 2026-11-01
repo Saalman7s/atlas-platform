@@ -873,8 +873,10 @@ model InvoiceItem {
   // است بعداً عوض یا حذف شده باشد.
   discountLabel    String?
   // فاز ۴ بند ۴: اسنپ‌شات تأمین‌کننده و قیمت خرید در لحظهٔ فروش — بدون این، import بعدی که
-  // purchasePrice محصول را عوض می‌کند، تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد
-  supplierId       String
+  // purchasePrice محصول را عوض می‌کند، تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد.
+  // کارت ۲۴b (۰۴ ۱۴۰۵/۰۸/۱۰): null یعنی کالای بی‌تأمین‌کننده (کالای خود فروشگاه) —
+  // در هیچ تسویهٔ تأمین‌کننده‌ای شمرده نمی‌شود، در جمع‌های کل فروشگاه بدون تغییر می‌ماند.
+  supplierId       String?
   purchaseUnitCost Int    // تومان
   // فاز ۱۹، پ۳: اشانتیونِ داده‌شده به مشتری — قلم با unitPrice صریحاً ۰ روی فاکتور/فیش
   // فروش (OQ-5 تعیین می‌کند نمایشش چطور باشد)، بهایش هنوز از موجودی کم می‌شود. همان
@@ -883,7 +885,7 @@ model InvoiceItem {
 
   invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   product         Product  @relation(fields: [productId], references: [id])
-  supplier        Supplier @relation(fields: [supplierId], references: [id])
+  supplier        Supplier? @relation(fields: [supplierId], references: [id])
   salesReturnItems SalesReturnItem[]
 
   @@index([invoiceId])

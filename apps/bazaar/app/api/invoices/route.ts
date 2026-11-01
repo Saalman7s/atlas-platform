@@ -184,7 +184,10 @@ export async function POST(req: NextRequest) {
       productName: product.name,
       barcodeScanned: item.barcodeScanned || null,
       qty: item.qty,
-      supplierId: product.supplierId,
+      // کارت ۲۴b: محصول بی‌تأمین‌کننده = کالای خود فروشگاه. قلم فاکتور بی‌تأمین‌کننده
+      // می‌ماند و در هیچ تسویهٔ تأمین‌کننده‌ای شمرده نمی‌شود (ق۱۰ همان الگو: null یعنی
+      // «این بُعد اصلاً معنا ندارد»، نه یک مقدار نامعلوم).
+      supplierId: product.supplierId ?? null,
       ...resolved,
     }
   })

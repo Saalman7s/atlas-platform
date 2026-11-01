@@ -110,7 +110,8 @@ export async function POST(req: NextRequest) {
       productName: product.name,
       barcodeScanned: item.barcodeScanned || null,
       qty: item.qty,
-      supplierId: product.supplierId,
+      // کارت ۲۴b: همان قاعدهٔ مسیر اصلی — محصول بی‌تأمین‌کننده = کالای خود فروشگاه
+      supplierId: product.supplierId ?? null,
       ...persisted,
     }
   })
