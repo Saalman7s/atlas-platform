@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { computeExpectedCash } from '@/lib/shift/compute-expected-cash'
+import { sumRial } from '@/lib/money/decimal'
 
 const closeShiftSchema = z.object({
   countedCash: z.number().int().min(0, 'مبلغ شمارش‌شده نمی‌تواند منفی باشد'),
@@ -52,8 +53,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }),
   ])
 
-  const cashPaymentsTotal = cashPaymentsAgg._sum.amount ?? 0
-  const cashRefundsTotal  = cashRefundsAgg._sum.refundCustomer ?? 0
+  const cashPaymentsTotal = sumRial(cashPaymentsAgg._sum.amount)
+  const cashRefundsTotal  = sumRial(cashRefundsAgg._sum.refundCustomer)
 
   const expectedCash = computeExpectedCash({
     openingCash: shift.openingCash,

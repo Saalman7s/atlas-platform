@@ -23,6 +23,7 @@
 //     وجود ندارد چون با هر ویرایش خودکار بازسرشکن می‌شود.
 import type { Tx } from '@/lib/db'
 import { splitProportional } from '@/lib/money/allocate'
+import { sumRial } from '@/lib/money/decimal'
 import { recomputeLandedCost } from '@/lib/costing/recompute-landed-cost'
 import {
   DEFAULT_STAGE_FOR_SOURCE,
@@ -344,7 +345,7 @@ export async function sumExpenseLines(
       : { productionOrderId: source.productionOrderId }
 
   const agg = await tx.expenseAllocation.aggregate({ where, _sum: { amount: true } })
-  return agg._sum.amount ?? 0
+  return sumRial(agg._sum.amount)
 }
 
 /** پیام فارسی خطاهای این ماژول — یک جا تا route handlerها از هم درنروند. */

@@ -33,6 +33,7 @@
 // Preflight به‌جای confirmedAt از تاریخ **سند** استفاده می‌کند (invoiceDate/producedAt)
 // چون DRAFT هیچ confirmedAt ندارد — و `<= endDate`، نه «داخل دوره» (ق۳).
 import type { Tx } from '@/lib/db'
+import { sumRial } from '@/lib/money/decimal'
 import { getJalaliMonth, getJalaliYear, toJalali } from '@atlas/persian-date'
 import type { JalaliRange } from './jalali-quarter'
 import type { PeriodPLInput } from './period-pl'
@@ -324,7 +325,7 @@ async function resolveWastageExpense(tx: Tx, organizationId: string, range: Jala
     where: { organizationId, expenseCategoryId: category.id, occurredAt: { gte: range.startDate, lte: range.endDate } },
     _sum: { amount: true },
   })
-  return agg._sum.amount ?? 0
+  return sumRial(agg._sum.amount)
 }
 
 // ───────────────────────────── شش عدد computePeriodPL ─────────────────────────────────
@@ -405,19 +406,19 @@ export async function collectPeriodInputs(
     ])
 
   const revenue =
-    (invoiceAgg._sum.customerAmount ?? 0) +
-    (invoiceAgg._sum.sponsorAmount ?? 0) -
-    ((returnAgg._sum.refundCustomer ?? 0) + (returnAgg._sum.refundSponsor ?? 0))
+    sumRial(invoiceAgg._sum.customerAmount) +
+    sumRial(invoiceAgg._sum.sponsorAmount) -
+    (sumRial(returnAgg._sum.refundCustomer) + sumRial(returnAgg._sum.refundSponsor))
 
-  const purchasesValue = (purchaseAgg._sum.netAmount ?? 0) + (purchaseAgg._sum.allocatedExpense ?? 0)
-  const productionConversionValue = productionAgg._sum.amount ?? 0
-  const periodExpenses = expenseAgg._sum.amount ?? 0
+  const purchasesValue = sumRial(purchaseAgg._sum.netAmount) + sumRial(purchaseAgg._sum.allocatedExpense)
+  const productionConversionValue = sumRial(productionAgg._sum.amount)
+  const periodExpenses = sumRial(expenseAgg._sum.amount)
   // ق۱۰ — هر دو ستون غیرمنفی؛ علامت از اتحاد computePeriodPL می‌آید، نه از این‌جا.
   // 🔴 Math.abs، نه `-(...)`: وقتی هیچ زیانی نیست disposalLossAgg._sum.result صفر
   // است و `-0` روی JSON/toLocaleString می‌تواند «-0−» چاپ شود — Math.abs همیشه صفرِ
   // مثبت برمی‌گرداند.
-  const nonOperatingIncome = disposalGainAgg._sum.result ?? 0
-  const nonOperatingExpense = Math.abs(disposalLossAgg._sum.result ?? 0)
+  const nonOperatingIncome = sumRial(disposalGainAgg._sum.result)
+  const nonOperatingExpense = Math.abs(sumRial(disposalLossAgg._sum.result))
 
   return {
     openingInventoryValue: opening.openingInventoryValue,

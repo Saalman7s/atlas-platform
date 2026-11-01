@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
+import { sumRial } from '@/lib/money/decimal'
 
 const createSchema = z.object({
   name: z.string().trim().min(1, 'نام ذی‌نفع الزامی است'),
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
     where: { organizationId },
     _sum: { amount: true },
   })
-  const balanceById = new Map(sums.map((s) => [s.stakeholderId, s._sum.amount ?? 0]))
+  const balanceById = new Map(sums.map((s) => [s.stakeholderId, sumRial(s._sum.amount)]))
 
   return NextResponse.json({
     success: true,

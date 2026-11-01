@@ -20,6 +20,7 @@ import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api
 import { startOfTehranDay } from '@/lib/reports/date-range'
 import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
 import { computeDisposal } from '@/lib/assets/dispose-asset'
+import { sumRial } from '@/lib/money/decimal'
 
 /** فقط برای پیامِ «استهلاک فلان ماه را اول اجرا کنید» — عیناً ترتیب تقویم جلالی. */
 const JALALI_MONTH_NAMES = [
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       const computed = computeDisposal({
         cost: asset.cost,
         priorAccumulatedDepreciation: asset.priorAccumulatedDepreciation,
-        postedDepreciationTotal: _sum.amount ?? 0,
+        postedDepreciationTotal: sumRial(_sum.amount),
         proceeds: data.proceeds,
         kind: data.kind,
       })

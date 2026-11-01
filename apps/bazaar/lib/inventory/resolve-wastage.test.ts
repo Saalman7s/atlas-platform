@@ -16,6 +16,7 @@ import { resolveWastage, WastageUnitCostUnknownError } from './resolve-wastage'
 import { ensureWastageExpenseCategory, WASTAGE_EXPENSE_CATEGORY_NAME } from './wastage-expense-category'
 import type { ResolutionContext, WastagePayload } from './resolve-discrepancy'
 import { collectPeriodInputs } from '@/lib/periods/collect-period-inputs'
+import { sumRial } from '@/lib/money/decimal'
 import { jalaliQuarterOf, jalaliQuarterRange } from '@/lib/periods/jalali-quarter'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
@@ -337,7 +338,7 @@ describe('resolveWastage (فاز ۱۹ کارت ۰۸)', () => {
         where: { organizationId: orgId, occurredAt: { gte: range.startDate, lte: range.endDate }, expenseCategory: { kind: 'PERIOD_COST' } },
         _sum: { amount: true },
       })
-      expect(inputs.periodExpenses).toBe(periodCostAgg._sum.amount ?? 0)
+      expect(inputs.periodExpenses).toBe(sumRial(periodCostAgg._sum.amount))
       // سند دستیِ کاربر (دستهٔ PERIOD_COST دیگر، ۹۹۹٬۹۹۹) هم واقعاً باید اینجا شمرده
       // شود — فقط از wastageExpense (breakout دستهٔ سیستمی) بیرون است. «دقیقاً یک‌بار»
       // یعنی سند ضایعات فقط همین یک‌بار این‌جا جمع شده، نه دوباره (۲ × ۲۰۰۰ + ۹۹۹٬۹۹۹
