@@ -13,7 +13,8 @@ import { sendChatMessage } from '@/lib/ai/hub-client'
 import { currentUser } from '@/lib/current-user'
 import { parseSseEvents, type AiHubEvent } from '@/lib/ai/sse'
 import { requireRouteOneAccess } from '@/lib/ai/staff-access'
-import { getConsoleGate, UNLOCK_COOKIE } from '@/lib/console/auth'
+import { getConsoleGate, UNLOCK_COOKIE, assertInstanceInScope, defaultInstanceKey } from '@/lib/console/auth'
+import { getConsoleInstance } from '@/lib/console/instances'
 import { clientIp as consoleClientIp } from '@/app/api/console/actions/_lib'
 import { resolveConsoleSendTarget, buildConsoleBridgeStream } from '@/lib/ai/console-bridge'
 
@@ -262,6 +263,19 @@ async function handleConsoleBridgeSend(req: NextRequest, conversation: ChatConve
   const gate = await getConsoleGate(req)
   if (!gate.ok) return jsonResponse(chatApiError('not_found', 404), 404)
 
+  // کارت ۶۹ — نمونه‌ی این گفتگو: همان که در attach ذخیره شده، وگرنه
+  // نمونه‌ی پیش‌فرض/پس‌روی‌سازگار (ردیف‌های قدیمی). پیش از هر
+  // خواندن/نوشتن `assertInstanceInScope` — گفتگویی که به نمونه‌ی سعید
+  // چسبیده با گیت own ی کارمند دیگر کار نمی‌کند (درست است، نه باگ).
+  const instanceKey = conversation.consoleInstance ?? defaultInstanceKey()
+  if (!assertInstanceInScope(gate, instanceKey)) {
+    return jsonResponse(chatApiError('not_found', 404), 404)
+  }
+  const instance = getConsoleInstance(instanceKey)
+  if (!instance || !instance.token) {
+    return jsonResponse(chatApiError('not_found', 404), 404)
+  }
+
   const station = conversation.consoleStation as string
   const short = conversation.consoleShortId as string
   const rawUnlock = req.cookies.get(UNLOCK_COOKIE)?.value ?? null
@@ -274,6 +288,7 @@ async function handleConsoleBridgeSend(req: NextRequest, conversation: ChatConve
     rawUnlockToken: rawUnlock,
     userId: gate.user.id,
     audit: { actorUserId: gate.user.id, actorIp: ip, userAgent: ua },
+    instance,
   })
 
   if (resolution.kind === 'requires_unlock') {
@@ -332,6 +347,7 @@ async function handleConsoleBridgeSend(req: NextRequest, conversation: ChatConve
     messageUnlockToken: resolution.messageUnlockToken,
     abortSignal: abortController.signal,
     audit: { actorUserId: gate.user.id, actorIp: ip, userAgent: ua },
+    instance,
   })
 
   const [passthrough, parseBranch] = sourceStream.tee()

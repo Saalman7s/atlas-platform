@@ -11,7 +11,7 @@
 // is never edited for this feature; the parsing shape is duplicated on
 // purpose, not imported).
 import { getTimeline } from './client'
-import type { ConsoleTimelineSseEvent } from './types'
+import type { ConsoleInstance, ConsoleTimelineSseEvent } from './types'
 
 // کارت ۴۰ (یافته‌ی verify ی ۲۸): از ۱۵۰۰ به ۳۰۰۰ — سنجیده شد که یک تب باز
 // به‌تنهایی (این poll + فهرست سشن‌ها هر ۶ث) قبلاً ~۵۰ خواندن/دقیقه مصرف
@@ -49,6 +49,9 @@ export function createTimelineSseStream(
   shortId: string,
   initialOffset: number,
   signal: AbortSignal,
+  // کارت ۶۹ — آرگومان آخر و اختیاری: مصرف‌کننده‌ی قدیمی (نبود) همان نمونه‌ی
+  // پیش‌فرض/پس‌روی‌سازگار `getTimeline`'s own را می‌گیرد، بی‌تغییر امضا.
+  instance?: ConsoleInstance,
 ): ReadableStream<Uint8Array> {
   let offset = Math.max(0, initialOffset)
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -81,7 +84,11 @@ export function createTimelineSseStream(
           return
         }
         try {
-          const { lines, nextOffset } = await getTimeline(station, shortId, offset)
+          // `instance` اختیاری است (overload جدا برای هر حالت — پایین‌تر از
+          // `undefined` به یکی از دو overload ی `getTimeline` نمی‌رسد).
+          const { lines, nextOffset } = instance
+            ? await getTimeline(instance, station, shortId, offset)
+            : await getTimeline(station, shortId, offset)
           if (closed) return
           if (consecutiveFailures > 0) {
             // بعد از یک یا چند شکست گذرا، این تیک جواب داد — همان جریان

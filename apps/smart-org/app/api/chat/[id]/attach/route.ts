@@ -1,7 +1,14 @@
 // app/api/chat/[id]/attach — card ۴۹. `POST` attaches a chat conversation
 // to a live console session (`ChatConversation.consoleStation`/
-// `consoleShortId`); `DELETE` detaches it (clears both, NULL — a future
-// send on this conversation goes back through the gateway).
+// `consoleShortId`/`consoleInstance`); `DELETE` detaches it (clears all
+// three, NULL — a future send on this conversation goes back through the
+// gateway).
+//
+// کارت ۶۹ — حفره‌ی بسته‌شده: پیش از این کارت، وجود سشن با `getSessions()`
+// ی بی‌آرگومان سنجیده می‌شد — یعنی همیشه نمونه‌ی پیش‌فرض (۴۰۳۳)، حتی برای
+// کاربری که گیت به نمونه‌ی دیگری محدودش کرده بود. اکنون نمونه از body (یا
+// پیش‌فرضِ دامنه‌ی کاربر) resolve می‌شود، `assertInstanceInScope` تأییدش
+// می‌کند، و `getSessions` دقیقاً روی همان نمونه صدا زده می‌شود.
 //
 // 🔴 Two gates, BOTH required, in this order:
 //  ۱. the console gate (`getConsoleGate` — OWNER/PlatformAdmin + a pinned
@@ -28,8 +35,12 @@ import {
   isAllowedOrigin,
   consumeConsoleNonce,
   CONSOLE_NONCE_HEADER,
+  assertInstanceInScope,
+  defaultInstanceKey,
   type ConsoleGateUser,
+  type ConsoleScope,
 } from '@/lib/console/auth'
+import { getConsoleInstance } from '@/lib/console/instances'
 import { isValidStation, isValidShortId, clientIp } from '@/app/api/console/actions/_lib'
 import { getSessions } from '@/lib/console/client'
 import { logConsoleAudit } from '@/lib/console/audit'
@@ -45,7 +56,7 @@ function jsonResponse(body: unknown, status: number): Response {
 }
 
 type CommonResolution =
-  | { ok: true; gate: { user: ConsoleGateUser }; conversation: ChatConversation }
+  | { ok: true; gate: { user: ConsoleGateUser; scope: ConsoleScope }; conversation: ChatConversation }
   | { ok: false; response: Response }
 
 async function resolveCommon(req: NextRequest, conversationId: string): Promise<CommonResolution> {
@@ -83,6 +94,10 @@ async function resolveCommon(req: NextRequest, conversationId: string): Promise<
 interface AttachBody {
   station?: string
   short?: string
+  /** کارت ۶۹ — نمونه‌ی هدف. نبود ⇒ `scope.kind==='own'` ⇒ همان یک نمونه‌ی
+   * کاربر، `scope.kind==='all'` ⇒ `defaultInstanceKey()` (رفتار امروزِ
+   * OWNER، بی‌تغییر). */
+  instance?: string
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -111,12 +126,45 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return jsonResponse({ success: false, error: 'ورودی نامعتبر' }, 400)
   }
 
+  // کارت ۶۹ — نمونه‌ی هدف: از body، وگرنه پیش‌فرض دامنه‌ی کاربر (own ⇒ همان
+  // یک نمونه، all ⇒ defaultInstanceKey — رفتار امروزِ OWNER).
+  const instanceKey =
+    body?.instance?.trim() || (gate.scope.kind === 'own' ? gate.scope.instance : defaultInstanceKey())
+  if (!assertInstanceInScope(gate, instanceKey)) {
+    await logConsoleAudit({
+      actorUserId: gate.user.id,
+      actorIp: ip,
+      userAgent: ua,
+      station,
+      sessionShortId: short,
+      verb: 'ATTACH',
+      result: 'ERROR',
+      argv: { reason: 'instance_out_of_scope', instance: instanceKey, scope: gate.scope.kind },
+    })
+    return consoleNotFound()
+  }
+  const instance = getConsoleInstance(instanceKey)
+  if (!instance || !instance.token) {
+    await logConsoleAudit({
+      actorUserId: gate.user.id,
+      actorIp: ip,
+      userAgent: ua,
+      station,
+      sessionShortId: short,
+      verb: 'ATTACH',
+      result: 'ERROR',
+      argv: { reason: 'not_configured', instance: instanceKey },
+    })
+    return jsonResponse({ success: false, configured: false, error: 'کنسول تنظیم نشده است' }, 200)
+  }
+
   // 🔴 Never trust the body for existence — a fresh `getSessions()` THIS
-  // request, same "شاهد، نه ادعا" posture `services/session-console`'s own
-  // write verbs use for their target lookup.
+  // request, roی همان نمونه (نه نمونه‌ی پیش‌فرض) — همان "شاهد، نه ادعا"
+  // posture `services/session-console`'s own write verbs use for their
+  // target lookup.
   let sessions
   try {
-    sessions = await getSessions()
+    sessions = await getSessions(instance)
   } catch (error) {
     await logConsoleAudit({
       actorUserId: gate.user.id,
@@ -140,14 +188,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       sessionShortId: short,
       verb: 'ATTACH',
       result: 'DENY',
-      argv: { reason: 'session_not_found' },
+      argv: { reason: 'session_not_found', instance: instanceKey },
     })
     return jsonResponse({ success: false, error: 'سشن یافت نشد' }, 404)
   }
 
   await db.chatConversation.update({
     where: { id: conversation.id },
-    data: { consoleStation: station, consoleShortId: short },
+    data: { consoleStation: station, consoleShortId: short, consoleInstance: instanceKey },
   })
 
   await logConsoleAudit({
@@ -159,10 +207,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     sessionName: target.name ?? null,
     verb: 'ATTACH',
     result: 'OK',
-    argv: { conversationId: conversation.id },
+    argv: { conversationId: conversation.id, instance: instanceKey },
   })
 
-  return jsonResponse({ success: true, station, short }, 200)
+  return jsonResponse({ success: true, station, short, instance: instanceKey }, 200)
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -175,10 +223,11 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const ua = req.headers.get('user-agent')
   const previousStation = conversation.consoleStation
   const previousShortId = conversation.consoleShortId
+  const previousInstance = conversation.consoleInstance
 
   await db.chatConversation.update({
     where: { id: conversation.id },
-    data: { consoleStation: null, consoleShortId: null },
+    data: { consoleStation: null, consoleShortId: null, consoleInstance: null },
   })
 
   await logConsoleAudit({
@@ -189,7 +238,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     sessionShortId: previousShortId,
     verb: 'DETACH',
     result: 'OK',
-    argv: { conversationId: conversation.id },
+    argv: { conversationId: conversation.id, instance: previousInstance },
   })
 
   return jsonResponse({ success: true }, 200)
