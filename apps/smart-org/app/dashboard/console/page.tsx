@@ -15,15 +15,26 @@
 import { notFound } from 'next/navigation'
 import { PageShell } from '@atlas/ui'
 import { requireAuth } from '@/lib/current-user'
+import { db } from '@/lib/db'
+import { scopeFor } from '@/lib/console/auth'
 import { consoleStrings } from './strings'
 import { ConsoleWorkspace } from './components/console-workspace'
 
 export const metadata = { title: consoleStrings.pageTitle }
 export const dynamic = 'force-dynamic'
 
+// کارت ۶۶: گیت از DB، نه JWT — «قاعده‌ی کارت ۶۰». scopeFor تصمیم می‌گیرد؛
+// هیچ مقایسه‌ی role==='OWNER' ی تازه در این فایل نیست.
+// null ⇒ notFound() (همان رفتار سابق OWNER-only، با دامنه‌ی گسترده‌تر).
 export default async function ConsolePage() {
   const user = await requireAuth()
-  if (!(user.role === 'OWNER' || user.isPlatformAdmin)) notFound()
+  const dbUser = await db.user.findUnique({ where: { id: user.id }, select: { linuxUser: true } })
+  const scope = scopeFor({
+    role: user.role ?? 'MEMBER',
+    isPlatformAdmin: Boolean(user.isPlatformAdmin),
+    linuxUser: dbUser?.linuxUser ?? null,
+  })
+  if (!scope) notFound()
 
   return (
     <PageShell title={consoleStrings.pageTitle} description={consoleStrings.pageDescription}>
