@@ -62,6 +62,8 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
 
   const station = row?.station
   const shortId = row?.id
+  // کارت ۶۶: instance اختیاری
+  const instance = row?.instance
 
   useEffect(() => {
     if (!station || !shortId) return
@@ -86,7 +88,9 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
     async function connectOnce() {
       controller = new AbortController()
       try {
-        const res = await fetch(`/api/console/sessions/${station}/${shortId}/timeline?offset=${offset}`, {
+        // کارت ۶۶: instance اختیاری — بدون آن سرور defaultInstanceKey() می‌گذارد.
+        const instanceParam = instance ? `&instance=${encodeURIComponent(instance)}` : ''
+        const res = await fetch(`/api/console/sessions/${station}/${shortId}/timeline?offset=${offset}${instanceParam}`, {
           signal: controller.signal,
           cache: 'no-store',
         })
@@ -138,7 +142,7 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
       controller?.abort()
       if (reconnectTimer) clearTimeout(reconnectTimer)
     }
-  }, [station, shortId])
+  }, [station, shortId, instance])
 
   useLayoutEffect(() => {
     const node = scrollRef.current
@@ -268,6 +272,7 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
         station={station}
         shortId={shortId}
         tail={TRANSCRIPT_TAIL}
+        instance={instance}
       />
 
       {/* Card A dialogs — only rendered when we have a real session selected */}

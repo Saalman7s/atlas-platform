@@ -26,9 +26,11 @@ export interface TranscriptDialogProps {
   station: string
   shortId: string
   tail?: number
+  /** کارت ۶۶: اختیاری — بدون آن سرور defaultInstanceKey() می‌گذارد */
+  instance?: string
 }
 
-export function TranscriptDialog({ open, onOpenChange, station, shortId, tail = 20 }: TranscriptDialogProps) {
+export function TranscriptDialog({ open, onOpenChange, station, shortId, tail = 20, instance }: TranscriptDialogProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [messages, setMessages] = useState<ConsoleTranscriptMessage[]>([])
@@ -40,7 +42,9 @@ export function TranscriptDialog({ open, onOpenChange, station, shortId, tail = 
     setError(null)
     void (async () => {
       try {
-        const res = await fetch(`/api/console/sessions/${station}/${shortId}/transcript?tail=${tail}`, { cache: 'no-store' })
+        // کارت ۶۶: instance اختیاری — بدون آن سرور defaultInstanceKey() می‌گذارد.
+        const instanceParam = instance ? `&instance=${encodeURIComponent(instance)}` : ''
+        const res = await fetch(`/api/console/sessions/${station}/${shortId}/transcript?tail=${tail}${instanceParam}`, { cache: 'no-store' })
         const data = (await res.json().catch(() => null)) as { success?: boolean; messages?: ConsoleTranscriptMessage[]; error?: string } | null
         if (!alive) return
         if (!data?.success) {
