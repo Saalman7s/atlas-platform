@@ -20,9 +20,10 @@ export interface StopDialogProps {
   short: string
   name: string
   state: string
+  instance?: string
 }
 
-export function StopDialog({ open, onOpenChange, station, short, name, state }: StopDialogProps) {
+export function StopDialog({ open, onOpenChange, station, short, name, state, instance }: StopDialogProps) {
   const [confirmWorking, setConfirmWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [stepUp, setStepUp] = useState<ConsoleVerbClass | null>(null)
@@ -41,7 +42,7 @@ export function StopDialog({ open, onOpenChange, station, short, name, state }: 
   function stop() {
     setError(null)
     mutation.mutate(
-      { station, short, confirmWorking },
+      { station, short, confirmWorking, instance },
       {
         onSuccess: () => setDone(true),
         onError: (err) => {

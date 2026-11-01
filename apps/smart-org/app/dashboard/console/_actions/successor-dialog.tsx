@@ -15,9 +15,10 @@ export interface SuccessorDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   defaultCode?: string
+  instance?: string
 }
 
-export function SuccessorDialog({ open, onOpenChange, defaultCode = '' }: SuccessorDialogProps) {
+export function SuccessorDialog({ open, onOpenChange, defaultCode = '', instance }: SuccessorDialogProps) {
   const [code, setCode] = useState(defaultCode)
   const [prompt, setPrompt] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -38,7 +39,7 @@ export function SuccessorDialog({ open, onOpenChange, defaultCode = '' }: Succes
     setError(null)
     setResult(null)
     mutation.mutate(
-      { code: code.trim(), prompt },
+      { code: code.trim(), prompt, instance },
       {
         onSuccess: (data) => setResult(data),
         onError: (err) => {

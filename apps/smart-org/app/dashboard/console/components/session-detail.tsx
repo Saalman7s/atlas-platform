@@ -289,6 +289,7 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
             station={station}
             short={shortId}
             targetName={row.name ?? row.sessionId ?? shortId}
+            instance={instance}
           />
           <StopDialog
             open={stopOpen}
@@ -300,6 +301,7 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
             short={shortId}
             name={row.name ?? row.sessionId ?? shortId}
             state={row.state ?? ''}
+            instance={instance}
           />
           {canWake && (
             <WakeDialog
@@ -313,6 +315,7 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
               name={row.name ?? row.sessionId ?? shortId}
               state={stateLabelFa(row.state)}
               cwd={shortenCwd(row.cwd)}
+              instance={instance}
             />
           )}
           {chainCode && (
@@ -323,6 +326,7 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
                 if (!next) onSessionMutated?.()
               }}
               defaultCode={chainCode}
+              instance={instance}
             />
           )}
         </>

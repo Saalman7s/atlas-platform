@@ -982,7 +982,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
               <SheetTitle>{sidePanelStrings.panelTitle}</SheetTitle>
             </SheetHeader>
             <WorkspaceSidePanel
-              key={`${attachedSessionRow.station}:${attachedSessionRow.id}`}
+              key={`${attachedSessionRow.instance ?? ''}:${attachedSessionRow.station}:${attachedSessionRow.id}`}
               row={attachedSessionRow}
               onClose={() => setMobilePanelOpen(false)}
             />

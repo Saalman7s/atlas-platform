@@ -180,7 +180,7 @@ export function AttachSessionDialog({
               const attached = isAttached(row)
               return (
                 <div
-                  key={`${row.station}:${row.id}`}
+                  key={`${row.instance ?? ''}:${row.station}:${row.id}`}
                   className={cn(
                     'flex items-center justify-between gap-2 px-3 py-2.5',
                     'border-b border-border last:border-b-0',
