@@ -4,7 +4,7 @@
 // three, NULL — a future send on this conversation goes back through the
 // gateway).
 //
-// کارت ۶۹ — حفره‌ی بسته‌شده: پیش از این کارت، وجود سشن با `getSessions()`
+// کارت ۶۹ — حفره‌ی بسته‌شده: پیش از این کارت، وجود سشن با `getSessions`
 // ی بی‌آرگومان سنجیده می‌شد — یعنی همیشه نمونه‌ی پیش‌فرض (۴۰۳۳)، حتی برای
 // کاربری که گیت به نمونه‌ی دیگری محدودش کرده بود. اکنون نمونه از body (یا
 // پیش‌فرضِ دامنه‌ی کاربر) resolve می‌شود، `assertInstanceInScope` تأییدش
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return jsonResponse({ success: false, configured: false, error: 'کنسول تنظیم نشده است' }, 200)
   }
 
-  // 🔴 Never trust the body for existence — a fresh `getSessions()` THIS
+  // 🔴 Never trust the body for existence — a fresh `getSessions` THIS
   // request, roی همان نمونه (نه نمونه‌ی پیش‌فرض) — همان "شاهد، نه ادعا"
   // posture `services/session-console`'s own write verbs use for their
   // target lookup.

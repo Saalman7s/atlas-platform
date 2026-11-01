@@ -16,7 +16,7 @@
 // Everything else here is glue that calls those three.
 //
 // کارت ۶۹ — حفره‌ی بسته‌شده: `resolveConsoleSendTarget`/`buildConsoleBridgeStream`
-// قبلاً همیشه نمونه‌ی پیش‌فرض (۴۰۳۳) را می‌زدند (`getSessions()`/
+// قبلاً همیشه نمونه‌ی پیش‌فرض (۴۰۳۳) را می‌زدند (`getSessions`/
 // `consoleWriteFetch(path, …)` بی‌نمونه)، یعنی گفتگوی هر کاربر به سشن‌های
 // نمونه‌ی سعید می‌رسید. اکنون هر دو یک `instance: ConsoleInstance` حل‌شده
 // می‌گیرند (caller — شاخه‌ی کنسول `messages/route.ts` — همان نمونه‌ای که
@@ -101,7 +101,7 @@ export type ConsoleSendResolution =
   | { kind: 'ready'; wokenFirst: boolean; messageUnlockToken: string }
 
 /**
- * پیش از هر بایت SSE: یک `getSessions()` تازه می‌گیرد (قاعده‌ی «شاهد، نه
+ * پیش از هر بایت SSE: یک `getSessions` تازه می‌گیرد (قاعده‌ی «شاهد، نه
  * ادعا» — هرگز از ردیف قدیمی `ChatConversation`)، و بر اساس زنده بودن سشن
  * یکی از این دو مسیر را می‌رود — نه هر دو با هم (پایین را ببین برای چرا).
  * هیچ‌کدام از این مسیرها پیام کاربر را نمی‌فرستد — فقط تصمیم می‌گیرد که
