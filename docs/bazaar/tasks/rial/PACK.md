@@ -218,6 +218,12 @@ Written once here because all seven do the same thing to different route trees. 
 | **NQ-3** | **OQ-9 دربارهٔ اعشار ورودی ساکت است.** نمایش تومان تا یک رقم اعشار است (OQ-6)، پس «۱٬۲۳۴٫۵ تومان» روی صفحه دیده می‌شود. آیا کاربر هم می‌تواند **۱٬۲۳۴٫۵** تایپ کند (= ۱۲٬۳۴۵ ریال)؟ امروز `parseTomanInput` فقط رقم نگه می‌دارد و نقطه/ممیز را می‌اندازد، یعنی بی‌تغییر، «۱۲۳۴٫۵» به ۱۲٬۳۴۵ **تومان** تبدیل می‌شود — یک خطای صد‌برابری | الف) بله، یک رقم اعشار پذیرفته شود — ورودی هم بی‌اتلاف می‌شود · ب) فقط تومان صحیح؛ تا وقتی نمایش تومان روشن است مبلغی که بر ۱۰ بخش‌پذیر نیست قابل **وارد کردن** نیست (نمایشش درست است، تایپش نه) · ج) اعشار پذیرفته شود ولی به نزدیک‌ترین ریال گرد شود | **03** (`parseMoneyInput`) · 06 · 07 · 10 |
 | **NQ-4** | **حذف `CardReaderTerminal.amountUnit` پشتیبانی دستگاه تومانی را برمی‌دارد.** ستون `@default(RIAL)` است، ولی آوین زنده است و ممکن است ترمینالی با `TOMAN` ثبت شده باشد. از این ایستگاه قابل بررسی نیست (دیتابیس production در دسترس نیست) و `DROP COLUMN` برگشت‌ناپذیر است | الف) همین حالا ستون و enum `MoneyUnit` حذف شوند · ب) ستون بماند و نادیده گرفته شود (deprecated + یک هشدار در لاگ وقتی `TOMAN` است) · ج) حذف فقط بعد از این‌که PMO با یک کوئری تأیید کند هیچ ترمینال `TOMAN` در سه نصب نیست | **13** (migration حذف ستون) |
 
+> **پاسخ‌های ۰۴، ۱۴۰۵/۰۸/۱۰ (BZR-M28، با AskUserQuestion):**
+- NQ-1 = **الف** — صفحه‌ها ریال، فیش فروش و برگهٔ لیبل تومان (همان پاسخ OQ-5/OQ-8 تأیید شد).
+- NQ-2 = **ج، با این عین پاسخ:** «تنظیم پیش فرض ریال باشد برای این سه مورد دستی به تومان تنظیم خواهیم کرد» ⇒ پیش‌فرض رادیوی واحد فاکتور ورودی **همیشه ریال**؛ مهاجرت برای سه نصب موجود چیزی را تومان نمی‌کند — ۰۴ خودش دستی تنظیم می‌کند. (کارت 02 و 06 و 14 مطابق این خوانده شوند.)
+- NQ-3 = **الف** — یک رقم اعشار تومان پذیرفته شود (۱۲۳۴٫۵ تومان = ۱۲٬۳۴۵ ریال، بی‌اتلاف) — کارت 03 `parseMoneyInput`.
+- NQ-4 = **ج** — حذف ستون `CardReaderTerminal.amountUnit` و enum `MoneyUnit` فقط پس از این‌که PMO با یک کوئری روی سه نصب تأیید کند هیچ ترمینال `TOMAN` نیست. ⇒ کارت 13 بخش `DROP` را **جدا** نگه دارد (مایگریشن جدا) و تا تأیید PMO اجرا/ادغام نشود.
+
 ## Ownership table — the only place card status lives
 
 **Every card is blocked on the gate above (phase-19 branch merged, cards 24c + 25 landed) in addition to the `blocked on` column.**
@@ -233,7 +239,7 @@ Written once here because all seven do the same thing to different route trees. 
 | [14](./cards/14.md) | `apps/bazaar/lib/pdf-invoice/parse-invoice.ts` + its test · `apps/bazaar/app/api/import/pdf/parse/route.ts` | `impl-build` | ۴ | 01c | ⬜ | |
 | [15](./cards/15.md) | `apps/bazaar/lib/pricing/**` · `apps/bazaar/lib/money/allocate.ts` + `.test.ts` · `apps/bazaar/lib/costing/**` · `apps/bazaar/lib/settlement/**` · `apps/bazaar/lib/reports/**` · `apps/bazaar/lib/production/**` · `apps/bazaar/lib/capital/**` · `apps/bazaar/lib/assets/**` · `apps/bazaar/lib/inventory/**` | `impl-build` | ۴ | 01c | ⬜ | |
 | [03](./cards/03.md) | `apps/bazaar/lib/money/display.ts` + `display.test.ts` · `apps/bazaar/hooks/use-money.ts` · `apps/bazaar/app/(protected)/products/lib/format.ts` | `impl-build` | ۵ | 04 · **NQ-3** (one branch of `parseMoneyInput`) | ⬜ | |
-| [13](./cards/13.md) | `apps/bazaar/lib/payment/card-reader/**` · `apps/bazaar/app/api/invoices/[id]/card-payment/route.ts` · `apps/bazaar/app/api/card-reader-terminals/**` · `apps/bazaar/app/(protected)/pos/hooks/use-card-payment.ts` · `apps/bazaar/app/(protected)/settings/components/card-reader-terminals.tsx` · `CardReaderTerminal` + `enum MoneyUnit` in **both** schemas · `.../migrations/20261101000200_drop_card_reader_amount_unit/**` | `impl-build` | ۵ | 01 · 04 · **NQ-4** | ⬜ | |
+| [13](./cards/13.md) | `apps/bazaar/lib/payment/card-reader/**` · `apps/bazaar/app/api/invoices/[id]/card-payment/route.ts` · `apps/bazaar/app/api/card-reader-terminals/**` · `apps/bazaar/app/(protected)/pos/hooks/use-card-payment.ts` · `apps/bazaar/app/(protected)/settings/components/card-reader-terminals.tsx` · `CardReaderTerminal` + `enum MoneyUnit` in **both** schemas · `.../migrations/20261101000200_drop_card_reader_amount_unit/**` | `impl-build` | ۵ | 01 · 04 · **NQ-4** (⏸ DROP منتظر تأیید PMO) | ⬜ | |
 | [16](./cards/16.md) | `packages/core/database/prisma/bazaar/scripts/phase17-verify-fixture.ts` · `phase19-verify-fixture.ts` · `phase21-verify-fixture.ts` · `restore-aaween-avin-base-prices.ts` · `backfill-sale-item-cost.ts` | `impl-build` | ۵ | 01 · 02 | ⬜ | |
 | [05](./cards/05.md) | `apps/bazaar/app/(protected)/pos/**` **except `pos/hooks/use-card-payment.ts`** (card 13) · `apps/bazaar/app/(protected)/invoices/**` · `apps/bazaar/app/(protected)/barcode-assign/**` | `impl-metronic` | ۶ | 03 · 04 · 13 | ⬜ | |
 | [06](./cards/06.md) | `apps/bazaar/app/(protected)/products/components/**` · `.../products/hypermarket-quick-add/**` · `.../inventory/**` · `.../import/**` · `.../price-campaigns/**` | `impl-feature` | ۶ | 03 · 04 · 14 · **NQ-2** (the radio default) | ⬜ | |
@@ -303,3 +309,20 @@ Applying the migration to a real installation is **not** a card. **OQ-15 = ج:**
 > **OQ-1 = د)** `Decimal(20,0)` روی همهٔ ستون‌های پولی · **OQ-2 = الف)** همه ×۱۰، دورهٔ بسته هم · **OQ-3 = الف)** `PeriodReopenBackup.payload` دست نخورد (تومان، هش معتبر) · **OQ-4 = الف)** همهٔ پله‌های گرد کردن ×۱۰، ستون‌ها و پیش‌فرض‌های کد · **OQ-5 = الف)** «فاکتور و پرینت» = فیش فروش + برگهٔ چاپ لیبل · **OQ-6** — عین پاسخ: «گرد به نزدیک‌ترین تومان ولی فقط با یک رقم اعشار» ⇒ ریال÷۱۰ با حداکثر یک رقم اعشار (مثلاً «۱٬۲۳۴٫۵ تومان»؛ بخش‌پذیر بر ۱۰ ⇒ بی‌اعشار) · **OQ-7 = الف)** per-organization · **OQ-8** — عین پاسخ: «همه تبدیل به ریال بشوند ولی تنظیم مشاهده تومان در فاکتور و چاپ وجود داشته باشد تا بتوانند مثل قدیم تومان مشاهده کنند ولی ریال ثبت شود» ⇒ داده ریال؛ برای سه نصب موجود تنظیم = **نمایش تومان، دامنه فقط فاکتور/چاپ** (در migration نشانده شود)؛ سازمان تازه = ریال · **OQ-9 = ب)** ورودی به تومان + معادل ریالی زیر فیلد · **OQ-10 = ج)** پیش‌فرض رادیوی واحد import از تنظیم نمایش · **OQ-11 = ب)** همیشه ریال به دستگاه کارتخوان؛ `amountUnit` حذف · **OQ-12 = الف)** دموهای فاز ۲۴ اعداد ×۱۰ + برچسب ریال · **OQ-13 = الف)** دفتر کل/اسناد فاز ۲۴ همیشه ریال، بیرون از تنظیم · **OQ-14 = الف)** ×۱۰ مرز `PostingRule` حذف شود · **OQ-15 = ج)** اجرای production دستی + گزارش dry-run اجباری پیش از `APPLY=1`.
 > هیچ پرسش بازی از جدول قدیم نمانده. **بازبینی معماری (پاس ۲، همان روز):** `Decimal` به‌جای `BigInt` دو کارت تازهٔ ۰۱b/۰۱c ساخت، OQ-14 کارت ۱۸ را ساخت، موج‌ها بازچینش شدند (۰۴ پیش از ۰۳، ۰۱c موج تنها)، و چهار پرسش **تازه** (NQ-1 … NQ-4) از تلاقی پاسخ‌ها درآمد — بخش «پرسش‌های تازه» بالا. ۲۰ کارت.
 > **۰۴، ۱۴۰۵/۰۸/۱۰ (پس از پاسخ‌ها):** برداشت OQ-6 تأیید شد («درست است»). و عین پیام: «در تنظیمات اولیه نرم افزار بتوانیم انتخاب کنیم که نمایش فاکتور و چاپ فاکتور را به ریال ببینیم یا تومان ولی محاسبات و ثبت کلا به ریال باشد» ⇒ انتخاب ریال/تومانِ فاکتور و چاپ باید در **تنظیمات اولیهٔ نرم‌افزار** (راه‌اندازی/تنظیمات سازمان) در دسترس باشد؛ محاسبه و ذخیره همیشه ریال. کارت تنظیمات (۰۴) باید این را پوشش دهد — اگر «تنظیمات اولیه» یک ویزارد راه‌اندازی جدا هم دارد، آن‌جا هم بیاید.
+
+## درخواست از PMO (NQ-4)
+
+Card [13](./cards/13.md) — `DROP COLUMN "CardReaderTerminal"."amountUnit" CASCADE` — منتظر تأیید PMO است.
+
+**قبل از اجرا/ادغام migration ۲۰۲۶۱۱۰۱۰۰۰۲۰۰، لطفاً برای هر یک از سه نصب موجود کوئری زیر را اجرا کنید و نتیجه را کنار این متن یادداشت کنید:**
+
+```sql
+SELECT count(*) FROM "CardReaderTerminal" WHERE "amountUnit" = 'TOMAN';
+```
+
+**برای نصب‌های:**
+- نصب ۱ (آوین): نتیجه = ___
+- نصب ۲: نتیجه = ___
+- نصب ۳: نتیجه = ___
+
+اگر هر سه نتیجه صفر هستند، ستون و enum می‌تواند حذف شود. اگر هیچ‌کدام صفر نیستند، کارت ۱۳ باید به‌جای `DROP` یک `UPDATE ... SET "amountUnit" = 'RIAL'` را پیاده کند.
