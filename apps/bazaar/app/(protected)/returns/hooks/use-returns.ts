@@ -12,7 +12,9 @@ export interface ReturnItem {
   qty: number
   unitPrice: number
   lineTotal: number
-  supplierId: string
+  // کارت ۲۴c: null یعنی مرجوعی قلم بی‌تأمین‌کننده (کالای خود فروشگاه، کارت ۲۴b) —
+  // در هیچ تسویهٔ تأمین‌کننده‌ای شمرده نمی‌شود
+  supplierId: string | null
   purchaseUnitCost: number
 }
 
@@ -43,8 +45,8 @@ export interface InvoiceItemRow {
   qty: number
   lineTotal: number
   discountAmount: number
-  // کارت ۲۴b: null یعنی کالای بی‌تأمین‌کننده (کالای خود فروشگاه) — فعلاً مرجوعی چنین
-  // قلمی سمت سرور رد می‌شود (app/api/returns/route.ts)
+  // کارت ۲۴b/۲۴c: null یعنی کالای بی‌تأمین‌کننده (کالای خود فروشگاه) — مرجوعی این قلم هم
+  // مجاز است (app/api/returns/route.ts)، در تسویهٔ هیچ تأمین‌کننده‌ای شمرده نمی‌شود
   supplierId: string | null
   purchaseUnitCost: number
 }
