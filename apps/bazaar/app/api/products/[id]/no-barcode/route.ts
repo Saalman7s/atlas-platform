@@ -15,7 +15,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const { id } = await params
   const existing = await db.product.findFirst({ where: { id, organizationId } })
-  if (!existing) return jsonError('محصول یافت نشد', 404)
+  if (!existing) return jsonError('کالا یافت نشد', 404)
 
   let body: unknown
   try {

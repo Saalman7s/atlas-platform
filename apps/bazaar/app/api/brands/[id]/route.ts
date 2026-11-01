@@ -64,7 +64,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const productCount = await db.product.count({ where: { organizationId, brandId: id } })
   if (productCount > 0) {
     return jsonError(
-      `این برند به ${productCount} محصول متصل است و قابل حذف نیست. ابتدا محصولات را به برند دیگری منتقل کنید.`,
+      `این برند به ${productCount} کالا متصل است و قابل حذف نیست. ابتدا کالاها را به برند دیگری منتقل کنید.`,
       409,
     )
   }

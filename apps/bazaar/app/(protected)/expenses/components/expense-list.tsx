@@ -41,7 +41,7 @@ import { EXPENSE_KIND_LABEL, expensePaidAmount, type ExpenseDocRow, type Expense
 
 const KIND_TABS: Array<{ key: ExpenseKind | null; label: string }> = [
   { key: null, label: 'همه' },
-  { key: 'PRODUCT_COST', label: 'هزینهٔ محصول' },
+  { key: 'PRODUCT_COST', label: 'هزینهٔ کالا' },
   { key: 'PERIOD_COST', label: 'هزینهٔ دوره' },
 ]
 

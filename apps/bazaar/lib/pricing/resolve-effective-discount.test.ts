@@ -39,7 +39,7 @@ describe('resolveEffectiveDiscount — بدون هیچ کمپینی (تست قف
     expect(computeCategoryDiscount(100_000, r.effectivePercent)).toBe(20_000)
   })
 
-  it('بدون تخفیف دسته و بدون تخفیف محصول ⟹ NONE', () => {
+  it('بدون تخفیف دسته و بدون تخفیف کالا ⟹ NONE', () => {
     const r = resolveEffectiveDiscount({
       productPrice: 100_000,
       productDiscountPercent: null,
@@ -54,8 +54,8 @@ describe('resolveEffectiveDiscount — بدون هیچ کمپینی (تست قف
   })
 })
 
-describe('resolveEffectiveDiscount — اولویت: کمپین > تخفیف محصول > تخفیف دسته', () => {
-  it('کمپین فعال ⟹ حتی اگر محصول/دسته هم تخفیف داشته باشند، کمپین برنده است', () => {
+describe('resolveEffectiveDiscount — اولویت: کمپین > تخفیف کالا > تخفیف دسته', () => {
+  it('کمپین فعال ⟹ حتی اگر کالا/دسته هم تخفیف داشته باشند، کمپین برنده است', () => {
     const r = resolveEffectiveDiscount({
       productPrice: 810_000,
       productDiscountPercent: 10,
@@ -69,7 +69,7 @@ describe('resolveEffectiveDiscount — اولویت: کمپین > تخفیف م�
     expect(computeCategoryDiscount(810_000, r.effectivePercent)).toBe(161_000) // 810000-649000
   })
 
-  it('بدون کمپین ⟹ تخفیف محصول بر تخفیف دسته اولویت دارد', () => {
+  it('بدون کمپین ⟹ تخفیف کالا بر تخفیف دسته اولویت دارد', () => {
     const r = resolveEffectiveDiscount({
       productPrice: 1_000_000,
       productDiscountPercent: 10,

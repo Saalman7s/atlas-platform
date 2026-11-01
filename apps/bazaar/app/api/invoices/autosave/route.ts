@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
   ])
   const productMap = new Map(products.map((p) => [p.id, p]))
   if (productIds.some((id) => !productMap.has(id))) {
-    return jsonError('یک یا چند محصول یافت نشد یا متعلق به این سازمان نیست', 404)
+    return jsonError('یک یا چند کالا یافت نشد یا متعلق به این سازمان نیست', 404)
   }
   const now = new Date()
 

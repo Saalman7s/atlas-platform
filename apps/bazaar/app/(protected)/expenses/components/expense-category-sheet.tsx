@@ -76,12 +76,12 @@ function CategoryBody() {
           <Select value={kind} onValueChange={(v) => setKind(v as ExpenseKind)}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="PRODUCT_COST">هزینهٔ محصول — وارد بهای تمام‌شده</SelectItem>
+              <SelectItem value="PRODUCT_COST">هزینهٔ کالا — وارد بهای تمام‌شده</SelectItem>
               <SelectItem value="PERIOD_COST">هزینهٔ دوره — مستقیم از سود</SelectItem>
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground leading-6">
-            «هزینهٔ محصول»: حمل ورودی، گمرک، بسته‌بندی، لیبل. «هزینهٔ دوره»: اجاره، حقوق،
+            «هزینهٔ کالا»: حمل ورودی، گمرک، بسته‌بندی، لیبل. «هزینهٔ دوره»: اجاره، حقوق،
             تبلیغات، حمل فروش. این انتخاب بعد از ثبت اولین هزینه قابل تغییر نیست.
           </p>
         </div>
