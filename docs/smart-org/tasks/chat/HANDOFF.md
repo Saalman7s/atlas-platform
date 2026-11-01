@@ -165,3 +165,7 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
   - worktree بی `node_modules` است ⇒ tsc/tsx/prisma نمی‌کنند. در `smo-m23` سه symlink به checkout ی اصلی زدم (`/node_modules` در `.git/info/exclude`).
   - check های `__checks__` با alias `@/` را از `apps/smart-org` اجرا کن (`../../node_modules/.bin/tsx …`).
   - کارگرهای impl-chore در ۳۰ نوبت و impl-feature در ۱۰۰ نوبت قطع می‌شوند ⇒ با SendMessage به شناسه‌شان ادامه بده.
+
+## SMO-M24 (۱۴۰۵/۰۸/۱۰)
+- ۶۵ = `5d2e0481` `6db4ea0b` (audit پاک است). سند `features/staff-access/HANDOFF_TO_OFFICE_SERVER_PERUSER.md` جدول ۵۸–۶۹ را با sha دارد، دو گیت، `git pull` ی کلون و ردیف «grant ی CONSOLE_APPROVE_SUCCESSOR برای tech01 = گام عملیاتی». در `HANDOFF_TO_OFFICE_SERVER.md` ردیف‌های ۵ و ۸ دیگر `/health` نمی‌گویند.
+- منتظر CORE-M42 برای §۳ هستم. بعد از آن **یک** تست impl-tester روی 3019.
