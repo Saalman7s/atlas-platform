@@ -13,6 +13,57 @@ function todayIsoInTehran(): string {
   return shifted.toISOString().slice(0, 10)
 }
 
+export interface SupplierBreakdownLineItem extends ReportLineItem {
+  supplierId: string | null
+}
+
+export interface SupplierBreakdownRow {
+  supplierId: string
+  supplierName: string
+  totalAmount: number
+  grossProfit: number
+}
+
+/**
+ * بند ۵: تفکیک تأمین‌کننده — از InvoiceItem.supplierId اسنپ‌شات (نه Product.supplierId
+ * فعلی)، نت‌شده با سود مرجوعی‌های همان بازه (SalesReturnItem.supplierId، همان اسنپ‌شات).
+ *
+ * کارت ۲۴b/۲۴c: قلم بی‌تأمین‌کننده (کالای خود فروشگاه، supplierId: null) — هم در فروش،
+ * هم در مرجوعی — در این تفکیک شرکت نمی‌کند؛ هیچ سطری برایش ساخته نمی‌شود و سود مرجوعی‌اش
+ * هم جایی برای کسرشدن ندارد. totalSales و grossProfit کل (بیرون از این تابع) از همهٔ
+ * اقلام بدون فیلتر تأمین‌کننده حساب می‌شوند و با این صرف‌نظر تغییر نمی‌کنند.
+ */
+export function buildSupplierBreakdown(
+  invoiceItems: SupplierBreakdownLineItem[],
+  returnItems: SupplierBreakdownLineItem[],
+  supplierNameById: Map<string, string>,
+): SupplierBreakdownRow[] {
+  const supplierMap = new Map<string, SupplierBreakdownRow>()
+  for (const item of invoiceItems) {
+    if (item.supplierId === null) continue
+    let row = supplierMap.get(item.supplierId)
+    if (!row) {
+      row = {
+        supplierId: item.supplierId,
+        supplierName: supplierNameById.get(item.supplierId) ?? '—',
+        totalAmount: 0,
+        grossProfit: 0,
+      }
+      supplierMap.set(item.supplierId, row)
+    }
+    row.totalAmount += item.lineTotal
+    row.grossProfit += sumItemsProfit([item])
+  }
+  // سود مرجوعی هم به‌ازای تأمین‌کنندهٔ اسنپ‌شات‌شدهٔ خودش از سود این تأمین‌کننده کم شود —
+  // منطبق با فرمول بند ۳ که سود ناخالص کل را هم به همین ترتیب نت می‌کند.
+  for (const item of returnItems) {
+    if (item.supplierId === null) continue
+    const row = supplierMap.get(item.supplierId)
+    if (row) row.grossProfit -= sumItemsProfit([item])
+  }
+  return Array.from(supplierMap.values()).sort((a, b) => b.totalAmount - a.totalAmount)
+}
+
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
@@ -78,7 +129,7 @@ export async function GET(req: NextRequest) {
   const avgInvoiceAmount = invoiceCount > 0 ? Math.round(totalSales / invoiceCount) : 0
 
   const allInvoiceItems = invoices.flatMap((inv) => inv.items)
-  const allReturnItems: ReportLineItem[] = salesReturns.flatMap((r) => r.items)
+  const allReturnItems: SupplierBreakdownLineItem[] = salesReturns.flatMap((r) => r.items)
   const grossProfit = computeGrossProfit(allInvoiceItems, allReturnItems)
 
   // اشانتیون‌ها: تعداد کل قطعات و تعداد سطرهای اشانتیون (بیرون از درآمد — OQ-5 ب)
@@ -132,34 +183,9 @@ export async function GET(req: NextRequest) {
   }
   const categoryBreakdown = Array.from(categoryMap.values()).sort((a, b) => b.totalAmount - a.totalAmount)
 
-  // بند ۵: تفکیک تأمین‌کننده — از InvoiceItem.supplierId اسنپ‌شات، نه Product.supplierId فعلی
-  const supplierMap = new Map<
-    string,
-    { supplierId: string; supplierName: string; totalAmount: number; grossProfit: number }
-  >()
-  for (const item of allInvoiceItems) {
-    let row = supplierMap.get(item.supplierId)
-    if (!row) {
-      row = {
-        supplierId: item.supplierId,
-        supplierName: supplierNameById.get(item.supplierId) ?? '—',
-        totalAmount: 0,
-        grossProfit: 0,
-      }
-      supplierMap.set(item.supplierId, row)
-    }
-    row.totalAmount += item.lineTotal
-    row.grossProfit += sumItemsProfit([item])
-  }
-  // سود مرجوعی هم به‌ازای تأمین‌کنندهٔ اسنپ‌شات‌شدهٔ خودش از سود این تأمین‌کننده کم شود —
-  // منطبق با فرمول بند ۳ که سود ناخالص کل را هم به همین ترتیب نت می‌کند
-  for (const ret of salesReturns) {
-    for (const item of ret.items) {
-      const row = supplierMap.get(item.supplierId)
-      if (row) row.grossProfit -= sumItemsProfit([item])
-    }
-  }
-  const supplierBreakdown = Array.from(supplierMap.values()).sort((a, b) => b.totalAmount - a.totalAmount)
+  // بند ۵: تفکیک تأمین‌کننده — کارت ۲۴c: تابع خالص buildSupplierBreakdown (بالای فایل)
+  // null-safe هم برای InvoiceItem.supplierId هم برای SalesReturnItem.supplierId است
+  const supplierBreakdown = buildSupplierBreakdown(allInvoiceItems, allReturnItems, supplierNameById)
 
   // بند ۶: تفکیک روش پرداخت — همان الگوی paymentBreakdown شیفت، برای کل بازه
   const paymentMap = new Map<string, { method: string; amount: number; count: number }>()

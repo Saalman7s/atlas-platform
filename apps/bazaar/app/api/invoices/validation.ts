@@ -8,7 +8,7 @@
 import { z } from 'zod'
 
 export const invoiceItemInputSchema = z.object({
-  productId: z.string().min(1, 'شناسهٔ محصول الزامی است'),
+  productId: z.string().min(1, 'شناسهٔ کالا الزامی است'),
   qty: z.number().int('تعداد باید عدد صحیح باشد').min(1, 'تعداد باید حداقل ۱ باشد'),
   barcodeScanned: z.string().trim().nullable().optional(),
   isFreebie: z.boolean().optional(),

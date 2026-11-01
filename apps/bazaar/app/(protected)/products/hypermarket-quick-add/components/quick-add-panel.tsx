@@ -59,7 +59,7 @@ export function QuickAddPanel({
 
       {scanMessage && (
         <Link href="/products" className="block text-xs font-medium text-primary hover:underline">
-          رفتن به فهرست محصولات برای ویرایش
+          رفتن به فهرست کالاها برای ویرایش
         </Link>
       )}
 

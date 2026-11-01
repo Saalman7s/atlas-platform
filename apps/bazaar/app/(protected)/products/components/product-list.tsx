@@ -93,7 +93,7 @@ export function ProductList() {
       {
         accessorKey: 'name',
         id: 'name',
-        header: ({ column }) => <DataGridColumnHeader title="نام محصول" visibility column={column} />,
+        header: ({ column }) => <DataGridColumnHeader title="نام کالا" visibility column={column} />,
         cell: ({ row }) => (
           <div className="flex flex-col">
             <span className="font-medium text-sm text-foreground">{row.original.name}</span>
@@ -103,7 +103,7 @@ export function ProductList() {
           </div>
         ),
         size: 260,
-        meta: { headerTitle: 'نام محصول', skeleton: <Skeleton className="h-5 w-40" /> },
+        meta: { headerTitle: 'نام کالا', skeleton: <Skeleton className="h-5 w-40" /> },
         enableSorting: false,
       },
       {
@@ -216,7 +216,7 @@ export function ProductList() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>حذف محصول</AlertDialogTitle>
+            <AlertDialogTitle>حذف کالا</AlertDialogTitle>
             <AlertDialogDescription>
               آیا از حذف «{deleteTarget?.name}» مطمئن هستید؟
             </AlertDialogDescription>
@@ -258,7 +258,7 @@ export function ProductList() {
             <ListToolbar
               search={search}
               onSearch={setSearch}
-              searchPlaceholder="جستجو: نام محصول یا بارکد"
+              searchPlaceholder="جستجو: نام کالا یا بارکد"
               searchClassName="ps-9 w-full sm:w-80"
             />
           </CardHeader>
@@ -266,8 +266,8 @@ export function ProductList() {
           {!isLoading && items.length === 0 ? (
             <div className="p-4">
               <EmptyState
-                title="هیچ محصولی یافت نشد"
-                description="اولین محصول را با نام، قیمت و بارکد ثبت کنید"
+                title="هیچ کالایی یافت نشد"
+                description="اولین کالا را با نام، قیمت و بارکد ثبت کنید"
                 illustration="1"
               />
             </div>

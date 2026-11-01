@@ -10,7 +10,7 @@ import { authOptions } from '@/lib/auth'
 import { Button, Container, KeenIcon } from '@atlas/ui'
 import { CompositionList } from './components/composition-list'
 
-export const metadata = { title: 'ترکیب محصولات | بازار' }
+export const metadata = { title: 'ترکیب کالاها | بازار' }
 
 export default async function ProductCompositionPage() {
   const session = await getServerSession(authOptions)
@@ -21,9 +21,9 @@ export default async function ProductCompositionPage() {
     <Container width="fluid" className="space-y-5 lg:space-y-9">
       <div className="flex items-center flex-wrap gap-2.5 justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-bold text-foreground">ترکیب محصولات</h1>
+          <h1 className="text-xl font-bold text-foreground">ترکیب کالاها</h1>
           <span className="text-sm text-muted-foreground">
-            برای هر محصول مشخص کنید از چه مواد و مقداری به دست می‌آید — سند تولید بعداً
+            برای هر کالا مشخص کنید از چه مواد و مقداری به دست می‌آید — سند تولید بعداً
             خودکار از همین‌جا مقداردهی می‌شود
           </span>
         </div>

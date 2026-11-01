@@ -15,7 +15,7 @@ export interface LayoutMenuItem {
 export const TOOLBAR_MENU: LayoutMenuItem[] = [
   { title: 'فروش', path: '/pos', icon: 'shop' },
   { title: 'فاکتورها', path: '/invoices', icon: 'document' },
-  { title: 'محصولات', path: '/products', icon: 'category' },
+  { title: 'کالاها', path: '/products', icon: 'category' },
   // ۱۴۰۵/۰۶/۱۴ به تصمیم سعید: مرجوعی برای اپراتور هم باز شد (roles حذف شد) — همان
   // تصمیمی که در config/menu.ts (سایدبار) اعمال شده بود، این‌جا (منوی هدر) از قلم
   // افتاده بود چون این یک تعریف کاملاً جدا از همان منوست، نه همان لیست.

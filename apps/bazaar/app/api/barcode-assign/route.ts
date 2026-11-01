@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
   const data = parsed.data
 
   const product = await db.product.findFirst({ where: { id: data.productId, organizationId } })
-  if (!product) return jsonError('محصول یافت نشد', 404)
+  if (!product) return jsonError('کالا یافت نشد', 404)
 
   const barcode = normalizeBarcode(data.barcode)
 

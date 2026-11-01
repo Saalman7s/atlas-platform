@@ -30,7 +30,7 @@ export default async function ProductionPage() {
           <Button variant="outline" asChild>
             <Link href="/product-composition">
               <KeenIcon icon="abstract-26" className="size-4" />
-              ترکیب محصولات
+              ترکیب کالاها
             </Link>
           </Button>
           <Button variant="mono" asChild>

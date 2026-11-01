@@ -480,9 +480,11 @@ model Product {
   category       Category @relation(fields: [categoryId], references: [id])
   brandId        String?
   brand          Brand?    @relation(fields: [brandId], references: [id])
-  // فاز ۴ بند ۲: تأمین‌کنندهٔ همین کالا (نه فقط کد حسابداری‌اش — ProductSupplierCode برای آن می‌ماند)
-  supplierId     String
-  supplier       Supplier @relation(fields: [supplierId], references: [id])
+  // ۰۴ ۱۴۰۵/۰۸/۱۰ (BZR-M27، کارت ۲۴): تأمین‌کنندهٔ کالا اختیاری شد — کادر تأمین‌کننده از
+  // فرم ایجاد/ویرایش کالا حذف شد. nullable یعنی «این کالا به یک تأمین‌کننده مشخص وصل
+  // نیست»؛ ProductSupplierCode (کد حسابداری فروشنده) همچنان مستقل می‌ماند.
+  supplierId     String?
+  supplier       Supplier? @relation(fields: [supplierId], references: [id])
   // فاز ۴ بند ۳: مقدار شمارندهٔ عددیِ SKU همین کالا در بستر (organizationId, categoryId) —
   // در ستون جدا نگه داشته می‌شود تا تولید SKU بعدی از MAX این ستون بیاید، نه parse رشتهٔ sku
   skuSeq         Int
@@ -871,8 +873,10 @@ model InvoiceItem {
   // است بعداً عوض یا حذف شده باشد.
   discountLabel    String?
   // فاز ۴ بند ۴: اسنپ‌شات تأمین‌کننده و قیمت خرید در لحظهٔ فروش — بدون این، import بعدی که
-  // purchasePrice محصول را عوض می‌کند، تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد
-  supplierId       String
+  // purchasePrice محصول را عوض می‌کند، تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد.
+  // کارت ۲۴b (۰۴ ۱۴۰۵/۰۸/۱۰): null یعنی کالای بی‌تأمین‌کننده (کالای خود فروشگاه) —
+  // در هیچ تسویهٔ تأمین‌کننده‌ای شمرده نمی‌شود، در جمع‌های کل فروشگاه بدون تغییر می‌ماند.
+  supplierId       String?
   purchaseUnitCost Int    // تومان
   // فاز ۱۹، پ۳: اشانتیونِ داده‌شده به مشتری — قلم با unitPrice صریحاً ۰ روی فاکتور/فیش
   // فروش (OQ-5 تعیین می‌کند نمایشش چطور باشد)، بهایش هنوز از موجودی کم می‌شود. همان
@@ -881,7 +885,7 @@ model InvoiceItem {
 
   invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   product         Product  @relation(fields: [productId], references: [id])
-  supplier        Supplier @relation(fields: [supplierId], references: [id])
+  supplier        Supplier? @relation(fields: [supplierId], references: [id])
   salesReturnItems SalesReturnItem[]
 
   @@index([invoiceId])
@@ -926,13 +930,17 @@ model SalesReturnItem {
   // پیوست ۱ بند ۱-۲ (بازنویسی ۱۴۰۵/۰۶/۰۷): سهم این ردیف از discountAmount قلم اصلی، به
   // نسبت qty برگشتی — همان اسنپ‌شات دقیقی که InvoiceItem.discountAmount نگه می‌دارد
   discountAmount   Int    @default(0)
-  supplierId       String
+  // کارت ۲۴c (۰۴ ۱۴۰۵/۰۸/۱۰): «مرجوعی مجاز شود» — مرجوعی قلمی که در لحظهٔ فروش
+  // بی‌تأمین‌کننده بوده (InvoiceItem.supplierId null، کارت ۲۴b) هم باید انجام شود؛
+  // supplierId این ردیف همان null را از قلم اصلی کپی می‌کند و در تسویهٔ هیچ
+  // تأمین‌کننده‌ای شمرده نمی‌شود — همان قاعدهٔ ۲۴b، این‌جا برای مرجوعی تکرار شده.
+  supplierId       String?
   purchaseUnitCost Int
 
   salesReturn      SalesReturn @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
   invoiceItem      InvoiceItem @relation(fields: [invoiceItemId], references: [id])
   product          Product     @relation(fields: [productId], references: [id])
-  supplier         Supplier    @relation(fields: [supplierId], references: [id])
+  supplier         Supplier?   @relation(fields: [supplierId], references: [id])
 
   @@index([salesReturnId])
   @@index([invoiceItemId])

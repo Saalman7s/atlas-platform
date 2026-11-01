@@ -103,7 +103,7 @@ export function SupplierList() {
     {
       id: 'productCount',
       size: 100,
-      header: ({ column }) => <DataGridColumnHeader column={column} title="محصولات" />,
+      header: ({ column }) => <DataGridColumnHeader column={column} title="کالاها" />,
       cell: ({ row }) => <span className="font-mono text-sm">{row.original.productCount.toLocaleString('fa-IR')}</span>,
     },
     {
@@ -261,7 +261,7 @@ export function SupplierList() {
                         </div>
                       </div>
                       <div className="mt-3 pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-                        <span>{supplier.productCount} محصول · {supplier.purchaseInvoiceCount} فاکتور</span>
+                        <span>{supplier.productCount} کالا · {supplier.purchaseInvoiceCount} فاکتور</span>
                         <DebtCell supplier={supplier} />
                       </div>
                     </Card>

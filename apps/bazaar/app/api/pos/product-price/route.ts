@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
 
   const productId = req.nextUrl.searchParams.get('productId')?.trim()
-  if (!productId) return jsonError('شناسهٔ محصول الزامی است', 400)
+  if (!productId) return jsonError('شناسهٔ کالا الزامی است', 400)
 
   const [product, campaigns] = await Promise.all([
     db.product.findFirst({
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
   ])
 
   if (!product || !product.isActive) {
-    return jsonError('محصول یافت نشد', 404)
+    return jsonError('کالا یافت نشد', 404)
   }
 
   const discount = resolveEffectiveDiscount({

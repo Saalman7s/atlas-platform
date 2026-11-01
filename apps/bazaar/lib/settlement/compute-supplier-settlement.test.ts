@@ -43,6 +43,40 @@ describe('computeSupplierSettlementForInvoice', () => {
     const expectedTotal = items.reduce((s, i) => s + i.discountAmount, 0)
     expect(totalDiscount).toBe(expectedTotal)
   })
+
+  // کارت ۲۴b (۰۴ ۱۴۰۵/۰۸/۱۰): «قلم بی‌تأمین‌کننده = کالای خود فروشگاه» — در هیچ تسویهٔ
+  // تأمین‌کننده‌ای شمرده نمی‌شود، ولی جمع کل فاکتور (که این تابع در آن دخالتی ندارد) هر دو قلم را دارد.
+  it('قلم بی‌تأمین‌کننده (کالای خود فروشگاه) از تسویهٔ تأمین‌کننده کنار می‌ماند، ولی جمع فاکتور هر دو قلم را دارد', () => {
+    const storeOwnedLine: SettlementLineItem = {
+      supplierId: null,
+      qty: 1,
+      lineTotal: 150_000,
+      purchaseUnitCost: 80_000,
+      discountAmount: 0,
+    }
+    const suppliedLine: SettlementLineItem = {
+      supplierId: 's1',
+      qty: 2,
+      lineTotal: 200_000,
+      purchaseUnitCost: 60_000,
+      discountAmount: 20_000,
+    }
+    const items = [storeOwnedLine, suppliedLine]
+
+    // جمع فاکتور (مستقل از این تابع، همان چیزی که app/api/invoices/route.ts می‌سازد) هر دو قلم را دارد
+    const invoiceTotal = items.reduce((sum, i) => sum + i.lineTotal, 0)
+    expect(invoiceTotal).toBe(350_000)
+
+    const shares = computeSupplierSettlementForInvoice(items)
+    // فقط یک تأمین‌کننده در خروجی — s1؛ هیچ گروهی برای null ساخته نمی‌شود
+    expect(shares).toHaveLength(1)
+    const [s1] = shares
+    expect(s1.supplierId).toBe('s1')
+    expect(s1.itemCount).toBe(1)
+    expect(s1.qty).toBe(2)
+    expect(s1.grossRevenue).toBe(200_000)
+    expect(s1.debtToSupplier).toBe(2 * 60_000)
+  })
 })
 
 describe('mergeSupplierSettlements', () => {

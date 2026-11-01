@@ -17,7 +17,7 @@ export default function CategoriesPage() {
       <div className="flex items-center justify-between">
         <div className="flex flex-col">
           <h3 className="text-xl font-semibold text-foreground">دسته‌بندی‌ها</h3>
-          <span className="text-sm text-muted-foreground">ثبت و مدیریت دسته‌بندی محصولات به‌صورت درختی</span>
+          <span className="text-sm text-muted-foreground">ثبت و مدیریت دسته‌بندی کالاها به‌صورت درختی</span>
         </div>
         <Button variant="mono" onClick={() => setIsCreateOpen(true)}>
           <KeenIcon icon="plus" className="size-4" />
