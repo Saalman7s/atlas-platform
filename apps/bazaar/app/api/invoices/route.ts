@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
 
   const missing = productIds.filter((id) => !productMap.has(id))
   if (missing.length > 0) {
-    return jsonError('یک یا چند محصول یافت نشد یا متعلق به این سازمان نیست', 404)
+    return jsonError('یک یا چند کالا یافت نشد یا متعلق به این سازمان نیست', 404)
   }
 
   // اسنپ‌شات: unitPrice و productName همین‌جا از Product کپی می‌شوند، نه در لحظهٔ نمایش —
@@ -184,7 +184,10 @@ export async function POST(req: NextRequest) {
       productName: product.name,
       barcodeScanned: item.barcodeScanned || null,
       qty: item.qty,
-      supplierId: product.supplierId,
+      // کارت ۲۴b: محصول بی‌تأمین‌کننده = کالای خود فروشگاه. قلم فاکتور بی‌تأمین‌کننده
+      // می‌ماند و در هیچ تسویهٔ تأمین‌کننده‌ای شمرده نمی‌شود (ق۱۰ همان الگو: null یعنی
+      // «این بُعد اصلاً معنا ندارد»، نه یک مقدار نامعلوم).
+      supplierId: product.supplierId ?? null,
       ...resolved,
     }
   })

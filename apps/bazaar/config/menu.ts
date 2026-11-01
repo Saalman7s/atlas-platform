@@ -48,7 +48,7 @@ export const sidebarMenu: MenuItem[] = [
     roles: ['ADMIN', 'SUPER_ADMIN'],
     primary: true,
   },
-  { title: 'محصولات', path: '/products', icon: 'category', primary: true },
+  { title: 'کالاها', path: '/products', icon: 'category', primary: true },
   { title: 'فاکتورها', path: '/invoices', icon: 'document', primary: true },
 
   // ── حسابداری — فاز ۲۴ (docs/bazaar/features/accounting-suite.md) ───────
@@ -101,7 +101,7 @@ export const sidebarMenu: MenuItem[] = [
   // سمت سرور روی خودِ صفحه و همهٔ متدهای /api/production-orders است (تلهٔ ۶-۸ سند:
   // بهای تمام‌شده دادهٔ مالی است و اپراتور صندوق نباید ببیند).
   { title: 'تولید و بسته‌بندی', path: '/production', icon: 'some-files', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
-  { title: 'ترکیب محصولات', path: '/product-composition', icon: 'abstract-26', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  { title: 'ترکیب کالاها', path: '/product-composition', icon: 'abstract-26', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'انبار', path: '/inventory', icon: 'archive', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   // فاز ۱۹ کارت ۱۵ (docs/bazaar/features/inventory-discrepancy.md §۵ پ۱۰ ب) — دفتر
   // مغایرت انبار: کسری تولید و اختلاف شمارش در یک فهرست، با ثبت نتیجهٔ بررسی.

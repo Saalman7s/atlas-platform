@@ -14,7 +14,7 @@ export default function BrandsPage() {
       <div className="flex items-center justify-between">
         <div className="flex flex-col">
           <h3 className="text-xl font-semibold text-foreground">برندها</h3>
-          <span className="text-sm text-muted-foreground">ثبت و مدیریت برندهای محصولات</span>
+          <span className="text-sm text-muted-foreground">ثبت و مدیریت برندهای کالاها</span>
         </div>
         <Button variant="mono" onClick={() => setIsCreateOpen(true)}>
           <KeenIcon icon="plus" className="size-4" />

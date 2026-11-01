@@ -8,12 +8,17 @@ export const barcodeFieldSchema = z
   .refine((v) => isValidBarcode(v), 'بارکد نامعتبر است (باید ۸ تا ۳۰ رقم باشد)')
 
 const productScalarFields = {
-  name: z.string().trim().min(1, 'نام محصول الزامی است'),
+  name: z.string().trim().min(1, 'نام کالا الزامی است'),
   price: z.number().int('قیمت باید عدد صحیح باشد').min(0, 'قیمت نمی‌تواند منفی باشد').nullable(),
-  // فاز ۴ بند ۲: دسته‌بندی و تأمین‌کننده اجباری شدند — categoryName متنی جای خود را به
-  // categoryId واقعی داد (فقط منبع backfill قدیمی روی مدل باقی مانده، در فرم استفاده نمی‌شود)
+  // فاز ۴ بند ۲: دسته‌بندی اجباری ماند — categoryName متنی جای خود را به categoryId
+  // واقعی داد (فقط منبع backfill قدیمی روی مدل باقی مانده، در فرم استفاده نمی‌شود)
   categoryId: z.string().trim().min(1, 'دسته‌بندی الزامی است'),
-  supplierId: z.string().trim().min(1, 'تأمین‌کننده الزامی است'),
+  // ۰۴ ۱۴۰۵/۰۸/۱۰ (کارت ۲۴): تأمین‌کننده اختیاری شد و کادرش از فرم کالا حذف شد — فیلد
+  // اینجا optional می‌ماند فقط برای این که این schema (مشترک بین productFormSchema و
+  // productApiSchema) با یک supplierId مستقیم از API (مثل import/hypermarket-quick-add
+  // که خودشان schema جدا دارند، یا هر کلاینت دیگر) هم کار کند؛ فرم دیگر این فیلد را
+  // رندر نمی‌کند و مقدارش را هرگز ست نمی‌کند.
+  supplierId: z.string().trim().min(1, 'تأمین‌کننده نامعتبر است').optional(),
   // پیوست ۱ بند ۱-۲ (کارت اضافه‌شده): تخفیف مخصوص همین کالا — خالی یعنی از دسته ارث می‌برد
   discountPercent: z
     .number()
@@ -55,7 +60,7 @@ export const productFormSchema = z
     barcodes: z.array(z.object({ value: barcodeFieldSchema })),
   })
   .refine((data) => !data.trackInventory || data.stockQty !== null, {
-    message: 'برای محصولات دارای مدیریت موجودی، تعداد الزامی است',
+    message: 'برای کالاها دارای مدیریت موجودی، تعداد الزامی است',
     path: ['stockQty'],
   })
   .refine((data) => !data.trackInventory || (data.stockQty ?? 0) >= 0, {
@@ -76,7 +81,6 @@ export const defaultProductFormValues: ProductFormValues = {
   name: '',
   price: null,
   categoryId: '',
-  supplierId: '',
   discountPercent: null,
   brandName: '',
   unit: '',
@@ -106,7 +110,7 @@ export const productApiSchema = z
     barcodes: z.array(barcodeFieldSchema),
   })
   .refine((data) => !data.trackInventory || data.stockQty !== null, {
-    message: 'برای محصولات دارای مدیریت موجودی، تعداد الزامی است',
+    message: 'برای کالاها دارای مدیریت موجودی، تعداد الزامی است',
     path: ['stockQty'],
   })
   .refine((data) => !data.trackInventory || (data.stockQty ?? 0) >= 0, {

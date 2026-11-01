@@ -176,7 +176,7 @@ function ExpenseForm({ onDone }: { onDone: () => void }) {
             <Label>فاکتور(های) خرید هدف <span className="text-destructive">*</span></Label>
             {purchases.length === 0 ? (
               <p className="text-xs text-destructive">
-                هیچ فاکتور خرید تأییدشده‌ای نیست — هزینهٔ محصول فقط روی فاکتور تأییدشده
+                هیچ فاکتور خرید تأییدشده‌ای نیست — هزینهٔ کالا فقط روی فاکتور تأییدشده
                 سرشکن می‌شود.
               </p>
             ) : (

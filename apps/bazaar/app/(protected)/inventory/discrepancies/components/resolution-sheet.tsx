@@ -937,7 +937,7 @@ function RecipeFixFields({
       <div className="flex items-center justify-between gap-2">
         <Label className="text-xs text-muted-foreground">ورودی‌های فرمول — جایگزینی کامل</Label>
         <Button variant="outline" size="sm" asChild>
-          <Link href="/product-composition">صفحهٔ ترکیب محصولات</Link>
+          <Link href="/product-composition">صفحهٔ ترکیب کالاها</Link>
         </Button>
       </div>
 
@@ -948,7 +948,7 @@ function RecipeFixFields({
           </AlertIcon>
           <AlertDescription>
             کالای این مغایرت در ورودی‌های فرمول نیست. سرور ثبتی را که این کالا را در
-            فرمول نگذارد رد می‌کند — اول از صفحهٔ «ترکیب محصولات» این کالا را به فرمول
+            فرمول نگذارد رد می‌کند — اول از صفحهٔ «ترکیب کالاها» این کالا را به فرمول
             اضافه کنید.
           </AlertDescription>
         </Alert>
