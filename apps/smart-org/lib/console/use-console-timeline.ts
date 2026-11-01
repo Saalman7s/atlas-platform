@@ -27,10 +27,13 @@ export interface UseConsoleTimelineResult {
 /**
  * سشن `done`/`stopped` را بدون reconnect می‌بندد — همان قانون session-detail.
  * `station` یا `shortId` نال ⇒ `idle` و بدون fetch.
+ * `instance` اختیاری — اگر داده شد به query اضافه می‌شود (`?instance=…`). بی آن،
+ * سرور `defaultInstanceKey()` را می‌گذارد (کارت ۶۶: «نمونه‌ی پیش‌فرض»).
  */
 export function useConsoleTimeline(
   station: string | null | undefined,
   shortId: string | null | undefined,
+  instance?: string | null,
 ): UseConsoleTimelineResult {
   // 🔴 بی setState همزمان در effect (`react-hooks/set-state-in-effect`):
   // حالت اولیه از ورودی می‌آید، و عوض شدن سشن یعنی mount تازه — مصرف‌کننده
@@ -59,8 +62,10 @@ export function useConsoleTimeline(
     async function connectOnce() {
       controller = new AbortController()
       try {
+        // کارت ۶۶: instance اختیاری — بدون آن سرور defaultInstanceKey() می‌گذارد.
+        const instanceParam = instance ? `&instance=${encodeURIComponent(instance)}` : ''
         const res = await fetch(
-          `/api/console/sessions/${station}/${shortId}/timeline?offset=${offset}`,
+          `/api/console/sessions/${station}/${shortId}/timeline?offset=${offset}${instanceParam}`,
           { signal: controller.signal, cache: 'no-store' },
         )
         const contentType = res.headers.get('content-type') ?? ''
@@ -109,7 +114,7 @@ export function useConsoleTimeline(
       controller?.abort()
       if (reconnectTimer) clearTimeout(reconnectTimer)
     }
-  }, [station, shortId])
+  }, [station, shortId, instance])
 
   return { lines, status, errorMessage }
 }

@@ -30,6 +30,7 @@ import {
 } from '@atlas/ui'
 import { sidebarMenu, type MenuItem } from '@/config/menu'
 import { useCurrentUser } from '@/hooks/use-current-user'
+import { useConsoleAccess } from '@/components/layouts/console-access-context'
 import { cn } from '@/lib/utils'
 
 const classNames: AccordionMenuClassNames = {
@@ -48,6 +49,10 @@ const classNames: AccordionMenuClassNames = {
 export function SidebarMenu() {
   const pathname = usePathname()
   const { user } = useCurrentUser()
+  // کارت ۶۶: نمایش آیتم کنسول از سرور (DB + scopeFor) می‌آید — نقش در کلاینت
+  // حدس زده نمی‌شود. ConsoleAccessProvider در app/dashboard/layout.tsx مقدار را
+  // تنظیم می‌کند. 🔴 نه JWT، نه مقایسه‌ی role === 'OWNER'.
+  const showConsole = useConsoleAccess()
 
   const matchPath = useCallback(
     (path: string): boolean =>
@@ -58,6 +63,8 @@ export function SidebarMenu() {
   // نقش از Membership می‌آید (lib/auth.ts). کاربر مدیریت پلتفرم عضو هیچ محیط
   // کاری نیست و `role` ندارد — ولی باید همه‌ی آیتم‌ها را ببیند.
   const canSeeItem = (item: MenuItem): boolean => {
+    // کارت ۶۶: آیتم کنسول — فقط وقتی سرور اجازه داده.
+    if (item.requires === 'console' && !showConsole) return false
     if (item.roles?.length) {
       if (user?.isPlatformAdmin) return true
       return item.roles.includes(user?.role ?? '')

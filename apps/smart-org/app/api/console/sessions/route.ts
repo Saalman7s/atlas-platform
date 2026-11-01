@@ -61,7 +61,10 @@ export async function GET(req: NextRequest) {
   try {
     const { sessions, failed } = await getSessionsFor(instances)
     await audit('OK', { count: sessions.length, failed: failed.map((f) => f.instance) })
-    return NextResponse.json({ success: true, configured: true, sessions, failed })
+    // کارت ۶۶: `instances` — کلیدِ همه‌ی نمونه‌های درون دامنه، حتی اگر سشنی ندارند.
+    // UI از این برای نمایشِ badge ی نمونه (وقتی بیش از یک نمونه) و هشدارِ نمونه‌ی بی‌دسترس استفاده می‌کند.
+    const instanceKeys = instances.map((i) => i.key)
+    return NextResponse.json({ success: true, configured: true, sessions, failed, instances: instanceKeys })
   } catch (error) {
     await audit('ERROR', { message: error instanceof Error ? error.message : String(error) })
     if (error instanceof ConsoleUpstreamError) {
