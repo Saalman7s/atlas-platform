@@ -1199,11 +1199,15 @@ model ChatConversation {
   /// همیشه NULL می‌مانند.
   providerSessionId String?
   /// کارت ۴۹ — وقتی گفتگو به یک سشن کنسول چسبیده باشد: ایستگاه و شناسه‌ی کوتاه ۸ رقمی.
-  /// هر دو با هم ست یا هر دو NULL — هیچ‌وقت یکی. `route`/`model` این گفتگو دست‌نخورده
-  /// می‌مانند؛ چسبیدن فقط مقصد پیام را عوض می‌کند، نه نوع مسیرش. وقتی ست باشد، ارسال
-  /// پیام اصلاً به درگاه (`lib/ai/hub-client.ts`) نمی‌رود — `console-bridge.ts`.
+  /// station/shortId با هم ست یا هر دو NULL — هیچ‌وقت یکی؛ instance همراهشان ست می‌شود
+  /// (کارت ۶۹). `route`/`model` این گفتگو دست‌نخورده می‌مانند؛ چسبیدن فقط مقصد پیام را
+  /// عوض می‌کند، نه نوع مسیرش. وقتی ست باشد، ارسال پیام اصلاً به درگاه
+  /// (`lib/ai/hub-client.ts`) نمی‌رود — `console-bridge.ts`.
   consoleStation    String?
   consoleShortId    String?
+  /// کلید نمونه‌ی کنسول (کاربر لینوکس، کارت ۶۱). `NULL` در ردیف‌های قدیمی = نمونه‌ی
+  /// پیش‌فرض.
+  consoleInstance   String?
   archivedAt        DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
@@ -1221,7 +1225,8 @@ model ChatConversation {
   // یعنی این دو دیر یا زود از هم واگرا می‌شوند.
   @@index([workspaceId, ownerUserId, updatedAt])
   // کارت ۴۹ — جست‌وجوی سریع «کدام گفتگو به این سشن چسبیده» (verify/detach/پل سرور).
-  @@index([consoleStation, consoleShortId])
+  // کارت ۶۹ — instance جلوی ستون‌ها آمد (station/shortId به‌تنهایی بین نمونه‌ها یکتا نیستند).
+  @@index([consoleInstance, consoleStation, consoleShortId])
 }
 
 /// پیام چت. محتوای مسیر ۱ شامل رویدادهای ابزار (events) هم می‌شود.
