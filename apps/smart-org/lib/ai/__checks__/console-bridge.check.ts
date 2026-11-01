@@ -3,8 +3,16 @@
 // `timelineLineToChatEvent`, `isTerminalSessionState`, `shouldWakeFirst` —
 // with no DB, no HTTP, no running session-console.
 //
+// کارت ۶۹ addendum: `resolveConsoleSendTarget` اکنون `instance` می‌خواهد —
+// دو سرور ساختگی روی پورت ۱۴۰۶۹/۱۴۰۷۰ (همان الگوی `lib/console/
+// __checks__/instances.check.ts`، `server.close()` دقیق در پایان) ثابت
+// می‌کنند که هیچ fan-out ی بی‌نمونه‌ای رخ نمی‌دهد: نمونه‌ی B فقط سشن B را
+// می‌بیند، نمونه‌ی A فقط سشن A را.
+//
 //   node_modules/.bin/tsx lib/ai/__checks__/console-bridge.check.ts
-import { timelineLineToChatEvent, isTerminalSessionState, shouldWakeFirst } from '../console-bridge'
+import http from 'node:http'
+import { timelineLineToChatEvent, isTerminalSessionState, shouldWakeFirst, resolveConsoleSendTarget } from '../console-bridge'
+import type { ConsoleInstance } from '@/lib/console/types'
 
 let failed = false
 function check(label: string, condition: boolean, detail?: string) {
@@ -69,8 +77,109 @@ function check(label: string, condition: boolean, detail?: string) {
   check('state=blocked, no pid ⇒ needs a wake first', shouldWakeFirst({ state: 'blocked', pid: undefined }) === true)
 }
 
-if (failed) {
-  console.error('\nconsole-bridge.check.ts: at least one case FAILED')
-  process.exit(1)
+// ── resolveConsoleSendTarget — per-instance fan-out (کارت ۶۹) ───────────
+const PORT_A = 14069
+const PORT_B = 14070
+
+function makeFakeConsole(station: string, shortId: string): http.Server {
+  return http.createServer((req, res) => {
+    if (req.url?.startsWith('/sessions')) {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ sessions: [{ station, id: shortId, state: 'working', pid: 4242 }] }))
+      return
+    }
+    res.writeHead(404)
+    res.end()
+  })
 }
-console.log('\nconsole-bridge.check.ts: all cases PASS')
+
+async function listen(server: http.Server, port: number): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, '127.0.0.1', resolve)
+  })
+}
+
+async function close(server: http.Server): Promise<void> {
+  await new Promise<void>((resolve) => server.close(() => resolve()))
+}
+
+async function runResolveConsoleSendTargetChecks() {
+  const serverA = makeFakeConsole('stA', 'aaaaaaaa')
+  const serverB = makeFakeConsole('stB', 'bbbbbbbb')
+  await listen(serverA, PORT_A)
+  await listen(serverB, PORT_B)
+
+  const instanceA: ConsoleInstance = { key: 'a', baseUrl: `http://127.0.0.1:${PORT_A}`, token: 'tok-a' }
+  const instanceB: ConsoleInstance = { key: 'b', baseUrl: `http://127.0.0.1:${PORT_B}`, token: 'tok-b' }
+  const audit = { actorUserId: 'u1', actorIp: null, userAgent: null }
+
+  try {
+    const foundOnB = await resolveConsoleSendTarget({
+      station: 'stB',
+      short: 'bbbbbbbb',
+      rawUnlockToken: null,
+      userId: 'u1',
+      audit,
+      instance: instanceB,
+    })
+    check(
+      'instance B + its own station/short ⇒ session found (requires_unlock, not session_not_found)',
+      foundOnB.kind === 'requires_unlock',
+      JSON.stringify(foundOnB),
+    )
+
+    const notFoundOnA = await resolveConsoleSendTarget({
+      station: 'stB',
+      short: 'bbbbbbbb',
+      rawUnlockToken: null,
+      userId: 'u1',
+      audit,
+      instance: instanceA,
+    })
+    check(
+      'instance A + B\'s station/short ⇒ session_not_found (A never sees B\'s sessions)',
+      notFoundOnA.kind === 'session_not_found',
+      JSON.stringify(notFoundOnA),
+    )
+
+    const foundOnA = await resolveConsoleSendTarget({
+      station: 'stA',
+      short: 'aaaaaaaa',
+      rawUnlockToken: null,
+      userId: 'u1',
+      audit,
+      instance: instanceA,
+    })
+    check(
+      'instance A + its own station/short ⇒ session found (requires_unlock)',
+      foundOnA.kind === 'requires_unlock',
+      JSON.stringify(foundOnA),
+    )
+
+    const notFoundOnB = await resolveConsoleSendTarget({
+      station: 'stA',
+      short: 'aaaaaaaa',
+      rawUnlockToken: null,
+      userId: 'u1',
+      audit,
+      instance: instanceB,
+    })
+    check(
+      'instance B + A\'s station/short ⇒ session_not_found (B never sees A\'s sessions)',
+      notFoundOnB.kind === 'session_not_found',
+      JSON.stringify(notFoundOnB),
+    )
+  } finally {
+    await close(serverA)
+    await close(serverB)
+  }
+}
+
+runResolveConsoleSendTargetChecks().then(() => {
+  if (failed) {
+    console.error('\nconsole-bridge.check.ts: at least one case FAILED')
+    process.exit(1)
+  }
+  console.log('\nconsole-bridge.check.ts: all cases PASS')
+})
