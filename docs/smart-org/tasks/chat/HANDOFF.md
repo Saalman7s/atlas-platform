@@ -154,8 +154,8 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
   - ۶۶ = `f1ca24bc` `992e2dcd` `d0bb4a42` + کامنت دم دیالوگ‌ها (`git log --oneline -3 -- apps/smart-org/app/dashboard/console/_actions`).
 - **CORE-M42**: به او گفتم §۳ را تا merge ی ۶۹ نزند. ۶۹ اکنون روی main است ⇒ §۳ آزاد است (بند ۲ پایین). ۲-۴ (env ی ۶۷ + restart ی درگاه) با خودش است.
 - **ادامه، بی سؤال:**
-  1. اگر دم ۶۶ (دیالوگ‌های `message/stop/wake/successor` با `instance`) روی main نیست ⇒ همان را با impl-chore تمام کن.
-  2. پیام به CORE (`role_addr.py CORE`): «۶۹ روی main است، §۳ آزاد است. جدول env در addendum ی کارت ۶۴ است. اول `User.linuxUser`، بعد env. `SMART_ORG_CONSOLE_INSTANCES` ردیف `saeed` را هم بخواهد. پس از merge باید 3019 sync و restart شود. migration ی ۶۹ پیش‌تر روی DB اعمال شده است.»
+  1. ✅ دم ۶۶ = `7adcc16d` (tsc پاک). main = `7adcc16d`.
+  2. ✅ فرستاده شد (SMO-M23، پس از merge). نتیجه را CORE به جانشین می‌دهد. متن پیام: «۶۹ روی main است، §۳ آزاد است. جدول env در addendum ی کارت ۶۴ است. اول `User.linuxUser`، بعد env. `SMART_ORG_CONSOLE_INSTANCES` ردیف `saeed` را هم بخواهد. پس از merge باید 3019 sync و restart شود. migration ی ۶۹ پیش‌تر روی DB اعمال شده است.»
   3. کارت ۶۵ (سند استقرار per-user + چک‌لیست دو گیت). اعداد و نام‌های merge‌شده‌ی ۵۸–۶۹ را بنویسد، و یک ردیف هم برای «grant ی `CONSOLE_APPROVE_SUCCESSOR` برای tech01 = گام عملیاتی» داشته باشد.
   4. **یک** تست مرورگری پایانی روی 3019 (impl-tester): tech01 ⇒ چت روی `~/projects` و کنسول هر دو ایستگاه `tech01`/`tech01-redman`. tech01 ⇒ چسباندن به سشن ایستگاه `saeed` رد شود. سعید ⇒ همه‌ی نمونه‌ها با badge.
   5. تحویل به سعید: آدرس، شناسه، روال ورود. رمز در چت نه.
