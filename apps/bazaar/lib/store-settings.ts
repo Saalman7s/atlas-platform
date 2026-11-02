@@ -42,7 +42,25 @@ export interface StoreSettings {
    * پیش‌فرض `false`: سه نصب موجود نمایش‌شان یک‌شبه تغییر نمی‌کند.
    */
   showCostCenterAsSubsidiary: boolean
-  /** گرد کردن مبلغ نقدی به نزدیک‌ترین مضرب، تومان. ۰ = خاموش */
+  /**
+   * کارت ۰۴ ریال — **فقط نمایشی**: وقتی `true`، مبالغ روی فیش فروش و برگهٔ چاپ لیبل
+   * (و در حالت WHOLE_APP همهٔ صفحه‌ها) به‌جای ریال به تومان نشان داده می‌شوند (÷۱۰،
+   * با حداکثر یک رقم اعشار). ورودی کاربر در همان صفحه‌ها با ×۱۰ به ریال برمی‌گردد.
+   * ذخیره، محاسبه و هر payload API همیشه **ریال** است — داده بایت‌به‌بایت یکسان است
+   * در هر دو حالت، عیناً قرارداد showCostCenterAsSubsidiary.
+   * پیش‌فرض `false` = ریال (OQ-8): با سرور هم‌تراز است تا flash واحد اشتباه روی
+   * صفحه نداشته باشیم. سطح‌های تومان (فیش و لیبل) server-rendered‌اند و از StoreSettings
+   * که به‌عنوان prop فرستاده می‌شود می‌خوانند — هرگز از این پیش‌فرض کلاینت نمی‌خوانند.
+   * پس ریال‌بودن پیش‌فرض روی هیچ سطح نمایشی اثر ندارد.
+   */
+  displayTomanInsteadOfRial: boolean
+  /**
+   * دامنهٔ نمایش تومان. فقط وقتی `displayTomanInsteadOfRial = true` خوانده می‌شود.
+   * INVOICE_AND_PRINT = فقط فیش فروش و برگهٔ چاپ لیبل (OQ-5 = الف، فهرست بسته است).
+   * WHOLE_APP = همهٔ صفحه‌های نرم‌افزار.
+   */
+  tomanDisplayScope: 'INVOICE_AND_PRINT' | 'WHOLE_APP'
+  /** گرد کردن مبلغ نقدی به نزدیک‌ترین مضرب، ریال. ۰ = خاموش */
   cashRoundingStep: number
   /**
    * فاز ۱۷ بخش ج — قاعدهٔ قیمت فروش. تا دیروز این چهار عدد ثابت در کد بودند.
@@ -85,6 +103,8 @@ export const STORE_SETTINGS_SELECT = {
   featureAccounting: true,
   featureFixedAssets: true,
   showCostCenterAsSubsidiary: true,
+  displayTomanInsteadOfRial: true,
+  tomanDisplayScope: true,
   cashRoundingStep: true,
   pricingMarkupPercent: true,
   pricingThreshold: true,
@@ -111,6 +131,8 @@ type OrganizationSettingsRow = {
   featureAccounting: boolean
   featureFixedAssets: boolean
   showCostCenterAsSubsidiary: boolean
+  displayTomanInsteadOfRial: boolean
+  tomanDisplayScope: 'INVOICE_AND_PRINT' | 'WHOLE_APP'
   cashRoundingStep: number
   pricingMarkupPercent: number
   pricingThreshold: number
@@ -138,6 +160,8 @@ export function toStoreSettings(org: OrganizationSettingsRow): StoreSettings {
     featureAccounting: org.featureAccounting,
     featureFixedAssets: org.featureFixedAssets,
     showCostCenterAsSubsidiary: org.showCostCenterAsSubsidiary,
+    displayTomanInsteadOfRial: org.displayTomanInsteadOfRial,
+    tomanDisplayScope: org.tomanDisplayScope,
     cashRoundingStep: org.cashRoundingStep,
     pricingMarkupPercent: org.pricingMarkupPercent,
     pricingThreshold: org.pricingThreshold,
@@ -177,6 +201,14 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   featureFixedAssets: false,
   // ⚠️ همان استدلال featureAccounting: سه نصب موجود نباید یک‌شبه نمایش‌شان تغییر کند.
   showCostCenterAsSubsidiary: false,
+  // ⚠️ پیش‌فرض false = ریال، هم‌تراز با پیش‌فرض سرور (OQ-8). اگر این پیش‌فرض کلاینت
+  // با پیش‌فرض سرور فرق کنند، در آن چند صد میلی‌ثانیهٔ اول یک واحد **اشتباه** روی
+  // صفحه می‌نشیند — کسی POS را می‌خواند و یک قیمت غلط ثبت می‌کند. ولی این flash در
+  // عمل اتفاق نمی‌افتد: سطح‌های تومان (فیش و لیبل) server-rendered‌اند و StoreSettings
+  // را به‌عنوان prop دریافت می‌کنند، نه از این پیش‌فرض کلاینت — پس false‌بودن پیش‌فرض
+  // هیچ‌وقت روی صفحه‌ای که کاربر می‌خواند اثر نمی‌گذارد.
+  displayTomanInsteadOfRial: false,
+  tomanDisplayScope: 'INVOICE_AND_PRINT' as const,
   cashRoundingStep: 0,
   // ⚠️ همان اعداد تأییدشدهٔ ۱۴۰۵/۰۶/۰۶. اگر این پیش‌فرض کلاینت با پیش‌فرض سرور فرق کند،
   // در آن چند صد میلی‌ثانیهٔ اول یک قیمت پیشنهادی **غلط** روی صفحه می‌نشیند و کاربر

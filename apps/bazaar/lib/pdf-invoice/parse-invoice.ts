@@ -39,10 +39,11 @@ const HEADER_LABEL_TO_KEY: Record<string, string> = {
 
 const INVOICE_DATE_RE = /^\d{4}\/\d{2}\/\d{2}$/
 const PACK_QTY_RE = /بسته\s*(\d+)\s*عددی/
-// بیشتر فاکتورهای فروشنده ریال است؛ کل بقیهٔ سامانه (Product.purchasePrice، computeSellPrice) تومان
-// است. بعضی فروشنده‌ها تومانی می‌دهند (فاز ۳ الف-۱) — واحد از فراخوان (کاربر، هنگام آپلود) می‌آید،
-// نه حدس زده می‌شود؛ تبدیل همین‌جا و یک‌بار انجام می‌شود، جای دیگری آن را دوباره انجام نمی‌دهد.
-const RIAL_TO_TOMAN = 10
+// کل سامانه (Product.purchasePrice، computeSellPrice) ریال ذخیره می‌کند. بیشتر فاکتورهای
+// فروشنده هم ریال است؛ بعضی واحد دیگری می‌دهند (فاز ۳ الف-۱) — واحد از فراخوان (کاربر،
+// هنگام آپلود) می‌آید، نه حدس زده می‌شود؛ تبدیل همین‌جا و یک‌بار انجام می‌شود، جای دیگری
+// آن را دوباره انجام نمی‌دهد.
+const RIAL_PER_TOMAN = 10
 
 function toNumber(text: string): number | null {
   const cleaned = text.trim().replace(/,/g, '')
@@ -164,10 +165,11 @@ export async function parseInvoicePdf(
       if (m) packQty = parseInt(m[1], 10)
     }
 
-    // اگر فاکتور ریالی بود، کل بقیهٔ سامانه (Product.purchasePrice، computeSellPrice، پیش‌نمایش)
-    // تومان کار می‌کند — تبدیل همین‌جا و یک‌بار، تا هیچ مسیر دیگری آن را از یاد نبرد یا دوباره نکند
-    const toToman = (amountValue: number) =>
-      currency === 'RIAL' ? Math.round(amountValue / RIAL_TO_TOMAN) : amountValue
+    // سامانه (Product.purchasePrice، computeSellPrice، پیش‌نمایش) ریال ذخیره می‌کند. اگر فاکتور
+    // خودش ریالی بود تبدیلی لازم نیست؛ در غیر این صورت ×۱۰ می‌شود — تبدیل همین‌جا و یک‌بار،
+    // تا هیچ مسیر دیگری آن را از یاد نبرد یا دوباره نکند. هر دو حالت دقیق است، رند کردن لازم نیست.
+    const toRialAmount = (amountValue: number) =>
+      currency === 'RIAL' ? amountValue : amountValue * RIAL_PER_TOMAN
 
     rowIndex += 1
     rows.push({
@@ -177,10 +179,10 @@ export async function parseInvoicePdf(
       nameNormalized: normalizePersianText(rawName),
       unit,
       qty: qty ?? 0,
-      unitPrice: toToman(unitPrice ?? 0),
-      amount: toToman(amount ?? 0),
-      discountAmount: toToman(discountAmount),
-      netAmount: toToman(netAmount),
+      unitPrice: toRialAmount(unitPrice ?? 0),
+      amount: toRialAmount(amount ?? 0),
+      discountAmount: toRialAmount(discountAmount),
+      netAmount: toRialAmount(netAmount),
       packQty,
       problem,
     })
