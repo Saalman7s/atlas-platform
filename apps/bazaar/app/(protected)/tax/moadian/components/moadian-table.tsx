@@ -5,7 +5,7 @@
 import { SampleDataNotice, SampleDataTable, Badge } from '@atlas/ui'
 import { toJalali } from '@atlas/persian-date'
 import type { ColumnDef } from '@tanstack/react-table'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { formatMoney, RIAL_LABEL } from '@/lib/money/display'
 import { sampleTaxQueue, TAX_INVOICE_STATUS_LABEL, type SampleTaxInvoice, type TaxInvoiceStatus } from '@/lib/sample-data'
 
 const STATUS_VARIANT: Record<TaxInvoiceStatus, 'info' | 'success' | 'destructive'> = {
@@ -18,7 +18,7 @@ const columns: ColumnDef<SampleTaxInvoice>[] = [
   { accessorKey: 'invoiceNumber', header: 'شمارهٔ فاکتور', cell: ({ row }) => <span className="font-mono text-sm">{row.original.invoiceNumber}</span> },
   { accessorKey: 'uniqueTaxId', header: 'شناسهٔ یکتای مالیاتی', cell: ({ row }) => <span className="font-mono text-xs">{row.original.uniqueTaxId}</span> },
   { accessorKey: 'buyer', header: 'خریدار', cell: ({ row }) => <span className="text-sm">{row.original.buyer}</span> },
-  { accessorKey: 'amount', header: 'مبلغ', cell: ({ row }) => <span className="font-mono text-sm">{formatToman(row.original.amount)}</span> },
+  { accessorKey: 'amount', header: 'مبلغ', cell: ({ row }) => <span className="font-mono text-sm">{formatMoney(row.original.amount, { unit: 'RIAL', unitLabel: RIAL_LABEL })}</span> },
   { accessorKey: 'submittedAt', header: 'زمان ارسال', cell: ({ row }) => <span className="text-xs">{toJalali(row.original.submittedAt)}</span> },
   {
     accessorKey: 'status',
