@@ -102,6 +102,7 @@ function entryTotal(entry: SampleJournalEntry, side: 'debit' | 'credit') {
   return entry.lines.reduce((sum, l) => sum + l[side], 0)
 }
 
+// 🔴 ledger samples — already ریال, do not ×10 (OQ-12 exception, PACK §«۲»)
 export const sampleJournalEntries: SampleJournalEntry[] = [
   {
     id: 'je-1',
@@ -195,6 +196,7 @@ export const sampleJournalEntries: SampleJournalEntry[] = [
   },
 ]
 
+// 🔴 ledger aggregates — derived from sampleJournalEntries (already ریال, no ×10)
 export function journalEntryTotals(entry: SampleJournalEntry) {
   return { debit: entryTotal(entry, 'debit'), credit: entryTotal(entry, 'credit') }
 }
@@ -293,9 +295,9 @@ export interface SampleCostCenter {
 }
 
 export const sampleCostCenters: SampleCostCenter[] = [
-  { id: 'cc-1', code: '۱۰۱', name: 'صندوق فروش — شعبهٔ مرکزی', periodCost: 145_000_000 },
-  { id: 'cc-2', code: '۱۰۲', name: 'انبار مرکزی', periodCost: 62_000_000 },
-  { id: 'cc-3', code: '۲۰۱', name: 'اداری و مالی', periodCost: 90_000_000 },
+  { id: 'cc-1', code: '۱۰۱', name: 'صندوق فروش — شعبهٔ مرکزی', periodCost: 1_450_000_000 },
+  { id: 'cc-2', code: '۱۰۲', name: 'انبار مرکزی', periodCost: 620_000_000 },
+  { id: 'cc-3', code: '۲۰۱', name: 'اداری و مالی', periodCost: 900_000_000 },
 ]
 
 // دورهٔ مالی (بخش ۲-۲ سند)
@@ -333,18 +335,18 @@ export interface SampleCheque {
 }
 
 export const sampleChequesReceivable: SampleCheque[] = [
-  { id: 'cr-1', number: '۱۲۳۴۵۶', party: 'فروشگاه رفاه', bank: 'بانک ملی', amount: 65_000_000, dueDate: '2026-09-25T06:00:00.000Z', status: 'IN_COLLECTION' },
-  { id: 'cr-2', number: '۱۲۳۴۵۷', party: 'سوپرمارکت آفتاب', bank: 'بانک سپه', amount: 42_000_000, dueDate: '2026-09-30T06:00:00.000Z', status: 'ON_HAND' },
-  { id: 'cr-3', number: '۱۲۳۴۵۸', party: 'فروشگاه زنجیره‌ای پیروزی', bank: 'بانک تجارت', amount: 118_000_000, dueDate: '2026-10-10T06:00:00.000Z', status: 'ON_HAND' },
-  { id: 'cr-4', number: '۱۲۳۴۵۹', party: 'مینی‌مارکت سبز', bank: 'بانک ملت', amount: 27_500_000, dueDate: '2026-09-05T06:00:00.000Z', status: 'CLEARED' },
-  { id: 'cr-5', number: '۱۲۳۴۶۰', party: 'فروشگاه نوید', bank: 'بانک صادرات', amount: 33_000_000, dueDate: '2026-08-28T06:00:00.000Z', status: 'BOUNCED' },
+  { id: 'cr-1', number: '۱۲۳۴۵۶', party: 'فروشگاه رفاه', bank: 'بانک ملی', amount: 650_000_000, dueDate: '2026-09-25T06:00:00.000Z', status: 'IN_COLLECTION' },
+  { id: 'cr-2', number: '۱۲۳۴۵۷', party: 'سوپرمارکت آفتاب', bank: 'بانک سپه', amount: 420_000_000, dueDate: '2026-09-30T06:00:00.000Z', status: 'ON_HAND' },
+  { id: 'cr-3', number: '۱۲۳۴۵۸', party: 'فروشگاه زنجیره‌ای پیروزی', bank: 'بانک تجارت', amount: 1_180_000_000, dueDate: '2026-10-10T06:00:00.000Z', status: 'ON_HAND' },
+  { id: 'cr-4', number: '۱۲۳۴۵۹', party: 'مینی‌مارکت سبز', bank: 'بانک ملت', amount: 275_000_000, dueDate: '2026-09-05T06:00:00.000Z', status: 'CLEARED' },
+  { id: 'cr-5', number: '۱۲۳۴۶۰', party: 'فروشگاه نوید', bank: 'بانک صادرات', amount: 330_000_000, dueDate: '2026-08-28T06:00:00.000Z', status: 'BOUNCED' },
 ]
 
 export const sampleChequesPayable: SampleCheque[] = [
-  { id: 'cp-1', number: '۹۸۷۶۵۴', party: 'پخش البرز', bank: 'بانک ملت', amount: 120_000_000, dueDate: '2026-10-01T06:00:00.000Z', status: 'ISSUED' },
-  { id: 'cp-2', number: '۹۸۷۶۵۵', party: 'شرکت پخش مواد غذایی کوروش', bank: 'بانک ملت', amount: 88_000_000, dueDate: '2026-09-20T06:00:00.000Z', status: 'ISSUED' },
-  { id: 'cp-3', number: '۹۸۷۶۵۶', party: 'اجارهٔ ملک شعبه', bank: 'بانک ملت', amount: 90_000_000, dueDate: '2026-09-01T06:00:00.000Z', status: 'PASSED' },
-  { id: 'cp-4', number: '۹۸۷۶۵۷', party: 'پخش البرز', bank: 'بانک ملت', amount: 55_000_000, dueDate: '2026-11-01T06:00:00.000Z', status: 'ISSUED' },
+  { id: 'cp-1', number: '۹۸۷۶۵۴', party: 'پخش البرز', bank: 'بانک ملت', amount: 1_200_000_000, dueDate: '2026-10-01T06:00:00.000Z', status: 'ISSUED' },
+  { id: 'cp-2', number: '۹۸۷۶۵۵', party: 'شرکت پخش مواد غذایی کوروش', bank: 'بانک ملت', amount: 880_000_000, dueDate: '2026-09-20T06:00:00.000Z', status: 'ISSUED' },
+  { id: 'cp-3', number: '۹۸۷۶۵۶', party: 'اجارهٔ ملک شعبه', bank: 'بانک ملت', amount: 900_000_000, dueDate: '2026-09-01T06:00:00.000Z', status: 'PASSED' },
+  { id: 'cp-4', number: '۹۸۷۶۵۷', party: 'پخش البرز', bank: 'بانک ملت', amount: 550_000_000, dueDate: '2026-11-01T06:00:00.000Z', status: 'ISSUED' },
 ]
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -359,28 +361,28 @@ export interface FinancialLineItem {
 export const sampleBalanceSheet = {
   asOf: '2026-09-16T06:00:00.000Z',
   assets: [
-    { title: 'موجودی نقد و بانک', amount: 615_000_000 },
-    { title: 'حساب‌های دریافتنی', amount: 172_000_000 },
-    { title: 'موجودی کالا', amount: 1_102_000_000 },
-    { title: 'دارایی ثابت (خالص)', amount: 240_000_000 },
+    { title: 'موجودی نقد و بانک', amount: 6_150_000_000 },
+    { title: 'حساب‌های دریافتنی', amount: 1_720_000_000 },
+    { title: 'موجودی کالا', amount: 11_020_000_000 },
+    { title: 'دارایی ثابت (خالص)', amount: 2_400_000_000 },
   ] as FinancialLineItem[],
   liabilities: [
-    { title: 'حساب‌های پرداختنی', amount: 330_000_000 },
-    { title: 'مالیات و عوارض پرداختنی', amount: 45_000_000 },
+    { title: 'حساب‌های پرداختنی', amount: 3_300_000_000 },
+    { title: 'مالیات و عوارض پرداختنی', amount: 450_000_000 },
   ] as FinancialLineItem[],
   equity: [
-    { title: 'سرمایه', amount: 1_550_000_000 },
-    { title: 'سود انباشتهٔ دوره', amount: 204_000_000 },
+    { title: 'سرمایه', amount: 15_500_000_000 },
+    { title: 'سود انباشتهٔ دوره', amount: 2_040_000_000 },
   ] as FinancialLineItem[],
 }
 
 export const sampleIncomeStatement = {
   period: { from: '2026-08-23T06:00:00.000Z', to: '2026-09-16T06:00:00.000Z' },
-  revenue: [{ title: 'فروش کالا', amount: 84_500_000 * 24 }] as FinancialLineItem[],
-  costOfGoodsSold: [{ title: 'بهای تمام‌شدهٔ کالای فروش‌رفته', amount: 58_000_000 * 24 }] as FinancialLineItem[],
+  revenue: [{ title: 'فروش کالا', amount: 845_000_000 * 24 }] as FinancialLineItem[],
+  costOfGoodsSold: [{ title: 'بهای تمام‌شدهٔ کالای فروش‌رفته', amount: 580_000_000 * 24 }] as FinancialLineItem[],
   operatingExpenses: [
-    { title: 'هزینهٔ حقوق و دستمزد', amount: 145_000_000 },
-    { title: 'هزینهٔ اجاره', amount: 90_000_000 },
+    { title: 'هزینهٔ حقوق و دستمزد', amount: 1_450_000_000 },
+    { title: 'هزینهٔ اجاره', amount: 900_000_000 },
   ] as FinancialLineItem[],
 }
 
@@ -408,11 +410,11 @@ export interface SampleTaxInvoice {
 }
 
 export const sampleTaxQueue: SampleTaxInvoice[] = [
-  { id: 'tq-1', invoiceNumber: '۱۰۴۲', uniqueTaxId: '۱-۴۰۵۰۶۱۲۳۴۵۶۷۸۹۱۲۳۴۵۶۷۸۹', buyer: 'مشتری نقدی', amount: 84_500_000, submittedAt: '2026-09-02T07:00:00.000Z', status: 'CONFIRMED' },
-  { id: 'tq-2', invoiceNumber: '۱۰۴۳', uniqueTaxId: '۱-۴۰۵۰۶۱۲۳۴۵۶۷۸۹۱۲۳۴۵۶۷۹۰', buyer: 'فروشگاه رفاه', amount: 65_000_000, submittedAt: '2026-09-03T07:00:00.000Z', status: 'CONFIRMED' },
-  { id: 'tq-3', invoiceNumber: '۱۰۴۴', uniqueTaxId: '۱-۴۰۵۰۶۱۲۳۴۵۶۷۸۹۱۲۳۴۵۶۷۹۱', buyer: 'مشتری نقدی', amount: 12_300_000, submittedAt: '2026-09-05T07:00:00.000Z', status: 'SENT' },
-  { id: 'tq-4', invoiceNumber: '۱۰۴۵', uniqueTaxId: '—', buyer: 'سوپرمارکت آفتاب', amount: 42_000_000, submittedAt: '2026-09-06T07:00:00.000Z', status: 'ERROR', errorMessage: 'شناسهٔ ملی خریدار نامعتبر است' },
-  { id: 'tq-5', invoiceNumber: '۱۰۴۶', uniqueTaxId: '۱-۴۰۵۰۶۱۲۳۴۵۶۷۸۹۱۲۳۴۵۶۷۹۲', buyer: 'مشتری نقدی', amount: 8_750_000, submittedAt: '2026-09-08T07:00:00.000Z', status: 'CONFIRMED' },
+  { id: 'tq-1', invoiceNumber: '۱۰۴۲', uniqueTaxId: '۱-۴۰۵۰۶۱۲۳۴۵۶۷۸۹۱۲۳۴۵۶۷۸۹', buyer: 'مشتری نقدی', amount: 845_000_000, submittedAt: '2026-09-02T07:00:00.000Z', status: 'CONFIRMED' },
+  { id: 'tq-2', invoiceNumber: '۱۰۴۳', uniqueTaxId: '۱-۴۰۵۰۶۱۲۳۴۵۶۷۸۹۱۲۳۴۵۶۷۹۰', buyer: 'فروشگاه رفاه', amount: 650_000_000, submittedAt: '2026-09-03T07:00:00.000Z', status: 'CONFIRMED' },
+  { id: 'tq-3', invoiceNumber: '۱۰۴۴', uniqueTaxId: '۱-۴۰۵۰۶۱۲۳۴۵۶۷۸۹۱۲۳۴۵۶۷۹۱', buyer: 'مشتری نقدی', amount: 123_000_000, submittedAt: '2026-09-05T07:00:00.000Z', status: 'SENT' },
+  { id: 'tq-4', invoiceNumber: '۱۰۴۵', uniqueTaxId: '—', buyer: 'سوپرمارکت آفتاب', amount: 420_000_000, submittedAt: '2026-09-06T07:00:00.000Z', status: 'ERROR', errorMessage: 'شناسهٔ ملی خریدار نامعتبر است' },
+  { id: 'tq-5', invoiceNumber: '۱۰۴۶', uniqueTaxId: '۱-۴۰۵۰۶۱۲۳۴۵۶۷۸۹۱۲۳۴۵۶۷۹۲', buyer: 'مشتری نقدی', amount: 87_500_000, submittedAt: '2026-09-08T07:00:00.000Z', status: 'CONFIRMED' },
 ]
 
 // معاملات فصلی — مادهٔ ۱۶۹
@@ -426,10 +428,10 @@ export interface SampleQuarterlyRow {
 }
 
 export const sampleQuarterlyTransactions: SampleQuarterlyRow[] = [
-  { id: 'q-1', party: 'پخش البرز', economicCode: '۱۴۱۲۳۴۵۶۷۸۹۱', type: 'خرید', amount: 210_000_000, date: '2026-09-05T06:00:00.000Z' },
-  { id: 'q-2', party: 'شرکت پخش مواد غذایی کوروش', economicCode: '۱۴۱۲۳۴۵۶۷۸۹۲', type: 'خرید', amount: 88_000_000, date: '2026-08-27T06:00:00.000Z' },
-  { id: 'q-3', party: 'فروشگاه رفاه', economicCode: '۱۴۱۲۳۴۵۶۷۸۹۳', type: 'فروش', amount: 65_000_000, date: '2026-09-08T06:00:00.000Z' },
-  { id: 'q-4', party: 'فروشگاه زنجیره‌ای پیروزی', economicCode: '۱۴۱۲۳۴۵۶۷۸۹۴', type: 'فروش', amount: 118_000_000, date: '2026-09-01T06:00:00.000Z' },
+  { id: 'q-1', party: 'پخش البرز', economicCode: '۱۴۱۲۳۴۵۶۷۸۹۱', type: 'خرید', amount: 2_100_000_000, date: '2026-09-05T06:00:00.000Z' },
+  { id: 'q-2', party: 'شرکت پخش مواد غذایی کوروش', economicCode: '۱۴۱۲۳۴۵۶۷۸۹۲', type: 'خرید', amount: 880_000_000, date: '2026-08-27T06:00:00.000Z' },
+  { id: 'q-3', party: 'فروشگاه رفاه', economicCode: '۱۴۱۲۳۴۵۶۷۸۹۳', type: 'فروش', amount: 650_000_000, date: '2026-09-08T06:00:00.000Z' },
+  { id: 'q-4', party: 'فروشگاه زنجیره‌ای پیروزی', economicCode: '۱۴۱۲۳۴۵۶۷۸۹۴', type: 'فروش', amount: 1_180_000_000, date: '2026-09-01T06:00:00.000Z' },
 ]
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -449,9 +451,9 @@ export interface SampleFixedAsset {
 }
 
 export const sampleFixedAssets: SampleFixedAsset[] = [
-  { id: 'fa-1', name: 'یخچال ویترینی صنعتی', group: 'تجهیزات فروشگاهی', purchaseDate: '2025-03-15T06:00:00.000Z', cost: 180_000_000, method: 'خط مستقیم', usefulLifeYears: 5, monthlyDepreciation: 3_000_000, bookValue: 144_000_000 },
-  { id: 'fa-2', name: 'دستگاه کارتخوان و صندوق فروش', group: 'تجهیزات اداری', purchaseDate: '2025-06-01T06:00:00.000Z', cost: 42_000_000, method: 'خط مستقیم', usefulLifeYears: 3, monthlyDepreciation: 1_166_667, bookValue: 28_000_000 },
-  { id: 'fa-3', name: 'قفسه‌بندی و ویترین', group: 'اثاثه و دکوراسیون', purchaseDate: '2024-11-10T06:00:00.000Z', cost: 95_000_000, method: 'نزولی', usefulLifeYears: 7, monthlyDepreciation: 1_583_333, bookValue: 68_000_000 },
+  { id: 'fa-1', name: 'یخچال ویترینی صنعتی', group: 'تجهیزات فروشگاهی', purchaseDate: '2025-03-15T06:00:00.000Z', cost: 1_800_000_000, method: 'خط مستقیم', usefulLifeYears: 5, monthlyDepreciation: 30_000_000, bookValue: 1_440_000_000 },
+  { id: 'fa-2', name: 'دستگاه کارتخوان و صندوق فروش', group: 'تجهیزات اداری', purchaseDate: '2025-06-01T06:00:00.000Z', cost: 420_000_000, method: 'خط مستقیم', usefulLifeYears: 3, monthlyDepreciation: 11_666_670, bookValue: 280_000_000 },
+  { id: 'fa-3', name: 'قفسه‌بندی و ویترین', group: 'اثاثه و دکوراسیون', purchaseDate: '2024-11-10T06:00:00.000Z', cost: 950_000_000, method: 'نزولی', usefulLifeYears: 7, monthlyDepreciation: 15_833_330, bookValue: 680_000_000 },
 ]
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -469,10 +471,10 @@ export interface SamplePayslip {
 }
 
 export const samplePayroll: SamplePayslip[] = [
-  { id: 'ps-1', name: 'محمد رضایی', role: 'مدیر فروشگاه', base: 180_000_000 / 10, bonus: 3_500_000, insuranceDeduction: 2_100_000, taxDeduction: 900_000 },
-  { id: 'ps-2', name: 'سارا احمدی', role: 'صندوق‌دار', base: 96_000_000 / 10, bonus: 1_200_000, insuranceDeduction: 1_120_000, taxDeduction: 0 },
-  { id: 'ps-3', name: 'علی کریمی', role: 'انباردار', base: 104_000_000 / 10, bonus: 1_500_000, insuranceDeduction: 1_210_000, taxDeduction: 0 },
-  { id: 'ps-4', name: 'زهرا موسوی', role: 'صندوق‌دار', base: 96_000_000 / 10, bonus: 900_000, insuranceDeduction: 1_120_000, taxDeduction: 0 },
+  { id: 'ps-1', name: 'محمد رضایی', role: 'مدیر فروشگاه', base: 180_000_000, bonus: 35_000_000, insuranceDeduction: 21_000_000, taxDeduction: 9_000_000 },
+  { id: 'ps-2', name: 'سارا احمدی', role: 'صندوق‌دار', base: 96_000_000, bonus: 12_000_000, insuranceDeduction: 11_200_000, taxDeduction: 0 },
+  { id: 'ps-3', name: 'علی کریمی', role: 'انباردار', base: 104_000_000, bonus: 15_000_000, insuranceDeduction: 12_100_000, taxDeduction: 0 },
+  { id: 'ps-4', name: 'زهرا موسوی', role: 'صندوق‌دار', base: 96_000_000, bonus: 9_000_000, insuranceDeduction: 11_200_000, taxDeduction: 0 },
 ]
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -489,10 +491,10 @@ export interface SampleCustomer {
 }
 
 export const sampleCustomers: SampleCustomer[] = [
-  { id: 'cu-1', name: 'فروشگاه رفاه', phone: '021-88451200', totalPurchases: 412_000_000, openBalance: 65_000_000, lastPurchaseAt: '2026-09-08T06:00:00.000Z' },
-  { id: 'cu-2', name: 'سوپرمارکت آفتاب', phone: '021-77123456', totalPurchases: 210_000_000, openBalance: 42_000_000, lastPurchaseAt: '2026-09-06T06:00:00.000Z' },
-  { id: 'cu-3', name: 'فروشگاه زنجیره‌ای پیروزی', phone: '021-66908800', totalPurchases: 890_000_000, openBalance: 118_000_000, lastPurchaseAt: '2026-09-01T06:00:00.000Z' },
-  { id: 'cu-4', name: 'مینی‌مارکت سبز', phone: '021-22334455', totalPurchases: 145_000_000, openBalance: 0, lastPurchaseAt: '2026-09-05T06:00:00.000Z' },
+  { id: 'cu-1', name: 'فروشگاه رفاه', phone: '021-88451200', totalPurchases: 4_120_000_000, openBalance: 650_000_000, lastPurchaseAt: '2026-09-08T06:00:00.000Z' },
+  { id: 'cu-2', name: 'سوپرمارکت آفتاب', phone: '021-77123456', totalPurchases: 2_100_000_000, openBalance: 420_000_000, lastPurchaseAt: '2026-09-06T06:00:00.000Z' },
+  { id: 'cu-3', name: 'فروشگاه زنجیره‌ای پیروزی', phone: '021-66908800', totalPurchases: 8_900_000_000, openBalance: 1_180_000_000, lastPurchaseAt: '2026-09-01T06:00:00.000Z' },
+  { id: 'cu-4', name: 'مینی‌مارکت سبز', phone: '021-22334455', totalPurchases: 1_450_000_000, openBalance: 0, lastPurchaseAt: '2026-09-05T06:00:00.000Z' },
 ]
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -529,10 +531,10 @@ export const sampleFinancialRatios = [
 ]
 
 export const sampleCashFlowForecast = [
-  { label: 'هفتهٔ جاری', inflow: 340_000_000, outflow: 210_000_000 },
-  { label: 'هفتهٔ آینده', inflow: 290_000_000, outflow: 260_000_000 },
-  { label: '۳۰ روز', inflow: 1_150_000_000, outflow: 940_000_000 },
-  { label: '۶۰ روز', inflow: 2_050_000_000, outflow: 1_780_000_000 },
+  { label: 'هفتهٔ جاری', inflow: 3_400_000_000, outflow: 2_100_000_000 },
+  { label: 'هفتهٔ آینده', inflow: 2_900_000_000, outflow: 2_600_000_000 },
+  { label: '۳۰ روز', inflow: 11_500_000_000, outflow: 9_400_000_000 },
+  { label: '۶۰ روز', inflow: 20_500_000_000, outflow: 17_800_000_000 },
 ]
 
 export const sampleTopDebtors = sampleCustomers
