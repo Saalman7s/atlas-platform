@@ -17,7 +17,7 @@ export function computeUnitCosts(packTotalCost: number, packQty: number): number
   const base = Math.floor(packTotalCost / packQty)
   const remainder = packTotalCost - base * packQty
 
-  // اولین (packQty − remainder) واحد قیمت پایه می‌گیرند، بقیه یک تومان بیشتر —
+  // اولین (packQty − remainder) واحد قیمت پایه می‌گیرند، بقیه یک ریال بیشتر —
   // جمع کل: (packQty − remainder) × base + remainder × (base + 1) = packTotalCost
   return Array.from({ length: packQty }, (_, i) => (i < packQty - remainder ? base : base + 1))
 }
