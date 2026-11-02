@@ -90,7 +90,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     terminalCode: terminal.terminalCode,
     merchantCode: terminal.merchantCode,
     authToken: terminal.authToken,
-    amountUnit: terminal.amountUnit,
     timeoutSeconds: terminal.timeoutSeconds,
   }
 
@@ -110,8 +109,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     },
   })
 
+  // invoice.customerAmount از مرز Prisma به ریال نگاشت شده (lib/db.ts, کارت ۰۱b) —
+  // هیچ تبدیلی لازم نیست، چون دستگاه هم ریال می‌گیرد (OQ-11 = ب).
   const result = await requestCardPayment(config, {
-    amountToman: invoice.customerAmount,
+    amountRial: invoice.customerAmount,
     refId,
     invoiceNumber: invoice.number,
   })
