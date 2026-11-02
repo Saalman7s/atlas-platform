@@ -14,25 +14,29 @@ import {
 // اگر روزی کسی «فقط یک refactor کوچک» روی ضریب بزند، تعاونی و لوازم‌التحریر نمونه بی‌صدا
 // قیمتشان عوض نشود.
 
-/** پیاده‌سازی **کلمه‌به‌کلمهٔ** پیش از فاز ۱۷ — مرجع مقایسه، عمداً کپی و بدون تغییر */
-function legacyComputeSellPrice(purchasePriceToman: number): number | null {
+/**
+ * پیاده‌سازی **کلمه‌به‌کلمهٔ** پیش از فاز ۱۷ — مرجع مقایسه، عمداً کپی و بدون تغییر در
+ * قاعده. ۰۴، ۱۴۰۵/۰۸/۱۰ (OQ-4): سه ثابت پولی ×۱۰ شدند تا در مقیاس ریال با
+ * `DEFAULT_SELL_PRICING_SETTINGS` قابل‌مقایسه بمانند؛ `MARKUP` چون درصد است عوض نشد.
+ */
+function legacyComputeSellPrice(purchasePriceRial: number): number | null {
   const MARKUP = 1.6
-  const LOW_PRICE_THRESHOLD = 100_000
-  const STEP_BELOW_THRESHOLD = 5_000
-  const STEP_AT_OR_ABOVE_THRESHOLD = 10_000
+  const LOW_PRICE_THRESHOLD = 1_000_000
+  const STEP_BELOW_THRESHOLD = 50_000
+  const STEP_AT_OR_ABOVE_THRESHOLD = 100_000
 
-  if (!Number.isFinite(purchasePriceToman) || purchasePriceToman <= 0) return null
-  const raw = purchasePriceToman * MARKUP
+  if (!Number.isFinite(purchasePriceRial) || purchasePriceRial <= 0) return null
+  const raw = purchasePriceRial * MARKUP
   const step =
-    purchasePriceToman < LOW_PRICE_THRESHOLD ? STEP_BELOW_THRESHOLD : STEP_AT_OR_ABOVE_THRESHOLD
+    purchasePriceRial < LOW_PRICE_THRESHOLD ? STEP_BELOW_THRESHOLD : STEP_AT_OR_ABOVE_THRESHOLD
   const rounded = Math.floor(raw / step) * step
   return rounded <= 0 ? null : rounded
 }
 
 describe('سازگاری قهقرایی — پیش‌فرض‌ها باید رفتار امروز را مو به مو بازتولید کنند', () => {
-  it('روی ۵۰٬۰۰۰ نقطه از ۱ تا ۵٬۰۰۰٬۰۰۰ تومان با پیاده‌سازی قبلی یکی است', () => {
+  it('روی ۵۰٬۰۰۰ نقطه از ۱ تا ۵۰٬۰۰۰٬۰۰۰ ریال با پیاده‌سازی قبلی یکی است', () => {
     const mismatches: number[] = []
-    for (let purchase = 1; purchase <= 5_000_000; purchase += 100) {
+    for (let purchase = 1; purchase <= 50_000_000; purchase += 1_000) {
       if (computeSellPrice(purchase, null).sellPrice !== legacyComputeSellPrice(purchase)) {
         mismatches.push(purchase)
       }
@@ -40,21 +44,28 @@ describe('سازگاری قهقرایی — پیش‌فرض‌ها باید رف
     expect(mismatches).toEqual([])
   })
 
-  it('دقیقاً روی خودِ آستانه و یک تومان دو طرفش هم یکی است', () => {
-    for (const purchase of [99_999, 100_000, 100_001]) {
+  it('دقیقاً روی خودِ آستانه و یک ریال دو طرفش هم یکی است', () => {
+    for (const purchase of [999_999, 1_000_000, 1_000_001]) {
       expect(computeSellPrice(purchase, null).sellPrice).toBe(legacyComputeSellPrice(purchase))
     }
   })
 
   it('اعداد فرد که هیچ‌وقت روی مضرب نمی‌افتند', () => {
+    // عمداً دست‌نخورده (OQ-4): مقایسه با legacyComputeSellPrice برای هر ورودی برابر
+    // است، چون هر دو طرف با یک قاعده و یک مجموعه ثابت کار می‌کنند — نسبت به مقیاس عدد
+    // ورودی بی‌تفاوت است.
     for (const purchase of [1, 3, 7, 4_999, 33_333, 777_777, 1_000_001]) {
       expect(computeSellPrice(purchase, null).sellPrice).toBe(legacyComputeSellPrice(purchase))
     }
   })
 
   it('پارامتر سوم که صریحاً پیش‌فرض داده شود هم همان نتیجه را می‌دهد', () => {
-    expect(computeSellPrice(78_800, null, DEFAULT_SELL_PRICING_SETTINGS).sellPrice).toBe(125_000)
-    expect(computeSellPrice(150_000, null, DEFAULT_SELL_PRICING_SETTINGS).sellPrice).toBe(240_000)
+    expect(computeSellPrice(788_000, null, DEFAULT_SELL_PRICING_SETTINGS).sellPrice).toBe(
+      1_250_000,
+    )
+    expect(computeSellPrice(1_500_000, null, DEFAULT_SELL_PRICING_SETTINGS).sellPrice).toBe(
+      2_400_000,
+    )
   })
 })
 
@@ -74,7 +85,7 @@ describe('resolveSellPricingSettings — ادغام سه لایه', () => {
   it('سازمان روی پیش‌فرض کد می‌نشیند', () => {
     const s = resolveSellPricingSettings({ ...NONE, pricingMarkupPercent: 220 }, null)
     expect(s.markupPercent).toBe(220)
-    expect(s.threshold).toBe(100_000) // بقیه دست‌نخورده
+    expect(s.threshold).toBe(1_000_000) // بقیه دست‌نخورده
   })
 
   it('دسته روی سازمان می‌نشیند — و فقط همان فیلدی که تعریف کرده', () => {
@@ -84,7 +95,7 @@ describe('resolveSellPricingSettings — ادغام سه لایه', () => {
     )
     expect(s.markupPercent).toBe(300) // override دسته
     expect(s.stepBelow).toBe(2_000) // از سازمان ارث رسید
-    expect(s.stepAtOrAbove).toBe(10_000) // از پیش‌فرض کد
+    expect(s.stepAtOrAbove).toBe(100_000) // از پیش‌فرض کد
   })
 
   it('🔴 صفرِ صریح با «تعریف‌نشده» یکی گرفته نمی‌شود', () => {
@@ -105,13 +116,13 @@ describe('ضریب سفارشی سازمان', () => {
       pricingStepBelow: null,
       pricingStepAtOrAbove: null,
     })
-    // ۵۰٬۰۰۰ × ۲.۲ = ۱۱۰٬۰۰۰ ⟹ زیر آستانه ⟹ گرد ۵ هزار ⟹ ۱۱۰٬۰۰۰
-    expect(computeSellPrice(50_000, null, s).sellPrice).toBe(110_000)
-    // با پیش‌فرض همان ورودی ۸۰٬۰۰۰ می‌داد
-    expect(computeSellPrice(50_000, null).sellPrice).toBe(80_000)
+    // ۵۰۰٬۰۰۰ × ۲.۲ = ۱٬۱۰۰٬۰۰۰ ⟹ زیر آستانه ⟹ گرد ۵۰ هزار ⟹ ۱٬۱۰۰٬۰۰۰
+    expect(computeSellPrice(500_000, null, s).sellPrice).toBe(1_100_000)
+    // با پیش‌فرض همان ورودی ۸۰۰٬۰۰۰ می‌داد
+    expect(computeSellPrice(500_000, null).sellPrice).toBe(800_000)
   })
 
-  it('پلهٔ سفارشی ۱٬۰۰۰ تومانی', () => {
+  it('پلهٔ سفارشی با عدد ۱٬۰۰۰ — override دسته‌بندی، نه پیش‌فرض کد؛ ×۱۰ نشد', () => {
     const s = resolveSellPricingSettings({
       pricingMarkupPercent: null,
       pricingThreshold: null,
@@ -130,9 +141,10 @@ describe('ضریب سفارشی سازمان', () => {
       pricingStepBelow: null,
       pricingStepAtOrAbove: null,
     })
-    // «دفتر ۵۰ طلقی سیمرغ» — فرمول ۱۲۵٬۰۰۰ می‌داد، عمداً ۱۲۸٬۰۰۰ ثبت شد
-    const r = computeSellPrice(80_000, { id: 'x', price: 128_000 }, s)
-    expect(r.sellPrice).toBe(128_000)
+    // «دفتر ۵۰ طلقی سیمرغ» — فرمول ۱٬۲۵۰٬۰۰۰ می‌داد، عمداً ۱٬۲۸۰٬۰۰۰ ثبت شد (×۱۰، همان
+    // قیمت واقعی که بعد از مهاجرت کارت ۰۲ در ستون ذخیره می‌ماند)
+    const r = computeSellPrice(800_000, { id: 'x', price: 1_280_000 }, s)
+    expect(r.sellPrice).toBe(1_280_000)
     expect(r.source).toBe('existing')
   })
 

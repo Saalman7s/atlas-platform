@@ -19,9 +19,9 @@
 export interface SettlementLineItem {
   supplierId: string | null
   qty: number
-  lineTotal: number // تومان = unitPrice × qty
-  purchaseUnitCost: number // تومان — اسنپ‌شات لحظهٔ فروش
-  discountAmount: number // تومان — اسنپ‌شات تخفیف واقعی همین قلم
+  lineTotal: number // ریال = unitPrice × qty
+  purchaseUnitCost: number // ریال — اسنپ‌شات لحظهٔ فروش
+  discountAmount: number // ریال — اسنپ‌شات تخفیف واقعی همین قلم
 }
 
 export interface SupplierSettlementShare {
