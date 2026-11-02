@@ -116,7 +116,7 @@ describe('expense-lines — وزن سرشکن (فاز ۱۹ کارت ۱۰b، OQ-7
     const productA = await makeProduct('کالای الف')
     const productB = await makeProduct('کالای ب')
 
-    // netAmount 20,000 و 10,000 — نسبت ۲ به ۱، جمع ۳۰,۰۰۰. هزینهٔ حمل ۳,۰۰۰ تومان باید
+    // netAmount 20,000 و 10,000 — نسبت ۲ به ۱، جمع ۳۰,۰۰۰. هزینهٔ حمل ۳,۰۰۰ ریال باید
     // دقیقاً ۲,۰۰۰ / ۱,۰۰۰ تقسیم شود (بدون باقی‌مانده، چون ۳۰,۰۰۰ بر ۳ بخش‌پذیر است).
     await db.purchaseInvoiceItem.createMany({
       data: [
@@ -179,7 +179,7 @@ describe('expense-lines — وزن سرشکن (فاز ۱۹ کارت ۱۰b، OQ-7
     const invoice = await makeInvoice(`INV-10b-C-${Date.now()}`)
     const product = await makeProduct('کالای ج — باقی‌مانده')
 
-    // qty [7, 3, 1] از ۱۰۰ تومان حمل — ۱۰۰/۱۱ بخش‌پذیر نیست، باقی‌مانده باید به بزرگ‌ترین
+    // qty [7, 3, 1] از ۱۰۰ ریال حمل — ۱۰۰/۱۱ بخش‌پذیر نیست، باقی‌مانده باید به بزرگ‌ترین
     // وزن (qty=7) برود.
     await db.purchaseInvoiceItem.createMany({
       data: [
