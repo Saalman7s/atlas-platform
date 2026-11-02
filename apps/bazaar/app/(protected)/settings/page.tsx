@@ -40,6 +40,8 @@ interface FormValues {
   featureAccounting: boolean
   featureFixedAssets: boolean
   showCostCenterAsSubsidiary: boolean
+  displayTomanInsteadOfRial: boolean
+  tomanDisplayScope: 'INVOICE_AND_PRINT' | 'WHOLE_APP'
   cashRoundingStep: string
   pricingMarkupPercent: string
   pricingThreshold: string
@@ -69,6 +71,8 @@ export default function SettingsPage() {
       featureAccounting: false,
       featureFixedAssets: false,
       showCostCenterAsSubsidiary: false,
+      displayTomanInsteadOfRial: false,
+      tomanDisplayScope: 'INVOICE_AND_PRINT' as const,
       cashRoundingStep: '0',
       // همان اعداد تأییدشدهٔ ۱۴۰۵/۰۶/۰۶ — تا پیش از رسیدن تنظیمات سرور، فرم عدد
       // متفاوتی نشان ندهد و کاربر به‌اشتباه ذخیره‌اش نکند.
@@ -97,6 +101,8 @@ export default function SettingsPage() {
       featureAccounting: settings.featureAccounting,
       featureFixedAssets: settings.featureFixedAssets,
       showCostCenterAsSubsidiary: settings.showCostCenterAsSubsidiary,
+      displayTomanInsteadOfRial: settings.displayTomanInsteadOfRial,
+      tomanDisplayScope: settings.tomanDisplayScope,
       cashRoundingStep: String(settings.cashRoundingStep),
       pricingMarkupPercent: String(settings.pricingMarkupPercent),
       pricingThreshold: String(settings.pricingThreshold),
@@ -114,6 +120,8 @@ export default function SettingsPage() {
   const featureAccounting = watch('featureAccounting')
   const featureFixedAssets = watch('featureFixedAssets')
   const showCostCenterAsSubsidiary = watch('showCostCenterAsSubsidiary')
+  const displayTomanInsteadOfRial = watch('displayTomanInsteadOfRial')
+  const tomanDisplayScope = watch('tomanDisplayScope')
   const activeExhibitionId = watch('activeExhibitionId')
   const defaultCategoryId = watch('defaultCategoryId')
   const defaultSupplierId = watch('defaultSupplierId')
@@ -132,6 +140,8 @@ export default function SettingsPage() {
       featureAccounting: values.featureAccounting,
       featureFixedAssets: values.featureFixedAssets,
       showCostCenterAsSubsidiary: values.showCostCenterAsSubsidiary,
+      displayTomanInsteadOfRial: values.displayTomanInsteadOfRial,
+      tomanDisplayScope: values.tomanDisplayScope,
       cashRoundingStep: parseInt(values.cashRoundingStep || '0', 10) || 0,
       // ⚠️ fallback عمداً روی **رشتهٔ خالی** است نه روی عدد صفر: فیلد خالی یعنی «همان
       // پیش‌فرض»، ولی ۰ی که کاربر صریحاً تایپ کرده یک تصمیم معتبر است و باید بماند
@@ -352,13 +362,83 @@ export default function SettingsPage() {
               />
             )}
 
+            {/* ─── کارت ۰۴ ریال: نمایش تومان به‌جای ریال ─── */}
+            <Card className="p-5 space-y-4">
+              <CardHeader className="px-0 pt-0">
+                <CardTitle>واحد نمایش مبلغ</CardTitle>
+              </CardHeader>
+
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label htmlFor="displayTomanInsteadOfRial" className="cursor-pointer">
+                    نمایش تومان به‌جای ریال
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    ثبت و محاسبه همیشه <strong>ریال</strong> است و این تنظیم فقط نمایش را
+                    عوض می‌کند.
+                  </p>
+                </div>
+                <Switch
+                  id="displayTomanInsteadOfRial"
+                  checked={displayTomanInsteadOfRial}
+                  onCheckedChange={(v) =>
+                    setValue('displayTomanInsteadOfRial', v, { shouldDirty: true })
+                  }
+                />
+              </div>
+
+              {displayTomanInsteadOfRial && (
+                <div className="border-t border-border pt-4 space-y-3">
+                  <Label>دامنهٔ نمایش تومان</Label>
+                  <div className="space-y-2">
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="radio"
+                        className="mt-0.5"
+                        checked={tomanDisplayScope === 'INVOICE_AND_PRINT'}
+                        onChange={() =>
+                          setValue('tomanDisplayScope', 'INVOICE_AND_PRINT', {
+                            shouldDirty: true,
+                          })
+                        }
+                      />
+                      <div>
+                        <span className="text-sm font-medium">فقط در فاکتور و پرینت</span>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          فقط <strong>فیش فروش</strong> و <strong>برگهٔ چاپ لیبل</strong>؛
+                          همهٔ صفحه‌های دیگر ریال می‌مانند.
+                        </p>
+                      </div>
+                    </label>
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="radio"
+                        className="mt-0.5"
+                        checked={tomanDisplayScope === 'WHOLE_APP'}
+                        onChange={() =>
+                          setValue('tomanDisplayScope', 'WHOLE_APP', { shouldDirty: true })
+                        }
+                      />
+                      <div>
+                        <span className="text-sm font-medium">کل نرم‌افزار</span>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          همهٔ صفحه‌ها — فهرست کالا، فاکتور، گزارش‌ها، و فیش فروش — به تومان
+                          نشان داده می‌شوند.
+                        </p>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+              )}
+            </Card>
+
             <Card className="p-5 space-y-4">
               <CardHeader className="px-0 pt-0">
                 <CardTitle>گرد کردن مبلغ نقدی</CardTitle>
               </CardHeader>
 
               <div className="space-y-1.5">
-                <Label htmlFor="cashRoundingStep">مضرب گرد کردن (تومان)</Label>
+                <Label htmlFor="cashRoundingStep">مضرب گرد کردن (ریال)</Label>
                 <div className="flex flex-wrap gap-2">
                   {ROUNDING_OPTIONS.map((opt) => (
                     <Button

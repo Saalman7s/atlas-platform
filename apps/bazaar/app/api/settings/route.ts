@@ -45,11 +45,16 @@ const settingsUpdateSchema = z.object({
   featureFixedAssets: z.boolean().optional(),
   // فاز ۲۴ / ت۱۴-ب — پرچم نمایشی مرکز هزینه به‌عنوان تفصیلی
   showCostCenterAsSubsidiary: z.boolean().optional(),
+  // کارت ۰۴ ریال — نمایش تومان به‌جای ریال (فقط نمایشی، ذخیره همیشه ریال است)
+  displayTomanInsteadOfRial: z.boolean().optional(),
+  // ⚠️ enum بسته است — مقدار نامعتبر ۴۰۰ می‌گیرد، نه coerce یا default
+  tomanDisplayScope: z.enum(['INVOICE_AND_PRINT', 'WHOLE_APP']).optional(),
+  // واحد ریال — max ×۱۰ شد چون card 02 مقادیر موجود را ×۱۰ کرد
   cashRoundingStep: z
     .number()
     .int('مضرب گرد کردن باید عدد صحیح باشد')
     .min(0, 'مضرب گرد کردن نمی‌تواند منفی باشد')
-    .max(100000, 'مضرب گرد کردن بیش از حد بزرگ است')
+    .max(1000000, 'مضرب گرد کردن بیش از حد بزرگ است')
     .optional(),
   // ─── فاز ۱۷ بخش ج: قاعدهٔ قیمت فروش ────────────────────────────────────────
   // ⚠️ کف ضریب عمداً ۱ نیست بلکه ۰: ضریب زیر ۱۰۰٪ یعنی فروش زیر بهای تمام‌شده، که
