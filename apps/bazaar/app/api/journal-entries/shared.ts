@@ -5,10 +5,10 @@
 // گذار وضعیت، شماره‌گذاری، سند اصلاحی) مال کارت ۱۳ است (apps/bazaar/lib/accounting/**)
 // و این‌جا فقط import می‌شود، دوباره نوشته نمی‌شود.
 import type { Prisma, $Enums } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { checkBalanceAgainstNature, natureDirection } from '@/lib/accounting/nature'
 import { nextEntryNumber } from '@/lib/accounting/journal/numbering'
 
-type Tx = Prisma.TransactionClient
 type AccountNature = $Enums.AccountNature
 
 /**
