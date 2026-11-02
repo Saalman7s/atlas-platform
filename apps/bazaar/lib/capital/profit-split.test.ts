@@ -121,7 +121,7 @@ describe('splitPeriodProfit', () => {
       featureCapital: true,
       stakeholders,
       weightedCapital: new Map([['inv', 1]]),
-      capitalBalanceAtEndDate: new Map([['inv', -40]]), // ۴۰ تومان در منفی
+      capitalBalanceAtEndDate: new Map([['inv', -40]]), // ۴۰ ریال در منفی
     })
     const inv = result[0]!
     expect(inv.total).toBe(100)

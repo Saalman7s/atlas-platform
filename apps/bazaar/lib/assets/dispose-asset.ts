@@ -3,7 +3,7 @@
 // 🔴 این ماژول هیچ `db`، هیچ import از `@prisma/bazaar-client` و هیچ دانشی از وضعیت سند
 // ندارد — دقیقاً همان مرز `depreciation-schedule.ts`/`period-pl.ts`. خواندن `FixedAsset`
 // و جمع‌زدن ردیف‌های `DepreciationEntry` کار لایهٔ خوانندهٔ دیتابیس است (مسیر API همین
-// کارت)، نه این فایل. مبالغ همه `Int` تومان‌اند.
+// کارت)، نه این فایل. مبالغ همه `Int` ریال‌اند.
 //
 // `bookValueAtDisposal = cost − priorAccumulatedDepreciation − Σ DepreciationEntry.amount`
 // — جمعِ ردیف‌های **واقعاً ثبت‌شدهٔ** استهلاک، نه بازسازی از فرمول (`bookValueAt` در

@@ -104,7 +104,7 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
     })
     productId = product.id
 
-    // فاکتور خرید تأییدشده: ۲۰ واحد @۱۰۰۰ تومان خالص — همان بهایی که قرار است با
+    // فاکتور خرید تأییدشده: ۲۰ واحد @۱۰۰۰ ریال خالص — همان بهایی که قرار است با
     // اشانتیون ۵ واحدی @۰ میانگین‌گیری شود (مورد ۴ معیار پذیرش).
     const invoice = await db.purchaseInvoice.create({
       data: {
@@ -260,7 +260,7 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
       where: { expenseDocId: expenseDoc.id },
       _sum: { amount: true },
     })
-    expect(sumRial(expenseTotalAfter._sum.amount)).toBe(2_500) // هیچ تومانی در بازسرشکن گم نشده
+    expect(sumRial(expenseTotalAfter._sum.amount)).toBe(2_500) // هیچ ریالی در بازسرشکن گم نشده
   })
 
   it('بدون حمل: حرکت انبار اشانتیون unitCost=0 دارد، نه null، و به مغایرت/فاکتور لینک می‌شود', async () => {
@@ -317,7 +317,7 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
   it('بدون حمل: بهای میانگین موزون پس از اشانتیون = (بهای کل قبلی) ÷ (مقدار تازه) — عدد دستی: ۲۰@۱۰۰۰ + ۵@۰ ⟹ ۸۰۰', async () => {
     const before = await db.stockMove.findMany({ where: { organizationId, productId }, select: { productId: true, qty: true, unitCost: true, createdAt: true } })
     const beforeAvg = movingAverageCostAt(before, new Date(Date.now() + 1000))
-    expect(beforeAvg).toBe(1_000) // ۲۰ واحد @۱۰۰۰ تومان، بهای کل = ۲۰٬۰۰۰
+    expect(beforeAvg).toBe(1_000) // ۲۰ واحد @۱۰۰۰ ریال، بهای کل = ۲۰٬۰۰۰
 
     await db.$transaction((tx) => resolveSupplierFreebie(tx, ctx({ purchaseInvoiceId: invoiceId })))
 

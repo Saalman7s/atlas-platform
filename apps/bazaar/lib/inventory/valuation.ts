@@ -54,7 +54,7 @@ export interface ValuationMove {
   productId: string
   /** مثبت = ورود، منفی = خروج — همان قرارداد StockMove.qty */
   qty: number
-  /** تومان، فقط برای ورودی‌ها معنا دارد؛ null یعنی این حرکت بها حمل نمی‌کند (مثل RETURN بدون بها یا SALE) */
+  /** ریال، فقط برای ورودی‌ها معنا دارد؛ null یعنی این حرکت بها حمل نمی‌کند (مثل RETURN بدون بها یا SALE) */
   unitCost: number | null
   createdAt: Date
 }
@@ -115,7 +115,7 @@ export function movingAverageCostAt(moves: ValuationMove[], asOf: Date): number 
     // avg === null && move.unitCost === null: ورودی بی‌بها پیش از هر میانگینی —
     // بیرون از runningQty می‌ماند تا اولین ورودی باقیمت از نو شروع کند (بالا)
   }
-  // گرد به نزدیک‌ترین تومان، نه رو به پایین — همان قاعدهٔ landedUnitCost
+  // گرد به نزدیک‌ترین ریال، نه رو به پایین — همان قاعدهٔ landedUnitCost
   // (lib/money/allocate.ts:61) برای «یک عدد واحد، بدون باقیمانده‌ای برای ذخیره».
   return avg === null ? null : Math.round(avg)
 }
