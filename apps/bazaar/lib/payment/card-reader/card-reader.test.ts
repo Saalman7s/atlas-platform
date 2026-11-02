@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { fromDeviceAmount, toDeviceAmount, type CardReaderConfig } from './types'
+import { describe, expect, it, vi } from 'vitest'
+import { type CardReaderConfig } from './types'
 import { getDriver, parseHttpResponse, requestCardPayment } from './drivers'
 
 const config: CardReaderConfig = {
@@ -11,34 +11,8 @@ const config: CardReaderConfig = {
   terminalCode: null,
   merchantCode: null,
   authToken: null,
-  amountUnit: 'RIAL',
   timeoutSeconds: 90,
 }
-
-describe('تبدیل واحد پول — تلهٔ ۱۰ برابری', () => {
-  it('تومان به ریال ×۱۰ می‌شود', () => {
-    expect(toDeviceAmount(584_000, 'RIAL')).toBe(5_840_000)
-  })
-
-  it('دستگاه تومانی مبلغ را دست‌نخورده می‌گیرد', () => {
-    expect(toDeviceAmount(584_000, 'TOMAN')).toBe(584_000)
-  })
-
-  it('برگشت از ریال به تومان', () => {
-    expect(fromDeviceAmount(5_840_000, 'RIAL')).toBe(584_000)
-    expect(fromDeviceAmount(584_000, 'TOMAN')).toBe(584_000)
-  })
-
-  it('رفت و برگشت مبلغ را عوض نمی‌کند', () => {
-    for (const amount of [0, 1, 999, 584_000, 12_345_678]) {
-      expect(fromDeviceAmount(toDeviceAmount(amount, 'RIAL'), 'RIAL')).toBe(amount)
-    }
-  })
-
-  it('مبلغ منفی به صفر بریده می‌شود — هرگز به دستگاه مبلغ منفی نمی‌رود', () => {
-    expect(toDeviceAmount(-100, 'RIAL')).toBe(0)
-  })
-})
 
 describe('parseHttpResponse', () => {
   it('پاسخ موفق را می‌شناسد و چهار رقم آخر کارت را درمی‌آورد', () => {
@@ -49,7 +23,7 @@ describe('parseHttpResponse', () => {
     expect(r.status).toBe('SUCCESS')
     expect(r.terminalRef).toBe('123456789')
     expect(r.cardMask).toBe('5678')
-    expect((r.raw as { amountToman: number }).amountToman).toBe(584_000)
+    expect((r.raw as { amountRial: number }).amountRial).toBe(5_840_000)
   })
 
   it('کد «00» هم موفق است (بعضی PSPها عددی جواب می‌دهند)', () => {
@@ -76,7 +50,7 @@ describe('درایورها', () => {
   it('MANUAL هیچ اتصالی برقرار نمی‌کند و UNKNOWN می‌دهد', async () => {
     const r = await requestCardPayment(
       { ...config, driver: 'MANUAL' },
-      { amountToman: 100_000, refId: 'r1', invoiceNumber: '5' },
+      { amountRial: 100_000, refId: 'r1', invoiceNumber: '5' },
     )
     expect(r.status).toBe('UNKNOWN')
     expect(r.terminalRef).toBeUndefined()
@@ -85,7 +59,7 @@ describe('درایورها', () => {
   it('TCP_RAW صریحاً می‌گوید پیاده‌سازی نشده، به‌جای حدس‌زدن قالب پیام', async () => {
     const r = await requestCardPayment(
       { ...config, driver: 'TCP_RAW' },
-      { amountToman: 100_000, refId: 'r1', invoiceNumber: '5' },
+      { amountRial: 100_000, refId: 'r1', invoiceNumber: '5' },
     )
     expect(r.status).toBe('UNKNOWN')
     expect(r.message).toContain('پیاده‌سازی نشده')
@@ -93,7 +67,7 @@ describe('درایورها', () => {
 
   it('MOCK موفق می‌شود و شمارهٔ پیگیری می‌دهد', async () => {
     const r = await requestCardPayment(config, {
-      amountToman: 584_000,
+      amountRial: 584_000,
       refId: 'r1',
       invoiceNumber: '5',
     })
@@ -103,14 +77,14 @@ describe('درایورها', () => {
 
   it('MOCK مسیرهای خطا را هم قابل تمرین می‌کند', async () => {
     const failed = await requestCardPayment(config, {
-      amountToman: 1_013,
+      amountRial: 1_013,
       refId: 'r2',
       invoiceNumber: '6',
     })
     expect(failed.status).toBe('FAILED')
 
     const timeout = await requestCardPayment(config, {
-      amountToman: 1_099,
+      amountRial: 1_099,
       refId: 'r3',
       invoiceNumber: '7',
     })
@@ -121,9 +95,38 @@ describe('درایورها', () => {
     delete process.env.BAZAAR_CARD_READER_NETWORK
     const r = await requestCardPayment(
       { ...config, driver: 'HTTP_JSON', host: '192.0.2.1', port: 8080 },
-      { amountToman: 100_000, refId: 'r4', invoiceNumber: '8' },
+      { amountRial: 100_000, refId: 'r4', invoiceNumber: '8' },
     )
     expect(r.status).toBe('UNKNOWN')
     expect(r.message).toContain('BAZAAR_CARD_READER_NETWORK')
+  })
+
+  // OQ-11 = ب: دیگر هیچ تبدیلی در این مسیر نیست. زیر کدِ قدیمی، ۱۲٬۳۴۵ یک رفت‌وبرگشت
+  // ×۱۰/÷۱۰ را سالم رد نمی‌کرد (۱۲٬۳۴۵ × ۱۰ = ۱۲۳٬۴۵۰، ÷۱۰ = ۱۲٬۳۴۵ — خودش سالم می‌ماند
+  // چون عدد صحیح است، پس آزمون مفید باید روی چیزی باشد که کد قبلی به‌هم می‌زد: مبلغی
+  // غیرمضرب ۱۰ که اگر دوباره ×۱۰ می‌شد، دیگر هرگز به همین عدد برنمی‌گشت. اینجا مستقیماً
+  // بدنهٔ ارسالی به دستگاه را می‌خوانیم تا ثابت کنیم هیچ ×۱۰ رخ نداده.
+  it('۱۲٬۳۴۵ ریال (غیرمضرب ۱۰) دست‌نخورده به بدنهٔ درخواست دستگاه می‌رسد', async () => {
+    process.env.BAZAAR_CARD_READER_NETWORK = '1'
+    const originalFetch = global.fetch
+    let sentAmount: number | undefined
+    global.fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const parsed = JSON.parse(String(init?.body))
+      sentAmount = parsed.amount
+      return new Response(JSON.stringify({ status: 'APPROVED', amount: 12_345 }), { status: 200 })
+    }) as unknown as typeof fetch
+
+    try {
+      const r = await requestCardPayment(
+        { ...config, driver: 'HTTP_JSON', host: '192.0.2.1', port: 8080 },
+        { amountRial: 12_345, refId: 'r5', invoiceNumber: '9' },
+      )
+      expect(sentAmount).toBe(12_345)
+      expect(r.status).toBe('SUCCESS')
+      expect((r.raw as { amountRial: number }).amountRial).toBe(12_345)
+    } finally {
+      global.fetch = originalFetch
+      delete process.env.BAZAAR_CARD_READER_NETWORK
+    }
   })
 })
