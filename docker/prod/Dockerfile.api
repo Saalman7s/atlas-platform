@@ -19,6 +19,15 @@ FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm AS pruner
 ARG NPM_REGISTRY=http://host.docker.internal:8081/repository/npm/
 ENV npm_config_registry=${NPM_REGISTRY}
 ARG SERVICE_NAME=ai-print-api
+# Turbo's anonymous telemetry POST is fire-and-forget but unawaited; on a
+# slow/restricted build network the underlying TLS socket can sit open for
+# minutes and then die with ECONNRESET, which Node (>=15 default behavior)
+# turns into an uncaught-exception process crash — not a prisma/pnpm
+# problem, but it looks like one because it lands mid-`prisma generate`
+# output. Confirmed 1405/08/13 (AIP-M3): identical ECONNRESET crash at the
+# exact same wall-clock offset, inside `pnpm turbo run build` only — never
+# in this `turbo prune` step, which exits before the telemetry send can hang.
+ENV TURBO_TELEMETRY_DISABLED=1
 RUN npm install -g turbo@2.9.14 --registry ${NPM_REGISTRY}
 WORKDIR /app
 COPY . .
@@ -49,6 +58,9 @@ ENV PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1
 ENV PRISMA_GENERATE_SKIP_AUTOINSTALL=true
 ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
 ENV CHECKPOINT_DISABLE=1
+# See the pruner stage above for why: disables turbo's own telemetry POST,
+# which crashed this exact build (ECONNRESET) inside `pnpm turbo run build`.
+ENV TURBO_TELEMETRY_DISABLED=1
 # See docker/prod/Dockerfile for why: pnpm >=11's pre-run deps status check
 # needs a TTY to confirm touching node_modules unless CI=true is set.
 ENV CI=true
