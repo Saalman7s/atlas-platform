@@ -1,11 +1,10 @@
 /**
- * Runnable proof for card 21's quota-exhausted detection — no test
- * framework, same pattern as `stream-json.check.ts` (pure, no running
- * runner/DB needed). Every line below is a RECONSTRUCTION: no account was
- * actually exhausted while this card ran, so this is built from the exact
- * wording in docs/smart-org/tasks/chat/cards/21.md's measured note
- * ("You've hit your session limit · resets 8:50pm (Asia/Tehran)"), not a
- * captured real sample.
+ * Runnable proof for quota-exhausted detection — no test framework, same
+ * pattern as `stream-json.check.ts` (pure, no running runner/DB needed).
+ * Cases (a)–(e) are from card 21 (original session-limit phrase, 8:50pm).
+ * Cases (f)–(j) are from card 4 (demo pack): live-capture text from
+ * 1405/08/13 ("You've hit your 5-hour limit · resets 3am (Asia/Tehran)"),
+ * plus weekly-limit, usage-limit, and two reject cases.
  *
  * Run from the repo root:
  *   cd services/ai-print-api && node -r ts-node/register -r tsconfig-paths/register \
@@ -89,6 +88,61 @@ function errorEventOf(events: AiHubEvent[]): Extract<AiHubEvent, { type: 'error'
   };
   const error = errorEventOf(mapRunnerLine(line));
   report('a non-quota result-line error keeps the plain provider_error code', error?.code === 'provider_error', `code=${error?.code}`);
+}
+
+// ── case (f) — LIVE CAPTURE 1405/08/13: "5-hour limit", no-minutes time ─
+{
+  const line = {
+    type: 'claude_runner_stderr',
+    text: "You've hit your 5-hour limit · resets 3am (Asia/Tehran)",
+  };
+  const events = mapRunnerLine(line);
+  const error = errorEventOf(events);
+  report('live-capture 5-hour limit yields exactly one error event', events.length === 1 && error !== undefined, `events=${JSON.stringify(events)}`);
+  report("5-hour limit error code is station_quota_exhausted", error?.code === 'station_quota_exhausted');
+  report('"resets 3am" normalises to "03:00" (no-minutes case)', error?.message === '03:00', `message=${error?.message}`);
+}
+
+// ── case (g) — weekly limit with minutes in time ──────────────────────
+{
+  const line = {
+    type: 'claude_runner_stderr',
+    text: 'weekly limit · resets 11:05pm',
+  };
+  const error = errorEventOf(mapRunnerLine(line));
+  report('weekly limit is detected as station_quota_exhausted', error?.code === 'station_quota_exhausted');
+  report('"resets 11:05pm" normalises to "23:05"', error?.message === '23:05', `message=${error?.message}`);
+}
+
+// ── case (h) — usage limit with no reset time ─────────────────────────
+{
+  const line = {
+    type: 'claude_runner_stderr',
+    text: 'usage limit reached',
+  };
+  const error = errorEventOf(mapRunnerLine(line));
+  report('usage limit is detected as station_quota_exhausted', error?.code === 'station_quota_exhausted');
+  report('usage limit with no time gives empty message', error?.message === '', `message=${JSON.stringify(error?.message)}`);
+}
+
+// ── case (i) — REJECT: "rate limit" must NOT trigger quota detection ───
+{
+  const line = {
+    type: 'claude_runner_stderr',
+    text: 'rate limit exceeded, retrying in 30s',
+  };
+  const events = mapRunnerLine(line);
+  report('"rate limit" must NOT produce any error event', events.length === 0, `events=${JSON.stringify(events)}`);
+}
+
+// ── case (j) — REJECT: "tool use limit" must NOT trigger quota detection
+{
+  const line = {
+    type: 'claude_runner_stderr',
+    text: 'tool use limit reached for this session',
+  };
+  const events = mapRunnerLine(line);
+  report('"tool use limit" must NOT produce any error event', events.length === 0, `events=${JSON.stringify(events)}`);
 }
 
 console.log(`\n${passCount} passed, ${failCount} failed`);
