@@ -37,7 +37,7 @@ import {
 import { ColumnDef, PaginationState, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { toJalali } from '@atlas/persian-date'
 import Link from 'next/link'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useDeleteAsset, useAssets } from '../hooks/use-assets'
 import { useAssetGroups } from '../hooks/use-asset-groups'
 import { ASSET_STATUS_LABEL, DEPRECIATION_METHOD_LABEL, NOT_IN_SERVICE_LABEL, type AssetRow, type DepreciationMethod } from '../types'
@@ -65,6 +65,7 @@ export function AssetList() {
   const [deleteTarget, setDeleteTarget] = useState<AssetRow | null>(null)
   const [editTarget, setEditTarget] = useState<AssetRow | null>(null)
 
+  const { formatMoney: fmt } = useMoney()
   const deleteAsset = useDeleteAsset()
   const query = useAssets({
     page: pageIndex + 1,
@@ -124,7 +125,7 @@ export function AssetList() {
       size: 130,
       header: ({ column }) => <DataGridColumnHeader column={column} title="بهای تمام‌شده" />,
       cell: ({ row }) => (
-        <span className="font-mono text-sm">{formatToman(row.original.cost)}</span>
+        <span className="font-mono text-sm">{fmt(row.original.cost)}</span>
       ),
     },
     {
@@ -147,7 +148,7 @@ export function AssetList() {
         }
         const monthly = indicativeMonthlyDepreciation(row.original)
         if (monthly === 0) return <span className="text-muted-foreground text-xs">—</span>
-        return <span className="font-mono text-sm">{formatToman(monthly)}</span>
+        return <span className="font-mono text-sm">{fmt(monthly)}</span>
       },
     },
     {
@@ -155,7 +156,7 @@ export function AssetList() {
       size: 130,
       header: ({ column }) => <DataGridColumnHeader column={column} title="ارزش دفتری فعلی" />,
       cell: ({ row }) => (
-        <span className="font-mono text-sm font-medium">{formatToman(row.original.bookValue)}</span>
+        <span className="font-mono text-sm font-medium">{fmt(row.original.bookValue)}</span>
       ),
     },
     {
@@ -372,12 +373,12 @@ export function AssetList() {
                       <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-border">
                         <div className="flex flex-col gap-0.5">
                           <span className="text-xs text-muted-foreground">بهای تمام‌شده</span>
-                          <span className="text-sm font-mono">{formatToman(asset.cost)}</span>
+                          <span className="text-sm font-mono">{fmt(asset.cost)}</span>
                         </div>
                         <div className="flex flex-col gap-0.5 text-end">
                           <span className="text-xs text-muted-foreground">ارزش دفتری</span>
                           <span className="text-sm font-mono font-medium">
-                            {formatToman(asset.bookValue)}
+                            {fmt(asset.bookValue)}
                           </span>
                         </div>
                       </div>

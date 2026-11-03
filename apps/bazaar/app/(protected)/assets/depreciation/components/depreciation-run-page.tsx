@@ -40,7 +40,7 @@ import {
   ToolbarHeading,
   ToolbarTitle,
 } from '@atlas/ui'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { DepreciationCommitError, useDepreciationPreview, useRunDepreciation } from '../hooks/use-depreciation'
 
 // ── ثوابت ─────────────────────────────────────────────────────────────────
@@ -89,6 +89,7 @@ interface Props {
 
 export function DepreciationRunPage({ recentRuns }: Props) {
   const router = useRouter()
+  const { formatMoney: fmt } = useMoney()
 
   const now = useMemo(() => new Date(), [])
   const currentYear = useMemo(() => getJalaliYear(now), [now])
@@ -131,7 +132,7 @@ export function DepreciationRunPage({ recentRuns }: Props) {
     try {
       const result = await commit.mutateAsync({ jalaliYear: year, jalaliMonth: month })
       toast.success(
-        `استهلاک ${JALALI_MONTH_NAMES[month - 1]} ${year.toLocaleString('fa-IR')} ثبت شد — ${formatToman(result.totalAmount)}`,
+        `استهلاک ${JALALI_MONTH_NAMES[month - 1]} ${year.toLocaleString('fa-IR')} ثبت شد — ${fmt(result.totalAmount)}`,
       )
       router.refresh()
     } catch (err: unknown) {
@@ -243,7 +244,7 @@ export function DepreciationRunPage({ recentRuns }: Props) {
                   </span>
                   <span className="text-sm text-muted-foreground">—</span>
                   <span className="font-mono text-sm font-semibold">
-                    {formatToman(alreadyRun.totalAmount)}
+                    {fmt(alreadyRun.totalAmount)}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {alreadyRun.createdAt}
@@ -324,7 +325,7 @@ export function DepreciationRunPage({ recentRuns }: Props) {
                                 استهلاک {monthLabel} — {previewData.count.toLocaleString('fa-IR')} دارایی
                               </p>
                               <p className="font-mono text-lg font-bold text-foreground">
-                                {formatToman(previewData.totalAmount)}
+                                {fmt(previewData.totalAmount)}
                               </p>
                             </div>
                             <Button
@@ -334,7 +335,7 @@ export function DepreciationRunPage({ recentRuns }: Props) {
                             >
                               {commit.isPending
                                 ? 'در حال ثبت...'
-                                : `ثبت یک سند هزینهٔ دوره به مبلغ ${formatToman(previewData.totalAmount)}`}
+                                : `ثبت یک سند هزینهٔ دوره به مبلغ ${fmt(previewData.totalAmount)}`}
                             </Button>
                           </div>
                         </CardContent>
@@ -363,13 +364,13 @@ export function DepreciationRunPage({ recentRuns }: Props) {
                                   <TableRow key={line.assetId}>
                                     <TableCell className="text-sm">{line.assetName}</TableCell>
                                     <TableCell className="font-mono text-sm">
-                                      {formatToman(line.openingBookValue)}
+                                      {fmt(line.openingBookValue)}
                                     </TableCell>
                                     <TableCell className="font-mono text-sm font-semibold text-destructive">
-                                      {formatToman(line.amount)}
+                                      {fmt(line.amount)}
                                     </TableCell>
                                     <TableCell className="font-mono text-sm">
-                                      {formatToman(line.closingBookValue)}
+                                      {fmt(line.closingBookValue)}
                                     </TableCell>
                                   </TableRow>
                                 ))}
@@ -381,7 +382,7 @@ export function DepreciationRunPage({ recentRuns }: Props) {
                           <div className="mt-3 flex justify-end border-t border-border pt-3 pe-4">
                             <span className="text-xs text-muted-foreground me-3">جمع کل:</span>
                             <span className="font-mono text-sm font-bold">
-                              {formatToman(previewData.totalAmount)}
+                              {fmt(previewData.totalAmount)}
                             </span>
                           </div>
                         </CardContent>
@@ -404,6 +405,7 @@ export function DepreciationRunPage({ recentRuns }: Props) {
 // ── جدول اجراهای اخیر ──────────────────────────────────────────────────────
 
 function RecentRunsTable({ recentRuns }: { recentRuns: RecentRunRow[] }) {
+  const { formatMoney: fmt } = useMoney()
   return (
     <Card>
       <CardHeader>
@@ -437,7 +439,7 @@ function RecentRunsTable({ recentRuns }: { recentRuns: RecentRunRow[] }) {
                       {JALALI_MONTH_NAMES[run.jalaliMonth - 1]} {run.jalaliYear.toLocaleString('fa-IR')}
                     </TableCell>
                     <TableCell className="font-mono text-sm font-semibold">
-                      {formatToman(run.totalAmount)}
+                      {fmt(run.totalAmount)}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {run.createdByName ?? '—'}

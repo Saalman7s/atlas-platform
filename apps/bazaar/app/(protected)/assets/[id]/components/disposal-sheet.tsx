@@ -39,7 +39,7 @@ import {
   SheetTitle,
   Textarea,
 } from '@atlas/ui'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { DisposeKind } from '../hooks/use-asset-detail'
 import { useDisposeAsset } from '../hooks/use-asset-detail'
 
@@ -89,6 +89,7 @@ function DisposalSheetBody({
   bookValue: number
   onDone: () => void
 }) {
+  const { formatMoney: fmt, unitLabel } = useMoney()
   const [kind, setKind] = useState<DisposeKind>('SALE')
   const [disposedAt, setDisposedAt] = useState<string>('')
   const [proceedsStr, setProceedsStr] = useState<string>('0')
@@ -171,13 +172,13 @@ function DisposalSheetBody({
         {/* عایدی فروش — فقط برای SALE */}
         {kind === 'SALE' && (
           <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">عایدی فروش (تومان)</Label>
+            <Label className="text-xs text-muted-foreground">عایدی فروش ({unitLabel})</Label>
             <Input
               type="text"
               inputMode="numeric"
               value={proceedsStr}
               onChange={(e) => setProceedsStr(e.target.value.replace(/[^0-9]/g, ''))}
-              placeholder="مبلغ به تومان"
+              placeholder={`مبلغ به ${unitLabel}`}
             />
           </div>
         )}
@@ -200,11 +201,11 @@ function DisposalSheetBody({
           </span>
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">ارزش دفتری جاری</span>
-            <span className="font-mono font-medium">{formatToman(bookValue)}</span>
+            <span className="font-mono font-medium">{fmt(bookValue)}</span>
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">عایدی</span>
-            <span className="font-mono font-medium">{formatToman(proceeds)}</span>
+            <span className="font-mono font-medium">{fmt(proceeds)}</span>
           </div>
           <div className="border-t border-border pt-2">
             {gainOrLoss > 0 ? (
@@ -219,7 +220,7 @@ function DisposalSheetBody({
                 </AlertIcon>
                 <AlertDescription className="space-y-1">
                   <div className="font-medium">
-                    سود واگذاری: {formatToman(gainOrLoss)}
+                    سود واگذاری: {fmt(gainOrLoss)}
                   </div>
                   <div className="text-xs">
                     این مبلغ به‌عنوان درآمد غیرعملیاتی در گزارش سود دورهٔ تاریخ واگذاری
@@ -237,7 +238,7 @@ function DisposalSheetBody({
                 </AlertIcon>
                 <AlertDescription className="space-y-1">
                   <div className="font-medium">
-                    زیان واگذاری: {formatToman(Math.abs(gainOrLoss))}
+                    زیان واگذاری: {fmt(Math.abs(gainOrLoss))}
                   </div>
                   <div className="text-xs">
                     این مبلغ به‌عنوان هزینهٔ غیرعملیاتی در گزارش سود دورهٔ تاریخ واگذاری
