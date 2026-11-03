@@ -91,6 +91,11 @@ COPY docker/.npmrc .npmrc
 # nodejs.org رفت. از .npmrc خوانده می‌شود و better-sqlite3 با هدرهای داخل ایمیج ساخته می‌شود.
 RUN sed -i "s|^registry=.*|registry=${NPM_REGISTRY}|" .npmrc && \
     printf '\nnodedir=/usr/local\n' >> .npmrc
+# pnpm 11 خط nodedir ی .npmrc را هم به node-gyp نمی‌رساند (VKL-M9، ۱۴۰۵/۰۸/۱۲: build دو بار سر
+# دانلود هدرها از nodejs.org قطع شد). کش node-gyp را از هدرهای خود ایمیج پر می‌کنیم تا دانلودی لازم نشود.
+RUN --mount=type=cache,id=node-gyp-cache,target=/root/.cache/node-gyp \
+    v=$(node -p process.versions.node) && d=/root/.cache/node-gyp/$v && \
+    if [ ! -f "$d/installVersion" ]; then mkdir -p "$d/include" && cp -r /usr/local/include/node "$d/include/" && echo 11 > "$d/installVersion"; fi
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     --mount=type=cache,id=node-gyp-cache,target=/root/.cache/node-gyp \
     --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
