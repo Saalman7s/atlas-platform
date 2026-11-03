@@ -140,10 +140,7 @@ export function ExpenseLinesEditor({
   outputQty,
   disabled,
 }: ExpenseLinesEditorProps) {
-  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, unitLabel, display } = useMoney()
-  const toInput = (rial: number) => display.unit === 'TOMAN'
-    ? Math.round(rial / 10).toLocaleString('en-US')
-    : rial.toLocaleString('en-US')
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, unitLabel, moneyInputValue } = useMoney()
   const { categories } = useProductCostCategories(stages)
 
   const total = useMemo(() => lines.reduce((sum, l) => sum + (l.amount || 0), 0), [lines])
@@ -260,7 +257,7 @@ export function ExpenseLinesEditor({
               <Label className="text-xs">مبلغ ({unitLabel})</Label>
               <Input
                 inputMode="numeric"
-                value={line.amount ? toInput(line.amount) : ''}
+                value={line.amount ? moneyInputValue(line.amount) : ''}
                 onChange={(e) => patch(line.key, { amount: parseMoneyInput(e.target.value) ?? 0 })}
                 disabled={disabled}
               />

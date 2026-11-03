@@ -90,10 +90,7 @@ function PaymentOutForm({
   payment?: PaymentOutRow
   onDone: () => void
 }) {
-  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, display } = useMoney()
-  const toInput = (rial: number) => display.unit === 'TOMAN'
-    ? Math.round(rial / 10).toLocaleString('en-US')
-    : rial.toLocaleString('en-US')
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, moneyInputValue } = useMoney()
   const [amount, setAmount] = useState(payment?.amount ?? remaining)
   const [method, setMethod] = useState<'CASH' | 'CARD_TRANSFER' | 'CARD_READER'>(payment?.method ?? 'CARD_TRANSFER')
   const [paidAt, setPaidAt] = useState(payment?.paidAt.slice(0, 10) ?? new Date().toISOString().slice(0, 10))
@@ -141,7 +138,7 @@ function PaymentOutForm({
             id="payout-amount"
             dir="ltr"
             inputMode="numeric"
-            value={toInput(amount)}
+            value={moneyInputValue(amount)}
             onChange={(e) => setAmount(parseMoneyInput(e.target.value) ?? 0)}
           />
           {rialEquivalentHint(amount || null) && (

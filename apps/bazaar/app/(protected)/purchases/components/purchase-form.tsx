@@ -64,10 +64,7 @@ function todayIso(): string {
 }
 
 export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
-  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, display } = useMoney()
-  const toInput = (rial: number) => display.unit === 'TOMAN'
-    ? Math.round(rial / 10).toLocaleString('en-US')
-    : rial.toLocaleString('en-US')
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, moneyInputValue } = useMoney()
   const router = useRouter()
   const createMutation = useCreatePurchase()
   const updateMutation = useUpdatePurchase()
@@ -324,7 +321,7 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
                           <Input
                             dir="ltr"
                             inputMode="numeric"
-                            value={toInput(item.unitPrice)}
+                            value={moneyInputValue(item.unitPrice)}
                             onChange={(e) =>
                               patchItem(item.key, { unitPrice: parseMoneyInput(e.target.value) ?? 0 })
                             }
@@ -338,7 +335,7 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
                           <Input
                             dir="ltr"
                             inputMode="numeric"
-                            value={toInput(item.discountAmount)}
+                            value={moneyInputValue(item.discountAmount)}
                             onChange={(e) =>
                               patchItem(item.key, { discountAmount: parseMoneyInput(e.target.value) ?? 0 })
                             }
@@ -391,7 +388,7 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
                 id="header-discount"
                 dir="ltr"
                 inputMode="numeric"
-                value={toInput(discount)}
+                value={moneyInputValue(discount)}
                 onChange={(e) => setDiscount(parseMoneyInput(e.target.value) ?? 0)}
               />
               {rialEquivalentHint(discount || null) && (

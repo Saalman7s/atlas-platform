@@ -397,6 +397,7 @@ function PaymentsCard({
   onEditPayment: (payment: PaymentOutRow) => void
   onDeletePayment: (payment: PaymentOutRow) => void
 }) {
+  const { formatMoney: fmt } = useMoney()
   return (
     <Card>
       <CardHeader className="flex-nowrap items-center justify-between">
