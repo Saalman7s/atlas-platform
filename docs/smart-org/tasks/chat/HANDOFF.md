@@ -169,3 +169,14 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
 ## SMO-M24 (۱۴۰۵/۰۸/۱۰)
 - ۶۵ = `5d2e0481` `6db4ea0b` (audit پاک است). سند `features/staff-access/HANDOFF_TO_OFFICE_SERVER_PERUSER.md` جدول ۵۸–۶۹ را با sha دارد، دو گیت، `git pull` ی کلون و ردیف «grant ی CONSOLE_APPROVE_SUCCESSOR برای tech01 = گام عملیاتی». در `HANDOFF_TO_OFFICE_SERVER.md` ردیف‌های ۵ و ۸ دیگر `/health` نمی‌گویند.
 - منتظر CORE-M42 برای §۳ هستم. بعد از آن **یک** تست impl-tester روی 3019.
+
+## SMO-M25 (۱۴۰۵/۰۸/۱۲) — per-user برای tech01 و sec01 تمام
+- §۳ ی tech01 را CORE-M48 زد (کنسول 4043، env پنل، `linuxUser`). grant ی ایستگاه `tech01` کم بود (فقط `saeed` داشت) ⇒ افزوده شد.
+- **روال کارمند تازه** (دستور سعید: «روتین باشه»): `aatilis_ops/اسناد/فنی/سرور دفتر/scripts/smart-org-staff-add.sh` + `docs/02-services/smart-org-کارمند-تازه.md` (`ecb8079`). idempotent است: روی tech01 diff صفر. sec01 با همین اسکریپت بالا آمد: runner 4035 bypass روی `~/.claude-zeynali` (اصلی)، کنسول 4045 با `sec01` و `sec01-redman`، و egress ی 1002 به `172.16.0.0/12`.
+- کاربر پنل sec01 = سیده نرگس رضوی (MEMBER، staffCode و linuxUser `sec01`، grant ایستگاه sec01). رمز موقت در `~/داده/smart-org-پنل-ورود.md` است.
+- تست (impl-tester + smoke ی API ی مدیر): ایستگاه‌ها per-user ✅، کنسول sec01 فقط نمونه‌ی خودش ✅، attach به saeed ⇒ ۴۰۴ ✅، OWNER هر سه نمونه ✅. چت sec01 ⇒ `/home/sec01/projects` ✅ (curl). چت tech01 فقط در فهرست ایستگاه سنجیده شد، چون رمز tech01 را نداریم.
+- **تله‌ها:**
+  - gate ی `flow-check.mjs` روی 3019 نمی‌تواند پروسه‌ی svc-smart-org را بخواند ⇒ sha را مدیر با root می‌سنجد و تست با `--flows` تنها اجرا می‌شود.
+  - fixture ی User پاک‌شدنی نیست (ConsoleAuditLog append-only است) ⇒ غیرفعال شد.
+  - فایل flow ی ورود رمز دارد ⇒ کامیت نشود.
+- باز: موج C، مهاجرت `session-detail`، و پیگیری‌های کوچک SMO-M23 (فقط با تأیید سعید). توکن کنسول saeed هنوز نمونه‌ی dev است (CORE).
