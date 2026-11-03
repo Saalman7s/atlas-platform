@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db, Prisma } from '@/lib/db'
-import { verifyZibalPayment, getZibalStatusMessage } from '@/lib/zibal'
+import { verifyZibalPayment } from '@/lib/zibal'
 import { getShareSettings } from '@/lib/shares/share-settings'
 import { sendSharePaidSMS, sendShareApprovedSMS } from '@/lib/shares/purchase-sms'
 import { formatMembershipNumber } from '@/lib/utils/shares'
@@ -14,10 +14,13 @@ function parseZibalStatus(raw: string | null): number | null {
   return Number.isFinite(n) ? n : null
 }
 
-/** پیام دقیق Persian (اگر کد شناخته‌شده باشد) را به‌عنوان `reason` روی fail URL اضافه می‌کند؛ کد ناشناس ⇒ آدرس بدون تغییر (پیام عمومی فعلی در UI). */
-function failUrlWithReason(base: string, gatewayStatus: number | null | undefined): string {
-  const message = getZibalStatusMessage(gatewayStatus)
-  return message ? `${base}&reason=${encodeURIComponent(message)}` : base
+/**
+ * کد عددی callback (`status`) را به‌عنوان `code` روی fail URL اضافه می‌کند.
+ * Dialog از `getZibalStatusMessage` خودش پیام می‌سازد — هرگز متن آزاد در URL قرار نمی‌گیرد.
+ * کد `null`/`undefined` ⇒ آدرس بدون تغییر (dialog پیام عمومی نشان می‌دهد).
+ */
+function failUrlWithCode(base: string, statusCode: number | null | undefined): string {
+  return statusCode != null ? `${base}&code=${statusCode}` : base
 }
 
 async function notifyAdmins(organizationId: string, title: string, message: string) {
@@ -71,7 +74,7 @@ export async function GET(req: NextRequest) {
       where: { id: { in: rowIds }, status: 'PENDING' },
       data: { status: 'FAILED', gatewayStatus: statusCode },
     })
-    return NextResponse.redirect(failUrlWithReason(failUrl, statusCode))
+    return NextResponse.redirect(failUrlWithCode(failUrl, statusCode))
   }
 
   const verifyResult = await verifyZibalPayment(trackId)
@@ -79,14 +82,15 @@ export async function GET(req: NextRequest) {
     // نتیجه نامعلوم (خطای شبکه) — خرید را FAILED نکن؛ ممکن است پول کسر شده باشد و callback بعدی درستش کند
     return NextResponse.redirect(failUrl)
   }
-  // ترجیح با کد verify (`result`) چون دقیق‌تر از `status` query کال‌بک است؛ هر دو از همان جدول lib/zibal.ts خوانده می‌شوند
-  const gatewayStatus = verifyResult.result ?? statusCode
+  // `gatewayStatus` فقط کد callback (`status`) را نگه می‌دارد — فضای کد verify (`result`) جداست
+  // و با این جدول قابل نگاشت نیست؛ ادغام هر دو در یک ستون پیام اشتباه می‌دهد.
+  const gatewayStatus = statusCode
   if (!verifyResult.paid) {
     await db.sharePurchase.updateMany({
       where: { id: { in: rowIds }, status: { in: [...PROCESSABLE] } },
       data: { status: 'FAILED', gatewayStatus },
     })
-    return NextResponse.redirect(failUrlWithReason(failUrl, gatewayStatus))
+    return NextResponse.redirect(failUrlWithCode(failUrl, gatewayStatus))
   }
 
   const reject = async (tx: Prisma.TransactionClient, reason: string) => {
