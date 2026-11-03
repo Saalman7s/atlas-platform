@@ -2,8 +2,9 @@
 
 **Status: done.**
 
-## Commit
+## Commits
 `cef87382` — `feat(bazaar): ریال در دارایی ثابت و استهلاک — کارت ۱۰`
+`ca72e7f5` — `fix(bazaar): ریال در ورودی عایدی واگذاری — disposal-sheet.tsx` (proceeds input: `proceedsStr`→`proceedsRial` + `parseMoneyInput` + `rialEquivalentHint`)
 
 ## Files changed (6, all inside `apps/bazaar/app/(protected)/assets/**`)
 - `assets/components/asset-form-sheet.tsx`
