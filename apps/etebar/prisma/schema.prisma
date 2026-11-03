@@ -787,6 +787,7 @@ model SharePurchase {
   paymentMethod String              @default("ZIBAL") // ZIBAL یا MANUAL_ADMIN یا DIVIDEND
   trackId       String?             @unique
   refNumber     String?
+  payerCardMask String?             // شماره کارت ماسک‌شده زیبال — فقط نمایشی، هرگز query نمی‌شود
   createdById   String?             // فقط برای MANUAL_ADMIN — کدام مدیر تخصیص داده
   paidAt        DateTime?
   createdAt     DateTime            @default(now())

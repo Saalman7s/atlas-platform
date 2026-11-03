@@ -69,7 +69,13 @@ export async function GET(req: NextRequest) {
   const reject = async (tx: Prisma.TransactionClient, reason: string) => {
     await tx.sharePurchase.updateMany({
       where: { id: { in: rowIds } },
-      data: { status: 'REJECTED', refNumber: verifyResult.refNumber, paidAt: new Date(), rejectReason: reason },
+      data: {
+        status: 'REJECTED',
+        refNumber: verifyResult.refNumber,
+        payerCardMask: verifyResult.cardNumber,
+        paidAt: new Date(),
+        rejectReason: reason,
+      },
     })
   }
 
@@ -98,7 +104,12 @@ export async function GET(req: NextRequest) {
       }
       await tx.sharePurchase.updateMany({
         where: { id: { in: rowIds } },
-        data: { status: 'PAID', refNumber: verifyResult.refNumber, paidAt: new Date() },
+        data: {
+          status: 'PAID',
+          refNumber: verifyResult.refNumber,
+          payerCardMask: verifyResult.cardNumber,
+          paidAt: new Date(),
+        },
       })
       await tx.share.update({ where: { id: share.id }, data: { quantity: { increment: fresh.quantity } } })
       return 'PAID'
@@ -115,7 +126,12 @@ export async function GET(req: NextRequest) {
 
     await tx.sharePurchase.updateMany({
       where: { id: { in: rowIds } },
-      data: { status: 'AWAITING_APPROVAL', refNumber: verifyResult.refNumber, paidAt: new Date() },
+      data: {
+        status: 'AWAITING_APPROVAL',
+        refNumber: verifyResult.refNumber,
+        payerCardMask: verifyResult.cardNumber,
+        paidAt: new Date(),
+      },
     })
     return 'AWAITING_APPROVAL'
   })
