@@ -1,11 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db, Prisma } from '@/lib/db'
-import { verifyZibalPayment } from '@/lib/zibal'
+import { verifyZibalPayment, getZibalStatusMessage } from '@/lib/zibal'
 import { getShareSettings } from '@/lib/shares/share-settings'
 import { sendSharePaidSMS, sendShareApprovedSMS } from '@/lib/shares/purchase-sms'
 import { formatMembershipNumber } from '@/lib/utils/shares'
 
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'ORGANIZATION_ADMIN'] as const
+
+/** `?status=` زیبال روی callback → عدد معتبر یا `null` (پارام غایب/نامعتبر) */
+function parseZibalStatus(raw: string | null): number | null {
+  if (raw == null || raw === '') return null
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : null
+}
+
+/** پیام دقیق Persian (اگر کد شناخته‌شده باشد) را به‌عنوان `reason` روی fail URL اضافه می‌کند؛ کد ناشناس ⇒ آدرس بدون تغییر (پیام عمومی فعلی در UI). */
+function failUrlWithReason(base: string, gatewayStatus: number | null | undefined): string {
+  const message = getZibalStatusMessage(gatewayStatus)
+  return message ? `${base}&reason=${encodeURIComponent(message)}` : base
+}
 
 async function notifyAdmins(organizationId: string, title: string, message: string) {
   const admins = await db.user.findMany({
@@ -26,6 +39,8 @@ async function notifyAdmins(organizationId: string, title: string, message: stri
 export async function GET(req: NextRequest) {
   const trackId = req.nextUrl.searchParams.get('trackId') ?? req.nextUrl.searchParams.get('Authority')
   const successParam = req.nextUrl.searchParams.get('success')
+  // زیبال این کد را روی query param `status` برمی‌گرداند — جدول در lib/zibal.ts (getZibalStatusMessage)
+  const statusCode = parseZibalStatus(req.nextUrl.searchParams.get('status'))
   const baseUrl = process.env.NEXTAUTH_URL ?? req.nextUrl.origin
   const failUrl = `${baseUrl}/dashboard/my-shares?payment=failed`
   const successUrl = `${baseUrl}/dashboard/my-shares?payment=success`
@@ -52,8 +67,11 @@ export async function GET(req: NextRequest) {
   if (!(PROCESSABLE as readonly string[]).includes(purchase.status)) return NextResponse.redirect(failUrl)
 
   if (successParam != null && Number(successParam) !== 1) {
-    await db.sharePurchase.updateMany({ where: { id: { in: rowIds }, status: 'PENDING' }, data: { status: 'FAILED' } })
-    return NextResponse.redirect(failUrl)
+    await db.sharePurchase.updateMany({
+      where: { id: { in: rowIds }, status: 'PENDING' },
+      data: { status: 'FAILED', gatewayStatus: statusCode },
+    })
+    return NextResponse.redirect(failUrlWithReason(failUrl, statusCode))
   }
 
   const verifyResult = await verifyZibalPayment(trackId)
@@ -61,9 +79,14 @@ export async function GET(req: NextRequest) {
     // نتیجه نامعلوم (خطای شبکه) — خرید را FAILED نکن؛ ممکن است پول کسر شده باشد و callback بعدی درستش کند
     return NextResponse.redirect(failUrl)
   }
+  // ترجیح با کد verify (`result`) چون دقیق‌تر از `status` query کال‌بک است؛ هر دو از همان جدول lib/zibal.ts خوانده می‌شوند
+  const gatewayStatus = verifyResult.result ?? statusCode
   if (!verifyResult.paid) {
-    await db.sharePurchase.updateMany({ where: { id: { in: rowIds }, status: { in: [...PROCESSABLE] } }, data: { status: 'FAILED' } })
-    return NextResponse.redirect(failUrl)
+    await db.sharePurchase.updateMany({
+      where: { id: { in: rowIds }, status: { in: [...PROCESSABLE] } },
+      data: { status: 'FAILED', gatewayStatus },
+    })
+    return NextResponse.redirect(failUrlWithReason(failUrl, gatewayStatus))
   }
 
   const reject = async (tx: Prisma.TransactionClient, reason: string) => {
@@ -73,6 +96,7 @@ export async function GET(req: NextRequest) {
         status: 'REJECTED',
         refNumber: verifyResult.refNumber,
         payerCardMask: verifyResult.cardNumber,
+        gatewayStatus,
         paidAt: new Date(),
         rejectReason: reason,
       },
@@ -108,6 +132,7 @@ export async function GET(req: NextRequest) {
           status: 'PAID',
           refNumber: verifyResult.refNumber,
           payerCardMask: verifyResult.cardNumber,
+          gatewayStatus,
           paidAt: new Date(),
         },
       })
@@ -130,6 +155,7 @@ export async function GET(req: NextRequest) {
         status: 'AWAITING_APPROVAL',
         refNumber: verifyResult.refNumber,
         payerCardMask: verifyResult.cardNumber,
+        gatewayStatus,
         paidAt: new Date(),
       },
     })
