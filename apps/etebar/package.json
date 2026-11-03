@@ -17,6 +17,7 @@
     "@atlas/database": "workspace:*",
     "@atlas/excel-import": "workspace:*",
     "@atlas/kyc": "workspace:*",
+    "@atlas/og": "workspace:*",
     "@atlas/persian-date": "workspace:*",
     "@atlas/print": "workspace:*",
     "@atlas/s3": "workspace:*",
