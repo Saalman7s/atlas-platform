@@ -3,19 +3,20 @@
 import { useState } from 'react'
 import { toJalali } from '@atlas/persian-date'
 import { Badge, Button, Card, EmptyState, KeenIcon, Skeleton, Switch } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useSponsorList, useToggleAgreement, useToggleSponsorCompany } from '../hooks/use-sponsors'
 import { AgreementFormSheet } from './agreement-form-sheet'
 import type { SponsorCompanyRow } from '../types'
 
 function AgreementRow({ companyId, agreement }: { companyId: string; agreement: SponsorCompanyRow['agreements'][number] }) {
+  const { formatMoney: fmt } = useMoney()
   const toggleAgreement = useToggleAgreement(companyId)
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground">{agreement.exhibition?.title ?? 'پیش‌فرض (همهٔ نمایشگاه‌ها)'}</span>
         <Badge variant="info" appearance="light" size="sm">شرکت {agreement.companyPercent}٪</Badge>
-        <Badge variant="warning" appearance="light" size="sm">سقف {formatToman(agreement.ceilingPerPerson)}</Badge>
+        <Badge variant="warning" appearance="light" size="sm">سقف {fmt(agreement.ceilingPerPerson)}</Badge>
       </div>
       <div className="flex items-center gap-2">
         <span className="text-xs text-muted-foreground">{toJalali(agreement.createdAt)}</span>

@@ -1,11 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Badge, Card, CardFooter, CardHeader, CardTable, DataGrid, DataGridPagination, DataGridTable, EmptyState, ListToolbar, ScrollArea, ScrollBar, Skeleton } from '@atlas/ui'
 import { ColumnDef, PaginationState, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { DataGridColumnHeader } from '@atlas/ui'
 import { toJalali } from '@atlas/persian-date'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useReturnList, type SalesReturnRow } from '../hooks/use-returns'
 
 const STATUS_LABEL: Record<string, string> = {
@@ -19,51 +19,58 @@ const STATUS_VARIANT: Record<string, 'success' | 'warning' | 'destructive'> = {
   CANCELLED: 'destructive',
 }
 
-const columns: ColumnDef<SalesReturnRow>[] = [
-  {
-    accessorKey: 'number',
-    header: ({ column }) => <DataGridColumnHeader column={column} title="شمارهٔ برگشتی" />,
-    cell: ({ row }) => <span className="font-mono font-semibold">#{row.original.number}</span>,
-  },
-  {
-    id: 'invoice',
-    header: ({ column }) => <DataGridColumnHeader column={column} title="فاکتور" />,
-    cell: ({ row }) => (
-      <span className="font-mono">#{row.original.invoice?.number ?? '—'}</span>
-    ),
-  },
-  {
-    id: 'customer',
-    header: ({ column }) => <DataGridColumnHeader column={column} title="مشتری" />,
-    cell: ({ row }) => row.original.invoice?.customerName ?? '—',
-  },
-  {
-    accessorKey: 'totalAmount',
-    header: ({ column }) => <DataGridColumnHeader column={column} title="مبلغ برگشتی" />,
-    cell: ({ row }) => <span className="font-mono">{formatToman(row.original.totalAmount)}</span>,
-  },
-  {
-    accessorKey: 'status',
-    header: ({ column }) => <DataGridColumnHeader column={column} title="وضعیت" />,
-    cell: ({ row }) => (
-      <Badge variant={STATUS_VARIANT[row.original.status] ?? 'warning'} appearance="light" size="sm">
-        {STATUS_LABEL[row.original.status] ?? row.original.status}
-      </Badge>
-    ),
-  },
-  {
-    accessorKey: 'confirmedAt',
-    header: ({ column }) => <DataGridColumnHeader column={column} title="تاریخ" />,
-    cell: ({ row }) =>
-      row.original.confirmedAt
-        ? toJalali(new Date(row.original.confirmedAt))
-        : '—',
-  },
-]
-
 export function ReturnList() {
+  const { formatMoney: fmt } = useMoney()
   const [{ pageIndex, pageSize }, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
   const [search, setSearch] = useState('')
+
+  // قرارداد جاروب بند ۳ — این آرایه تا امروز در سطح ماژول بود و یک سلول مبلغ دارد، پس
+  // نمی‌تواند hook صدا بزند. به useMemo داخل کامپوننت منتقل شد (گزینهٔ ترجیحی بند ۳؛
+  // الگوی درون‌مخزن: periods/components/period-list.tsx:۴۷ و products/components/product-list.tsx).
+  const columns = useMemo<ColumnDef<SalesReturnRow>[]>(
+    () => [
+      {
+        accessorKey: 'number',
+        header: ({ column }) => <DataGridColumnHeader column={column} title="شمارهٔ برگشتی" />,
+        cell: ({ row }) => <span className="font-mono font-semibold">#{row.original.number}</span>,
+      },
+      {
+        id: 'invoice',
+        header: ({ column }) => <DataGridColumnHeader column={column} title="فاکتور" />,
+        cell: ({ row }) => (
+          <span className="font-mono">#{row.original.invoice?.number ?? '—'}</span>
+        ),
+      },
+      {
+        id: 'customer',
+        header: ({ column }) => <DataGridColumnHeader column={column} title="مشتری" />,
+        cell: ({ row }) => row.original.invoice?.customerName ?? '—',
+      },
+      {
+        accessorKey: 'totalAmount',
+        header: ({ column }) => <DataGridColumnHeader column={column} title="مبلغ برگشتی" />,
+        cell: ({ row }) => <span className="font-mono">{fmt(row.original.totalAmount)}</span>,
+      },
+      {
+        accessorKey: 'status',
+        header: ({ column }) => <DataGridColumnHeader column={column} title="وضعیت" />,
+        cell: ({ row }) => (
+          <Badge variant={STATUS_VARIANT[row.original.status] ?? 'warning'} appearance="light" size="sm">
+            {STATUS_LABEL[row.original.status] ?? row.original.status}
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: 'confirmedAt',
+        header: ({ column }) => <DataGridColumnHeader column={column} title="تاریخ" />,
+        cell: ({ row }) =>
+          row.original.confirmedAt
+            ? toJalali(new Date(row.original.confirmedAt))
+            : '—',
+      },
+    ],
+    [fmt],
+  )
 
   const query = useReturnList({ page: pageIndex + 1, limit: pageSize })
 

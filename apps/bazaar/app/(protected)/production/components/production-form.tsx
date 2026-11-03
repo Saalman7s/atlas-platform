@@ -36,7 +36,7 @@ import {
   type ProductCostStage,
 } from '@/components/expense-lines-editor'
 import { ProductSearchCombobox, type ProductSearchHit } from '@/components/product-search-combobox'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { fromBaseQty, getUnit, toBaseQty, validateQtyPrecision } from '@/lib/units/catalog'
 import { QuantityInput } from '@/components/quantity-input'
 import { useCreateProduction, useRecipeByProduct, useUpdateProduction } from '../hooks/use-production'
@@ -78,6 +78,8 @@ function nextKey(): string {
 }
 
 export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
+  // فقط formatMoney: نام `unitLabel` این‌جا از قبل برای واحد **اندازه‌گیری** به کار رفته (:۴۱۰)
+  const { formatMoney: fmt } = useMoney()
   const router = useRouter()
   const createMutation = useCreateProduction()
   const updateMutation = useUpdateProduction()
@@ -436,7 +438,7 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
                   </div>
                   <div className="sm:col-span-3 text-sm">
                     <div className="text-xs text-muted-foreground">بهای تقریبی</div>
-                    <div>{formatToman(toBaseQty(i.qty, i.unitCode) * i.unitCost)} تومان</div>
+                    <div>{fmt(toBaseQty(i.qty, i.unitCode) * i.unitCost)}</div>
                   </div>
                   <div className="sm:col-span-1 flex justify-end">
                     <Button
@@ -477,16 +479,16 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
           <CardContent className="space-y-2 text-sm pb-5">
             <div className="flex justify-between">
               <span className="text-muted-foreground">جمع بهای ورودی‌ها</span>
-              <span>{formatToman(inputsTotal)} تومان</span>
+              <span>{fmt(inputsTotal)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">جمع ردیف‌های هزینه</span>
-              <span>{formatToman(expenseLines.reduce((s, l) => s + l.amount, 0))} تومان</span>
+              <span>{fmt(expenseLines.reduce((s, l) => s + l.amount, 0))}</span>
             </div>
             <div className="flex justify-between border-t border-border pt-2 font-medium">
               <span>بهای کل</span>
               <span>
-                {formatToman(inputsTotal + expenseLines.reduce((s, l) => s + l.amount, 0))} تومان
+                {fmt(inputsTotal + expenseLines.reduce((s, l) => s + l.amount, 0))}
               </span>
             </div>
 

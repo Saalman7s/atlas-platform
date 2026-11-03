@@ -25,7 +25,7 @@ import {
   Skeleton,
   Textarea,
 } from '@atlas/ui'
-import { formatToman, parseTomanInput } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useCapitalLedger, useCreateCapitalMove } from '../hooks/use-stakeholders'
 import { CAPITAL_MOVE_LABEL, type CapitalMoveKind, type StakeholderRow } from '../types'
 
@@ -60,6 +60,7 @@ export function CapitalLedgerSheet({ open, onOpenChange, stakeholder }: Props) {
 }
 
 function LedgerBody({ stakeholder }: { stakeholder: StakeholderRow }) {
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, unitLabel, display } = useMoney()
   const query = useCapitalLedger(stakeholder.id)
   const createMove = useCreateCapitalMove(stakeholder.id)
 
@@ -71,6 +72,12 @@ function LedgerBody({ stakeholder }: { stakeholder: StakeholderRow }) {
 
   const moves = query.data?.data.moves ?? []
   const balance = query.data?.data.capitalBalance ?? stakeholder.capitalBalance
+
+  // 🔴 `amount` همیشه ریال است (مثل هر مقدار ذخیره‌شده). این فیلد **کنترل‌شده** است، پس
+  // عددی که به کاربر پس داده می‌شود باید در همان واحدی باشد که تایپ می‌کند، وگرنه هر
+  // کاراکتر در حالت تومان ۱۰ برابر برمی‌گردد. تقسیم فقط نمایشی است (PACK §«۴»،«۵»).
+  const amountShown = display.unit === 'TOMAN' ? amount / 10 : amount
+  const amountHint = rialEquivalentHint(amount)
 
   const needsNote = kind === 'ADJUSTMENT'
   const canSubmit =
@@ -89,7 +96,7 @@ function LedgerBody({ stakeholder }: { stakeholder: StakeholderRow }) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-4">
         <div className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">مانده سرمایه</span>
-          <span className="text-lg font-semibold font-mono">{formatToman(balance)}</span>
+          <span className="text-lg font-semibold font-mono">{fmt(balance)}</span>
         </div>
         <Button variant={showForm ? 'outline' : 'primary'} size="sm" onClick={() => setShowForm((v) => !v)}>
           {showForm ? 'انصراف' : 'ثبت حرکت دستی'}
@@ -118,14 +125,17 @@ function LedgerBody({ stakeholder }: { stakeholder: StakeholderRow }) {
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="move-amount">مبلغ <span className="text-destructive">*</span></Label>
+            <Label htmlFor="move-amount">مبلغ ({unitLabel}) <span className="text-destructive">*</span></Label>
             <Input
               id="move-amount"
               dir="ltr"
               inputMode="numeric"
-              value={amount.toLocaleString('en-US')}
-              onChange={(e) => setAmount(parseTomanInput(e.target.value) ?? 0)}
+              value={amountShown.toLocaleString('en-US', { maximumFractionDigits: 1 })}
+              onChange={(e) => setAmount(parseMoneyInput(e.target.value) ?? 0)}
             />
+            {/* OQ-9 = ب — زیر فیلد، معادل ریالی؛ در حالت ریال این متن `null` است و چیزی
+                رندر نمی‌شود. */}
+            {amountHint && <p className="text-xs text-muted-foreground">{amountHint}</p>}
             {kind === 'ADJUSTMENT' && (
               <p className="text-xs text-muted-foreground">برای کاهش سرمایه، عدد را با «-» وارد کنید.</p>
             )}
@@ -180,10 +190,10 @@ function LedgerBody({ stakeholder }: { stakeholder: StakeholderRow }) {
                       className={`font-mono text-sm ${move.amount < 0 ? 'text-destructive' : 'text-foreground'}`}
                     >
                       {move.amount < 0 ? '−' : '+'}
-                      {formatToman(Math.abs(move.amount))}
+                      {fmt(Math.abs(move.amount))}
                     </span>
                     <span className="font-mono text-xs text-muted-foreground">
-                      مانده: {formatToman(move.balanceAfter)}
+                      مانده: {fmt(move.balanceAfter)}
                     </span>
                   </div>
                 </div>

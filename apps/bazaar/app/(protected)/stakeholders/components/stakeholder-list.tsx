@@ -3,13 +3,14 @@
 
 import { useState } from 'react'
 import { Badge, Button, Card, EmptyState, KeenIcon, Skeleton, Switch } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useStakeholders, useUpdateStakeholder } from '../hooks/use-stakeholders'
 import { CapitalLedgerSheet } from './capital-ledger-sheet'
 import { StakeholderFormSheet } from './stakeholder-form-sheet'
 import type { StakeholderRow } from '../types'
 
 export function StakeholderList() {
+  const { formatMoney: fmt } = useMoney()
   const { data, isLoading } = useStakeholders(true)
   const items = data?.data.items ?? []
   const updateStakeholder = useUpdateStakeholder()
@@ -52,7 +53,7 @@ export function StakeholderList() {
       <div className="space-y-3">
         <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
           <span className="text-sm text-muted-foreground">مجموع سرمایهٔ ثبت‌شده</span>
-          <span className="font-mono font-semibold">{formatToman(totalCapital)}</span>
+          <span className="font-mono font-semibold">{fmt(totalCapital)}</span>
         </Card>
 
         {items.map((stakeholder) => (
@@ -83,7 +84,7 @@ export function StakeholderList() {
                     <span className="font-mono" dir="ltr">{stakeholder.phone}</span>
                   )}
                   <span className="font-mono">
-                    مانده سرمایه: {formatToman(stakeholder.capitalBalance)}
+                    مانده سرمایه: {fmt(stakeholder.capitalBalance)}
                   </span>
                 </div>
               </div>
