@@ -75,14 +75,6 @@ export async function loadReceiptData(purchaseId: string): Promise<ReceiptData |
               totalAmount: true,
             },
           },
-          personnel: {
-            select: {
-              firstName: true,
-              lastName: true,
-              mobile: true,
-              email: true,
-            },
-          },
         },
       },
     },
@@ -97,7 +89,18 @@ export async function loadReceiptData(purchaseId: string): Promise<ReceiptData |
   if (purchase.trackId && purchase.trackId.endsWith(':fee')) return null
 
   const { share } = purchase
-  const { personnel } = share
+
+  // Load the personnel record separately (Share has no @relation back to Personnel)
+  const personnel = await db.personnel.findUnique({
+    where: { id: share.personnelId },
+    select: {
+      firstName: true,
+      lastName: true,
+      mobile: true,
+      email: true,
+    },
+  })
+  if (!personnel) return null
 
   // --- Authorization ---
   const isAdminRole = (IDENTITY_ADMIN_ROLES as readonly string[]).includes(user.role)
@@ -119,7 +122,7 @@ export async function loadReceiptData(purchaseId: string): Promise<ReceiptData |
   // Fee sibling row: trackId === `${purchase.trackId}:fee`
   let feeRowTotal = 0
   if (purchase.trackId) {
-    const feeRow = share.purchases.find((p) => p.trackId === `${purchase.trackId}:fee`)
+    const feeRow = share.purchases.find((p: { trackId: string | null; totalAmount: { toString(): string } }) => p.trackId === `${purchase.trackId}:fee`)
     if (feeRow) {
       feeRowTotal = Number(feeRow.totalAmount)
     }
