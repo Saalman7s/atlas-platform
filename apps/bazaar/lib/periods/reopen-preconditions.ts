@@ -1,3 +1,4 @@
+import { formatMoney, RIAL_LABEL } from '@/lib/money/display'
 // فاز ۱۷ گام ۵ — پیش‌شرط‌های بازگشایی دورهٔ بسته (ق۱۴ پک، تصمیم فنی ۰۴ ۱۴۰۵/۰۷/۲۳؛
 // بازبینی‌شده به ق۱۵، تصمیم فنی ۰۴ ۱۴۰۵/۰۷/۲۵ — کارت 14b).
 //
@@ -88,7 +89,7 @@ export interface ReopenPreconditionsDistribution {
   stakeholderName: string
   settlement: ReopenDistributionSettlement
   /**
-   * مبلغ واقعاً پرداخت‌شده (تومان) — یعنی `total − lossRecoveryAmount` (ق۹)، نه سهم
+   * مبلغ واقعاً پرداخت‌شده (ریال) — یعنی `total − lossRecoveryAmount` (ق۹)، نه سهم
    * ناخالص. فقط وقتی `settlement = PAID` در پیام استفاده می‌شود؛ برای `RETAINED` هیچ
    * یافته‌ای ساخته نمی‌شود پس مقدارش بی‌اثر است.
    */
@@ -133,20 +134,6 @@ function periodRank(jalaliYear: number, quarter: number): number {
   return jalaliYear * 4 + quarter
 }
 
-/**
- * مبلغ تومانی با رقم فارسی و جداکنندهٔ هزارتایی — همان ایدیومی که بقیهٔ `lib/periods` و
- * `lib/capital` برای اعداد در پیام خطا/هشدار به‌کار می‌برند (`close-period.ts`،
- * `collect-period-inputs.ts`، `share-settings.ts`: `n.toLocaleString('fa-IR')`).
- *
- * کارت `formatToman` (`app/(protected)/products/lib/format.ts`) را به‌عنوان گزینهٔ اول
- * نام برده بود؛ آن تابع خالص است اما در مسیر `app/` اپ نشسته، و هیچ فایل دیگری در
- * `lib/` از `app/` ایمپورت نمی‌کند (بررسی شد) — این مرز لایه‌ای را این‌جا نمی‌شکنیم.
- * این تابع محلی همان خروجی «رقم فارسی + جداکننده» را می‌دهد، به‌علاوهٔ واحد، بدون
- * وارونه کردن جهت وابستگی lib → app.
- */
-function formatTomanFa(amount: number): string {
-  return `${amount.toLocaleString('fa-IR')} تومان`
-}
 
 /**
  * پیش‌شرط‌های بازگشایی یک دورهٔ بسته — خالص، بدون DB.
@@ -197,7 +184,7 @@ export function checkReopenPreconditions(
       code: 'DISTRIBUTION_PAID',
       severity: 'warn',
       subjectId: distribution.stakeholderId,
-      message: `سهم «${distribution.stakeholderName}» از این دوره به مبلغ ${formatTomanFa(distribution.paidAmount)} قبلاً تسویه و پرداخت شده (PAID). نرم‌افزار این پرداخت را برنمی‌گرداند یا تعدیل نمی‌کند؛ برگشت یا تعدیل باید خارج از سامانه توسط مدیر و مدیر مالی حل شود. بستن دوبارهٔ این دوره توزیع سود تازه‌ای محاسبه خواهد کرد.`,
+      message: `سهم «${distribution.stakeholderName}» از این دوره به مبلغ ${formatMoney(distribution.paidAmount, { unit: 'RIAL', unitLabel: RIAL_LABEL })} قبلاً تسویه و پرداخت شده (PAID). نرم‌افزار این پرداخت را برنمی‌گرداند یا تعدیل نمی‌کند؛ برگشت یا تعدیل باید خارج از سامانه توسط مدیر و مدیر مالی حل شود. بستن دوبارهٔ این دوره توزیع سود تازه‌ای محاسبه خواهد کرد.`,
     })
   }
 

@@ -24,6 +24,7 @@ import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/
 import { toRial, sumRial } from '@/lib/money/decimal'
 import type { Prisma } from '@prisma/bazaar-client'
 
+import { formatMoney, resolveMoneyDisplay } from '@/lib/money/display'
 const paymentOutUpdateSchema = z.object({
   amount: z.number().int('مبلغ باید عدد صحیح باشد').min(1, 'مبلغ باید بزرگ‌تر از صفر باشد').optional(),
   method: z.enum(['CASH', 'CARD_TRANSFER', 'CARD_READER']).optional(),
@@ -80,7 +81,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // ساخته شود که ماژول سرمایه‌اش خاموش است.
   const organization = await db.organization.findUnique({
     where: { id: organizationId },
-    select: { featureCapital: true },
+    select: { featureCapital: true, displayTomanInsteadOfRial: true, tomanDisplayScope: true },
   })
   if (!organization) return jsonError('سازمان یافت نشد', 404)
   if (nextStakeholderId && !organization.featureCapital) {
@@ -219,18 +220,22 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         return jsonError('فاکتور خرید یافت نشد', 404)
       case 'INVOICE_CANCELLED':
         return jsonError('این فاکتور باطل شده است — ویرایش پرداخت ممکن نیست', 409)
-      case 'OVERPAY_INVOICE':
+      case 'OVERPAY_INVOICE': {
+        const display = resolveMoneyDisplay(organization, 'SCREEN')
         return jsonError(
-          `مبلغ از مانده بیشتر است — مانده این فاکتور ${Number(remaining).toLocaleString('en-US')} تومان است`,
+          `مبلغ از مانده بیشتر است — مانده این فاکتور ${formatMoney(Number(remaining), display)} است`,
           422,
         )
+      }
       case 'NOT_FOUND_EXPENSE':
         return jsonError('سند هزینه یافت نشد', 404)
-      case 'OVERPAY_EXPENSE':
+      case 'OVERPAY_EXPENSE': {
+        const display = resolveMoneyDisplay(organization, 'SCREEN')
         return jsonError(
-          `مبلغ از مانده بیشتر است — مانده این هزینه ${Number(remaining).toLocaleString('en-US')} تومان است`,
+          `مبلغ از مانده بیشتر است — مانده این هزینه ${formatMoney(Number(remaining), display)} است`,
           422,
         )
+      }
       default:
         throw err
     }

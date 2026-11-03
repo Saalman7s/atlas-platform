@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
+import { formatMoney, resolveMoneyDisplay } from '@/lib/money/display'
 import { ensureOpenShift } from '@/lib/shift/ensure-open-shift'
 
 const paymentRowSchema = z.object({
@@ -91,8 +92,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const total = parsed.data.payments.reduce((s, p) => s + p.amount, 0)
   if (Math.abs(total - invoice.customerAmount) > tolerance) {
+    const display = resolveMoneyDisplay(org, 'SCREEN')
     return jsonError(
-      `مجموع پرداخت‌ها (${total.toLocaleString('fa')} تومان) باید برابر سهم مشتری (${invoice.customerAmount.toLocaleString('fa')} تومان) باشد`,
+      `مجموع پرداخت‌ها (${formatMoney(total, display)}) باید برابر سهم مشتری (${formatMoney(invoice.customerAmount, display)}) باشد`,
       422,
     )
   }
