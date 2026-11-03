@@ -180,3 +180,26 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
   - fixture ی User پاک‌شدنی نیست (ConsoleAuditLog append-only است) ⇒ غیرفعال شد.
   - فایل flow ی ورود رمز دارد ⇒ کامیت نشود.
 - باز: موج C، مهاجرت `session-detail`، و پیگیری‌های کوچک SMO-M23 (فقط با تأیید سعید). توکن کنسول saeed هنوز نمونه‌ی dev است (CORE).
+
+## SMO-M26 (۱۴۰۵/۰۸/۱۳) — آمادگی پرزنت مشتری ۰۸/۱۴ بعدازظهر (کانتکس ۲۰۰k ⇒ تحویل)
+- اسناد: `docs/smart-org/tasks/demo/READINESS.md` (سبز/زرد/قرمز + تصمیم‌های سعید) و `demo/PACK.md` + `cards/01–07`. مخاطب: موسسه شریف (مشتری و معرف) و وارش (مشتری). داده‌ی دمو ساختگی است.
+- **تصمیم‌های سعید (🔴 دوباره نپرس):** هر چهار رفع؛ ایستگاه دمو = zeynali؛ tenant ی آتیلیس؛ رمز تصادفی قوی؛ کارت ۶ افزودنی و شرطی؛ restart ی ai-hub؛ **deploy ی 3019 هر بار که کارتی آماده شد، با تگ و dump، بی پرسش دوباره**؛ لندینگ با الگوی etebar و سبک ClickUp.
+- **روی main و روی 3019 (HEAD `eb14103d`):** کارت ۴ (`aa1c5b1a`، پیام سقف مصرف؛ ai-hub restart شد و dist را سنجیدم)، کارت ۵ (`6884648b`، allowedDevOrigins؛ chunk با Origin ی smart.aatilis.ir ⇒ ۲۰۰)، کارت ۱ (`53c70d6f`، seed اجرا شد: ۱۲ عضو و ۵ دسترسی AI)، کارت ۰۷ لندینگ (`eb14103d`؛ `/` ⇒ ۲۰۰، بی overflow در ۳۶۰px). رمز دمو در `~/داده/smart-org-پنل-ورود.md`.
+- **deploy ی 3019:** `ssh server01 'pct exec 103 -- bash -s <تگ> [restart]' < deploy3019.sh` (متن اسکریپت پایین). اول `git push shared main` و dump ی `smart_org_db` به `~/backups/smart-org/`. svc-smart-org به `/srv/git` دسترسی ندارد ⇒ fetch با root و بعد chown (اسکریپت این را می‌کند). تگ‌ها: `smo-m26-rollback-1` (=`cd36dad6`) و `-2` (=`53c70d6f`)، و در مخزن محلی `smo-m26-pre-aihub`. تغییر `next.config` restart لازم دارد؛ page و proxy نه.
+  ```
+  set -e; cd /srv/smart-org/atlas-platform; G="git -c safe.directory=*"
+  $G tag -f "$1" HEAD; $G fetch -q /srv/git/atlas-platform.git main; $G merge -q --ff-only FETCH_HEAD
+  find . -path "*/node_modules" -prune -o -path ./.next -prune -o ! -user svc-smart-org -print0 | xargs -0 -r chown svc-smart-org:svc-smart-org
+  chown -R svc-smart-org:svc-smart-org .git; [ "$2" = restart ] && { systemctl restart smart-org-panel; sleep 15; }; systemctl is-active smart-org-panel
+  ```
+- **در جریان:** کارت ۲ (گفتگوهای seed ی مدیرها + قرارداد ساختگی): کارگر impl-feature روی شاخه‌ی `worktree-agent-a7f27d351edf274b9` است. نتیجه به SMO-M26 برمی‌گردد ⇒ جانشین شاخه را audit کند (`git log main..<شاخه>`)، ادغام کند و `db:seed:demo-chats:smart-org` را بزند. اگر کامیتی نبود، کارت را از نو بفرستد.
+- **مانده، به ترتیب:**
+  1. کارت ۳: صفحه‌ی `/dashboard/org-chart` (impl-feature).
+  2. کارت ۶: `services/claude-runner/demo-materials` (impl-feature).
+  3. رفع‌های لندینگ از اسکرین‌شات ۱۲۸۰ (`$CLAUDE_JOB_DIR/tmp/landing-desktop.png` ی SMO-M26): لوگوی شکسته در هدر، نوار سفید خالی زیر hero (mockup ندارد)، و متن‌های «nطرفه» و «BI» در کارت‌های ویژگی. badge ی «N» ی Next dev هم پیداست (چون پنل dev-mode است، CORE-M28).
+  4. deploy.
+  5. **یک** تست impl-tester روی 3019 با سناریوی READINESS و کاربر دمو 09120007001، روی ایستگاه zeynali، و بسنجد که ریل سشن‌ها برای کاربر دمو خالی از سشن واقعی است.
+  6. تحویل به سعید: آدرس و روال ورود (رمز در چت نه).
+- ریسک باز: نام ساختگی «آروَن پارس» شبیه برند آروان است. پیشنهاد عوض‌کردن نام به سعید داده شد و هنوز جوابی نیامده.
+- **تله‌ها:** worktree ی کارگر `isolation:worktree` از main ی قدیمی ساخته می‌شود (لندینگ کارت ۵ را نداشت) ⇒ در پرامپت بگو «اول `git merge main`». Playwright محلی فقط با `executablePath=~/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome` بالا می‌آید. impl-scout برای تشخیص در ۲۰ نوبت قطع شد؛ تشخیص سنجشی را خود مدیر با چند دستور زد (قاعده‌ی ۱، استثنای تشخیصی).
+- SMO-M25 `020d795d` در آغاز این نوبت `working` بود ⇒ بسته نشد. جانشین state را بسنجد و فقط اگر working نبود ببندد. worktree ی `smo-m25` مال اوست.
