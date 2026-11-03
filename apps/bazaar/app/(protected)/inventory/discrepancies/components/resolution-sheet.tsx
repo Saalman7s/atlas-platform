@@ -46,7 +46,7 @@ import {
   Skeleton,
   Textarea,
 } from '@atlas/ui'
-import { formatToman, parseTomanInput } from '@/app/(protected)/products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { fromBaseQty, getUnit, toBaseQty, validateQtyPrecision } from '@/lib/units/catalog'
 import { formatItemQty } from '@/lib/units/format-item-qty'
 import {
@@ -153,6 +153,7 @@ function ResolutionSheetBody({
 // ─────────────────────────────────────────────────────────────────────────────
 
 function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () => void }) {
+  const { formatMoney: fmt, parseMoneyInput, unitLabel, rialEquivalentHint } = useMoney()
   const unitCode = row.product.unitCode ?? null
   /** مقدار مغایرت بی‌علامت — همان عددی که هر پنج نوع نتیجه با آن کار می‌کند
    *  (resolve-unrecorded-purchase.ts: «Math.abs(qty) برای هر منبع»). */
@@ -302,7 +303,7 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
     invoiceDate,
     recipeId,
     recipeInputs,
-  })
+  }, parseMoneyInput)
 
   const noteError = note.trim().length === 0 ? 'توضیح اصلاح اجباری است' : null
   const canSubmit = !isResolved && !noteError && built.ok && !resolve.isPending
@@ -333,7 +334,7 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
     }
   }
 
-  const amountValue = parseTomanInput(amountStr) ?? 0
+  const amountValue = parseMoneyInput(amountStr) ?? 0
   /** پیش‌نمایش عددی که resolve-unrecorded-purchase.ts خودش می‌سازد: round(amount/|qty|). */
   const previewUnitPrice = absQty > 0 ? Math.round(amountValue / absQty) : 0
 
@@ -583,7 +584,7 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
 
                     <div className="space-y-1.5">
                       <Label className="text-xs text-muted-foreground">
-                        قیمت واحد اصلاح‌شده (تومان، اختیاری)
+                        قیمت واحد اصلاح‌شده ({unitLabel}، اختیاری)
                       </Label>
                       <Input
                         type="text"
@@ -597,9 +598,15 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
                         }
                       />
                       <p className="text-xs text-muted-foreground">
-                        قیمت فعلی: {formatToman(selectedItem.unitPrice)} — خالی بگذارید تا
+                        قیمت فعلی: {fmt(selectedItem.unitPrice)} — خالی بگذارید تا
                         دست‌نخورده بماند.
                       </p>
+                      {/* OQ-9 = ب: معادل ریالی زیر فیلد — فقط در حالت تومان */}
+                      {rialEquivalentHint(parseMoneyInput(correctedUnitPriceStr)) && (
+                        <p className="text-xs text-muted-foreground">
+                          {rialEquivalentHint(parseMoneyInput(correctedUnitPriceStr))}
+                        </p>
+                      )}
                     </div>
 
                     <Alert variant="warning" appearance="light">
@@ -719,7 +726,7 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
 
                 <div className="space-y-1.5">
                   <Label className="text-xs text-muted-foreground">
-                    مبلغ کل فاکتور (تومان) <span className="text-destructive">*</span>
+                    مبلغ کل فاکتور ({unitLabel}) <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     type="text"
@@ -731,7 +738,13 @@ function ResolutionForm({ row, onDone }: { row: DiscrepancyDetail; onDone: () =>
                   {amountValue > 0 && (
                     <p className="text-xs text-muted-foreground">
                       مقدار از همین ردیف می‌آید ({formatItemQty(absQty, unitCode, row.product.unit)})
-                      ⟹ قیمت واحد محاسبه‌شده: {formatToman(previewUnitPrice)}
+                      ⟹ قیمت واحد محاسبه‌شده: {fmt(previewUnitPrice)}
+                    </p>
+                  )}
+                  {/* OQ-9 = ب: معادل ریالی زیر فیلد — فقط در حالت تومان */}
+                  {rialEquivalentHint(parseMoneyInput(amountStr)) && (
+                    <p className="text-xs text-muted-foreground">
+                      {rialEquivalentHint(parseMoneyInput(amountStr))}
                     </p>
                   )}
                 </div>
@@ -1026,7 +1039,9 @@ function buildResolveBody(args: {
   invoiceDate: string
   recipeId: string | null
   recipeInputs: RecipeInputDraft[] | null
-}): BuildResult {
+},
+parseMoneyInput: (raw: string) => number | null,
+): BuildResult {
   const { kind } = args
   // هنوز نوعی انتخاب نشده — خطا نیست، فقط دکمه خاموش است.
   if (!kind) return { ok: false, error: null }
@@ -1052,7 +1067,7 @@ function buildResolveBody(args: {
 
     case 'UNRECORDED_PURCHASE': {
       if (!args.purchaseSupplierId) return { ok: false, error: 'تأمین‌کننده باید انتخاب شود' }
-      const amount = parseTomanInput(args.amountStr)
+      const amount = parseMoneyInput(args.amountStr)
       if (!amount || amount < 1) return { ok: false, error: 'مبلغ فاکتور باید بزرگ‌تر از صفر باشد' }
       return {
         ok: true,
@@ -1076,7 +1091,7 @@ function buildResolveBody(args: {
       }
       const precision = validateQtyPrecision(display, args.selectedItemUnitCode)
       if (precision) return { ok: false, error: precision }
-      const unitPrice = parseTomanInput(args.correctedUnitPriceStr)
+      const unitPrice = parseMoneyInput(args.correctedUnitPriceStr)
       return {
         ok: true,
         body: {
