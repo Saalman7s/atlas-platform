@@ -18,7 +18,7 @@ import { PosTotals } from './components/pos-totals'
 import { SponsorPanel } from './components/sponsor-panel'
 import { PaymentDialog } from './components/payment-dialog'
 import { ProductFormSheet } from '../products/components/product-form-sheet'
-import { formatToman } from '../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { cartSubmitBlockReason, cartTotalsLines, needsServerPrice, useCart } from './hooks/use-cart'
 import {
   useAutosaveDraft,
@@ -79,6 +79,7 @@ function PosPageContent() {
   const canApplyManualDiscount = isManager
 
   const { settings } = useStoreSettings()
+  const { formatMoney: fmt, parseMoneyInput, moneyInputValue } = useMoney()
 
   // ⚠️ دورهٔ جاری فروش **فقط** از تنظیمات فروشگاه می‌آید (۱۴۰۵/۰۶/۱۲، به درخواست سعید):
   // «بدون کد ملی عادی می‌شود، با کد ملی نمایشگاهی» — پس انتخابگر نمایشگاه سر صندوق
@@ -135,7 +136,10 @@ function PosPageContent() {
   // دیگر نه شیفت فعال را می‌خواند، نه هشدار «شیفت باز کنید»/«شیفت کهنه» نشان می‌دهد،
   // و فروش هرگز به‌خاطر نبودِ شیفت بلاک نمی‌شود.
 
-  const manualDiscountValue = canApplyManualDiscount ? parseInt(manualDiscount || '0', 10) || 0 : 0
+  // ⚠️ ورودیِ تخفیف دستی در واحدِ **نمایش** تایپ می‌شود و خروجیِ parseMoneyInput همیشه
+  // ریال است — زیر «نمایش تومان» این یک ×۱۰ نیست، تبدیلِ مرزِ ورودی است (PACK §«۴»).
+  // قبلاً این خط parseInt خام بود، یعنی زیر تومان رقمِ تایپ‌شده ریال خوانده می‌شد.
+  const manualDiscountValue = canApplyManualDiscount ? (parseMoneyInput(manualDiscount) ?? 0) : 0
   // ⚠️ سبد با `cartTotalsLines` به جمع‌ها می‌رود، نه مستقیم: قلم اشانتیون با قیمت صفر و
   // تخفیف صفر وارد می‌شود، پس سهمش در subtotal و itemDiscount و total و planEligibleBase
   // صفر است و از مسیر تخفیف (و از آن‌جا پایهٔ سهم شرکت پشتیبان) هم رد نمی‌شود.
@@ -198,7 +202,9 @@ function PosPageContent() {
     if (invoice.beneficiary?.sponsorCompanyId) {
       setSponsorCompanyId(invoice.beneficiary.sponsorCompanyId)
     }
-    setManualDiscount(invoice.discount > 0 ? String(invoice.discount) : '')
+    // مقدارِ ذخیره‌شده ریال است؛ برگرداندنش به فیلد باید در واحدِ نمایش باشد وگرنه
+    // زیر تومان با اولین ری‌رندر ده برابر خوانده می‌شود (کارت ۰۳b، `moneyInputValue`)
+    setManualDiscount(invoice.discount > 0 ? moneyInputValue(invoice.discount) : '')
     setResumedInvoiceId(invoice.id)
     refocusBarcode()
   }
@@ -455,12 +461,12 @@ function PosPageContent() {
           <div className="flex items-center gap-5 min-w-0">
             <div className="flex flex-col">
               <span className="text-xs font-normal text-secondary-foreground">جمع فاکتور</span>
-              <span className="text-sm font-medium text-mono font-mono">{formatToman(totals.subtotal)}</span>
+              <span className="text-sm font-medium text-mono font-mono">{fmt(totals.subtotal)}</span>
             </div>
             <div className="flex flex-col">
               <span className="text-xs font-normal text-secondary-foreground">قابل پرداخت</span>
               <span className="text-lg font-bold text-mono font-mono tabular-nums">
-                {formatToman(customerAmount)}
+                {fmt(customerAmount)}
               </span>
             </div>
           </div>

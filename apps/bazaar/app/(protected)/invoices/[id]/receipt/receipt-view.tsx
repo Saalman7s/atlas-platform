@@ -43,7 +43,11 @@ export function ReceiptView({ invoiceId }: Props) {
     templateStore.getServerSnapshot,
   )
   const { data, isLoading, error } = useReceiptInvoice(invoiceId)
-  const { settings } = useStoreSettings()
+  // ⚠️ `settings` از provider کلاینتی می‌آید، نه از سرور — و واحدِ مبلغِ فیش از همین
+  // می‌آید (`resolveMoneyDisplay(settings, 'PRINT')` در ReceiptContent). تا نرسیدنش
+  // پیش‌فرضِ ریال برمی‌گردد، یعنی فیشی که با ضربِ دکمهٔ «چاپ» در همان لحظه با واحدِ
+  // اشتباه از چاپگر بیرون می‌آید. پس فیش مثل خودِ فاکتور منتظرِ تنظیمات می‌ماند.
+  const { settings, isLoading: isSettingsLoading } = useStoreSettings()
 
   const handleTemplateChange = (value: string) => {
     const id = value as ReceiptTemplateId
@@ -87,7 +91,7 @@ export function ReceiptView({ invoiceId }: Props) {
               ))}
             </SelectContent>
           </Select>
-          <Button variant="primary" onClick={() => window.print()} disabled={isLoading || !data}>
+          <Button variant="primary" onClick={() => window.print()} disabled={isLoading || isSettingsLoading || !data}>
             <KeenIcon icon="printer" className="me-2 size-4" />
             چاپ
           </Button>
@@ -95,7 +99,7 @@ export function ReceiptView({ invoiceId }: Props) {
       </div>
 
       <div className="p-4 print:p-0">
-        {isLoading ? (
+        {isLoading || isSettingsLoading ? (
           <p className="print-hidden text-sm text-muted-foreground">در حال بارگذاری...</p>
         ) : error || !data ? (
           <p className="print-hidden text-sm text-destructive">

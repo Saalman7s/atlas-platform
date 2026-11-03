@@ -63,7 +63,7 @@ export interface CreateInvoicePayload {
      */
     isFreebie?: boolean
   }>
-  /** تخفیف دستی اپراتور روی کل فاکتور، تومان — فقط مدیر می‌تواند بفرستد */
+  /** تخفیف دستی اپراتور روی کل فاکتور، ریال — فقط مدیر می‌تواند بفرستد */
   discount?: number
   exhibitionId?: string | null
   sponsorCompanyId?: string | null

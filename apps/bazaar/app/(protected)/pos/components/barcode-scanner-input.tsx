@@ -17,7 +17,7 @@ import { useEffect, useRef } from 'react'
 import { Badge, Input, KeenIcon, ScrollArea } from '@atlas/ui'
 import { useDebouncedSearch } from '../../products/hooks/use-debounced-search'
 import { useNoBarcodeProductSearch } from '../hooks/use-pos'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { NoBarcodeProduct } from '../types'
 
 const isNumeric = (s: string) => /^\d+$/.test(s.trim())
@@ -50,6 +50,7 @@ export function BarcodeScannerInput({
   errorMessage,
   refocusKey,
 }: BarcodeScannerInputProps) {
+  const { formatMoney: fmt } = useMoney()
   const inputRef = useRef<HTMLInputElement>(null)
   const { search, debouncedSearch, setSearch, resetSearch } = useDebouncedSearch()
 
@@ -160,7 +161,7 @@ export function BarcodeScannerInput({
                       </span>
                     </div>
                     <span className="shrink-0 text-xs font-mono text-muted-foreground">
-                      {formatToman(product.price)}
+                      {fmt(product.price)}
                     </span>
                   </button>
                 ))}
