@@ -3,9 +3,11 @@
  * layout spec", §"Decision", card 4). Pure rendering module — no `db`, no auth, no
  * `next/server`. Takes a `ReceiptData` (see `./receipt.ts`) and produces pixels.
  *
- * Split in two per the card: `buildReceiptElement` is a pure satori element tree (used
- * by both the route and `scripts/receipt-preview.ts`, which has no server to hit), and
- * `renderReceiptPng` wraps it with `ImageResponse` and returns a `Buffer`.
+ * Split in two per the card: `buildReceiptElement` builds the satori element tree (used
+ * by both the route and `scripts/receipt-preview.ts`, which has no server to hit) — async,
+ * since it renders small measurement probes to correct Persian text positioning (see
+ * `measureRightGap`) — and `renderReceiptPng` wraps it with `ImageResponse` and returns a
+ * `Buffer`.
  *
  * `next/og` has no documented `pixelRatio` option in the installed Next (16.2.10) — only
  * `width`/`height`/`fonts`/`emoji`/`debug` — so every dimension below is hand-doubled
@@ -14,7 +16,8 @@
  */
 import { join } from 'node:path'
 import { ImageResponse } from 'next/og'
-import { fa, faDigits, loadVazirmatn, dataUri, perforation, brandBar, type SatoriNode } from '@atlas/og'
+import sharp from 'sharp'
+import { fa, faDigits, loadVazirmatn, dataUri, perforation, brandBar, type SatoriNode, type SatoriFont } from '@atlas/og'
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { formatRial } from '@/lib/utils/format'
 import type { ReceiptData } from './receipt'
@@ -29,7 +32,8 @@ const GREY_SUBLINE = '#94a3b8'
 const CARD_RADIUS = 28 // 14 × 2
 const CARD_WIDTH = 760 // card width inside the 880-wide page
 const PAGE_WIDTH = 880
-const PAGE_HEIGHT = 1520
+// PAGE_HEIGHT was a fixed 1520 — card 4c item E makes it content-dependent, computed in
+// `buildReceiptElement` from the actual row count and sub-line presence.
 
 /** Any already-Persian-digit label/value string, still passed through `fa()`. */
 function p(text: string): string {
@@ -64,37 +68,59 @@ function rialAmount(value: number): SatoriNode {
 /**
  * satori (the renderer behind `next/og`, bundled inside Next — not a direct dependency,
  * so its text-measurement pass cannot be patched) over-estimates the layout width of
- * Persian/Arabic strings versus what it actually paints — confirmed by rendering each
- * label inside a bordered box and comparing the border's right edge (always correctly
- * flush, `justifyContent: 'flex-end'` positions the *box* correctly) to the right-most
- * ink pixel of the text drawn inside it (always short of the box edge, by an amount that
- * does not correlate with character count — e.g. «به», 2 chars, is short by more than
- * «جمع کل», 6 chars incl. the space). Neither `textAlign` nor `direction: 'rtl'` on the
- * label box changes this (tested on both wrapped and unwrapped text nodes) — satori
- * accepts those style keys but they are no-ops for a non-wrapping single-line run here.
+ * Persian/Arabic strings versus what it actually paints: it measures each character at
+ * its **isolated-form** advance but paints the **shaped** (joined) glyphs, which are
+ * narrower. Confirmed by rendering text right-flush (`justifyContent: 'flex-end'`) in a
+ * box of known width and comparing the box's right edge (always correctly placed — flex
+ * positions the *box* correctly) to the right-most painted pixel (always short of that
+ * edge, by an amount that does not correlate with character count and does depend on the
+ * box's own width — a narrower box than the text's natural width changes satori's
+ * internal layout, so the gap is NOT just a function of the string).
  *
- * The label set is fixed (10 literals, all in this file, never user content), so each is
- * corrected with a `marginRight` pull measured the way above. Re-measure if any string
- * below changes: temporarily add `border: '2px solid red'` to the label `div` below, grep
- * this file's git history for `_tmp_redbox` scripts used to derive these numbers, or just
- * eyeball a cropped render with the Read tool.
+ * No font-shaping library (`opentype.js`/`fontkit`) is resolvable in this workspace, and
+ * the bundled satori (`next/dist/compiled/@vercel/og`, minified) exports only
+ * `ImageResponse` — no text-measurement API. So this measures the gap the only way
+ * available at runtime: render the string once into a tiny throwaway canvas **at the same
+ * container width it will actually be laid out in**, right-flush, decode the PNG with
+ * `sharp` (already a real workspace dependency — `~0.34.5` in the repo root
+ * `package.json`, used by Next's own image optimizer, not a new one added for this), and
+ * find the right-most painted pixel. This replaces the old `LABEL_RIGHT_CORRECTION_PX`
+ * hand-measured table and every hard-coded `marginLeft`/`marginRight` in this file — it
+ * works for *any* string, including per-tenant data satori has never seen before
+ * (`data.tenantName`), not just the 10 literal labels a table could enumerate.
+ *
+ * Costs one extra tiny `ImageResponse` render per distinct (text, fontSize, weight,
+ * containerWidth) tuple — negligible next to the main 880×1520 render.
  */
-const LABEL_RIGHT_CORRECTION_PX: Record<string, number> = {
-  'مبلغ سهام': 39,
-  'کارمزد صدور': 25,
-  'جمع کل': 15,
-  به: 18,
-  'متعلق به': 44,
-  'تعداد سهم': 28,
-  'تاریخ و ساعت': 39,
-  'از کارت': 15,
-  'شماره پیگیری': 58,
-  'شناسه تراکنش': 67,
+async function measureRightGap(text: string, fontSize: number, weight: 400 | 700, containerWidth: number, fonts: SatoriFont[]): Promise<number> {
+  const probeHeight = Math.ceil(fontSize * 1.6)
+  const tree: SatoriNode = {
+    type: 'div',
+    props: {
+      style: { display: 'flex', width: containerWidth, height: probeHeight, backgroundColor: '#000000', justifyContent: 'flex-end', alignItems: 'center', fontFamily: 'Vazirmatn' },
+      children: { type: 'div', props: { style: { display: 'flex', fontSize, fontWeight: weight, color: '#ffffff' }, children: p(text) } },
+    },
+  }
+  const image = new ImageResponse(tree as unknown as ConstructorParameters<typeof ImageResponse>[0], { width: containerWidth, height: probeHeight, fonts })
+  const buf = Buffer.from(await image.arrayBuffer())
+  const { data, info } = await sharp(buf).raw().ensureAlpha().toBuffer({ resolveWithObject: true })
+  const { width, height, channels } = info
+  for (let x = width - 1; x >= 0; x--) {
+    for (let y = 0; y < height; y++) {
+      if (data[(y * width + x) * channels] > 20) return width - 1 - x
+    }
+  }
+  return 0 // blank/whitespace text — nothing to correct
 }
 
+/** Fixed width of the label column in `row()` — the measurement probe must use the same
+ *  width, since a box narrower than the text's natural width changes satori's layout. */
+const LABEL_COLUMN_WIDTH = 200
+const LABEL_FONT_SIZE = 28
+
 /** Label pinned to the card's inner right edge, value to the inner left edge. */
-function row(label: string, value: string | SatoriNode): SatoriNode {
-  const correction = LABEL_RIGHT_CORRECTION_PX[label] ?? 0
+async function row(label: string, value: string | SatoriNode, fonts: SatoriFont[]): Promise<SatoriNode> {
+  const correction = await measureRightGap(label, LABEL_FONT_SIZE, 700, LABEL_COLUMN_WIDTH, fonts)
   return {
     type: 'div',
     props: {
@@ -105,7 +131,7 @@ function row(label: string, value: string | SatoriNode): SatoriNode {
         width: '100%',
         paddingTop: 12,
         paddingBottom: 12,
-        fontSize: 28,
+        fontSize: LABEL_FONT_SIZE,
       },
       children: [
         {
@@ -118,7 +144,7 @@ function row(label: string, value: string | SatoriNode): SatoriNode {
         {
           type: 'div',
           props: {
-            style: { display: 'flex', flexShrink: 0, width: 200, justifyContent: 'flex-end', marginRight: -correction, color: LABEL_COLOR },
+            style: { display: 'flex', flexShrink: 0, width: LABEL_COLUMN_WIDTH, justifyContent: 'flex-end', marginRight: -correction, color: LABEL_COLOR },
             children: p(label),
           },
         },
@@ -128,53 +154,99 @@ function row(label: string, value: string | SatoriNode): SatoriNode {
 }
 
 /**
+ * A centred (auto-width) text block, corrected the same way as `row()` — but since the box
+ * is not constrained to a fixed width, the probe uses a container wide enough that it never
+ * clips the text (confirmed stable across probe widths once the probe exceeds the text's own
+ * natural width — the measured gap stops changing). `CARD_WIDTH` is a safe upper bound: no
+ * single-line receipt text is wider than the card itself. Per the measured-gap geometry, a
+ * centred flex item shifted right by `marginLeft: gap` lands its ink exactly on true centre
+ * (the `extra` on the right alone moves the ink's midpoint left by `gap / 2`; a `marginLeft`
+ * of the full `gap` shifts the box — and the ink glued to its left edge — right by `gap / 2`
+ * to cancel it; verified against the real render, see card 4c report).
+ */
+async function centredText(text: string, fontSize: number, weight: 400 | 700, fonts: SatoriFont[], extraStyle: Record<string, unknown> = {}): Promise<SatoriNode> {
+  const gap = await measureRightGap(text, fontSize, weight, CARD_WIDTH, fonts)
+  return {
+    type: 'div',
+    props: {
+      style: { display: 'flex', fontSize, fontWeight: weight, marginLeft: gap, ...extraStyle },
+      children: p(text),
+    },
+  }
+}
+
+/** Logo box — ≈2× the original 128px fixture (card 4c item D), aspect kept via `objectFit:
+ *  'contain'`; the source asset (`logo-typo-350.png`) is 350×117, so the box is sized to
+ *  that aspect rather than a square to avoid a tall empty band around a wide logo. */
+const LOGO_WIDTH = 256
+const LOGO_HEIGHT = Math.round((LOGO_WIDTH * 117) / 350)
+
+/**
+ * Renders `node` at a deliberately tall canvas with NO background paint beyond its own
+ * content (the root div has no explicit `height`, so it — and its `backgroundColor` —
+ * stop exactly where the content does; `ImageResponse`'s own canvas is transparent below
+ * that), then finds the last row with any non-transparent pixel. Used to size the real
+ * canvas to content (item E, card 4c) instead of a fixed `PAGE_HEIGHT` with an arithmetic
+ * guess at Vazirmatn's line-height — a first attempt at the latter (1.28× assumed) under-
+ * measured the real render by 117px and clipped the brand bar. Same class of problem as
+ * `measureRightGap` above (satori's own layout math isn't introspectable), same fix:
+ * render once, read the pixels back.
+ */
+async function measureContentHeight(node: SatoriNode, width: number, fonts: SatoriFont[]): Promise<number> {
+  const overshoot = 3000
+  const image = new ImageResponse(node as unknown as ConstructorParameters<typeof ImageResponse>[0], { width, height: overshoot, fonts })
+  const buf = Buffer.from(await image.arrayBuffer())
+  const { data, info } = await sharp(buf).raw().ensureAlpha().toBuffer({ resolveWithObject: true })
+  const { width: w, height: h, channels } = info
+  for (let y = h - 1; y >= 0; y--) {
+    for (let x = 0; x < w; x += 4) {
+      if (data[(y * w + x) * channels + 3] > 0) return y + 1
+    }
+  }
+  return overshoot
+}
+
+/**
  * Pure satori element tree for the receipt. No I/O — `logoDataUri` and `fonts` are
  * loaded by the caller (route or preview script) and passed in, since only the caller
  * knows whether it is running in dev, the standalone container, or the preview script.
+ *
+ * Async since the per-string ink-gap correction (see `measureRightGap` above) needs the
+ * same `fonts` the final render uses, and a satori render is itself async.
+ *
+ * The returned node has no explicit root `height` — content-dependent sizing (item E,
+ * card 4c: row count, sub-line present or not) is the caller's job via
+ * `measureContentHeight`, not this function's; baking a height in here would mean
+ * re-running the (expensive-ish) text-correction passes just to re-measure it.
  */
-export function buildReceiptElement(data: ReceiptData, logoDataUri: string): SatoriNode {
-  const rows: SatoriNode[] = [
-    row('مبلغ سهام', rialAmount(data.totalAmount)),
-    row('کارمزد صدور', rialAmount(data.feeAmount)),
-    row('جمع کل', rialAmount(data.grandTotal)),
-    row('به', p(data.tenantName)),
-    row('متعلق به', p(data.holderName)),
-    row('تعداد سهم', numberWithUnit(faDigits(data.quantity), 'سهم')),
-    row('تاریخ و ساعت', p(toJalaliDateTime(data.paidAt))),
+export async function buildReceiptElement(data: ReceiptData, logoDataUri: string, fonts: SatoriFont[]): Promise<SatoriNode> {
+  const rowSpecs: Array<[string, string | SatoriNode]> = [
+    ['مبلغ سهام', rialAmount(data.totalAmount)],
+    ['کارمزد صدور', rialAmount(data.feeAmount)],
+    ['جمع کل', rialAmount(data.grandTotal)],
+    ['به', p(data.tenantName)],
+    ['متعلق به', p(data.holderName)],
+    ['تعداد سهم', numberWithUnit(faDigits(data.quantity), 'سهم')],
+    ['تاریخ و ساعت', p(toJalaliDateTime(data.paidAt))],
   ]
-  if (data.payerCardMask) {
-    rows.push(row('از کارت', faDigits(data.payerCardMask)))
-  }
-  if (data.refNumber) {
-    rows.push(row('شماره پیگیری', faDigits(data.refNumber)))
-  }
-  if (data.trackId) {
-    rows.push(row('شناسه تراکنش', faDigits(data.trackId)))
-  }
+  if (data.payerCardMask) rowSpecs.push(['از کارت', faDigits(data.payerCardMask)])
+  if (data.refNumber) rowSpecs.push(['شماره پیگیری', faDigits(data.refNumber)])
+  if (data.trackId) rowSpecs.push(['شناسه تراکنش', faDigits(data.trackId)])
+
+  const [rows, titleText, sublineText, tenantNameText, sloganText] = await Promise.all([
+    Promise.all(rowSpecs.map(([label, value]) => row(label, value, fonts))),
+    centredText('پرداخت موفق', 52, 700, fonts, { color: GREEN }),
+    data.status === 'AWAITING_APPROVAL' ? centredText('در انتظار تأیید تعاونی', 26, 400, fonts, { color: GREY_SUBLINE, marginTop: 8 }) : null,
+    centredText(data.tenantName, 34, 700, fonts),
+    centredText('با هم، برای رفاه همکاران', 28, 400, fonts, { marginTop: 6 }),
+  ])
 
   const titleBlock: SatoriNode = {
     type: 'div',
     props: {
       style: { display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' },
       children: [
-        {
-          type: 'div',
-          props: {
-            style: { display: 'flex', fontSize: 52, fontWeight: 700, color: GREEN, marginLeft: 55 },
-            children: p('پرداخت موفق'),
-          },
-        },
-        ...(data.status === 'AWAITING_APPROVAL'
-          ? [
-              {
-                type: 'div',
-                props: {
-                  style: { display: 'flex', fontSize: 26, color: GREY_SUBLINE, marginTop: 8, marginLeft: 85 },
-                  children: p('در انتظار تأیید تعاونی'),
-                },
-              } as SatoriNode,
-            ]
-          : []),
+        titleText,
         {
           type: 'div',
           props: {
@@ -184,6 +256,9 @@ export function buildReceiptElement(data: ReceiptData, logoDataUri: string): Sat
         },
       ],
     },
+  }
+  if (sublineText) {
+    ;(titleBlock.props.children as SatoriNode[]).splice(1, 0, sublineText)
   }
 
   const card: SatoriNode = {
@@ -204,7 +279,7 @@ export function buildReceiptElement(data: ReceiptData, logoDataUri: string): Sat
           props: {
             style: { display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', padding: 48 },
             children: [
-              { type: 'img', props: { src: logoDataUri, width: 128, height: 128, style: { display: 'flex', objectFit: 'contain', marginBottom: 16 } } },
+              { type: 'img', props: { src: logoDataUri, width: LOGO_WIDTH, height: LOGO_HEIGHT, style: { display: 'flex', objectFit: 'contain', marginBottom: 16 } } },
               titleBlock,
               {
                 type: 'div',
@@ -214,15 +289,7 @@ export function buildReceiptElement(data: ReceiptData, logoDataUri: string): Sat
           },
         },
         perforation(PAGE_BG, 18),
-        brandBar(
-          [
-            { type: 'div', props: { style: { display: 'flex', fontSize: 34, fontWeight: 700, marginLeft: 150 }, children: p(data.tenantName) } },
-            { type: 'div', props: { style: { display: 'flex', fontSize: 28, marginTop: 6, marginLeft: 38 }, children: p('با هم، برای رفاه همکاران') } },
-          ],
-          GREEN,
-          CARD_RADIUS,
-          200,
-        ),
+        brandBar([tenantNameText, sloganText], GREEN, CARD_RADIUS, 200),
       ],
     },
   }
@@ -235,7 +302,6 @@ export function buildReceiptElement(data: ReceiptData, logoDataUri: string): Sat
         flexDirection: 'column',
         alignItems: 'center',
         width: PAGE_WIDTH,
-        height: PAGE_HEIGHT,
         backgroundColor: PAGE_BG,
         paddingTop: 60,
         fontFamily: 'Vazirmatn',
@@ -245,15 +311,21 @@ export function buildReceiptElement(data: ReceiptData, logoDataUri: string): Sat
   }
 }
 
-/** Renders the receipt to a PNG `Buffer`. Loads the font and logo from `publicDir`. */
+/**
+ * Renders the receipt to a PNG `Buffer`. Loads the font and logo from `publicDir`, builds
+ * the element tree once (it's already corrected for Persian text positioning — see
+ * `measureRightGap`), measures its real content height (item E, card 4c — no fixed
+ * `PAGE_HEIGHT`, no empty band), then renders the final image at that height.
+ */
 export async function renderReceiptPng(data: ReceiptData, publicDir: string): Promise<Buffer> {
   const fonts = await loadVazirmatn(publicDir)
   const logoDataUri = await dataUri(join(publicDir, 'media/app/logo-typo-350.png'), 'image/png')
-  const tree = buildReceiptElement(data, logoDataUri)
+  const node = await buildReceiptElement(data, logoDataUri, fonts)
+  const height = await measureContentHeight(node, PAGE_WIDTH, fonts)
 
-  const image = new ImageResponse(tree as unknown as ConstructorParameters<typeof ImageResponse>[0], {
+  const image = new ImageResponse(node as unknown as ConstructorParameters<typeof ImageResponse>[0], {
     width: PAGE_WIDTH,
-    height: PAGE_HEIGHT,
+    height,
     fonts,
   })
   return Buffer.from(await image.arrayBuffer())
