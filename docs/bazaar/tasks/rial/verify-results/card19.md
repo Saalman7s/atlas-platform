@@ -1,14 +1,17 @@
 # کارت ۱۹ — نتایج اجرا
 
 **وضعیت: done.**
-**Commit:** `c05ce99e`
+**Commits:** `c05ce99e` (پنج مورد اصلی) · `3be431cf` (تصحیح state ریالی)
 
 ## پرونده‌ها
 
 - `apps/bazaar/app/(protected)/sponsors/components/agreement-form-sheet.tsx`:
-  - Line 20: default `'5000000'` → `'50000000'` (۵۰ میلیون ریال)
-  - Line 58: `step={100000}` → `step={1000000}` (×۱۰)
-  - تنها یک step= روی فیلد مبلغ در این فایل بود
+  - state: `ceilingPerPerson` (string) → `ceilingRial` (50_000_000 ریال)
+    - تصحیح بگ: state اکنون ریالی نگه‌دارد، نه display-unit string (۵۰M display-unit تومان نبود = ۵۰۰M ریال)
+  - input `value={moneyInputValue(ceilingRial)}` برای نمایش صحیح تومان/ریال
+  - onChange `parseMoneyInput(e.target.value) ?? 0` برای parsing display-unit
+  - canSubmit: `ceilingRial > 0` نه string empty check
+  - step: `display.unit === 'TOMAN' ? 100000 : 1000000` (هر دو = ۱M ریال)
 
 - `apps/bazaar/lib/store-settings.ts`:
   - Lines 51–54: تصحیح کامنت doc که غلط می‌گفت سطح‌های تومان server-rendered‌اند
