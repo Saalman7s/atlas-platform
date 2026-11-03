@@ -96,25 +96,32 @@ function assertMobileIsOurs(existingUser, mobile, slot) {
 
 /** فقط می‌خواند، چیزی نمی‌نویسد — برای اینکه خطای یک موبایل/اسلاگ نیمه‌کاره‌ی دیگری
  * (مثل تنانت) را پشت سر نگذارد. اگر این مرحله پاس شود، بعدش هیچ guard دیگری رد
- * نمی‌شود، پس نوشتن‌های واقعی atomically «همه یا هیچ» می‌مانند. */
-async function validateBeforeWrite(passwordRequired) {
-  if (passwordRequired) {
-    const password = process.env.TEST_USERS_PASSWORD
-    if (!password || password.length < 8) throw new Error('TEST_USERS_PASSWORD لازم است و باید حداقل ۸ کاراکتر باشد.')
-    if (password === '123456') throw new Error('رمز توسعه روی این اسکریپت مجاز نیست.')
-  }
-
+ * نمی‌شود، پس نوشتن‌های واقعی atomically «همه یا هیچ» می‌مانند.
+ *
+ * رمز را فقط وقتی لازم می‌داند که واقعاً کاربر تازه‌ای در کار باشد (VKL-M9-3):
+ * یک اجرای صرفاً بازنام‌گذاری — همه‌ی موبایل‌ها از قبل موجودند، فقط نام/اسلاگ/شماره‌ی
+ * پرونده عوض می‌شود — دیگر TEST_USERS_PASSWORD نمی‌خواهد و رمز هیچ‌کس را دست نمی‌زند
+ * (ensureUser فقط برای کاربر تازه از passwordHash استفاده می‌کند، نه برای به‌روزرسانی). */
+async function validateBeforeWrite() {
   const existingTenant = await db.tenant.findUnique({ where: { slug: TENANT_SLUG } })
   if (existingTenant && existingTenant.name !== TENANT_NAME && !TENANT_NAME_LEGACY.includes(existingTenant.name)) {
     throw new Error(`مؤسسه‌ای با اسلاگ «${TENANT_SLUG}» هست ولی نامش «${existingTenant.name}» است، نه مؤسسه‌ی تست — دست نمی‌زنیم.`)
   }
 
+  let needsPassword = false
   for (const mobile of TEST_MOBILES) {
     const existing = await db.user.findUnique({
       where: { mobile },
       include: { platformAdmin: true, memberships: { include: { tenant: true } } },
     })
     assertMobileIsOurs(existing, mobile, mobile === PLATFORM_ADMIN_MOBILE ? 'PLATFORM_ADMIN' : mobile)
+    if (!existing) needsPassword = true
+  }
+
+  if (needsPassword && !DRY) {
+    const password = process.env.TEST_USERS_PASSWORD
+    if (!password || password.length < 8) throw new Error('حداقل یک کاربر تست هنوز ساخته نشده — TEST_USERS_PASSWORD لازم است و باید حداقل ۸ کاراکتر باشد.')
+    if (password === '123456') throw new Error('رمز توسعه روی این اسکریپت مجاز نیست.')
   }
 
   for (const [slug, mobile] of [[SUP_SLUG, PEOPLE[0].mobile], [IND_SLUG, PEOPLE[1].mobile]]) {
@@ -123,6 +130,8 @@ async function validateBeforeWrite(passwordRequired) {
       throw new Error(`اسلاگ رزومه «${slug}» قبلاً مال کاربر دیگری (${bySlug.user.mobile}) است — مال این اسکریپت نیست.`)
     }
   }
+
+  return needsPassword
 }
 
 async function ensureTenant() {
@@ -268,10 +277,10 @@ async function main() {
 }
 
 async function runCreate() {
-  await validateBeforeWrite(!DRY)
+  const needsPassword = await validateBeforeWrite()
 
   let passwordHash = null
-  if (!DRY) {
+  if (!DRY && needsPassword) {
     passwordHash = await bcrypt.hash(process.env.TEST_USERS_PASSWORD, 10)
   }
 
