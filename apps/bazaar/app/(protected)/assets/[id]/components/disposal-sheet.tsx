@@ -89,17 +89,17 @@ function DisposalSheetBody({
   bookValue: number
   onDone: () => void
 }) {
-  const { formatMoney: fmt, unitLabel } = useMoney()
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, unitLabel } = useMoney()
   const [kind, setKind] = useState<DisposeKind>('SALE')
   const [disposedAt, setDisposedAt] = useState<string>('')
-  const [proceedsStr, setProceedsStr] = useState<string>('0')
+  const [proceedsRial, setProceedsRial] = useState(0)
   const [note, setNote] = useState<string>('')
   const [confirmed, setConfirmed] = useState(false)
 
   const dispose = useDisposeAsset(assetId)
 
   // عایدی برای SCRAP/LOSS همیشه صفر — API هم همین را اعتبارسنجی می‌کند
-  const proceeds = kind === 'SALE' ? (parseInt(proceedsStr.replace(/,/g, ''), 10) || 0) : 0
+  const proceeds = kind === 'SALE' ? proceedsRial : 0
   const gainOrLoss = proceeds - bookValue // مثبت = سود، منفی = زیان، صفر = خنثی
 
   const isValid = disposedAt.length > 0 && confirmed && !dispose.isPending
@@ -176,10 +176,14 @@ function DisposalSheetBody({
             <Input
               type="text"
               inputMode="numeric"
-              value={proceedsStr}
-              onChange={(e) => setProceedsStr(e.target.value.replace(/[^0-9]/g, ''))}
+              dir="ltr"
+              value={proceedsRial.toLocaleString('en-US')}
+              onChange={(e) => setProceedsRial(parseMoneyInput(e.target.value) ?? 0)}
               placeholder={`مبلغ به ${unitLabel}`}
             />
+            {rialEquivalentHint(proceedsRial || null) && (
+              <p className="text-xs text-muted-foreground leading-5">{rialEquivalentHint(proceedsRial || null)}</p>
+            )}
           </div>
         )}
 
