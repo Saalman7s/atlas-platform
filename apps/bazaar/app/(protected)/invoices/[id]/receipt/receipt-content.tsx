@@ -1,7 +1,7 @@
 import { toJalaliDateTime } from '@atlas/persian-date'
 import { Badge, KeenIcon } from '@atlas/ui'
 import { DEFAULT_RECEIPT_FOOTER, storeTitle, type StoreSettings } from '@/lib/store-settings'
-import { formatToman } from '../../../products/lib/format'
+import { formatMoney, resolveMoneyDisplay } from '@/lib/money/display'
 import type { ReceiptInvoice, ReceiptPaymentMethod } from './use-receipt-invoice'
 
 const METHOD_LABEL: Record<ReceiptPaymentMethod, string> = {
@@ -23,6 +23,11 @@ interface Props {
 
 export function ReceiptContent({ invoice, settings, columnWidthMm }: Props) {
   const width = `${columnWidthMm ?? DEFAULT_COLUMN_WIDTH_MM}mm`
+  // 🔴 سطح `'PRINT'` — فیش فروش یکی از همان دو سطح چاپیِ کل برنامه است (OQ-5 = الف؛
+  // دیگری برگهٔ چاپ لیبل). این فایل `'use client'` ندارد و `StoreSettings` را از
+  // قبل به‌عنوان prop می‌گیرد، پس شکلِ صریحِ بند ۴ قرارداد جاروب را می‌گیرد، نه hook.
+  const money = resolveMoneyDisplay(settings, 'PRINT')
+  const fmt = (rial: number | null | undefined) => formatMoney(rial, money)
 
   // ⚠️ باگ تا ۱۴۰۵/۰۶/۰۹: این بلاک فقط `invoice.discount` (تخفیف دستی، که عملاً همیشه
   // صفر بود) را چاپ می‌کرد و `discountAmount` (تخفیف کالاها، تنها تخفیفی که واقعاً
@@ -87,7 +92,7 @@ export function ReceiptContent({ invoice, settings, columnWidthMm }: Props) {
                 </>
               )}
             </div>
-            {/* مقدار و مبلغ — اشانتیون: به‌جای «qty × 0 تومان» یک خط ساده */}
+            {/* مقدار و مبلغ — اشانتیون: به‌جای «qty × 0 ریال» یک خط ساده */}
             {item.isFreebie ? (
               <div className="flex justify-between font-mono">
                 <span>{item.qty}</span>
@@ -95,14 +100,14 @@ export function ReceiptContent({ invoice, settings, columnWidthMm }: Props) {
               </div>
             ) : (
               <div className="flex justify-between font-mono">
-                <span>{item.qty} × {formatToman(item.unitPrice)}</span>
-                <span>{formatToman(item.lineTotal)}</span>
+                <span>{item.qty} × {fmt(item.unitPrice)}</span>
+                <span>{fmt(item.lineTotal)}</span>
               </div>
             )}
             {!item.isFreebie && item.discountAmount > 0 && (
               <div className="flex justify-between">
                 <span>{item.discountLabel ?? 'تخفیف'}</span>
-                <span className="font-mono">−{formatToman(item.discountAmount)}</span>
+                <span className="font-mono">−{fmt(item.discountAmount)}</span>
               </div>
             )}
           </div>
@@ -112,24 +117,24 @@ export function ReceiptContent({ invoice, settings, columnWidthMm }: Props) {
       <div className="border-b border-dashed border-black py-2 space-y-1">
         <div className="flex justify-between">
           <span>جمع کل:</span>
-          <span className="font-mono">{formatToman(invoice.subtotal)}</span>
+          <span className="font-mono">{fmt(invoice.subtotal)}</span>
         </div>
         {invoice.discountAmount > 0 && (
           <div className="flex justify-between">
             <span>تخفیف کالاها:</span>
-            <span className="font-mono">−{formatToman(invoice.discountAmount)}</span>
+            <span className="font-mono">−{fmt(invoice.discountAmount)}</span>
           </div>
         )}
         {invoice.discount > 0 && (
           <div className="flex justify-between">
             <span>تخفیف فاکتور:</span>
-            <span className="font-mono">−{formatToman(invoice.discount)}</span>
+            <span className="font-mono">−{fmt(invoice.discount)}</span>
           </div>
         )}
         {invoice.sponsorAmount > 0 && (
           <div className="flex justify-between">
             <span>سهم شرکت پشتیبان:</span>
-            <span className="font-mono">−{formatToman(invoice.sponsorAmount)}</span>
+            <span className="font-mono">−{fmt(invoice.sponsorAmount)}</span>
           </div>
         )}
       </div>
@@ -137,12 +142,12 @@ export function ReceiptContent({ invoice, settings, columnWidthMm }: Props) {
       <div className="border-b border-dashed border-black py-2">
         <div className="flex justify-between text-sm font-bold">
           <span>قابل پرداخت:</span>
-          <span className="font-mono">{formatToman(invoice.customerAmount)}</span>
+          <span className="font-mono">{fmt(invoice.customerAmount)}</span>
         </div>
         {totalDiscount > 0 && (
           <div className="flex justify-between pt-1">
             <span>مجموع تخفیف شما:</span>
-            <span className="font-mono">{formatToman(totalDiscount)}</span>
+            <span className="font-mono">{fmt(totalDiscount)}</span>
           </div>
         )}
       </div>
@@ -154,7 +159,7 @@ export function ReceiptContent({ invoice, settings, columnWidthMm }: Props) {
           <div className="flex justify-between">
             <span>گرد کردن:</span>
             <span className="font-mono">
-              {roundingDelta > 0 ? '+' : '−'}{formatToman(Math.abs(roundingDelta))}
+              {roundingDelta > 0 ? '+' : '−'}{fmt(Math.abs(roundingDelta))}
             </span>
           </div>
         )}
@@ -165,7 +170,7 @@ export function ReceiptContent({ invoice, settings, columnWidthMm }: Props) {
             <div key={payment.id}>
               <div className="flex justify-between">
                 <span>{METHOD_LABEL[payment.method]}</span>
-                <span className="font-mono">{formatToman(payment.amount)}</span>
+                <span className="font-mono">{fmt(payment.amount)}</span>
               </div>
               {payment.terminalRef && <div>پیگیری: {payment.terminalRef}</div>}
               {payment.cardMask && <div>کارت: ****{payment.cardMask}</div>}

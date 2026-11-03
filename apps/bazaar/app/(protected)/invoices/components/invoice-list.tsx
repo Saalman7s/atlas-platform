@@ -40,7 +40,7 @@ import {
 } from '@atlas/ui'
 import { ColumnDef, PaginationState, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { toJalaliDateTime } from '@atlas/persian-date'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useCancelDraftInvoice, useConfirmInvoice, useInvoiceList } from '../hooks/use-invoices'
 import { PaymentDialog } from '../../pos/components/payment-dialog'
 import { paidAmount, type InvoiceListRow, type InvoiceStatus } from '../types'
@@ -65,6 +65,7 @@ const STATUS_TABS: Array<{ key: InvoiceStatus | null; label: string }> = [
 ]
 
 function PaymentBadge({ row }: { row: InvoiceListRow }) {
+  const { formatMoney: fmt } = useMoney()
   if (row.status !== 'CONFIRMED') return <span className="text-muted-foreground">—</span>
   const paid = paidAmount(row)
   if (paid === 0) {
@@ -73,7 +74,7 @@ function PaymentBadge({ row }: { row: InvoiceListRow }) {
   if (paid < row.customerAmount) {
     return (
       <Badge variant="warning" appearance="light" size="sm">
-        ناقص — {formatToman(row.customerAmount - paid)} مانده
+        ناقص — {fmt(row.customerAmount - paid)} مانده
       </Badge>
     )
   }
@@ -81,6 +82,9 @@ function PaymentBadge({ row }: { row: InvoiceListRow }) {
 }
 
 export function InvoiceList() {
+  // `columns` از قبل داخل خودِ کامپوننت ساخته می‌شود (نه در module scope)، پس hook
+  // بی‌هیچ factory یا useMemo تازه‌ای به سلول‌ها می‌رسد — بند ۳ قرارداد جاروب
+  const { formatMoney: fmt } = useMoney()
   const [{ pageIndex, pageSize }, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<InvoiceStatus | null>(null)
@@ -156,7 +160,7 @@ export function InvoiceList() {
       accessorKey: 'customerAmount',
       size: 130,
       header: ({ column }) => <DataGridColumnHeader column={column} title="قابل پرداخت" />,
-      cell: ({ row }) => <span className="font-mono">{formatToman(row.original.customerAmount)}</span>,
+      cell: ({ row }) => <span className="font-mono">{fmt(row.original.customerAmount)}</span>,
     },
     {
       id: 'paid',

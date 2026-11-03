@@ -11,7 +11,7 @@
 
 import { useState } from 'react'
 import { Badge, Button, Card, CardContent, EmptyState, Input, KeenIcon } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { effectiveUnitPrice } from '../hooks/use-cart'
 import type { CartItem } from '../types'
 
@@ -85,6 +85,8 @@ export function CartItems({
   canMarkFreebie,
   onToggleFreebie,
 }: CartItemsProps) {
+  const { formatMoney: fmt } = useMoney()
+
   if (items.length === 0) {
     // همان EmptyState مشترکی که بقیهٔ صفحه‌های بازار استفاده می‌کنند
     return (
@@ -160,7 +162,7 @@ export function CartItems({
                 </span>
               ) : (
                 <span className="text-xs font-normal text-secondary-foreground whitespace-nowrap">
-                  {item.qty}&nbsp;×&nbsp;{formatToman(effectiveUnitPrice(item))}
+                  {item.qty}&nbsp;×&nbsp;{fmt(effectiveUnitPrice(item))}
                 </span>
               )}
 

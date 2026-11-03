@@ -8,7 +8,7 @@
 
 import { useState } from 'react'
 import { Button, Input, KeenIcon, Label } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import {
   useCardReaderTerminals,
   useRequestCardPayment,
@@ -26,6 +26,8 @@ interface Props {
 }
 
 export function CardReaderPanel({ invoiceId, amount, onFallbackToManual, onPaid, onBack }: Props) {
+  // فقط نمایش — `amount` همان ریالی است که کارت ۱۳ بی‌هیچ تبدیلی به دستگاه می‌فرستد
+  const { formatMoney: fmt } = useMoney()
   const terminalsQuery = useCardReaderTerminals()
   const terminals = (terminalsQuery.data?.data ?? []).filter((t) => t.isActive)
 
@@ -216,7 +218,7 @@ export function CardReaderPanel({ invoiceId, amount, onFallbackToManual, onPaid,
       {selectedTerminal?.driver === 'MANUAL' ? (
         <>
           <p className="text-xs text-muted-foreground">
-            ترمینال «{selectedTerminal.name}» روی حالت دستی است — مبلغ {formatToman(amount)} را روی
+            ترمینال «{selectedTerminal.name}» روی حالت دستی است — مبلغ {fmt(amount)} را روی
             دستگاه بزنید و شمارهٔ پیگیری را وارد کنید.
           </p>
           <ManualFields onSubmit={onFallbackToManual} amount={amount} onBack={onBack} />
@@ -237,7 +239,7 @@ export function CardReaderPanel({ invoiceId, amount, onFallbackToManual, onPaid,
             ) : (
               <>
                 <KeenIcon icon="credit-cart" className="me-2 size-4" />
-                ارسال {formatToman(amount)} به دستگاه
+                ارسال {fmt(amount)} به دستگاه
               </>
             )}
           </Button>
@@ -264,6 +266,7 @@ function ManualFields({
   amount: number
   onBack: () => void
 }) {
+  const { formatMoney: fmt } = useMoney()
   const [terminalRef, setTerminalRef] = useState('')
   const [cardMask, setCardMask] = useState('')
   return (
@@ -291,7 +294,7 @@ function ManualFields({
             })
           }
         >
-          ثبت {formatToman(amount)}
+          ثبت {fmt(amount)}
         </Button>
         <Button variant="outline" onClick={onBack}>
           بازگشت
