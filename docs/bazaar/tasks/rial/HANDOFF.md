@@ -13,3 +13,17 @@
 - **Process notes:** workers in one worktree MUST commit with `-- <paths>` — card 04's bare commit swept card 14's files into `0404ef40`, and card 14's worker then ran `git restore --staged` (rule breach; index only, nothing lost). Say it in every dispatch. Workers hit 110 turns often — tell them to commit + write the results file first. Card 04's worker ran a browser test on :4108 despite being told not to; it stopped the server after.
 - **Open with ۰۴ / PMO:** PMO's three `CardReaderTerminal` TOMAN counts (end of `PACK.md`) gate the `DROP`. ۰۴'s browser review of phases 17/21 (PRs #71/#72) still pending; `:4105`/`:4106` down — restart only with his approval. Supplier settlement rule recorded only (phase-19 PACK, «فقط ثبت شود»).
 - **Never:** restart :4105/:4106 or write their DBs; change worktree `bzr-m19`'s branch; touch `docs/bazaar/tasks/crm-demo/**`; ROADMAP phases 23/26; commit `pnpm-lock.yaml`.
+
+## BZR-M29 → BZR-M30 (1405/08/12, written at ~205k context)
+
+**Worktree `bzr-rial`, branch `bazaar/bzr-m27-rial`.** Card status = `PACK.md` ownership table.
+
+- **Done this session:** audited + recorded 15, 03, 13 (code; DROP still parked), 16 (finished BZR-M28's orphaned edits), wave ۶ 05–12, plus three cards I added: **03b** `moneyInputValue` (controlled money inputs showed rial while parsing toman → ×10 per keystroke; 05/06/07/08/10/19 now use it), **19** leftovers + ۰۴'s sponsor-ceiling answer (50,000,000 ریال, step 1,000,000), **20** (written, not yet run). tsc = only `import-roster.ts:21`.
+- **۰۴ answers this session:** sponsor ceiling default = ۵۰٬۰۰۰٬۰۰۰ ریال (PACK end). Review server: he chose to browse card 17's **`:4108`** himself (DB `bazaar_rial_verify`; accounts in `verify-results/card17.md` header) — **keep `:4108` running**; it was started with `NEXTAUTH_SECRET` on the command line.
+- **Next, in order:**
+  1. Re-dispatch **card 20** (`impl-build`; no edits were made).
+  2. Card 17 **row ۶ only** (12345-rial expense read under toman display, then type «۱۲۳۴٫۵»): fresh `impl-verify`, point it at `verify-results/card17.md` for setup; do **not** restart `:4108`. After card 20 lands, re-check row ۲'s `/settings` labels in the same dispatch.
+  3. Tell ۰۴ row ۴ result (NQ-1 evidence, already in card17.md) and that PMO's TOMAN counts still gate card 13's DROP.
+  4. PR `tech01:bazaar/bzr-m27-rial` → `main` (push to `fork`, PR via Gitea API per `~/.claude/CLAUDE.md`).
+- **Process notes:** `impl-chore` workers stop at 30 turns — always say "commit first". Two 5-hour rate-limit stops this session; resume agents with SendMessage after reset. Wave-۶ workers repeatedly found money inputs the cards did not list — card 17 / browser is where the rest would show.
+- **Never:** restart :4105/:4106 or write their DBs; change worktree `bzr-m19`'s branch; touch `docs/bazaar/tasks/crm-demo/**`; ROADMAP 23/26; commit `pnpm-lock.yaml`.
