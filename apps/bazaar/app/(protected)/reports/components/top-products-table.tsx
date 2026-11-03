@@ -1,12 +1,13 @@
 'use client'
 
 import { Badge, Card, CardContent, CardHeader, CardHeading, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { TopProductRow } from '../types'
 
 interface Props { rows: TopProductRow[] }
 
 export function TopProductsTable({ rows }: Props) {
+  const { formatMoney: fmt } = useMoney()
   // نمایش ستون اشانتیون فقط وقتی حداقل یک سطر دارای اشانتیون باشد
   const hasFreebies = rows.some((r) => r.freebieQty > 0)
 
@@ -42,7 +43,7 @@ export function TopProductsTable({ rows }: Props) {
                       )}
                     </TableCell>
                   )}
-                  <TableCell className="text-end font-mono text-sm">{formatToman(row.totalAmount)}</TableCell>
+                  <TableCell className="text-end font-mono text-sm">{fmt(row.totalAmount)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

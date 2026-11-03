@@ -41,7 +41,7 @@ import {
   TableRow,
 } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { formatPeriodLabel } from '@/app/(protected)/periods/types'
 import type { DepreciationCoverage, PeriodPLReportData } from '@/app/(protected)/periods/types'
 
@@ -199,6 +199,7 @@ function NoneSubjectCaveat({ count }: { count: number }) {
  * (ق۱۰). همیشه با همین یک تایپ از پاسخ GET /api/reports/period کار می‌کند.
  */
 export function PeriodPlBreakdown({ data, coverage }: PeriodPlBreakdownProps) {
+  const { formatMoney: fmt } = useMoney()
   // فاز ۲۱ کارت ۲۲ (ق۱۰) — همان قاعدهٔ «صفر چیزی نشان نمی‌دهد» که شمارش‌های پایین
   // کامپوننت (خطوط ۱۸۹-۲۰۳ قبلی) دارند؛ «سود عملیاتی» قاعده‌اش جداست: همیشه رندر
   // می‌شود چون همان خطی است که اتحادِ جمع را خوانا می‌کند.
@@ -327,7 +328,7 @@ export function PeriodPlBreakdown({ data, coverage }: PeriodPlBreakdownProps) {
                         : 'text-end font-mono text-sm text-muted-foreground'
                     }
                   >
-                    {formatToman(line.value)}
+                    {fmt(line.value)}
                   </TableCell>
                 </TableRow>
               ),

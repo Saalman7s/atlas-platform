@@ -1,12 +1,14 @@
 'use client'
 
 import { Card, CardContent, CardHeader, CardHeading, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { SponsorStatusRow } from '../types'
 
 interface Props { rows: SponsorStatusRow[] }
 
 export function SponsorStatusTable({ rows }: Props) {
+  const { formatMoney: fmt } = useMoney()
+
   return (
     <Card>
       <CardHeader>
@@ -39,8 +41,8 @@ export function SponsorStatusTable({ rows }: Props) {
                     <TableCell className="font-mono text-sm" dir="ltr">{row.nationalId}</TableCell>
                     <TableCell className="text-sm">{row.fullName ?? '—'}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">{row.sponsorCompanyName}</TableCell>
-                    <TableCell className="text-end font-mono text-sm">{formatToman(row.usedCeiling)}</TableCell>
-                    <TableCell className="text-end font-mono text-sm">{formatToman(row.ceilingPerPerson)}</TableCell>
+                    <TableCell className="text-end font-mono text-sm">{fmt(row.usedCeiling)}</TableCell>
+                    <TableCell className="text-end font-mono text-sm">{fmt(row.ceilingPerPerson)}</TableCell>
                     <TableCell className={`text-end font-mono text-sm font-medium ${isHigh ? 'text-destructive' : ''}`}>
                       {row.percentUsed.toLocaleString('en-US')}٪
                     </TableCell>
