@@ -28,6 +28,9 @@ export function PaymentResultDialog({ awaitingApproval = false, receiptPurchaseI
   const searchParams = useSearchParams()
   const org = useTenantName()
   const payment = searchParams.get('payment')
+  // پیام دقیق زیبال (callback) برای کدهای شناخته‌شده — getZibalStatusMessage در lib/zibal.ts؛
+  // کد ناشناس ⇒ این پارام نیست و پیام عمومی پایین‌تر نشان داده می‌شود.
+  const reason = searchParams.get('reason')
   const [dismissed, setDismissed] = useState(false)
   const [downloading, setDownloading] = useState(false)
 
@@ -85,7 +88,9 @@ export function PaymentResultDialog({ awaitingApproval = false, receiptPurchaseI
                 ? awaitingApproval
                   ? `پرداخت شما با موفقیت انجام شد. درخواست عضویت شما برای تأیید به ${org} ارسال شد؛ پس از تأیید، شما سهامدار تعاونی خواهید شد.`
                   : 'پرداخت شما با موفقیت انجام شد و سهام خریداری‌شده به موجودی شما اضافه شد.'
-                : 'پرداخت انجام نشد و مبلغی از حساب شما کسر نشده است. اگر مبلغ کسر شده باشد، طی ۷۲ ساعت به‌صورت خودکار بازمی‌گردد. می‌توانید دوباره تلاش کنید.'}
+                : reason
+                  ? `${reason}. اگر مبلغی کسر شده باشد، طی ۷۲ ساعت به‌صورت خودکار بازمی‌گردد. می‌توانید دوباره تلاش کنید.`
+                  : 'پرداخت انجام نشد و مبلغی از حساب شما کسر نشده است. اگر مبلغ کسر شده باشد، طی ۷۲ ساعت به‌صورت خودکار بازمی‌گردد. می‌توانید دوباره تلاش کنید.'}
             </p>
           </div>
         </DialogBody>
