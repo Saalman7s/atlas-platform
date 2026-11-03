@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { formatItemQty } from '@/lib/units/format-item-qty'
 import { useProductionList } from '../hooks/use-production'
 import {
@@ -35,6 +35,7 @@ const STATUS_VARIANT: Record<ProductionStatus, 'secondary' | 'success' | 'destru
 }
 
 export function ProductionList() {
+  const { formatMoney: fmt } = useMoney()
   const [q, setQ] = useState('')
   const [status, setStatus] = useState<string | null>(null)
   const [shortageOnly, setShortageOnly] = useState(false)
@@ -131,8 +132,8 @@ export function ProductionList() {
                           </span>
                         )}
                       </td>
-                      <td className="p-3">{formatToman(row.totalCost)}</td>
-                      <td className="p-3">{formatToman(row.outputUnitCost)}</td>
+                      <td className="p-3">{fmt(row.totalCost)}</td>
+                      <td className="p-3">{fmt(row.outputUnitCost)}</td>
                       <td className="p-3">
                         <div className="flex items-center gap-1.5">
                           <Badge variant={STATUS_VARIANT[row.status]}>

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Button, Input, Textarea } from '@atlas/ui'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@atlas/ui'
 import { useCloseShift } from '../hooks/use-shifts'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { ShiftRow } from '../types'
 
 interface Props {
@@ -14,11 +14,14 @@ interface Props {
 }
 
 export function CloseShiftDialog({ shift, open, onOpenChange }: Props) {
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, unitLabel } = useMoney()
   const [counted, setCounted] = useState('')
   const [note, setNote] = useState('')
   const closeShift = useCloseShift()
 
-  const countedNum = parseInt(counted.replace(/,/g, ''), 10) || 0
+  // 🔴 `Shift.countedCash` ریال ذخیره می‌شود — همان دلیل open-shift-dialog.
+  const countedNum = parseMoneyInput(counted) ?? 0
+  const countedHint = rialEquivalentHint(countedNum)
   // مغایرت را real-time نشان می‌دهیم (expectedCash هنوز نداریم — بعد از بستن محاسبه می‌شود)
   // فقط خلاصه موجودی ابتدایی را نشان می‌دهیم
 
@@ -35,13 +38,13 @@ export function CloseShiftDialog({ shift, open, onOpenChange }: Props) {
         <AlertDialogHeader>
           <AlertDialogTitle>بستن شیفت</AlertDialogTitle>
           <AlertDialogDescription>
-            موجودی ابتدایی این شیفت: <strong>{formatToman(shift.openingCash)}</strong>
+            موجودی ابتدایی این شیفت: <strong>{fmt(shift.openingCash)}</strong>
           </AlertDialogDescription>
         </AlertDialogHeader>
 
         <div className="space-y-3 py-2">
           <div>
-            <label className="mb-1 block text-sm text-muted-foreground">موجودی شمارش‌شده در کشو (تومان)</label>
+            <label className="mb-1 block text-sm text-muted-foreground">موجودی شمارش‌شده در کشو ({unitLabel})</label>
             <Input
               type="number"
               min="0"
@@ -51,6 +54,8 @@ export function CloseShiftDialog({ shift, open, onOpenChange }: Props) {
               onChange={(e) => setCounted(e.target.value)}
               autoFocus
             />
+            {/* OQ-9 = ب — معادل ریالی زیر فیلد؛ در حالت ریال `null` و چیزی رندر نمی‌شود. */}
+            {countedHint && <p className="mt-1 text-xs text-muted-foreground">{countedHint}</p>}
           </div>
           <div>
             <label className="mb-1 block text-sm text-muted-foreground">توضیح (در صورت مغایرت اجباری)</label>

@@ -10,7 +10,7 @@
 // شکل Sheet: period-form-sheet.tsx (کارت ۰۹). جدول: الگوی @atlas/ui Table همین پوشه
 // (profit-distribution-table.tsx) — دقیق‌تر از capital-ledger-sheet.tsx که کارت نام
 // برده، چون آن فایل اصلاً Table نمی‌سازد (لیست div است)؛ همین پوشه الگوی Table واقعی
-// دارد و با formatToman/ScrollArea‌اش هم‌خوان‌تر است (بهبود کارت).
+// دارد و با formatMoney/ScrollArea‌اش هم‌خوان‌تر است (بهبود کارت).
 'use client'
 
 import { toJalali } from '@atlas/persian-date'
@@ -37,7 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from '@atlas/ui'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { ValuationBasis } from '@/lib/inventory/valuation-as-of'
 import { useCreateValuationSnapshot, useValuationPreview } from '../hooks/use-period-detail'
 
@@ -86,6 +86,7 @@ function ValuationSheetBody({
   dateOnly: string
   onDone: () => void
 }) {
+  const { formatMoney: fmt } = useMoney()
   const preview = useValuationPreview(dateOnly, basis, true)
   const commit = useCreateValuationSnapshot(periodId)
 
@@ -107,7 +108,7 @@ function ValuationSheetBody({
                 نمی‌رود، فقط جهت toISOString خطرناک است، نه این جهت). */}
             <span className="text-sm font-medium text-foreground">{toJalali(dateOnly)}</span>
           </div>
-          {data && <span className="text-sm font-semibold font-mono">{formatToman(data.totalValue)}</span>}
+          {data && <span className="text-sm font-semibold font-mono">{fmt(data.totalValue)}</span>}
         </div>
 
         {preview.isLoading ? (
@@ -171,9 +172,9 @@ function ValuationSheetBody({
                         <TableCell className="font-mono text-xs text-muted-foreground">{line.productId}</TableCell>
                         <TableCell className="font-mono text-sm">{line.qty.toLocaleString('fa-IR')}</TableCell>
                         <TableCell className="font-mono text-sm">
-                          {line.unitCost === null ? '—' : formatToman(line.unitCost)}
+                          {line.unitCost === null ? '—' : fmt(line.unitCost)}
                         </TableCell>
-                        <TableCell className="font-mono text-sm font-semibold">{formatToman(line.value)}</TableCell>
+                        <TableCell className="font-mono text-sm font-semibold">{fmt(line.value)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

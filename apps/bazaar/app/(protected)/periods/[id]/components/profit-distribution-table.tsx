@@ -1,7 +1,7 @@
 // فاز ۱۷ گام ۵ — جدول تقسیم سود یک دورهٔ بسته (کارت ۱۰؛ ق۹، ق۱۰، BRIEF ت۳).
 //
 // Source برای الگوی کارت/جدول: apps/bazaar/app/(protected)/stakeholders/components/
-// stakeholder-list.tsx و capital-ledger-sheet.tsx (ذی‌نفع + Badge نوع + مبلغ تومانی).
+// stakeholder-list.tsx و capital-ledger-sheet.tsx (ذی‌نفع + Badge نوع + مبلغ ریالی).
 //
 // ق۱۰: این جدول چون سهم ذی‌نفعان را نشان می‌دهد خودش هم یک سطح BRIEF ت۲ است — باید
 // کنار کامپوننت کپشن استهلاک (period-pl-breakdown.tsx) بنشیند، نه جایی که آن کپشن
@@ -23,7 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from '@atlas/ui'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { DistributionSettlement, PeriodDistributionRow } from '../../types'
 import type { StakeholderKindMap } from '../hooks/use-period-detail'
 
@@ -45,6 +45,7 @@ export interface ProfitDistributionTableProps {
 }
 
 export function ProfitDistributionTable({ distributions, kindMap, netProfit }: ProfitDistributionTableProps) {
+  const { formatMoney: fmt } = useMoney()
   const sumTotal = distributions.reduce((sum, d) => sum + d.total, 0)
   const sumsMatch = sumTotal === netProfit
   // ق۹: فقط وقتی حداقل یک ردیف واقعاً جبران زیان داشته، دو ستون «جبران زیان انباشته»
@@ -62,7 +63,7 @@ export function ProfitDistributionTable({ distributions, kindMap, netProfit }: P
         </CardHeading>
         {/* BRIEF ت۳/ق۴ — ادعای روی صفحه که Σ ردیف‌ها با سود خالص یکی است، نه فقط فرض. */}
         <Badge variant={sumsMatch ? 'success' : 'destructive'} appearance="light">
-          Σ جمع تقسیم‌شده {formatToman(sumTotal)} — سود خالص دوره {formatToman(netProfit)}
+          Σ جمع تقسیم‌شده {fmt(sumTotal)} — سود خالص دوره {fmt(netProfit)}
         </Badge>
       </CardHeader>
       <CardContent className="pb-5">
@@ -96,17 +97,17 @@ export function ProfitDistributionTable({ distributions, kindMap, netProfit }: P
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="font-mono text-sm">{formatToman(row.weightedCapital)}</TableCell>
-                    <TableCell className="font-mono text-sm">{formatToman(row.managementAmount)}</TableCell>
-                    <TableCell className="font-mono text-sm">{formatToman(row.capitalAmount)}</TableCell>
-                    <TableCell className="font-mono text-sm font-semibold">{formatToman(row.total)}</TableCell>
+                    <TableCell className="font-mono text-sm">{fmt(row.weightedCapital)}</TableCell>
+                    <TableCell className="font-mono text-sm">{fmt(row.managementAmount)}</TableCell>
+                    <TableCell className="font-mono text-sm">{fmt(row.capitalAmount)}</TableCell>
+                    <TableCell className="font-mono text-sm font-semibold">{fmt(row.total)}</TableCell>
                     {hasLossRecovery && (
                       <TableCell className="font-mono text-sm text-destructive">
-                        {row.lossRecoveryAmount > 0 ? `−${formatToman(row.lossRecoveryAmount)}` : '—'}
+                        {row.lossRecoveryAmount > 0 ? `−${fmt(row.lossRecoveryAmount)}` : '—'}
                       </TableCell>
                     )}
                     {hasLossRecovery && (
-                      <TableCell className="font-mono text-sm font-semibold">{formatToman(payable)}</TableCell>
+                      <TableCell className="font-mono text-sm font-semibold">{fmt(payable)}</TableCell>
                     )}
                     <TableCell>
                       <Badge

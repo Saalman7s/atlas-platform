@@ -1,7 +1,7 @@
 'use client'
 
 import { Card, KeenIcon } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useShiftDetail } from '../hooks/use-shifts'
 import type { PaymentMethod } from '../types'
 
@@ -14,6 +14,10 @@ const METHOD_LABEL: Record<PaymentMethod, string> = {
 interface Props { shiftId: string }
 
 export function ShiftReport({ shiftId }: Props) {
+  // 🔴 سطح `'SCREEN'` است، نه `'PRINT'` — اپراتور این گزارش را چاپ/عکس می‌گیرد ولی
+  // OQ-5 = الف فهرست سطح‌های چاپ را روی دو مورد بست (فیش فروش و برگهٔ لیبل، کارت ۰۵).
+  // قرارداد جاروب بند ۵: از واژهٔ «چاپ» در کاربرد یک صفحه سطح چاپ استنتاج نمی‌شود.
+  const { formatMoney: fmt } = useMoney()
   const { data, isLoading } = useShiftDetail(shiftId)
 
   if (isLoading) return <p className="text-sm text-muted-foreground">در حال بارگذاری گزارش...</p>
@@ -44,7 +48,7 @@ export function ShiftReport({ shiftId }: Props) {
             <tr key={row.method} className="border-b border-border/50">
               <td className="py-1.5">{METHOD_LABEL[row.method]}</td>
               <td className="py-1.5 text-end font-mono">{row._count.id}</td>
-              <td className="py-1.5 text-end font-mono">{formatToman(row._sum.amount ?? 0)}</td>
+              <td className="py-1.5 text-end font-mono">{fmt(row._sum.amount ?? 0)}</td>
             </tr>
           ))}
         </tbody>
@@ -59,15 +63,15 @@ export function ShiftReport({ shiftId }: Props) {
         <div className="space-y-1 border-t pt-3">
           <div className="flex justify-between">
             <span className="text-muted-foreground">نقد انتظاری</span>
-            <span className="font-mono">{formatToman(shift.expectedCash ?? 0)}</span>
+            <span className="font-mono">{fmt(shift.expectedCash ?? 0)}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">نقد شمارش‌شده</span>
-            <span className="font-mono">{formatToman(shift.countedCash ?? 0)}</span>
+            <span className="font-mono">{fmt(shift.countedCash ?? 0)}</span>
           </div>
           <div className={`flex justify-between font-semibold ${(shift.difference ?? 0) !== 0 ? 'text-destructive' : 'text-success'}`}>
             <span>مغایرت</span>
-            <span className="font-mono">{formatToman(shift.difference ?? 0)}</span>
+            <span className="font-mono">{fmt(shift.difference ?? 0)}</span>
           </div>
           {shift.note && (
             <p className="text-xs text-muted-foreground pt-1">یادداشت: {shift.note}</p>
