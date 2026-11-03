@@ -44,7 +44,7 @@ import {
   Skeleton,
 } from '@atlas/ui'
 import { toJalali } from '@atlas/persian-date'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useCustomers, useFilteredCustomers } from '../hooks/use-customers'
 import type {
   BalanceStateFilter,
@@ -83,6 +83,9 @@ export function CustomerList() {
   const [group, setGroup] = useState<CustomerGroupFilter>('ALL')
   const [balance, setBalance] = useState<BalanceStateFilter>('ALL')
 
+  // کارت ۰۹ ریال: `columns` از قبل در بدنهٔ کامپوننت ساخته می‌شود، پس همین
+  // `fmt` هم سلول جدول دسکتاپ و هم کارت موبایل را تغذیه می‌کند.
+  const { formatMoney: fmt } = useMoney()
   const query = useCustomers()
   const customers = query.data?.customers ?? []
   const filters = useMemo(() => ({ search, group, balance }), [search, group, balance])
@@ -146,7 +149,7 @@ export function CustomerList() {
       size: 150,
       header: ({ column }) => <DataGridColumnHeader column={column} title="جمع خرید" />,
       cell: ({ row }) => (
-        <span className="font-mono text-sm">{formatToman(row.original.totalPurchases)}</span>
+        <span className="font-mono text-sm">{fmt(row.original.totalPurchases)}</span>
       ),
     },
     {
@@ -323,7 +326,7 @@ export function CustomerList() {
                       <div className="mt-3 pt-3 border-t border-border flex items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span>
                           {customer.invoiceCount.toLocaleString('fa-IR')} فاکتور ·{' '}
-                          {formatToman(customer.totalPurchases)}
+                          {fmt(customer.totalPurchases)}
                         </span>
                         <BalanceBadge balance={customer.balance} />
                       </div>

@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react'
 import { JalaliDatePicker } from '@atlas/persian-date'
 import { Card, Container, KeenIcon, Label, Skeleton, Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { getTehranThisWeekRange, getTehranTodayIso } from '@/lib/reports/date-range'
-import { formatToman } from '../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useReportSummary } from './hooks/use-report-summary'
 import { KpiCards } from './components/kpi-cards'
 import { DailyTrendChart } from './components/daily-trend-chart'
@@ -21,6 +21,7 @@ import { SponsorStatusTable } from './components/sponsor-status-table'
 type Preset = 'today' | 'week' | 'custom'
 
 export default function ReportsPage() {
+  const { formatMoney: fmt } = useMoney()
   const today = useMemo(() => getTehranTodayIso(), [])
   const [preset, setPreset] = useState<Preset>('today')
   const [customFrom, setCustomFrom] = useState(today)
@@ -120,7 +121,7 @@ export default function ReportsPage() {
                     تعداد: <span className="font-mono text-foreground">{summary.returns.count.toLocaleString('en-US')}</span>
                   </span>
                   <span className="text-muted-foreground">
-                    جمع مبلغ: <span className="font-mono text-foreground">{formatToman(summary.returns.totalAmount)}</span>
+                    جمع مبلغ: <span className="font-mono text-foreground">{fmt(summary.returns.totalAmount)}</span>
                   </span>
                 </div>
               </Card>

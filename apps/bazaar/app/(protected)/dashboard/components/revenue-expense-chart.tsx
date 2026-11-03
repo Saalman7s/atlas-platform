@@ -3,7 +3,7 @@
 // ترکیب درآمد/هزینه — دادهٔ واقعی، از همان KPI که app/(protected)/reports می‌خواند.
 import { Cell, Pie, PieChart } from 'recharts'
 import { Card, CardContent, CardHeader, CardHeading, ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@atlas/ui'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { ReportKpi } from '../../reports/types'
 
 const PALETTE = ['var(--color-primary)', 'var(--color-destructive)']
@@ -15,6 +15,9 @@ const chartConfig = {
 interface Props { kpi: ReportKpi }
 
 export function RevenueExpenseChart({ kpi }: Props) {
+  // کارت ۰۹ ریال: `formatter` نمودار و برچسب‌های راهنما هر دو از همین `fmt`
+  // بسته‌شده تغذیه می‌شوند (hook داخل callback نمودار قابل صدا زدن نیست).
+  const { formatMoney: fmt } = useMoney()
   const cost = Math.max(kpi.totalSales - kpi.grossProfit, 0)
   const data = [
     { name: 'سود ناخالص', value: kpi.grossProfit },
@@ -33,7 +36,7 @@ export function RevenueExpenseChart({ kpi }: Props) {
           <>
             <ChartContainer config={chartConfig} className="mx-auto h-[220px] w-full max-w-[280px]">
               <PieChart>
-                <ChartTooltip content={<ChartTooltipContent formatter={(v) => formatToman(Number(v))} />} />
+                <ChartTooltip content={<ChartTooltipContent formatter={(v) => fmt(Number(v))} />} />
                 <Pie data={data} dataKey="value" nameKey="name" innerRadius={55} outerRadius={95} paddingAngle={2}>
                   {data.map((_, i) => (
                     <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
@@ -45,7 +48,7 @@ export function RevenueExpenseChart({ kpi }: Props) {
               {data.map((item, i) => (
                 <span key={item.name} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span className="size-2.5 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} />
-                  {item.name} — {formatToman(item.value)}
+                  {item.name} — {fmt(item.value)}
                 </span>
               ))}
             </div>

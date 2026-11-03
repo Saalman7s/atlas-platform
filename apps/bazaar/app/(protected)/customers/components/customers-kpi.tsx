@@ -6,10 +6,11 @@
 'use client'
 
 import { Card, CardContent, KeenIcon, Skeleton } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useCustomers } from '../hooks/use-customers'
 
 export function CustomersKpi() {
+  const { formatMoney: fmt } = useMoney()
   // همان queryKey ی فهرست — React Query نتیجه را share می‌کند، پس این‌جا
   // درخواست/محاسبهٔ دومی رخ نمی‌دهد.
   const query = useCustomers()
@@ -36,10 +37,10 @@ export function CustomersKpi() {
     },
     {
       label: 'جمع مطالبات',
-      value: formatToman(kpi.totalReceivables),
+      value: fmt(kpi.totalReceivables),
       hint:
         kpi.totalCredits > 0
-          ? `در مقابل ${formatToman(kpi.totalCredits)} علی‌الحساب مشتریان`
+          ? `در مقابل ${fmt(kpi.totalCredits)} علی‌الحساب مشتریان`
           : 'مانده‌های بدهکار',
       icon: 'wallet',
       bg: 'bg-destructive/10',
@@ -55,7 +56,7 @@ export function CustomersKpi() {
     },
     {
       label: 'خرید این ماه',
-      value: formatToman(kpi.purchasesThisMonth),
+      value: fmt(kpi.purchasesThisMonth),
       hint: `${kpi.currentMonthLabel} · ${kpi.invoicesThisMonth.toLocaleString('fa-IR')} فاکتور`,
       icon: 'chart-line-up-2',
       bg: 'bg-success/10',

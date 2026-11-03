@@ -1,7 +1,7 @@
 'use client'
 
 import { Card, CardContent, CardHeader, CardHeading, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { PaymentBreakdownRow, PaymentMethod } from '../types'
 
 const METHOD_LABEL: Record<PaymentMethod, string> = {
@@ -13,6 +13,8 @@ const METHOD_LABEL: Record<PaymentMethod, string> = {
 interface Props { rows: PaymentBreakdownRow[] }
 
 export function PaymentBreakdownTable({ rows }: Props) {
+  const { formatMoney: fmt } = useMoney()
+
   return (
     <Card>
       <CardHeader>
@@ -35,7 +37,7 @@ export function PaymentBreakdownTable({ rows }: Props) {
                 <TableRow key={row.method}>
                   <TableCell className="text-sm">{METHOD_LABEL[row.method]}</TableCell>
                   <TableCell className="text-end font-mono text-sm">{row.count.toLocaleString('en-US')}</TableCell>
-                  <TableCell className="text-end font-mono text-sm">{formatToman(row.amount)}</TableCell>
+                  <TableCell className="text-end font-mono text-sm">{fmt(row.amount)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

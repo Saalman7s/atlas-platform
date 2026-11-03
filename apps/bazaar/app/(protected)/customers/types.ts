@@ -34,9 +34,9 @@ export interface DemoInvoice {
   /** ISO؛ نمایش همیشه با toJalali از @atlas/persian-date. */
   issuedAt: string
   itemCount: number
-  /** تومان */
+  /** ریال */
   amount: number
-  /** تومان — بیشتر از `amount` یعنی علی‌الحساب (مشتری بستانکار می‌شود). */
+  /** ریال — بیشتر از `amount` یعنی علی‌الحساب (مشتری بستانکار می‌شود). */
   paid: number
   status: DemoInvoiceStatus
   channel: DemoInvoiceChannel

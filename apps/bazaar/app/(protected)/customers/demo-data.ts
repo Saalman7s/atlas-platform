@@ -79,7 +79,10 @@ function mulberry32(seed: number): () => number {
   }
 }
 
-/** گرد کردن مبلغ به نزدیک‌ترین ضریب — قیمت واقعی فروشگاه رقم خرد ندارد. */
+/** گرد کردن مبلغ (ریال) به نزدیک‌ترین ضریب — قیمت واقعی فروشگاه رقم خرد ندارد.
+ *  کارت ۰۹ ریال (OQ-12 = الف): پلهٔ ۵۰٬۰۰۰ تومانیِ صدازننده‌ها هم ×۱۰ شد؛ اگر پله
+ *  سر جای خودش می‌ماند، `roundTo` خروجی را دقیقاً ۱۰ برابرِ امروز تحویل نمی‌داد و
+ *  مانده و وضعیت پرداخت هر مشتری دمو با امروز یکی در نمی‌آمد. */
 function roundTo(value: number, step: number): number {
   return Math.max(step, Math.round(value / step) * step)
 }
@@ -117,7 +120,7 @@ interface CustomerSpec {
   note?: string
   /** تعداد فاکتور (۳ تا ۱۲ — سقف و کف کارت) */
   invoices: number
-  /** میانهٔ سبد خرید به تومان؛ مبلغ هر فاکتور حول آن نوسان می‌کند */
+  /** میانهٔ سبد خرید به ریال؛ مبلغ هر فاکتور حول آن نوسان می‌کند */
   basket: number
   /** اولین خرید، چند روز پیش */
   firstDaysAgo: number
@@ -128,33 +131,33 @@ interface CustomerSpec {
 
 const CUSTOMER_SPECS: CustomerSpec[] = [
   // ── حقوقی ────────────────────────────────────────────────────────────
-  { id: 'cu-01', name: 'هایپرمارکت کوشا', kind: 'BUSINESS', group: 'WHOLESALE', city: 'تهران', phoneSuffix: '2001', note: 'تحویل روزهای شنبه و سه‌شنبه، بارگیری از انبار مرکزی.', invoices: 12, basket: 62_000_000, firstDaysAgo: 520, lastDaysAgo: 2, behaviour: 'DEBTOR' },
-  { id: 'cu-02', name: 'سوپرمارکت آفتاب شرق', kind: 'BUSINESS', group: 'WHOLESALE', city: 'مشهد', phoneSuffix: '2002', invoices: 9, basket: 38_000_000, firstDaysAgo: 430, lastDaysAgo: 5, behaviour: 'SLOW' },
-  { id: 'cu-03', name: 'فروشگاه زنجیره‌ای نگین', kind: 'BUSINESS', group: 'WHOLESALE', city: 'کرج', phoneSuffix: '2003', note: 'سفارش را از دفتر مرکزی می‌دهد؛ فاکتور به نام همان دفتر صادر شود.', invoices: 11, basket: 95_000_000, firstDaysAgo: 610, lastDaysAgo: 1, behaviour: 'DEBTOR' },
-  { id: 'cu-04', name: 'بازرگانی پویان', kind: 'BUSINESS', group: 'PARTNER', city: 'اصفهان', phoneSuffix: '2004', invoices: 8, basket: 120_000_000, firstDaysAgo: 480, lastDaysAgo: 9, behaviour: 'SETTLED' },
-  { id: 'cu-05', name: 'پخش سپهر جنوب', kind: 'BUSINESS', group: 'WHOLESALE', city: 'اهواز', phoneSuffix: '2005', note: 'حمل با باربری طرف قرارداد خودش.', invoices: 7, basket: 74_000_000, firstDaysAgo: 350, lastDaysAgo: 14, behaviour: 'DEBTOR' },
-  { id: 'cu-06', name: 'مینی‌مارکت سبز', kind: 'BUSINESS', group: 'RETAIL', city: 'تهران', phoneSuffix: '2006', invoices: 6, basket: 9_500_000, firstDaysAgo: 300, lastDaysAgo: 3, behaviour: 'SETTLED' },
-  { id: 'cu-07', name: 'کافه‌رستوران ترنج', kind: 'BUSINESS', group: 'RETAIL', city: 'شیراز', phoneSuffix: '2007', invoices: 10, basket: 14_000_000, firstDaysAgo: 400, lastDaysAgo: 6, behaviour: 'SLOW' },
-  { id: 'cu-08', name: 'تعاونی مصرف کارکنان', kind: 'BUSINESS', group: 'PARTNER', city: 'اصفهان', phoneSuffix: '2008', note: 'خرید فصلی با علی‌الحساب؛ تسویه پایان هر فصل.', invoices: 5, basket: 180_000_000, firstDaysAgo: 260, lastDaysAgo: 21, behaviour: 'PREPAID' },
-  { id: 'cu-09', name: 'فروشگاه اینترنتی آسان‌خرید', kind: 'BUSINESS', group: 'PARTNER', city: 'تهران', phoneSuffix: '2009', note: 'سفارش‌ها از ووکامرس می‌آید.', invoices: 12, basket: 26_000_000, firstDaysAgo: 540, lastDaysAgo: 0, behaviour: 'SETTLED' },
-  { id: 'cu-10', name: 'نان فانتزی گندم طلایی', kind: 'BUSINESS', group: 'RETAIL', city: 'قم', phoneSuffix: '2010', invoices: 4, basket: 7_200_000, firstDaysAgo: 150, lastDaysAgo: 11, behaviour: 'SETTLED' },
+  { id: 'cu-01', name: 'هایپرمارکت کوشا', kind: 'BUSINESS', group: 'WHOLESALE', city: 'تهران', phoneSuffix: '2001', note: 'تحویل روزهای شنبه و سه‌شنبه، بارگیری از انبار مرکزی.', invoices: 12, basket: 620_000_000, firstDaysAgo: 520, lastDaysAgo: 2, behaviour: 'DEBTOR' },
+  { id: 'cu-02', name: 'سوپرمارکت آفتاب شرق', kind: 'BUSINESS', group: 'WHOLESALE', city: 'مشهد', phoneSuffix: '2002', invoices: 9, basket: 380_000_000, firstDaysAgo: 430, lastDaysAgo: 5, behaviour: 'SLOW' },
+  { id: 'cu-03', name: 'فروشگاه زنجیره‌ای نگین', kind: 'BUSINESS', group: 'WHOLESALE', city: 'کرج', phoneSuffix: '2003', note: 'سفارش را از دفتر مرکزی می‌دهد؛ فاکتور به نام همان دفتر صادر شود.', invoices: 11, basket: 950_000_000, firstDaysAgo: 610, lastDaysAgo: 1, behaviour: 'DEBTOR' },
+  { id: 'cu-04', name: 'بازرگانی پویان', kind: 'BUSINESS', group: 'PARTNER', city: 'اصفهان', phoneSuffix: '2004', invoices: 8, basket: 1_200_000_000, firstDaysAgo: 480, lastDaysAgo: 9, behaviour: 'SETTLED' },
+  { id: 'cu-05', name: 'پخش سپهر جنوب', kind: 'BUSINESS', group: 'WHOLESALE', city: 'اهواز', phoneSuffix: '2005', note: 'حمل با باربری طرف قرارداد خودش.', invoices: 7, basket: 740_000_000, firstDaysAgo: 350, lastDaysAgo: 14, behaviour: 'DEBTOR' },
+  { id: 'cu-06', name: 'مینی‌مارکت سبز', kind: 'BUSINESS', group: 'RETAIL', city: 'تهران', phoneSuffix: '2006', invoices: 6, basket: 95_000_000, firstDaysAgo: 300, lastDaysAgo: 3, behaviour: 'SETTLED' },
+  { id: 'cu-07', name: 'کافه‌رستوران ترنج', kind: 'BUSINESS', group: 'RETAIL', city: 'شیراز', phoneSuffix: '2007', invoices: 10, basket: 140_000_000, firstDaysAgo: 400, lastDaysAgo: 6, behaviour: 'SLOW' },
+  { id: 'cu-08', name: 'تعاونی مصرف کارکنان', kind: 'BUSINESS', group: 'PARTNER', city: 'اصفهان', phoneSuffix: '2008', note: 'خرید فصلی با علی‌الحساب؛ تسویه پایان هر فصل.', invoices: 5, basket: 1_800_000_000, firstDaysAgo: 260, lastDaysAgo: 21, behaviour: 'PREPAID' },
+  { id: 'cu-09', name: 'فروشگاه اینترنتی آسان‌خرید', kind: 'BUSINESS', group: 'PARTNER', city: 'تهران', phoneSuffix: '2009', note: 'سفارش‌ها از ووکامرس می‌آید.', invoices: 12, basket: 260_000_000, firstDaysAgo: 540, lastDaysAgo: 0, behaviour: 'SETTLED' },
+  { id: 'cu-10', name: 'نان فانتزی گندم طلایی', kind: 'BUSINESS', group: 'RETAIL', city: 'قم', phoneSuffix: '2010', invoices: 4, basket: 72_000_000, firstDaysAgo: 150, lastDaysAgo: 11, behaviour: 'SETTLED' },
 
   // ── حقیقی ────────────────────────────────────────────────────────────
-  { id: 'cu-11', name: 'محمد رضایی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'تهران', phoneSuffix: '1001', invoices: 7, basket: 3_400_000, firstDaysAgo: 280, lastDaysAgo: 4, behaviour: 'SETTLED' },
-  { id: 'cu-12', name: 'سارا احمدی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'کرج', phoneSuffix: '1002', invoices: 5, basket: 2_100_000, firstDaysAgo: 190, lastDaysAgo: 8, behaviour: 'SETTLED' },
-  { id: 'cu-13', name: 'علی کریمی', kind: 'INDIVIDUAL', group: 'WHOLESALE', city: 'تبریز', phoneSuffix: '1003', note: 'خرده‌فروشی خودش را دارد؛ با قیمت عمده خرید می‌کند.', invoices: 9, basket: 21_000_000, firstDaysAgo: 420, lastDaysAgo: 7, behaviour: 'SLOW' },
-  { id: 'cu-14', name: 'زهرا موسوی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'تهران', phoneSuffix: '1004', invoices: 3, basket: 1_450_000, firstDaysAgo: 95, lastDaysAgo: 12, behaviour: 'SETTLED' },
-  { id: 'cu-15', name: 'حسین نوری', kind: 'INDIVIDUAL', group: 'PARTNER', city: 'رشت', phoneSuffix: '1005', note: 'پیگیری وصول با خودش، نه با همکارش.', invoices: 10, basket: 32_000_000, firstDaysAgo: 500, lastDaysAgo: 2, behaviour: 'DEBTOR' },
-  { id: 'cu-16', name: 'فاطمه صادقی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'یزد', phoneSuffix: '1006', invoices: 6, basket: 2_800_000, firstDaysAgo: 240, lastDaysAgo: 19, behaviour: 'SETTLED' },
-  { id: 'cu-17', name: 'رضا جعفری', kind: 'INDIVIDUAL', group: 'WHOLESALE', city: 'کرمان', phoneSuffix: '1007', invoices: 8, basket: 17_500_000, firstDaysAgo: 380, lastDaysAgo: 26, behaviour: 'SLOW' },
-  { id: 'cu-18', name: 'مریم حسینی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'اراک', phoneSuffix: '1008', invoices: 4, basket: 1_900_000, firstDaysAgo: 130, lastDaysAgo: 33, behaviour: 'SETTLED' },
-  { id: 'cu-19', name: 'امیر شریفی', kind: 'INDIVIDUAL', group: 'PARTNER', city: 'بندرعباس', phoneSuffix: '1009', note: 'بدهی‌اش از فاکتور نسیهٔ اسفند مانده؛ قرار شد چکی بدهد.', invoices: 11, basket: 44_000_000, firstDaysAgo: 560, lastDaysAgo: 3, behaviour: 'DEBTOR' },
-  { id: 'cu-20', name: 'نرگس بیگی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'ساری', phoneSuffix: '1010', note: 'برای سفارش بعدی علی‌الحساب گذاشته.', invoices: 3, basket: 1_250_000, firstDaysAgo: 70, lastDaysAgo: 40, behaviour: 'PREPAID' },
-  { id: 'cu-21', name: 'مهدی قاسمی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'همدان', phoneSuffix: '1011', invoices: 5, basket: 3_900_000, firstDaysAgo: 210, lastDaysAgo: 15, behaviour: 'SETTLED' },
-  { id: 'cu-22', name: 'الهام طاهری', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'تهران', phoneSuffix: '1012', invoices: 6, basket: 5_600_000, firstDaysAgo: 230, lastDaysAgo: 1, behaviour: 'SLOW' },
-  { id: 'cu-23', name: 'بهرام یوسفی', kind: 'INDIVIDUAL', group: 'WHOLESALE', city: 'زنجان', phoneSuffix: '1013', invoices: 7, basket: 13_800_000, firstDaysAgo: 330, lastDaysAgo: 58, behaviour: 'SETTLED' },
-  { id: 'cu-24', name: 'شیما ملکی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'قزوین', phoneSuffix: '1014', note: 'سه ماه است خرید نکرده — برای تماس پیگیری علامت خورده.', invoices: 4, basket: 2_600_000, firstDaysAgo: 170, lastDaysAgo: 96, behaviour: 'SETTLED' },
-  { id: 'cu-25', name: 'کیوان عباسی', kind: 'INDIVIDUAL', group: 'PARTNER', city: 'تهران', phoneSuffix: '1015', invoices: 9, basket: 28_500_000, firstDaysAgo: 470, lastDaysAgo: 6, behaviour: 'DEBTOR' },
+  { id: 'cu-11', name: 'محمد رضایی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'تهران', phoneSuffix: '1001', invoices: 7, basket: 34_000_000, firstDaysAgo: 280, lastDaysAgo: 4, behaviour: 'SETTLED' },
+  { id: 'cu-12', name: 'سارا احمدی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'کرج', phoneSuffix: '1002', invoices: 5, basket: 21_000_000, firstDaysAgo: 190, lastDaysAgo: 8, behaviour: 'SETTLED' },
+  { id: 'cu-13', name: 'علی کریمی', kind: 'INDIVIDUAL', group: 'WHOLESALE', city: 'تبریز', phoneSuffix: '1003', note: 'خرده‌فروشی خودش را دارد؛ با قیمت عمده خرید می‌کند.', invoices: 9, basket: 210_000_000, firstDaysAgo: 420, lastDaysAgo: 7, behaviour: 'SLOW' },
+  { id: 'cu-14', name: 'زهرا موسوی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'تهران', phoneSuffix: '1004', invoices: 3, basket: 14_500_000, firstDaysAgo: 95, lastDaysAgo: 12, behaviour: 'SETTLED' },
+  { id: 'cu-15', name: 'حسین نوری', kind: 'INDIVIDUAL', group: 'PARTNER', city: 'رشت', phoneSuffix: '1005', note: 'پیگیری وصول با خودش، نه با همکارش.', invoices: 10, basket: 320_000_000, firstDaysAgo: 500, lastDaysAgo: 2, behaviour: 'DEBTOR' },
+  { id: 'cu-16', name: 'فاطمه صادقی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'یزد', phoneSuffix: '1006', invoices: 6, basket: 28_000_000, firstDaysAgo: 240, lastDaysAgo: 19, behaviour: 'SETTLED' },
+  { id: 'cu-17', name: 'رضا جعفری', kind: 'INDIVIDUAL', group: 'WHOLESALE', city: 'کرمان', phoneSuffix: '1007', invoices: 8, basket: 175_000_000, firstDaysAgo: 380, lastDaysAgo: 26, behaviour: 'SLOW' },
+  { id: 'cu-18', name: 'مریم حسینی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'اراک', phoneSuffix: '1008', invoices: 4, basket: 19_000_000, firstDaysAgo: 130, lastDaysAgo: 33, behaviour: 'SETTLED' },
+  { id: 'cu-19', name: 'امیر شریفی', kind: 'INDIVIDUAL', group: 'PARTNER', city: 'بندرعباس', phoneSuffix: '1009', note: 'بدهی‌اش از فاکتور نسیهٔ اسفند مانده؛ قرار شد چکی بدهد.', invoices: 11, basket: 440_000_000, firstDaysAgo: 560, lastDaysAgo: 3, behaviour: 'DEBTOR' },
+  { id: 'cu-20', name: 'نرگس بیگی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'ساری', phoneSuffix: '1010', note: 'برای سفارش بعدی علی‌الحساب گذاشته.', invoices: 3, basket: 12_500_000, firstDaysAgo: 70, lastDaysAgo: 40, behaviour: 'PREPAID' },
+  { id: 'cu-21', name: 'مهدی قاسمی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'همدان', phoneSuffix: '1011', invoices: 5, basket: 39_000_000, firstDaysAgo: 210, lastDaysAgo: 15, behaviour: 'SETTLED' },
+  { id: 'cu-22', name: 'الهام طاهری', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'تهران', phoneSuffix: '1012', invoices: 6, basket: 56_000_000, firstDaysAgo: 230, lastDaysAgo: 1, behaviour: 'SLOW' },
+  { id: 'cu-23', name: 'بهرام یوسفی', kind: 'INDIVIDUAL', group: 'WHOLESALE', city: 'زنجان', phoneSuffix: '1013', invoices: 7, basket: 138_000_000, firstDaysAgo: 330, lastDaysAgo: 58, behaviour: 'SETTLED' },
+  { id: 'cu-24', name: 'شیما ملکی', kind: 'INDIVIDUAL', group: 'RETAIL', city: 'قزوین', phoneSuffix: '1014', note: 'سه ماه است خرید نکرده — برای تماس پیگیری علامت خورده.', invoices: 4, basket: 26_000_000, firstDaysAgo: 170, lastDaysAgo: 96, behaviour: 'SETTLED' },
+  { id: 'cu-25', name: 'کیوان عباسی', kind: 'INDIVIDUAL', group: 'PARTNER', city: 'تهران', phoneSuffix: '1015', invoices: 9, basket: 285_000_000, firstDaysAgo: 470, lastDaysAgo: 6, behaviour: 'DEBTOR' },
 ]
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -175,14 +178,14 @@ function paidFor(behaviour: PaymentBehaviour, amount: number, fromNewest: number
     case 'SETTLED':
       return amount
     case 'SLOW':
-      return fromNewest === 0 ? roundTo(amount * 0.4, 50_000) : amount
+      return fromNewest === 0 ? roundTo(amount * 0.4, 500_000) : amount
     case 'DEBTOR':
       if (fromNewest === 0) return 0
-      if (fromNewest === 1) return roundTo(amount * 0.35, 50_000)
-      if (fromNewest === 2) return roundTo(amount * 0.8, 50_000)
+      if (fromNewest === 1) return roundTo(amount * 0.35, 500_000)
+      if (fromNewest === 2) return roundTo(amount * 0.8, 500_000)
       return amount
     case 'PREPAID':
-      return fromNewest === 0 ? amount + roundTo(amount * 0.3, 50_000) : amount
+      return fromNewest === 0 ? amount + roundTo(amount * 0.3, 500_000) : amount
   }
 }
 
@@ -231,7 +234,7 @@ function buildInvoices(spec: CustomerSpec, specIndex: number): BuiltInvoice[] {
   const wholesale = spec.group !== 'RETAIL'
 
   return days.map((day, i) => {
-    const amount = roundTo(spec.basket * (0.55 + rand()), 50_000)
+    const amount = roundTo(spec.basket * (0.55 + rand()), 500_000)
     const itemCount = wholesale ? 6 + Math.floor(rand() * 22) : 1 + Math.floor(rand() * 9)
     const channel = channelFor(spec, rand())
     const paid = paidFor(spec.behaviour, amount, n - 1 - i)
