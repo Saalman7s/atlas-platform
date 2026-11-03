@@ -53,13 +53,24 @@ export class S3Service {
 
   /**
    * آپلود فایل
+   *
+   * مقدارهای `metadata` به‌طور خودکار با `encodeURIComponent` کدگذاری می‌شوند، چون هدرهای HTTP
+   * (از جمله `x-amz-meta-*`) فقط ASCII قبول می‌کنند و نام فارسی بدون encode باعث TypeError می‌شود.
+   * هنگام خواندن metadata از MinIO/S3، با `decodeURIComponent` رمزگشایی کنید.
    */
   async upload(options: UploadOptions): Promise<{ url: string; etag: string }> {
     await this.ensureBucket(options.bucket)
 
+    const encodedMetadata: Record<string, string> = {}
+    if (options.metadata) {
+      for (const [key, value] of Object.entries(options.metadata)) {
+        encodedMetadata[key] = encodeURIComponent(value)
+      }
+    }
+
     const metadata = {
       'Content-Type': options.contentType || 'application/octet-stream',
-      ...options.metadata,
+      ...encodedMetadata,
     }
 
     const result = await this.client.putObject(
