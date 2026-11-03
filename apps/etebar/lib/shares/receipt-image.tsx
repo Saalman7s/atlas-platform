@@ -31,37 +31,64 @@ const CARD_WIDTH = 760 // card width inside the 880-wide page
 const PAGE_WIDTH = 880
 const PAGE_HEIGHT = 1520
 
-/** ریال amount, Persian digits, through `fa()` per card 4's 🔴 rule. */
-function rialAmount(value: number): string {
-  return fa(faDigits(formatRial(value)))
-}
-
 /** Any already-Persian-digit label/value string, still passed through `fa()`. */
 function p(text: string): string {
   return fa(text)
 }
 
-function row(label: string, value: string): SatoriNode {
+/**
+ * Number + unit as two flex children, never one mixed string: satori lays a mixed
+ * Persian/digit string out so the unit lands on the right («ریال ۲۰…», read first in RTL).
+ * Satori's flex `row` is always left-to-right, so [unit, number] puts the number on the
+ * right where an RTL reader starts — «۲۰٬۵۰۰٬۰۰۰ ریال».
+ */
+function numberWithUnit(num: string, unit: string, gap = 10): SatoriNode {
+  return {
+    type: 'div',
+    props: {
+      style: { display: 'flex', flexDirection: 'row', alignItems: 'baseline' },
+      children: [
+        { type: 'div', props: { style: { display: 'flex', marginRight: gap }, children: p(unit) } },
+        { type: 'div', props: { style: { display: 'flex' }, children: num } },
+      ],
+    },
+  }
+}
+
+/** ریال amount, Persian digits with «٬» separators. */
+function rialAmount(value: number): SatoriNode {
+  const num = formatRial(value).replace(/\s*ریال\s*$/, '')
+  return numberWithUnit(faDigits(num), 'ریال')
+}
+
+/** Label pinned to the card's inner right edge, value to the inner left edge. */
+function row(label: string, value: string | SatoriNode): SatoriNode {
   return {
     type: 'div',
     props: {
       style: {
         display: 'flex',
-        flexDirection: 'row-reverse',
-        justifyContent: 'space-between',
+        flexDirection: 'row',
+        alignItems: 'center',
         width: '100%',
-        paddingTop: 10,
-        paddingBottom: 10,
+        paddingTop: 12,
+        paddingBottom: 12,
         fontSize: 28,
       },
       children: [
         {
           type: 'div',
-          props: { style: { display: 'flex', color: LABEL_COLOR }, children: p(label) },
+          props: {
+            style: { display: 'flex', flexGrow: 1, flexShrink: 1, fontWeight: 700, color: VALUE_COLOR, justifyContent: 'flex-start' },
+            children: value,
+          },
         },
         {
           type: 'div',
-          props: { style: { display: 'flex', fontWeight: 700, color: VALUE_COLOR }, children: value },
+          props: {
+            style: { display: 'flex', flexShrink: 0, width: 200, justifyContent: 'flex-end', color: LABEL_COLOR },
+            children: p(label),
+          },
         },
       ],
     },
@@ -80,7 +107,7 @@ export function buildReceiptElement(data: ReceiptData, logoDataUri: string): Sat
     row('جمع کل', rialAmount(data.grandTotal)),
     row('به', p(data.tenantName)),
     row('متعلق به', p(data.holderName)),
-    row('تعداد سهم', p(`${faDigits(data.quantity)} سهم`)),
+    row('تعداد سهم', numberWithUnit(faDigits(data.quantity), 'سهم')),
     row('تاریخ و ساعت', p(toJalaliDateTime(data.paidAt))),
   ]
   if (data.payerCardMask) {
@@ -155,7 +182,15 @@ export function buildReceiptElement(data: ReceiptData, logoDataUri: string): Sat
           },
         },
         perforation(PAGE_BG, 18),
-        brandBar(p(`${data.tenantName} با هم، برای رفاه همکاران`), GREEN, CARD_RADIUS),
+        brandBar(
+          [
+            { type: 'div', props: { style: { display: 'flex', fontSize: 34, fontWeight: 700 }, children: p(data.tenantName) } },
+            { type: 'div', props: { style: { display: 'flex', fontSize: 28, marginTop: 6 }, children: p('با هم، برای رفاه همکاران') } },
+          ],
+          GREEN,
+          CARD_RADIUS,
+          200,
+        ),
       ],
     },
   }
