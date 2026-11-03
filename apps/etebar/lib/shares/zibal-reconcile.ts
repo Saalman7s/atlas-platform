@@ -10,11 +10,10 @@
  * («no new dependency or new container without stopping and reporting») توجیه نداشت.
  *
  * ایمنی re-entrant: قفل درون‌فرایندی (`reconcileRunning`) — production یک container می‌چرخاند
- * و scheduler یک `setInterval` در همان process است. `pg_try_advisory_lock` سطح session بود و
- * روی یک pool از connections کار نمی‌کرد: unlock ممکن بود روی connection متفاوتی اجرا شود،
- * lock را آزاد نکند، و بعد از آن هر تیک که به connection دیگری می‌رسید locked=false می‌دید
- * و reconciler سکوت می‌کرد (ETB-M13 کارت ۱۱b). قفل per-purchase درون تراکنش
- * (payment-finalize.ts) درست است و دست‌نخورده باقی ماند.
+ * و scheduler یک `setInterval` در همان process است. قفل قبلی سطح session بود و روی یک pool
+ * از connections کار نمی‌کرد: unlock ممکن بود روی connection متفاوتی اجرا شود، آزاد نشود،
+ * و هر تیک بعدی روی connection دیگری قفل را گرفته می‌دید و reconciler سکوت می‌کرد
+ * (ETB-M13 کارت ۱۱b). قفل per-purchase درون تراکنش (payment-finalize.ts) درست است.
  */
 import { db } from '@/lib/db'
 import { inquiryZibalPayment, verifyZibalPayment } from '@/lib/zibal'
