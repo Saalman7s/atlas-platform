@@ -248,7 +248,7 @@ Written once here because all seven do the same thing to different route trees. 
 | [08](./cards/08.md) | `apps/bazaar/app/(protected)/periods/**` · `.../stakeholders/**` · `.../sponsors/**` · `.../production/**` · `.../returns/**` · `.../shifts/**` | `impl-metronic` | ۶ | 03 · 04 | ⬜ | |
 | [09](./cards/09.md) | `apps/bazaar/app/(protected)/reports/**` · `.../dashboard/**` · `.../customers/**` · `apps/bazaar/components/reports/period-pl-breakdown.tsx` | `impl-metronic` | ۶ | 03 · 04 | ⬜ | |
 | [10](./cards/10.md) | `apps/bazaar/app/(protected)/assets/**` | `impl-feature` | ۶ | 03 · 04 | ⬜ | |
-| [11](./cards/11.md) | `apps/bazaar/app/(protected)/tax/**` · `.../treasury/**` · `.../payroll/**` · `.../accounting/cost-centers/**` · `apps/bazaar/lib/sample-data/index.ts` | `impl-chore` | ۶ | 03 | ⬜ | |
+| [11](./cards/11.md) | `apps/bazaar/app/(protected)/tax/**` · `.../treasury/**` · `.../payroll/**` · `.../accounting/cost-centers/**` · `apps/bazaar/lib/sample-data/index.ts` | `impl-chore` | ۶ | 03 | ✅ `8a6b3813` · report `b7bd6a15` | BZR-M29: card-audit clean; 24 `formatToman` → `formatMoney` rial in 8 demo shells, sample data ×10, journal samples untouched; eslint clean |
 | [12](./cards/12.md) | `apps/bazaar/app/api/purchase-invoices/[id]/route.ts` · `apps/bazaar/app/api/invoices/[id]/payments/route.ts` · `apps/bazaar/app/api/payments-out/route.ts` · `apps/bazaar/app/api/payments-out/[id]/route.ts` · `apps/bazaar/lib/periods/reopen-preconditions.ts` + `.test.ts` · `apps/bazaar/lib/accounting/journal/balance.ts` + `.test.ts` | `impl-chore` | ۶ | 03 · 01c | ⬜ | |
 | [17](./cards/17.md) | nothing — read-only verification, writes only `$CLAUDE_JOB_DIR/tmp/rial-verify.md` | `impl-verify` | ۷ | 01–18 | ⬜ | |
 
