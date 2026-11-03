@@ -17,16 +17,20 @@
 // then-create روی شناسه‌های ثابت زیر)، نه پاک‌-و-بازساخت.
 //
 // شناسه‌های ثابت و رزروشده (در کد ثابت‌اند، نه env — طبق کارت، بدون تغییر schema):
-//   تنانت:   slug=atlas-test-users   نام با پیشوند «[تست]»
+//   تنانت:   slug=atlas-test-users (داخلی، در UI دیده نمی‌شود) — نام نمایشیِ واقعی‌نما
 //   موبایل‌ها: 09120000090..094 — زیربازه‌ی تازه‌ی دامنهٔ تستِ 0912000xxxx که
 //             seed.ts (000..006) و seed-demo-users.ts (010..013) از قبل گرفته‌اند؛
 //             این بازه (090..094) هرگز با آن‌ها برخورد نمی‌کند، حتی اگر هر دو روی
 //             یک دیتابیس اجرا شوند.
-//   اسلاگ رزومه: test-atlas-test-users-supervisor / -independent
-//   شماره‌ی پرونده: TEST-0000001
+//   اسلاگ رزومه / شماره‌ی پرونده: اسم‌پایه و واقعی‌نما (VKL-M9-3) — مقادیر قبلی
+//             (test-atlas-test-users-*, TEST-0000001, نام‌های با پیشوند [تست]) در
+//             *_LEGACY زیر نگه داشته شده‌اند تا رکوردهای همین اسکریپت که از قبل با
+//             آن نام‌ها روی production ساخته شده‌اند، در اجرای بعدی سرجا بازنام‌گذاری
+//             شوند (relabel-in-place) نه این‌که برخورد بخورند.
 // هر رکورد تازه‌ساخته‌شده یا در فهرست موبایل‌های بالا است، یا با فیلتر tenantId روی
 // همین تنانت/profileId روی همین رزومه‌ها قابل‌شناسایی‌ست — دقیقاً همان مرز که --remove
-// برای حذف استفاده می‌کند.
+// برای حذف استفاده می‌کند. شناسایی هنوز با کلیدهای غیرنمایشی (موبایل/slug تنانت)
+// است، نه با نام — پس تغییر نام‌های زیر --remove را خراب نمی‌کند.
 //
 // اجرا روی سرور (فایل داخل ایمیج در prisma/vakil-yar/ است):
 //   docker exec -e TEST_USERS_PASSWORD='...' vakalatkhaneh-app \
@@ -45,21 +49,26 @@ const DRY = process.argv.includes('--dry-run')
 const REMOVE = process.argv.includes('--remove')
 
 const TENANT_SLUG = 'atlas-test-users'
-const TENANT_NAME = '[تست] مؤسسه‌ی آزمایشی atlas-test-users'
-const CASE_NUMBER = 'TEST-0000001'
-const SUP_SLUG = 'test-atlas-test-users-supervisor'
-const IND_SLUG = 'test-atlas-test-users-independent'
+const TENANT_NAME = 'مؤسسه‌ی حقوقی عدالت‌پژوهان'
+const TENANT_NAME_LEGACY = ['[تست] مؤسسه‌ی آزمایشی atlas-test-users']
+const CASE_NUMBER = '1404099873400901'
+const CASE_NUMBER_LEGACY = ['TEST-0000001']
+const SUP_SLUG = 'بهمن-صادقی'
+const SUP_SLUG_LEGACY = ['test-atlas-test-users-supervisor']
+const IND_SLUG = 'نرگس-کاظمی'
+const IND_SLUG_LEGACY = ['test-atlas-test-users-independent']
 
 // پنج هویت رزروشده. ترتیب تصادفی نیست — هرکدام یک نقش/حالت محصول را پوشش می‌دهد،
-// همان روحِ seed-demo-users.ts ولی مستقل از آن.
+// همان روحِ seed-demo-users.ts ولی مستقل از آن. نام‌ها واقعی‌نما و بدون کلمه‌ی نقش‌اند
+// (VKL-M9-3) — شناسایی با موبایل ثابت است، نه با نام.
 const PEOPLE = [
-  { slot: 'SUPERVISOR', mobile: '09120000090', fullName: '[تست] سرپرست آزمایشی', roleKey: 'SUPERVISOR', planKey: 'supervisor-basic' },
-  { slot: 'INDEPENDENT', mobile: '09120000091', fullName: '[تست] وکیل مستقل آزمایشی', roleKey: 'INDEPENDENT', planKey: 'independent-basic' },
-  { slot: 'TRAINEE', mobile: '09120000092', fullName: '[تست] وکیل کارآموز آزمایشی', roleKey: 'TRAINEE', planKey: 'trainee-basic' },
-  { slot: 'STAFF', mobile: '09120000093', fullName: '[تست] کارمند آزمایشی', roleKey: 'STAFF', grants: ['client.manage', 'client.notify'] },
+  { slot: 'SUPERVISOR', mobile: '09120000090', fullName: 'بهمن صادقی', roleKey: 'SUPERVISOR', planKey: 'supervisor-basic' },
+  { slot: 'INDEPENDENT', mobile: '09120000091', fullName: 'نرگس کاظمی', roleKey: 'INDEPENDENT', planKey: 'independent-basic' },
+  { slot: 'TRAINEE', mobile: '09120000092', fullName: 'امیرحسین طاهری', roleKey: 'TRAINEE', planKey: 'trainee-basic' },
+  { slot: 'STAFF', mobile: '09120000093', fullName: 'زهرا مرادی', roleKey: 'STAFF', grants: ['client.manage', 'client.notify'] },
 ]
 const PLATFORM_ADMIN_MOBILE = '09120000094'
-const PLATFORM_ADMIN_NAME = '[تست] مدیر سامانه آزمایشی'
+const PLATFORM_ADMIN_NAME = 'رضا کیانی'
 
 const TEST_MOBILES = [...PEOPLE.map((p) => p.mobile), PLATFORM_ADMIN_MOBILE]
 
@@ -96,7 +105,7 @@ async function validateBeforeWrite(passwordRequired) {
   }
 
   const existingTenant = await db.tenant.findUnique({ where: { slug: TENANT_SLUG } })
-  if (existingTenant && existingTenant.name !== TENANT_NAME) {
+  if (existingTenant && existingTenant.name !== TENANT_NAME && !TENANT_NAME_LEGACY.includes(existingTenant.name)) {
     throw new Error(`مؤسسه‌ای با اسلاگ «${TENANT_SLUG}» هست ولی نامش «${existingTenant.name}» است، نه مؤسسه‌ی تست — دست نمی‌زنیم.`)
   }
 
@@ -118,7 +127,16 @@ async function validateBeforeWrite(passwordRequired) {
 
 async function ensureTenant() {
   const existing = await db.tenant.findUnique({ where: { slug: TENANT_SLUG } })
-  if (existing) { bump('tenant.existing'); return existing }
+  if (existing) {
+    bump('tenant.existing')
+    if (!DRY && existing.name !== TENANT_NAME) {
+      await db.tenant.update({ where: { id: existing.id }, data: { name: TENANT_NAME } })
+      log(`✏️  نام مؤسسه‌ی تست بازنام‌گذاری شد — «${existing.name}» → «${TENANT_NAME}»`)
+      bump('tenant.relabeled')
+      return { ...existing, name: TENANT_NAME }
+    }
+    return existing
+  }
   bump('tenant.created')
   if (DRY) return { id: '(dry-run)' }
   const tenant = await db.tenant.create({
@@ -190,12 +208,23 @@ async function ensurePlatformAdmin(userId) {
   return db.platformAdmin.create({ data: { userId, role: 'ADMIN' } })
 }
 
-async function ensureProfile(userId, slug, status, data, reviewerUserId) {
+async function ensureProfile(userId, slug, legacySlugs, status, data, reviewerUserId) {
   if (DRY && String(userId).startsWith('(dry-run')) { bump('profile.created'); return { id: '(dry-run)' } }
   const existing = await db.lawyerProfile.findUnique({ where: { userId } })
   if (existing) {
     if (existing.slug !== slug) {
-      throw new Error(`پروفایل کاربر ${userId} اسلاگ «${existing.slug}» دارد، نه «${slug}» — مال این اسکریپت نیست.`)
+      if (!legacySlugs.includes(existing.slug)) {
+        throw new Error(`پروفایل کاربر ${userId} اسلاگ «${existing.slug}» دارد، نه «${slug}» — مال این اسکریپت نیست.`)
+      }
+      if (!DRY) {
+        await db.lawyerProfile.update({ where: { id: existing.id }, data: { slug, bio: data.bio, city: data.city, province: data.province } })
+        log(`✏️  اسلاگ رزومه بازنام‌گذاری شد — «${existing.slug}» → «${slug}»`)
+      }
+      bump('profile.relabeled')
+      return { ...existing, slug }
+    }
+    if (!DRY && existing.bio !== data.bio) {
+      await db.lawyerProfile.update({ where: { id: existing.id }, data: { bio: data.bio } })
     }
     bump('profile.existing')
     return existing
@@ -219,7 +248,13 @@ async function ensureProfile(userId, slug, status, data, reviewerUserId) {
 async function ensureClient(tenantId, mobile, data) {
   if (DRY && String(tenantId) === '(dry-run)') { bump('client.created'); return { id: '(dry-run)' } }
   const existing = await db.client.findFirst({ where: { tenantId, mobile } })
-  if (existing) { bump('client.existing'); return existing }
+  if (existing) {
+    bump('client.existing')
+    if (!DRY && (existing.fullName !== data.fullName || existing.note !== data.note)) {
+      await db.client.update({ where: { id: existing.id }, data: { fullName: data.fullName, note: data.note } })
+    }
+    return existing
+  }
   bump('client.created')
   if (DRY) return { id: '(dry-run)' }
   return db.client.create({ data: { tenantId, mobile, ...data } })
@@ -261,53 +296,78 @@ async function runCreate() {
   const ind = slots.INDEPENDENT
   const tra = slots.TRAINEE
 
-  await ensureProfile(sup.userId, SUP_SLUG, 'PUBLISHED', {
-    bio: '[تست] پروفایل آزمایشی — برای تست دستی، نه یک وکیل واقعی.',
+  await ensureProfile(sup.userId, SUP_SLUG, SUP_SLUG_LEGACY, 'PUBLISHED', {
+    bio: 'وکیل پایه یک دادگستری با سابقه‌ی فعالیت در دعاوی حقوقی و قراردادها، سرپرست تیم وکلای مؤسسه.',
     city: 'تهران', province: 'تهران', serviceMethods: ['ONLINE'], templateKey: 'classic', publishedAt: new Date(),
   }, adminUser.id)
 
-  await ensureProfile(ind.userId, IND_SLUG, 'SUBMITTED', {
-    bio: '[تست] پروفایل آزمایشی — در صف بررسی.',
+  await ensureProfile(ind.userId, IND_SLUG, IND_SLUG_LEGACY, 'SUBMITTED', {
+    bio: 'وکیل مستقل با تمرکز بر دعاوی حقوقی و خانواده.',
     city: 'تهران', province: 'تهران', serviceMethods: ['ONLINE'],
   }, adminUser.id)
 
   const client = await ensureClient(tenant.id, '09150000090', {
-    fullName: '[تست] موکل آزمایشی', note: 'ساخته‌شده توسط create-test-users.mjs — فقط برای تست.',
+    fullName: 'یوسف رستمی', note: 'موکل اول مؤسسه — پرونده‌ی پایه.',
   })
+
+  const CASE_FIELDS = {
+    caseNumber: CASE_NUMBER, branch: 'شعبه ۵', court: 'دادگاه عمومی حقوقی تهران', caseType: 'OTHER',
+    opposingParty: 'کامران شریفی', subject: 'مطالبه‌ی وجه قرارداد', status: 'OPEN',
+  }
 
   let caseRow
   if (DRY && String(tenant.id) === '(dry-run)') {
     bump('case.created')
   } else {
-    caseRow = await db.case.findFirst({ where: { tenantId: tenant.id, caseNumber: CASE_NUMBER } })
+    caseRow = await db.case.findFirst({ where: { tenantId: tenant.id, caseNumber: { in: [CASE_NUMBER, ...CASE_NUMBER_LEGACY] } } })
     if (caseRow) {
-      bump('case.existing')
+      if (caseRow.caseNumber !== CASE_NUMBER) {
+        bump('case.relabeled')
+        if (!DRY) {
+          caseRow = await db.case.update({ where: { id: caseRow.id }, data: CASE_FIELDS })
+          log(`✏️  شماره‌ی پرونده‌ی تست بازنام‌گذاری شد — «${CASE_NUMBER_LEGACY.join(',')}» → «${CASE_NUMBER}»`)
+        }
+      } else {
+        bump('case.existing')
+      }
     } else {
       bump('case.created')
       if (!DRY) {
         caseRow = await db.case.create({
           data: {
             tenantId: tenant.id, clientId: client.id, ownerMembershipId: sup.membershipId, assignedMembershipId: tra.membershipId,
-            caseNumber: CASE_NUMBER, branch: 'شعبه تست', court: 'دادگاه تست', caseType: 'OTHER',
-            opposingParty: '[تست] طرف مقابل', subject: 'پرونده‌ی آزمایشی برای تست دستی', status: 'OPEN',
+            ...CASE_FIELDS,
           },
         })
       }
     }
   }
 
+  const SESSION_NOTE = 'جلسه‌ی رسیدگی'
+  const TX_DESCRIPTION = 'حق‌الوکاله مرحله‌ی بدوی'
+  const TX_AMOUNT = 15_000_000
+  const CHECKLIST_TITLE = 'پیگیری ابلاغ اوراق قضایی'
+
   if (caseRow) {
     const session = await db.courtSession.findFirst({ where: { caseId: caseRow.id } })
-    if (session) bump('session.existing')
-    else { bump('session.created'); if (!DRY) await db.courtSession.create({ data: { tenantId: tenant.id, caseId: caseRow.id, sessionAt: new Date(Date.now() + 7 * 86400000), note: '[تست] جلسه‌ی آزمایشی' } }) }
+    if (session) {
+      bump('session.existing')
+      if (!DRY && session.note !== SESSION_NOTE) await db.courtSession.update({ where: { id: session.id }, data: { note: SESSION_NOTE } })
+    } else { bump('session.created'); if (!DRY) await db.courtSession.create({ data: { tenantId: tenant.id, caseId: caseRow.id, sessionAt: new Date(Date.now() + 7 * 86400000), note: SESSION_NOTE } }) }
 
     const tx = await db.transaction.findFirst({ where: { tenantId: tenant.id, caseId: caseRow.id } })
-    if (tx) bump('transaction.existing')
-    else { bump('transaction.created'); if (!DRY) await db.transaction.create({ data: { tenantId: tenant.id, membershipId: sup.membershipId, caseId: caseRow.id, clientId: client.id, type: 'INCOME', amount: 1, description: '[تست] تراکنش آزمایشی' } }) }
+    if (tx) {
+      bump('transaction.existing')
+      if (!DRY && (tx.description !== TX_DESCRIPTION || tx.amount !== TX_AMOUNT)) {
+        await db.transaction.update({ where: { id: tx.id }, data: { description: TX_DESCRIPTION, amount: TX_AMOUNT } })
+      }
+    } else { bump('transaction.created'); if (!DRY) await db.transaction.create({ data: { tenantId: tenant.id, membershipId: sup.membershipId, caseId: caseRow.id, clientId: client.id, type: 'INCOME', amount: TX_AMOUNT, description: TX_DESCRIPTION } }) }
 
     const checklist = await db.checklistItem.findFirst({ where: { tenantId: tenant.id, caseId: caseRow.id } })
-    if (checklist) bump('checklist.existing')
-    else { bump('checklist.created'); if (!DRY) await db.checklistItem.create({ data: { tenantId: tenant.id, membershipId: tra.membershipId, assignedByMembershipId: sup.membershipId, caseId: caseRow.id, title: '[تست] اقدام آزمایشی', done: false } }) }
+    if (checklist) {
+      bump('checklist.existing')
+      if (!DRY && checklist.title !== CHECKLIST_TITLE) await db.checklistItem.update({ where: { id: checklist.id }, data: { title: CHECKLIST_TITLE } })
+    } else { bump('checklist.created'); if (!DRY) await db.checklistItem.create({ data: { tenantId: tenant.id, membershipId: tra.membershipId, assignedByMembershipId: sup.membershipId, caseId: caseRow.id, title: CHECKLIST_TITLE, done: false } }) }
   } else if (DRY) {
     bump('session.created'); bump('transaction.created'); bump('checklist.created')
   }

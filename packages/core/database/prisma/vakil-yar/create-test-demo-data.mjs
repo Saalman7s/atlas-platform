@@ -16,18 +16,17 @@
 //
 // idempotent با الگوی «پاک‌و-از-نو» (مثل create-demo-tenant.mjs)، نه افزودنی مثل
 // create-test-users.mjs: هر اجرا فقط ردیف‌های خودِ همین اسکریپت را حذف می‌کند —
-// هرگز پرونده‌ی TEST-0000001 و موکل/تراکنش/اقدام create-test-users.mjs را.
-// نشانه‌ی مالکیت:
-//   پرونده‌ها:  caseNumber با پیشوند  TEST-D-
-//   موکلین:     note با پیشوند        [تست-د]
-//   تراکنش‌ها:  description با پیشوند [تست-د]
-//   اقدام‌ها:    title با پیشوند       [تست-د]
+// هرگز پرونده‌/موکل/تراکنش/اقدامِ پایه‌ی create-test-users.mjs را.
+// نشانه‌ی مالکیت (VKL-M9-3 — بدون نشانه‌ی نمایشی، چون این دیتا باید واقعی‌نما باشد):
+// همه‌چیزِ تنانتِ تست به‌جز ردیف‌های پایه‌ی create-test-users.mjs — که با شناسه‌ی
+// ثابتِ آن اسکریپت (BASE_CASE_NUMBERS، BASE_CLIENT_MOBILE — کپیِ عمدیِ همان
+// ثابت‌ها، نه import، چون آن فایل main() را در زمان import اجرا می‌کند) حذف
+// می‌شوند. BASE_CASE_NUMBERS هم مقدار تازه هم legacy را دارد تا رکوردهای پایه‌ی
+// قدیمی روی production هم محافظت شوند.
 //   جلسات دادگاه نشانه‌ی خودشان را ندارند — همیشه با caseId از پرونده‌های بالا
-//   پیدا/حذف می‌شوند (FK)، پس پیشوند لازم نیست.
-// --remove ی create-test-users.mjs این مدل‌ها را با فیلتر tenantId (نه فقط
-// نشانه‌ی ما) حذف می‌کند، پس همه‌چیزِ این فایل را هم پاک می‌کند — بدون نیاز به
-// تغییر آن فایل (بررسی‌شده: courtSession/transaction/checklistItem/case/client
-// در پلن حذفِ آن از قبل با tenantId یا caseIds همان تنانت پوشش داده شده‌اند).
+//   پیدا/حذف می‌شوند (FK)، پس نشانه‌ی جدا لازم نیست.
+// --remove ی create-test-users.mjs این مدل‌ها را با فیلتر tenantId (نه نشانه‌ی ما)
+// حذف می‌کند، پس همه‌چیزِ این فایل را هم پاک می‌کند — بدون نیاز به تغییر آن فایل.
 //
 // اجرا (dev یا production، فایل داخل ایمیج است):
 //   node prisma/vakil-yar/create-test-demo-data.mjs [--dry-run]
@@ -46,8 +45,10 @@ const GOLDEN = process.argv.includes('--golden-supervisor')
 const BASIC = process.argv.includes('--basic-supervisor')
 
 const TENANT_SLUG = 'atlas-test-users'
-const MARKER = '[تست-د]'
-const CASE_PREFIX = 'TEST-D-'
+// شناسه‌ی ردیف‌های پایه‌ی create-test-users.mjs (کپیِ عمدی، نه import — توضیح بالا).
+// هر دو مقدار (تازه + legacy) تا رکورد پایه‌ی قدیمیِ production هم محافظت شود.
+const BASE_CLIENT_MOBILE = '09150000090'
+const BASE_CASE_NUMBERS = ['1404099873400901', 'TEST-0000001']
 const SUP_MOBILE = '09120000090'
 const IND_MOBILE = '09120000091'
 const TRA_MOBILE = '09120000092'
@@ -75,7 +76,8 @@ const pick = (arr, i) => arr[i % arr.length]
 const cycleOf = (arr, i) => Math.floor(i / arr.length)
 
 // ── داده‌ی پایه — عیناً کپی از create-demo-tenant.mjs (۶ مورد اول، کامیت
-// b0627495) و seed-demo-users.ts (۲ موردِ بانک کشاورزی/محمدرضا یوسفی). ──────
+// b0627495) و seed-demo-users.ts (۲ موردِ بانک کشاورزی/محمدرضا یوسفی)، بسطِ
+// ۱۷ موکلِ تازه برای رسیدن به ۲۵ بدون تکرار نام (دستور سعید، VKL-M9-3). ──────
 const CLIENT_TEMPLATES = [
   { fullName: 'شرکت پترو صنعت خراسان', mobile: '09151112233', nationalCode: '10380123456', address: 'مشهد، شهرک صنعتی توس، فاز ۲', note: 'شخص حقوقی — مکاتبات از طریق مدیر حقوقی' },
   { fullName: 'رضا محمودی', mobile: '09151234567', nationalCode: '0923456789', address: 'مشهد، بلوار وکیل‌آباد، کوچه ۱۲' },
@@ -85,20 +87,54 @@ const CLIENT_TEMPLATES = [
   { fullName: 'حسین قربانی', mobile: '09153337788', nationalCode: '0937778899', address: 'مشهد، احمدآباد' },
   { fullName: 'بانک کشاورزی — شعبه مشهد', mobile: '09151119900', nationalCode: '10380099001', address: 'مشهد، میدان شهدا' },
   { fullName: 'محمدرضا یوسفی', mobile: '09121119911', nationalCode: '0051112233', address: 'تهران، نارمک' },
+  { fullName: 'نیلوفر شریفی', mobile: '09121237788', nationalCode: '0066677788', address: 'تهران، خیابان آزادی' },
+  { fullName: 'کامبیز رستگار', mobile: '09151119922', nationalCode: '0937712345', address: 'مشهد، بلوار امامت' },
+  { fullName: 'پریسا نجفی', mobile: '09359871234', nationalCode: '0944456789', address: 'مشهد، خیابان دانش‌آموز' },
+  { fullName: 'داریوش ابراهیمی', mobile: '09121114455', nationalCode: '0012398765', address: 'تهران، میدان ونک' },
+  { fullName: 'مریم صالحی', mobile: '09151239900', nationalCode: '0931234567', address: 'مشهد، بلوار فردوسی' },
+  { fullName: 'بهزاد کریمی', mobile: '09123456789', nationalCode: '0071234567', address: 'تهران، پاسداران' },
+  { fullName: 'شیرین عبدی', mobile: '09351119988', nationalCode: '0945566778', address: 'مشهد، بلوار پیروزی' },
+  { fullName: 'فرهاد نعمتی', mobile: '09121239988', nationalCode: '0081234567', address: 'تهران، شهرک غرب' },
+  { fullName: 'ناهید جعفری', mobile: '09151237766', nationalCode: '0932234567', address: 'مشهد، بلوار هاشمیه' },
+  { fullName: 'رامین حیدری', mobile: '09125557788', nationalCode: '0061122334', address: 'تهران، نیاوران' },
+  { fullName: 'الهام رضایی', mobile: '09359998877', nationalCode: '0943344556', address: 'مشهد، قاسم‌آباد' },
+  { fullName: 'سعید باقری', mobile: '09123337799', nationalCode: '0052233445', address: 'تهران، شهرآرا' },
+  { fullName: 'طاهره موسوی', mobile: '09151116688', nationalCode: '0935566778', address: 'مشهد، احمدآباد، خیابان دانش ۱۴' },
+  { fullName: 'آرش فرجی', mobile: '09126667788', nationalCode: '0063344556', address: 'تهران، یوسف‌آباد' },
+  { fullName: 'لیلا شکری', mobile: '09359112233', nationalCode: '0947788990', address: 'مشهد، بلوار وکیل‌آباد، کوچه ۴۰' },
+  { fullName: 'حمیدرضا امینی', mobile: '09121118899', nationalCode: '0074455667', address: 'تهران، جنت‌آباد' },
+  { fullName: 'شرکت بازرگانی پارس جنوب', mobile: '05132234455', nationalCode: '10384455667', address: 'مشهد، بازار رضا', note: 'شخص حقوقی — مکاتبات از طریق مدیر حقوقی' },
 ]
 
 // filedDaysAgo/nextSessionDays/closedDaysAgo عیناً از create-demo-tenant.mjs و
 // seed-demo-users.ts — برای چرخه‌های بعدی با افستِ ثابت کمی جابه‌جا می‌شوند تا
-// سال ورود/مختومه و تاریخ‌ها پخش شوند، نه تکرار دقیق.
+// سال ورود/مختومه و تاریخ‌ها پخش شوند، نه تکرار دقیق. opposingParty دیگر داخل این
+// آرایه نیست — OPPOSING_PARTY_VARIANTS زیر (هم‌اندیس) برای هر چرخه یک نام تازه
+// می‌دهد تا در ۴۰ پرونده یک طرف مقابل عیناً تکرار نشود (دستور سعید، VKL-M9-3؛
+// نهادهای دولتی تکرارشونده‌ی واقعی مثل ادارات کار استثنا هستند).
 const CASE_TEMPLATES = [
-  { court: 'دادگاه عمومی حقوقی مشهد', branch: 'شعبه ۱۴', caseType: 'CIVIL', opposingParty: 'شرکت آریا پلیمر', subject: 'مطالبه‌ی وجه چک', status: 'OPEN', judicialComplex: 'مجتمع قضایی شهید مدرس', city: 'مشهد', roleInCase: 'خواهان', filedDaysAgo: 110, nextSessionDays: 1 },
-  { court: 'دادسرای عمومی و انقلاب مشهد', branch: 'شعبه ۷ بازپرسی', caseType: 'CRIMINAL', opposingParty: 'علی صادقی', subject: 'تصرف عدوانی ملک مسکونی', status: 'IN_COURT', judicialComplex: 'مجتمع قضایی امام خمینی', city: 'مشهد', roleInCase: 'شاکی', filedDaysAgo: 300, nextSessionDays: 4 },
-  { court: 'دادگاه خانواده مشهد', branch: 'شعبه ۳', caseType: 'FAMILY', opposingParty: 'همسر (خوانده)', subject: 'مطالبه‌ی مهریه و نفقه', status: 'CLOSED_SETTLED', city: 'مشهد', roleInCase: 'وکیل خواهان', filedDaysAgo: 400, closedDaysAgo: 120, result: 'ختم به سازش' },
-  { court: 'دادگاه عمومی حقوقی تهران', branch: 'شعبه ۲۱', caseType: 'COMMERCIAL', opposingParty: 'شرکت ساختمانی البرز', subject: 'فسخ قرارداد پیمانکاری', status: 'IN_PROGRESS', judicialComplex: 'مجتمع قضایی شهید بهشتی', city: 'تهران', roleInCase: 'خوانده', filedDaysAgo: 78, nextSessionDays: 11 },
-  { court: 'دیوان عدالت اداری', branch: 'شعبه ۴۵', caseType: 'LABOR', opposingParty: 'اداره کل تعاون، کار و رفاه اجتماعی', subject: 'اعتراض به رأی هیأت تشخیص اداره کار', status: 'CLOSED_WON', city: 'تهران', roleInCase: 'وکیل شاکی', filedDaysAgo: 700, closedDaysAgo: 220, result: 'رأی به نفع موکل' },
-  { court: 'دادگاه عمومی حقوقی مشهد', branch: 'شعبه ۹', caseType: 'CIVIL', opposingParty: 'مهدی رجبی', subject: 'الزام به تنظیم سند رسمی', status: 'OPEN', judicialComplex: 'مجتمع قضایی شهید مدرس', city: 'مشهد', roleInCase: 'خواهان', filedDaysAgo: 33, nextSessionDays: 7 },
-  { court: 'دادگاه عمومی حقوقی مشهد', branch: 'شعبه ۲', caseType: 'COMMERCIAL', opposingParty: 'شرکت بازرگانی آریا', subject: 'وصول مطالبات ناشی از چک برگشتی', status: 'IN_PROGRESS', judicialComplex: 'مجتمع قضایی شهید مدرس', city: 'مشهد', roleInCase: 'خواهان', filedDaysAgo: 63, nextSessionDays: 2 },
-  { court: 'دیوان عدالت اداری', branch: 'شعبه ۱۲', caseType: 'LABOR', opposingParty: 'اداره کل تعاون، کار و رفاه اجتماعی', subject: 'اعتراض به رأی هیأت تشخیص اخراج', status: 'OPEN', city: 'تهران', roleInCase: 'خواهان', filedDaysAgo: 44, nextSessionDays: 16 },
+  { court: 'دادگاه عمومی حقوقی مشهد', branch: 'شعبه ۱۴', caseType: 'CIVIL', subject: 'مطالبه‌ی وجه چک', status: 'OPEN', judicialComplex: 'مجتمع قضایی شهید مدرس', city: 'مشهد', roleInCase: 'خواهان', filedDaysAgo: 110, nextSessionDays: 1 },
+  { court: 'دادسرای عمومی و انقلاب مشهد', branch: 'شعبه ۷ بازپرسی', caseType: 'CRIMINAL', subject: 'تصرف عدوانی ملک مسکونی', status: 'IN_COURT', judicialComplex: 'مجتمع قضایی امام خمینی', city: 'مشهد', roleInCase: 'شاکی', filedDaysAgo: 300, nextSessionDays: 4 },
+  { court: 'دادگاه خانواده مشهد', branch: 'شعبه ۳', caseType: 'FAMILY', subject: 'مطالبه‌ی مهریه و نفقه', status: 'CLOSED_SETTLED', city: 'مشهد', roleInCase: 'وکیل خواهان', filedDaysAgo: 400, closedDaysAgo: 120, result: 'ختم به سازش' },
+  { court: 'دادگاه عمومی حقوقی تهران', branch: 'شعبه ۲۱', caseType: 'COMMERCIAL', subject: 'فسخ قرارداد پیمانکاری', status: 'IN_PROGRESS', judicialComplex: 'مجتمع قضایی شهید بهشتی', city: 'تهران', roleInCase: 'خوانده', filedDaysAgo: 78, nextSessionDays: 11 },
+  { court: 'دیوان عدالت اداری', branch: 'شعبه ۴۵', caseType: 'LABOR', subject: 'اعتراض به رأی هیأت تشخیص اداره کار', status: 'CLOSED_WON', city: 'تهران', roleInCase: 'وکیل شاکی', filedDaysAgo: 700, closedDaysAgo: 220, result: 'رأی به نفع موکل' },
+  { court: 'دادگاه عمومی حقوقی مشهد', branch: 'شعبه ۹', caseType: 'CIVIL', subject: 'الزام به تنظیم سند رسمی', status: 'OPEN', judicialComplex: 'مجتمع قضایی شهید مدرس', city: 'مشهد', roleInCase: 'خواهان', filedDaysAgo: 33, nextSessionDays: 7 },
+  { court: 'دادگاه عمومی حقوقی مشهد', branch: 'شعبه ۲', caseType: 'COMMERCIAL', subject: 'وصول مطالبات ناشی از چک برگشتی', status: 'IN_PROGRESS', judicialComplex: 'مجتمع قضایی شهید مدرس', city: 'مشهد', roleInCase: 'خواهان', filedDaysAgo: 63, nextSessionDays: 2 },
+  { court: 'دیوان عدالت اداری', branch: 'شعبه ۱۲', caseType: 'LABOR', subject: 'اعتراض به رأی هیأت تشخیص اخراج', status: 'OPEN', city: 'تهران', roleInCase: 'خواهان', filedDaysAgo: 44, nextSessionDays: 16 },
+]
+
+// هم‌اندیس با CASE_TEMPLATES؛ هر زیرآرایه برای چرخه‌های پیاپی (cycleOf) یک طرفِ
+// مقابل تازه می‌دهد. ردیف‌های تک‌عضوی (ادارات دولتی) عمداً در هر چرخه تکرار
+// می‌شوند — در دنیای واقعی هم یک اداره‌ی کار در چند پرونده‌ی نامرتبط طرف است.
+const OPPOSING_PARTY_VARIANTS = [
+  ['شرکت آریا پلیمر', 'شرکت فولاد سبز شرق', 'بازرگانی توسعه مشهد', 'شرکت ساختمانی کوثر', 'صنایع غذایی گلستان'],
+  ['علی صادقی', 'رسول کاظمی‌نژاد', 'جواد شریفی', 'بهرام قنبری', 'ماشاءالله تقوی'],
+  ['سارا فلاحی', 'مینا رستمی', 'فریبا نوری', 'زینب عسگری', 'شهلا رمضانی'],
+  ['شرکت ساختمانی البرز', 'شرکت عمران پارسیان', 'گروه ساختمانی سبلان', 'شرکت پیمانکاری آبادگران', 'شرکت فنی مهندسی سازه نو'],
+  ['اداره کل تعاون، کار و رفاه اجتماعی خراسان رضوی'],
+  ['مهدی رجبی', 'ابوالفضل سلطانی', 'غلامرضا یزدانی', 'ناصر محمدخانی', 'کیوان شاهرخی'],
+  ['شرکت بازرگانی آریا', 'بازرگانی ایران‌کیش', 'شرکت تجاری خاوران', 'بازرگانی توس‌تجارت', 'شرکت بازرگانی سهند'],
+  ['اداره کل تعاون، کار و رفاه اجتماعی استان تهران'],
 ]
 
 // category/amount/description عیناً از create-demo-tenant.mjs. دو مورد آخر
@@ -154,17 +190,22 @@ async function getLawyerMemberships(tenantId) {
   return result
 }
 
-/** حذف ردیف‌های خودِ این اسکریپت (نشانه‌ها در هدر فایل) — هرگز ردیف‌های
- * create-test-users.mjs. ترتیب از وابسته به مرجع تا FK نشکند. */
+/** حذف ردیف‌های خودِ این اسکریپت — هرگز ردیف‌های پایه‌ی create-test-users.mjs.
+ * شناسایی دیگر با نشانه‌ی نمایشی نیست (داده باید واقعی‌نما بماند، VKL-M9-3)،
+ * بلکه با استثناکردن ردیف‌های پایه از طریق BASE_CASE_NUMBERS/BASE_CLIENT_MOBILE:
+ * «همه‌چیزِ تنانت به‌جز پرونده‌/موکل پایه، و تراکنش/اقدامی که به پرونده‌ی پایه
+ * وصل نیست» — پرونده/تراکنش/اقدامِ پایه همیشه دقیقاً یکی است و همیشه caseId دارد،
+ * پس caseId:null هم همیشه مال همین اسکریپت است. ترتیب از وابسته به مرجع تا FK
+ * نشکند. */
 async function removeOwnRows(tenantId) {
-  const ourCases = await db.case.findMany({ where: { tenantId, caseNumber: { startsWith: CASE_PREFIX } } })
+  const ourCases = await db.case.findMany({ where: { tenantId, caseNumber: { notIn: BASE_CASE_NUMBERS } } })
   const caseIds = ourCases.map((c) => c.id)
 
   if (caseIds.length) await db.courtSession.deleteMany({ where: { tenantId, caseId: { in: caseIds } } })
-  await db.transaction.deleteMany({ where: { tenantId, description: { startsWith: MARKER } } })
-  await db.checklistItem.deleteMany({ where: { tenantId, title: { startsWith: MARKER } } })
+  await db.transaction.deleteMany({ where: { tenantId, OR: [{ caseId: null }, { caseId: { in: caseIds } }] } })
+  await db.checklistItem.deleteMany({ where: { tenantId, OR: [{ caseId: null }, { caseId: { in: caseIds } }] } })
   if (caseIds.length) await db.case.deleteMany({ where: { id: { in: caseIds } } })
-  await db.client.deleteMany({ where: { tenantId, note: { startsWith: MARKER } } })
+  await db.client.deleteMany({ where: { tenantId, mobile: { not: BASE_CLIENT_MOBILE } } })
 
   return caseIds.length
 }
@@ -216,7 +257,7 @@ async function runGenerate() {
       return db.client.create({
         data: {
           tenantId: tenant.id, fullName: t.fullName, mobile, nationalCode: t.nationalCode, address: t.address,
-          note: `${MARKER}${t.note ? ' ' + t.note : ''}`,
+          note: t.note ?? null,
         },
       })
     }),
@@ -225,7 +266,8 @@ async function runGenerate() {
   // ── پرونده‌ها ──────────────────────────────────────────────────────────
   const cases = await Promise.all(
     Array.from({ length: CASE_COUNT }, (_, i) => {
-      const t = pick(CASE_TEMPLATES, i)
+      const templateIndex = i % CASE_TEMPLATES.length
+      const t = CASE_TEMPLATES[templateIndex]
       const cycle = cycleOf(CASE_TEMPLATES, i)
       const client = clients[i % clients.length]
       const ownerRole = i % 2 === 0 ? 'SUPERVISOR' : 'INDEPENDENT'
@@ -236,8 +278,11 @@ async function runGenerate() {
         tenantId: tenant.id, clientId: client.id,
         ownerMembershipId: mem[ownerRole].membershipId,
         assignedMembershipId: i % 3 !== 2 ? mem.TRAINEE.membershipId : null,
-        caseNumber: `${CASE_PREFIX}${String(i + 1).padStart(6, '0')}`,
-        branch: t.branch, court: t.court, caseType: t.caseType, opposingParty: t.opposingParty,
+        // شماره‌ی پرونده‌ی واقعی‌نما: سال ورود + پیشوندِ ثابتِ شعبات + دنباله —
+        // عیناً سبکِ create-demo-tenant.mjs (مثل 1405099873400123).
+        caseNumber: `${entryYear}0998734${String(i + 1).padStart(5, '0')}`,
+        branch: t.branch, court: t.court, caseType: t.caseType,
+        opposingParty: pick(OPPOSING_PARTY_VARIANTS[templateIndex], cycle),
         subject: t.subject, status: t.status, judicialComplex: t.judicialComplex ?? null, city: t.city,
         roleInCase: t.roleInCase, filedAt, entryYear,
       }
@@ -275,7 +320,7 @@ async function runGenerate() {
     const occurredAt = at(-Math.round(5 + i * (360 / TX_COUNT)))
     const row = {
       tenantId: tenant.id, membershipId: mem[role].membershipId, type: t.type, amount: t.amount,
-      description: `${MARKER} ${t.description}`, category: t.category, occurredAt,
+      description: t.description, category: t.category, occurredAt,
     }
     if (t.linked) {
       const c = cases[i % cases.length]
@@ -292,7 +337,7 @@ async function runGenerate() {
     const cycle = cycleOf(CHECKLIST_TEMPLATES, i)
     const row = {
       tenantId: tenant.id, membershipId: mem[t.role].membershipId,
-      title: `${MARKER} ${t.title}`,
+      title: t.title,
       done: cycle % 2 === 0 ? t.done : !t.done,
       dueDate: t.dueDaysOffset == null ? null : at(t.dueDaysOffset + cycle * 3),
     }
