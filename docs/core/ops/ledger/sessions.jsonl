@@ -411,3 +411,8 @@
 {"date": "2026-11-04", "code": "PMO-M28", "app": "pmo", "status": "closed", "closed_at": "2026-11-03T20:46:06+00:00"}
 {"date": "2026-11-04", "code": "CORE-M8", "app": "core", "status": "closed", "closed_at": "2026-11-03T20:46:06+00:00"}
 {"date": "2026-11-04", "code": "CORE-M34", "app": "core", "status": "closed", "closed_at": "2026-11-03T20:46:06+00:00"}
+{"date": "2026-11-04", "code": "SMO-M26", "app": "smart-org", "title": "مدیر — سازمان هوشمند / آماده‌سازی پرزنت مشتری", "status": "open", "claimed_at": "2026-11-03T20:52:16+00:00", "session": "6750ed84-5084-40be-940f-abcb1beea651"}
+{"date": "2026-11-04", "code": "CORE-M51", "app": "core", "title": "مدیر — سرور دفتر / جمع کارهای نیمه‌کاره (وای‌فای میزبان، wip پنل)", "status": "open", "claimed_at": "2026-11-03T20:52:17+00:00", "session": "f3fc797f-1815-4c97-b500-38c6ca0b56e9"}
+{"date": "2026-11-04", "code": "AIP-M3", "app": "ai-print-platform", "title": "مدیر — پلتفرم چاپ ai-print / جمع AIP-M2: MinIO عمومی و لاگ webhook", "status": "open", "claimed_at": "2026-11-03T20:53:40+00:00", "session": "664414fd-9fd5-47c2-aa56-f88caf19f18d"}
+{"date": "2026-11-04", "code": "SMO-M25", "app": "smart-org", "status": "closed", "closed_at": "2026-11-03T20:59:57+00:00", "note": "per-user tech01+sec01 تمام؛ روال smart-org-staff-add.sh (ops ecb8079)؛ HANDOFF ddba9409؛ منتظر تحویل سعید ۰۸/۱۳"}
+{"date": "2026-11-04", "code": "CORE-M51", "app": "core", "title": "مدیر — سرور دفتر / جمع کارهای نیمه‌کاره (وای‌فای میزبان، wip پنل)", "status": "closed", "closed_at": "2026-11-03T21:03:03+00:00", "commits": ["aatilis_ops:d9372a5", "atlas-platform:3bd095ed"], "note": "وای‌فای ۶ح: میزبان=cad2209، ادغام، بی تغییر میزبان. wip پنل: impl-verify سبز ⇒ ادغام، شاخه حذف"}
