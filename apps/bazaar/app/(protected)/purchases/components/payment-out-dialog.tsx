@@ -27,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@atlas/ui'
-import { formatToman, parseTomanInput } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useStakeholders } from '../../stakeholders/hooks/use-stakeholders'
 import { useCreatePaymentOut, useUpdatePaymentOut } from '../hooks/use-purchases'
 import type { PaymentOutRow } from '../types'
@@ -90,6 +90,10 @@ function PaymentOutForm({
   payment?: PaymentOutRow
   onDone: () => void
 }) {
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, display } = useMoney()
+  const toInput = (rial: number) => display.unit === 'TOMAN'
+    ? Math.round(rial / 10).toLocaleString('en-US')
+    : rial.toLocaleString('en-US')
   const [amount, setAmount] = useState(payment?.amount ?? remaining)
   const [method, setMethod] = useState<'CASH' | 'CARD_TRANSFER' | 'CARD_READER'>(payment?.method ?? 'CARD_TRANSFER')
   const [paidAt, setPaidAt] = useState(payment?.paidAt.slice(0, 10) ?? new Date().toISOString().slice(0, 10))
@@ -137,11 +141,14 @@ function PaymentOutForm({
             id="payout-amount"
             dir="ltr"
             inputMode="numeric"
-            value={amount.toLocaleString('en-US')}
-            onChange={(e) => setAmount(parseTomanInput(e.target.value) ?? 0)}
+            value={toInput(amount)}
+            onChange={(e) => setAmount(parseMoneyInput(e.target.value) ?? 0)}
           />
+          {rialEquivalentHint(amount || null) && (
+            <p className="text-[11px] text-muted-foreground">{rialEquivalentHint(amount || null)}</p>
+          )}
           <p className="text-xs text-muted-foreground">
-            مانده قابل پرداخت: {formatToman(remaining)} — پرداخت جزئی مجاز است؛ بقیه
+            مانده قابل پرداخت: {fmt(remaining)} — پرداخت جزئی مجاز است؛ بقیه
             به‌عنوان مانده اعتباری باقی می‌ماند.
           </p>
           {tooMuch && <p className="text-xs text-destructive">مبلغ از مانده بیشتر است.</p>}
