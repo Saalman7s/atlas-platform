@@ -5,6 +5,7 @@
 ## Commits
 `cef87382` — `feat(bazaar): ریال در دارایی ثابت و استهلاک — کارت ۱۰`
 `ca72e7f5` — `fix(bazaar): ریال در ورودی عایدی واگذاری — disposal-sheet.tsx` (proceeds input: `proceedsStr`→`proceedsRial` + `parseMoneyInput` + `rialEquivalentHint`)
+`80f8dd52` — `fix(bazaar): moneyInputValue برای ۴ ورودی پولی دارایی` — `value={x.toLocaleString('en-US')}` → `value={moneyInputValue(x)}` در هر ۴ ورودی پولی؛ card-03b هنگام commit نرسیده بود
 
 ## Files changed (6, all inside `apps/bazaar/app/(protected)/assets/**`)
 - `assets/components/asset-form-sheet.tsx`
