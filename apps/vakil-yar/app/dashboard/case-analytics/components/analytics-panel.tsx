@@ -53,11 +53,13 @@ export function AnalyticsPanel({ data }: { data: CaseAnalytics }) {
         <Card>
           <CardHeader><CardTitle>تفکیک بر اساس نوع دعوا</CardTitle></CardHeader>
           <CardContent>
+            {/* layout RTL‌پسند: برچسب دسته‌بندی راست، میله از راست به چپ.
+                YAxis width=130 تا نام‌های بلند نوع دعوا کلیپ نشوند. */}
             <ChartContainer config={barConfig} className="h-[260px] w-full">
-              <BarChart data={data.byType} layout="vertical" margin={{ right: 16 }}>
+              <BarChart data={data.byType} layout="vertical" margin={{ left: 8 }}>
                 <CartesianGrid horizontal={false} />
-                <XAxis type="number" tickLine={false} axisLine={false} />
-                <YAxis type="category" dataKey="name" tickLine={false} axisLine={false} width={70} />
+                <XAxis type="number" tickLine={false} axisLine={false} reversed />
+                <YAxis type="category" dataKey="name" orientation="right" tickLine={false} axisLine={false} width={130} />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <Bar dataKey="value" radius={4}>
                   {data.byType.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}

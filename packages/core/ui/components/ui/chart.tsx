@@ -53,6 +53,7 @@ function ChartContainer({
           className,
         )}
         {...props}
+        dir="ltr"
       >
         <ChartStyle id={chartId} config={config} />
         <RechartsPrimitive.ResponsiveContainer>{children}</RechartsPrimitive.ResponsiveContainer>
