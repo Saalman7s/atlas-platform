@@ -97,7 +97,7 @@ describe('checkReopenPreconditions', () => {
     expect(warnings[0]!.subjectId).toBe('s1')
     expect(warnings[0]!.message).toContain('آقای رضایی')
     expect(warnings[0]!.message).toContain('۱٬۲۵۰٬۰۰۰')
-    expect(warnings[0]!.message).toContain('تومان')
+    expect(warnings[0]!.message).toContain('ریال')
   })
 
   it('هشدار ۴ — چند تسویهٔ PAID یعنی چند هشدار جدا، هر کدام با نام و subjectId ذی‌نفع خودش', () => {

@@ -33,7 +33,6 @@ export interface BalanceCheckFailed {
 }
 
 export type BalanceCheckResult = BalanceCheckOk | BalanceCheckFailed
-}
 
 /**
  * قواعد تعادل سند:
