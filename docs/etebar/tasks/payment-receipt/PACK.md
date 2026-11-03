@@ -124,3 +124,20 @@ table above.
 | Q4 | **(b)** separate lines: مبلغ سهام / کارمزد صدور / جمع کل |
 | Q5 | **(b)** green «پرداخت موفق» + grey sub-line for `AWAITING_APPROVAL` |
 | Q6 | default: **(a)** omit the card row when absent |
+
+## Answers — Saeed, 1405/08/12 (ETB-M13) — binding
+
+| # | decision |
+|---|---|
+| Q7 | **issuance fee comes from settings only** — no numeric default anywhere (`lib/constants/settings.ts`, `lib/utils/shares.ts`). Settings empty ⇒ purchase stops with a clear error; no stale number is ever shown. → card 08 |
+| Q8 | **store Zibal's callback `status` + show the member a precise Persian message** (e.g. status 3 ⇒ «پرداخت در صفحه‌ی بانک لغو شد»). → card 09. Not an investigation: Saeed's diagnosis of the 14 status-3 cancellations (3 days up to 1405/08/12) is «مشکل کارت پرداخت‌کننده» — closed, do not pursue. |
+| Q9 | **admin gets a receipt button on `PAID` purchases too — icon only, no text label** (tooltip/aria-label is fine). → card 10 |
+
+### Cards added by ETB-M13
+
+| # | paths | agent | status | commit |
+|---|---|---|---|---|
+| [4b](./cards/04b.md) | `apps/etebar/lib/shares/receipt-image.tsx` · `apps/etebar/scripts/receipt-preview.ts` · `packages/core/og/**` | impl-build | 🟡 | |
+| [8](./cards/08.md) | `apps/etebar/lib/constants/settings.ts` · `apps/etebar/lib/utils/shares.ts` · callers of `DEFAULT_SHARE_ISSUANCE_FEE_RIAL` | impl-feature | ⬜ | |
+| [9](./cards/09.md) | canonical etebar prisma schema + new migration · `apps/etebar/lib/zibal.ts` · `apps/etebar/app/api/shares/payment-callback/**` · the member-facing payment-result UI | impl-build | ⬜ | |
+| [10](./cards/10.md) | `apps/etebar/app/dashboard/shares/_components/shares-table.tsx` + its data query | impl-feature | ⬜ | |
