@@ -53,10 +53,7 @@ export function ExpenseFormSheet({
 }
 
 function ExpenseForm({ onDone }: { onDone: () => void }) {
-  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, display } = useMoney()
-  const toInput = (rial: number) => display.unit === 'TOMAN'
-    ? Math.round(rial / 10).toLocaleString('en-US')
-    : rial.toLocaleString('en-US')
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, moneyInputValue } = useMoney()
   const categoriesQuery = useExpenseCategories()
   const categories = categoriesQuery.data?.data.items ?? []
   const suppliersQuery = useSuppliers()
@@ -152,7 +149,7 @@ function ExpenseForm({ onDone }: { onDone: () => void }) {
               id="expense-amount"
               dir="ltr"
               inputMode="numeric"
-              value={toInput(amount)}
+              value={moneyInputValue(amount)}
               onChange={(e) => setAmount(parseMoneyInput(e.target.value) ?? 0)}
             />
             {rialEquivalentHint(amount || null) && (
