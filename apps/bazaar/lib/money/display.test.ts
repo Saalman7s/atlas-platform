@@ -4,6 +4,7 @@ import {
   RIAL_LABEL,
   TOMAN_LABEL,
   formatMoney,
+  formatMoneyInputValue,
   parseMoneyInput,
   resolveMoneyDisplay,
   rialEquivalentHint,
@@ -108,6 +109,47 @@ describe('parseMoneyInput — round-trip با formatMoney', () => {
   it('رشتهٔ خالی/بی‌رقم ⇒ null', () => {
     expect(parseMoneyInput('', RIAL_DISPLAY)).toBeNull()
     expect(parseMoneyInput('تومان', TOMAN_DISPLAY)).toBeNull()
+  })
+})
+
+describe('formatMoneyInputValue — کارت ۰۳b', () => {
+  it('null/undefined ⇒ رشتهٔ خالی', () => {
+    expect(formatMoneyInputValue(null, RIAL_DISPLAY)).toBe('')
+    expect(formatMoneyInputValue(undefined, TOMAN_DISPLAY)).toBe('')
+  })
+
+  it('۰ ⇒ "۰" (رقم لاتین، بدون برچسب)', () => {
+    expect(formatMoneyInputValue(0, RIAL_DISPLAY)).toBe('0')
+    expect(formatMoneyInputValue(0, TOMAN_DISPLAY)).toBe('0')
+  })
+
+  const roundTripCases = [0, 10, 12345, 12350, 1_000_000_000, -12345]
+
+  it.each(roundTripCases)('رفت‌وبرگشت زیر ریال برای %d', (x) => {
+    expect(parseMoneyInput(formatMoneyInputValue(x, RIAL_DISPLAY), RIAL_DISPLAY)).toBe(x)
+  })
+
+  it.each(roundTripCases)('رفت‌وبرگشت زیر تومان برای %d', (x) => {
+    expect(parseMoneyInput(formatMoneyInputValue(x, TOMAN_DISPLAY), TOMAN_DISPLAY)).toBe(x)
+  })
+
+  it('تومان — بدون برچسب/جداکننده، ارقام لاتین', () => {
+    expect(formatMoneyInputValue(12345, TOMAN_DISPLAY)).toBe('1234.5')
+    expect(formatMoneyInputValue(12350, TOMAN_DISPLAY)).toBe('1235')
+  })
+
+  it('خطِ باز (کارت ۰۳b، تایپ پیوسته زیر تومان): «۵» سپس «۰» ⇒ ۵۰ سپس ۵۰۰ ریال، نه ضرب مکرر در ۱۰', () => {
+    // شبیه‌سازی یک `<input>` کنترل‌شده: مقدار نمایشی هر بار از رویِ مقدار
+    // *ریالیِ ذخیره‌شده* با moneyInputValue بازسازی می‌شود (نه از متن قبلی) —
+    // این دقیقاً همان چیزی است که باگ کارت ۰۳b را برطرف می‌کند.
+    const afterFirstKey = parseMoneyInput('5', TOMAN_DISPLAY)
+    expect(afterFirstKey).toBe(50)
+
+    const displayedAfterFirstKey = formatMoneyInputValue(afterFirstKey, TOMAN_DISPLAY)
+    expect(displayedAfterFirstKey).toBe('5') // نه «۵۰» — وگرنه کلیدخورد بعدی ۱۰ برابر می‌شد
+
+    const afterSecondKey = parseMoneyInput(`${displayedAfterFirstKey}0`, TOMAN_DISPLAY)
+    expect(afterSecondKey).toBe(500)
   })
 })
 
