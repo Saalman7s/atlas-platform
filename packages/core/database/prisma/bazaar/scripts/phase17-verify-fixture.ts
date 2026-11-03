@@ -33,7 +33,7 @@
 // زمان رویداد.
 import bcrypt from 'bcryptjs'
 import { PrismaPg } from '@prisma/adapter-pg'
-import { PrismaClient, Prisma, Role } from '@prisma/bazaar-client'
+import { PrismaClient, Role } from '@prisma/bazaar-client'
 import { normalizePersianText } from '@atlas/persian-text'
 
 // ─── منطق واقعی اپ — همه مستقیماً از apps/bazaar/lib (نه بازنویسی) ──────────────────
@@ -46,8 +46,14 @@ import { recomputeProductionCost } from '../../../../../../apps/bazaar/lib/produ
 import { computeReturnSplit } from '../../../../../../apps/bazaar/lib/returns/compute-return-split'
 import { resolveCostBasis } from '../../../../../../apps/bazaar/lib/pricing/pricing-settings'
 import { valueStockAt } from '../../../../../../apps/bazaar/lib/inventory/valuation'
-
-type Tx = Prisma.TransactionClient
+// کارت ۱۶ — مرز خواندن مبلغ (کارت ۰۱b/۰۱c): این فیکسچر کلاینت خودش را جدا از
+// سینگلتون `@/lib/db` می‌سازد (DB دیگری، گارد پایین)، پس باید همان extension را خودش
+// بگیرد — دقیقاً الگوی تست‌های یکپارچه (کامنت کارت ۰۱c در lib/db.ts). بدون آن، هر
+// ستون پولی Decimal پس می‌داد، نه number، و resolveCostBasis/aggregate زیر کامپایل
+// نمی‌شد (علامت واقعی: بدون این، ستون‌های پولی روی این کلاینت خام هنوز Decimal بودند —
+// کارت توضیح می‌داد aggregate را، نه این را، پس اینجا سنجیده و اصلاح شد).
+import { applyMoneyExtension, type Tx } from '../../../../../../apps/bazaar/lib/db'
+import { sumRial } from '../../../../../../apps/bazaar/lib/money/decimal'
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // ۰ — نگهبان دیتابیس: «به bazaar_db دست نزن» کارت 13f را اینجا به کد تبدیل می‌کنیم،
@@ -81,7 +87,7 @@ function assertSafeDatabaseUrl(): string {
 
 const DATABASE_URL = assertSafeDatabaseUrl()
 const adapter = new PrismaPg({ connectionString: DATABASE_URL })
-const db = new PrismaClient({ adapter })
+const db = applyMoneyExtension(new PrismaClient({ adapter }))
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // ۱ — فصل هدف و فصل بعدی. ۱۴۰۵ فصل ۱ (فروردین–خرداد) کاملاً در گذشتهٔ همین ایستگاه است
@@ -404,7 +410,7 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
   //
   // 🔁 ایجاد پیش‌نویس: بازنویسی apps/bazaar/app/api/purchase-invoices/route.ts POST.
   const purchase1Id = await db.$transaction(async (tx) => {
-    const itemInput: PurchaseItemInput = { productId: productA.id, qty: 100, factor: 1, unitPrice: 10_000 }
+    const itemInput: PurchaseItemInput = { productId: productA.id, qty: 100, factor: 1, unitPrice: 100_000 }
     const computed = computePurchaseItems([itemInput], 0)
     if ('error' in computed) throw new Error(computed.error)
 
@@ -428,7 +434,7 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
     await replaceExpenseLines(tx, {
       organizationId: org.id,
       source: { kind: 'PURCHASE_INVOICE', purchaseInvoiceId: created.id },
-      lines: [{ categoryName: 'حمل ورودی (فیکسچر)', categoryStage: 'PURCHASE', amount: 50_000, title: 'حمل ورودی' }],
+      lines: [{ categoryName: 'حمل ورودی (فیکسچر)', categoryStage: 'PURCHASE', amount: 500_000, title: 'حمل ورودی' }],
       occurredAt: D.purchase1InvoiceDate,
       createdById: admin.id,
     })
@@ -439,7 +445,7 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
       data: {
         organizationId: org.id,
         purchaseInvoiceId: created.id,
-        amount: 650_000,
+        amount: 6_500_000,
         method: 'CASH',
         paidAt: D.payment1PaidAt,
         paidByStakeholderId: partner1.id,
@@ -496,8 +502,8 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
   })
 
   // ─── تولید ۱: مصرف ۱۰۰ کیلو کرهٔ همان خرید، اجرت PRODUCT_COST روی خودِ سند تولید،
-  //     خروجی ۷۰ کیلو روغن زرد (نمونهٔ ۱-به-۱ ق۱ پک: inputsTotal ۱,۰۵۰,۰۰۰ + اجرت
-  //     ۲۰۰,۰۰۰ = totalCost ۱,۲۵۰,۰۰۰، conversion فقط ۲۰۰,۰۰۰) ──────────────────────
+  //     خروجی ۷۰ کیلو روغن زرد (نمونهٔ ۱-به-۱ ق۱ پک: inputsTotal ۱۰,۵۰۰,۰۰۰ + اجرت
+  //     ۲,۰۰۰,۰۰۰ = totalCost ۱۲,۵۰۰,۰۰۰، conversion فقط ۲,۰۰۰,۰۰۰ — کارت ۱۶ ×۱۰) ──────────────────────
   //
   // 🔁 ایجاد پیش‌نویس: بازنویسی apps/bazaar/app/api/production-orders/route.ts POST.
   const production1Id = await db.$transaction(async (tx) => {
@@ -521,7 +527,7 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
     await replaceExpenseLines(tx, {
       organizationId: org.id,
       source: { kind: 'PRODUCTION_ORDER', productionOrderId: created.id },
-      lines: [{ categoryName: 'اجرت تولید (فیکسچر)', categoryStage: 'PRODUCTION', amount: 200_000, title: 'اجرت تولید' }],
+      lines: [{ categoryName: 'اجرت تولید (فیکسچر)', categoryStage: 'PRODUCTION', amount: 2_000_000, title: 'اجرت تولید' }],
       occurredAt: D.production1ProducedAt,
       createdById: admin.id,
     })
@@ -602,7 +608,7 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
         organizationId: org.id,
         expenseCategoryId: category.id,
         title: 'اجارهٔ انبار فصل هدف (فیکسچر)',
-        amount: 300_000,
+        amount: 3_000_000,
         occurredAt: D.periodExpenseOccurredAt,
         createdById: admin.id,
       },
@@ -616,7 +622,7 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
   // (applyStockMove نوع SALE) حفظ شده، با confirmedAt/StockMove.createdAt پس‌تاریخ‌شده.
   const invoice1Id = await db.$transaction(async (tx) => {
     const qty = 20
-    const unitPrice = 25_000
+    const unitPrice = 250_000
     const lineTotal = qty * unitPrice
     // 🔁 apps/bazaar/app/api/invoices/route.ts:163 اسنپ‌شات را از `product.purchasePrice ?? 0`
     // می‌گیرد — که برای محصول تولیدی (هرگز خریداری‌نشده) همیشه null/۰ می‌ماند، چون همان
@@ -743,9 +749,9 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
       supplierId: ctx.supplier.id,
       number: 'VRFY-PI-2',
       invoiceDate: D.purchase2DraftInvoiceDate,
-      subtotal: 300_000,
+      subtotal: 3_000_000,
       discount: 0,
-      total: 300_000,
+      total: 3_000_000,
       status: 'DRAFT',
       createdById: admin.id,
       items: {
@@ -753,10 +759,10 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
           {
             productId: productA.id,
             qty: 30,
-            unitPrice: 10_000,
-            amount: 300_000,
-            netAmount: 300_000,
-            landedUnitCost: 10_000,
+            unitPrice: 100_000,
+            amount: 3_000_000,
+            netAmount: 3_000_000,
+            landedUnitCost: 100_000,
           },
         ],
       },
@@ -766,7 +772,7 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
   // ─── فصل بعدی (۱۴۰۵ فصل ۲): فعالیت زنجیرهٔ جایگزین — خرید تأییدشده (بدون پرداخت ⟹
   //     کل مانده CREDIT_OPEN) + یک فروش POS دیگر ──────────────────────────────────
   await db.$transaction(async (tx) => {
-    const itemInput: PurchaseItemInput = { productId: productA.id, qty: 50, factor: 1, unitPrice: 11_000 }
+    const itemInput: PurchaseItemInput = { productId: productA.id, qty: 50, factor: 1, unitPrice: 110_000 }
     const computed = computePurchaseItems([itemInput], 0)
     if ('error' in computed) throw new Error(computed.error)
 
@@ -818,7 +824,7 @@ async function buildDocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
 
   await db.$transaction(async (tx) => {
     const qty = 10
-    const unitPrice = 26_000
+    const unitPrice = 260_000
     const lineTotal = qty * unitPrice
     // 🔁 همان منطق فروش ۱ بالا — resolveCostBasis، نه ۰ هاردکد.
     const productBFresh = await tx.product.findUniqueOrThrow({
@@ -882,7 +888,7 @@ async function buildOrgBDocuments(ctx: Awaited<ReturnType<typeof ensureOrgB>>) {
 
   await db.$transaction(async (tx) => {
     const qty = 5
-    const unitPrice = 20_000
+    const unitPrice = 200_000
     const lineTotal = qty * unitPrice
     // productC هرگز در این فیکسچر خریداری یا تولید نشده — بهای شناخته‌شده‌ای واقعاً ندارد
     // (نه currentUnitCost نه purchasePrice). این یکی از آن موارد «محصولی که واقعاً بهای
@@ -1003,15 +1009,18 @@ async function printSummary(orgAId: string, orgBId: string) {
       }),
     ])
 
-  const purchasesValue = (purchasesAgg._sum.netAmount ?? 0) + (purchasesAgg._sum.allocatedExpense ?? 0)
-  const productionConversion = productionAgg._sum.amount ?? 0
-  const periodExpenses = periodCostAgg._sum.amount ?? 0
+  // کارت ۱۶ — §D پک: `aggregate`/`_sum` از extension نتیجهٔ `result` عبور نمی‌کند،
+  // پس همیشه `Prisma.Decimal` پس می‌دهد، نه number — این سه فایل ۱۹ فایلِ سندشدهٔ §D را
+  // بزرگ‌تر می‌کنند (آن‌جا شمرده نشده بودند)، هر شش `_sum` زیر با `sumRial` می‌آید.
+  const purchasesValue = sumRial(purchasesAgg._sum.netAmount) + sumRial(purchasesAgg._sum.allocatedExpense)
+  const productionConversion = sumRial(productionAgg._sum.amount)
+  const periodExpenses = sumRial(periodCostAgg._sum.amount)
   const revenue =
-    (confirmedInvoices._sum.customerAmount ?? 0) +
-    (confirmedInvoices._sum.sponsorAmount ?? 0) -
-    (confirmedReturns._sum.refundCustomer ?? 0) -
-    (confirmedReturns._sum.refundSponsor ?? 0)
-  const productionTotalCost = productionTotalCostAgg._sum.totalCost ?? 0
+    sumRial(confirmedInvoices._sum.customerAmount) +
+    sumRial(confirmedInvoices._sum.sponsorAmount) -
+    sumRial(confirmedReturns._sum.refundCustomer) -
+    sumRial(confirmedReturns._sum.refundSponsor)
+  const productionTotalCost = sumRial(productionTotalCostAgg._sum.totalCost)
 
   // ارزش‌گذاری PERIOD_END فصل هدف برای سازمان A — با همان تابع خالصِ کارت ۰۴
   // (apps/bazaar/lib/inventory/valuation.ts)، نه یک جمع دستی، تا این عدد همان چیزی باشد

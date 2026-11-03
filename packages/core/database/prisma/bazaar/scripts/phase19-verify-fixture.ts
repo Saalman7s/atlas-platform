@@ -70,8 +70,10 @@ import type { ValuationBasis } from '../../../../../../apps/bazaar/lib/inventory
 import { resolveDiscrepancy } from '../../../../../../apps/bazaar/lib/inventory/resolve-discrepancy'
 import { jalaliQuarterOf, jalaliQuarterRange } from '../../../../../../apps/bazaar/lib/periods/jalali-quarter'
 import { assertPeriodOpen, ClosedPeriodError } from '../../../../../../apps/bazaar/lib/periods/closed-period-guard'
-
-type Tx = Prisma.TransactionClient
+// کارت ۱۶ — همان مرز خواندن مبلغ که phase17/phase21-verify-fixture.ts می‌گیرند
+// (کامنت آن‌جا): این فیکسچر کلاینت خودش را جدا می‌سازد، پس applyMoneyExtension را
+// خودش باید بگیرد، نه Prisma.TransactionClient خام.
+import { applyMoneyExtension, type Tx } from '../../../../../../apps/bazaar/lib/db'
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // ۰ — نگهبان دیتابیس: کارت می‌گوید «به bazaar_phase21_verify و هر DB دیگری دست نزن» —
@@ -105,7 +107,7 @@ function assertSafeDatabaseUrl(): string {
 
 const DATABASE_URL = assertSafeDatabaseUrl()
 const adapter = new PrismaPg({ connectionString: DATABASE_URL })
-const db = new PrismaClient({ adapter })
+const db = applyMoneyExtension(new PrismaClient({ adapter }))
 
 const DEV_PASSWORD = 'Phase19Verify#1405'
 
@@ -201,16 +203,16 @@ async function ensureOrgA() {
   // بی‌اثر می‌کرد — توتال اشانتیون POS از قبل صفر بود، و لغو اشانتیون قیمتی برای
   // بازگشت نداشت). هر شش عدد زیر متمایز و گرد هستند، بی‌ربط به unitPrice فاکتورهای
   // خرید/فروش بالا (آن‌ها رویدادند، این‌ها کاتالوگ لیست قیمت — schema.prisma:450).
-  const productMilk = await ensureProduct(1, 'VF19A-00001', 'شیر خام آزمایشی (فیکسچر ف۱۹، دو محموله)', 30_000)
+  const productMilk = await ensureProduct(1, 'VF19A-00001', 'شیر خام آزمایشی (فیکسچر ف۱۹، دو محموله)', 300_000)
   // productX/productY ورودی سند تولید می‌شوند و کم می‌آیند (کسری ⟹ PRODUCTION_SHORTAGE).
-  const productX = await ensureProduct(2, 'VF19A-00002', 'پودر پروتئین آزمایشی (فیکسچر ف۱۹، ورودی تولید ۱)', 45_000)
-  const productY = await ensureProduct(3, 'VF19A-00003', 'طعم‌دهندهٔ آزمایشی (فیکسچر ف۱۹، ورودی تولید ۲، فاکتورش حمل دارد)', 60_000)
-  const productZ = await ensureProduct(4, 'VF19A-00004', 'دوغ تولیدی آزمایشی (فیکسچر ف۱۹، خروجی تولید)', 20_000)
-  const productNeg = await ensureProduct(5, 'VF19A-00005', 'پنیر آزمایشی (فیکسچر ف۱۹، موجودی منفی)', 50_000)
-  const productCount = await ensureProduct(6, 'VF19A-00006', 'کشک آزمایشی (فیکسچر ف۱۹، کسری شمارش)', 35_000)
+  const productX = await ensureProduct(2, 'VF19A-00002', 'پودر پروتئین آزمایشی (فیکسچر ف۱۹، ورودی تولید ۱)', 450_000)
+  const productY = await ensureProduct(3, 'VF19A-00003', 'طعم‌دهندهٔ آزمایشی (فیکسچر ف۱۹، ورودی تولید ۲، فاکتورش حمل دارد)', 600_000)
+  const productZ = await ensureProduct(4, 'VF19A-00004', 'دوغ تولیدی آزمایشی (فیکسچر ف۱۹، خروجی تولید)', 200_000)
+  const productNeg = await ensureProduct(5, 'VF19A-00005', 'پنیر آزمایشی (فیکسچر ف۱۹، موجودی منفی)', 500_000)
+  const productCount = await ensureProduct(6, 'VF19A-00006', 'کشک آزمایشی (فیکسچر ف۱۹، کسری شمارش)', 350_000)
   // کارت 19e (۱۴۰۵/۰۸/۰۶، گپ card23.md ردیف ۲): محصولی که تنها حرکت انبارش یک ورودی
   // **بی‌بها** است — نه خرید، نه شمارش، هیچ میانگینی پیش از آن وجود ندارد.
-  const productUncosted = await ensureProduct(7, 'VF19A-00007', 'کالای بی‌بها — فیکسچر ۱۹e', 55_000)
+  const productUncosted = await ensureProduct(7, 'VF19A-00007', 'کالای بی‌بها — فیکسچر ۱۹e', 550_000)
 
   // 🔴 کارت 19c («باید»): یک SUPER_ADMIN — تا الان هیچ‌کجای این DB نبود (22b ردیف ۴
   // «unobserved»). الگو از phase21-verify-fixture.ts:186-196 (همان ایمیل‌الگو، همان
@@ -600,7 +602,7 @@ async function buildShortProductionOrder(ctx: Awaited<ReturnType<typeof ensureOr
     await replaceExpenseLines(tx, {
       organizationId: org.id,
       source: { kind: 'PRODUCTION_ORDER', productionOrderId: created.id },
-      lines: [{ categoryName: 'اجرت تولید (فیکسچر ف۱۹)', categoryStage: 'PRODUCTION', amount: 50_000, title: 'اجرت تولید' }],
+      lines: [{ categoryName: 'اجرت تولید (فیکسچر ف۱۹)', categoryStage: 'PRODUCTION', amount: 500_000, title: 'اجرت تولید' }],
       occurredAt: new Date(),
       createdById: admin.id,
     })
@@ -800,14 +802,14 @@ async function buildOrgAUncostedInbound(ctx: Awaited<ReturnType<typeof ensureOrg
 async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
   const { org, admin, supplier, productMilk, productX, productY, productNeg } = ctx
 
-  // 🔴 کارت ۱۹ («باید»): محصولی با دو محموله‌ی ورودی به بهای متفاوت — ۱۰٬۰۰۰ سپس
-  // ۱۴٬۰۰۰ — تا OQ-1 (میانگین متحرک دائمی) روی یک عدد واقعی قابل‌سنجش باشد (ق۵ پک).
-  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-1', productId: productMilk.id, qty: 40, unitPrice: 10_000, payAmount: 400_000 })
-  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-2', productId: productMilk.id, qty: 20, unitPrice: 14_000, payAmount: 280_000 })
+  // 🔴 کارت ۱۹ («باید»): محصولی با دو محموله‌ی ورودی به بهای متفاوت — ۱۰۰٬۰۰۰ سپس
+  // ۱۴۰٬۰۰۰ — تا OQ-1 (میانگین متحرک دائمی) روی یک عدد واقعی قابل‌سنجش باشد (ق۵ پک؛ کارت ۱۶ ×۱۰).
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-1', productId: productMilk.id, qty: 40, unitPrice: 100_000, payAmount: 4_000_000 })
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-2', productId: productMilk.id, qty: 20, unitPrice: 140_000, payAmount: 2_800_000 })
 
   // productX — بدون حمل، کاملاً پرداخت‌شده. موجودی=۱۰، بعداً سند تولید ۴۰ مصرف می‌کند
   // (کسری ۳۰) — همین فاکتور/قلم هدف تست PURCHASE_INVOICE_ERROR (کارت ۱۲/correctedUnitPrice) است.
-  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-3', productId: productX.id, qty: 10, unitPrice: 8_000, payAmount: 80_000 })
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-3', productId: productX.id, qty: 10, unitPrice: 80_000, payAmount: 800_000 })
 
   // 🔴 کارت ۱۹ («باید»): فاکتور تأییدشدهٔ دارای هزینهٔ سرشکن‌شده (حمل) — تا card 10/10c
   // (SUPPLIER_FREEBIE) با الحاق قلم اشانتیون landedUnitCost را واقعاً تکان دهد — و
@@ -816,25 +818,25 @@ async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
     number: 'VF19A-PI-4',
     productId: productY.id,
     qty: 5,
-    unitPrice: 6_000,
-    freightAmount: 10_000,
-    // payAmount عمداً نیست — ماندهٔ باز = ۳۰٬۰۰۰ (کل فاکتور، صفر پرداخت).
+    unitPrice: 60_000,
+    freightAmount: 100_000,
+    // payAmount عمداً نیست — ماندهٔ باز = ۳۰۰٬۰۰۰ (کل فاکتور، صفر پرداخت؛ کارت ۱۶ ×۱۰).
   })
 
   // productNeg — خرید ۵، فروشِ ۱۲ (بیش از موجودی، فروش هرگز بلاک نمی‌شود، فاز ۰) ⟹
   // 🔴 کارت ۱۹ («باید»): stockQty منفی (۵−۱۲=−۷).
-  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-5', productId: productNeg.id, qty: 5, unitPrice: 8_000, payAmount: 40_000 })
-  await buildConfirmedSale(org.id, admin.id, 'VF19A-INV-1', [{ productId: productNeg.id, qty: 12, unitPrice: 15_000 }])
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-5', productId: productNeg.id, qty: 5, unitPrice: 80_000, payAmount: 400_000 })
+  await buildConfirmedSale(org.id, admin.id, 'VF19A-INV-1', [{ productId: productNeg.id, qty: 12, unitPrice: 150_000 }])
 
   // productCount — خرید ۲۰ (بعداً بخش ۵ شمارش می‌کند و ۵ کسری پیدا می‌کند).
-  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-6', productId: ctx.productCount.id, qty: 20, unitPrice: 6_000, payAmount: 120_000 })
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19A-PI-6', productId: ctx.productCount.id, qty: 20, unitPrice: 60_000, payAmount: 1_200_000 })
 
   // 🔴 افزودهٔ BZR-M25: فاکتور فروش تأییدشدهٔ دارای قلم اشانتیون (isFreebie=true، قیمت
   // صفر) — برچسب فیش/فاکتور و شمارندهٔ گزارش فروش (کارت‌های ۱۸b/۱۸d) چیزی برای نشان
   // دادن داشته باشند. از productMilk (موجودی ۶۰، دست‌نخورده از تولید) می‌فروشیم.
   await buildConfirmedSale(org.id, admin.id, 'VF19A-INV-2', [
-    { productId: productMilk.id, qty: 10, unitPrice: 25_000 },
-    { productId: productMilk.id, qty: 3, unitPrice: 25_000, isFreebie: true },
+    { productId: productMilk.id, qty: 10, unitPrice: 250_000 },
+    { productId: productMilk.id, qty: 3, unitPrice: 250_000, isFreebie: true },
   ])
 
   console.log('✅ اسناد مالی سازمان A ساخته شدند.')
@@ -842,14 +844,14 @@ async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
 
 async function buildOrgBDocuments(ctx: Awaited<ReturnType<typeof ensureOrgB>>) {
   const { org, admin, supplier, product } = ctx
-  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19B-PI-1', productId: product.id, qty: 40, unitPrice: 8_000, payAmount: 320_000 })
-  await buildConfirmedSale(org.id, admin.id, 'VF19B-INV-1', [{ productId: product.id, qty: 10, unitPrice: 20_000 }])
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19B-PI-1', productId: product.id, qty: 40, unitPrice: 80_000, payAmount: 3_200_000 })
+  await buildConfirmedSale(org.id, admin.id, 'VF19B-INV-1', [{ productId: product.id, qty: 10, unitPrice: 200_000 }])
   console.log('✅ اسناد سازمان B (کنترل — هیچ کارتی اینجا نمی‌نویسد) آماده‌اند.')
 }
 
 async function buildOrgCDocuments(ctx: Awaited<ReturnType<typeof ensureOrgC>>) {
   const { org, admin, supplier, product } = ctx
-  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19C-PI-1', productId: product.id, qty: 30, unitPrice: 5_000, payAmount: 150_000 })
+  await buildConfirmedPurchase(org.id, supplier.id, admin.id, { number: 'VF19C-PI-1', productId: product.id, qty: 30, unitPrice: 50_000, payAmount: 1_500_000 })
   console.log('✅ اسناد سازمان C آماده‌اند.')
 }
 
