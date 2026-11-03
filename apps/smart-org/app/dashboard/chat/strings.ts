@@ -123,7 +123,7 @@ const errorMessages: Record<ChatApiErrorCode, string> = {
   // Card ۲۱ — generic fallback only, used when the call site has no station
   // label to interpolate (see `chatErrorMessage`'s dedicated branch below,
   // which is what actually fires for this code on every real call site).
-  station_quota_exhausted: 'سهمیه‌ی این ایستگاه تمام شده است. ایستگاه دیگری را امتحان کنید.',
+  station_quota_exhausted: 'سقف مصرف حساب این ایستگاه پر شده است. ایستگاه دیگری را امتحان کنید.',
 }
 
 /**
@@ -217,10 +217,10 @@ export function chatErrorMessage(
   }
   if (code === 'station_quota_exhausted' && context?.station) {
     const resetTime = parseResetTime24h(fallback)
-    const resetClause = resetTime
-      ? `تمام شده؛ حدود ساعت ${toPersianDigits(resetTime)} دوباره باز می‌شود.`
-      : 'تمام شده.'
-    return `سهمیه‌ی ${context.station} ${resetClause} ایستگاه دیگری را امتحان کنید.`
+    if (resetTime) {
+      return `سقف مصرف حساب ${context.station} پر شده است؛ حدود ساعت ${toPersianDigits(resetTime)} باز می‌شود.`
+    }
+    return `سقف مصرف حساب ${context.station} پر شده است. ایستگاه دیگری را امتحان کنید.`
   }
   // Card ۳۶ 🔴 — every pool station exhausted at once, never "a generic
   // error" (کارت ۲۱'s own lesson, repeated for the pool case): a clear
