@@ -788,6 +788,7 @@ model SharePurchase {
   trackId       String?             @unique
   refNumber     String?
   payerCardMask String?             // شماره کارت ماسک‌شده زیبال — فقط نمایشی، هرگز query نمی‌شود
+  gatewayStatus Int?                // کد status/result زیبال روی callback — برای پیام دقیق به کاربر (lib/zibal.ts)
   createdById   String?             // فقط برای MANUAL_ADMIN — کدام مدیر تخصیص داده
   paidAt        DateTime?
   createdAt     DateTime            @default(now())
