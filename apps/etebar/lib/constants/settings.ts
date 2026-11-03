@@ -16,7 +16,7 @@ export const DEFAULT_SYSTEM_SETTINGS = [
   { key: 'identity_mode_registration', value: 'off', label: 'حالت احراز هویت ثبت‌نام', group: 'identity', type: 'select' },
   { key: 'identity_mode_share_purchase', value: 'off', label: 'حالت احراز هویت خرید سهم', group: 'identity', type: 'select' },
   { key: 'roster_enforce_share_purchase', value: 'false', label: 'الزام حضور در آخرین لیست کارکنان برای خرید سهم', group: 'identity', type: 'boolean' },
-  { key: 'shares.issuanceFee', value: '500000', label: 'کارمزد صدور سهام (ریال)', group: 'shares', type: 'number' },
+  { key: 'shares.issuanceFee', value: '', label: 'کارمزد صدور سهام (ریال)', group: 'shares', type: 'number' },
   { key: 'shares.minQuantity', value: '20', label: 'حداقل تعداد سهم هر عضو', group: 'shares', type: 'number' },
   { key: 'shares.maxQuantity', value: '20', label: 'سقف تعداد سهم هر عضو', group: 'shares', type: 'number' },
   // گروه ثبت‌نام — کارت ۰۳ و ۰۶

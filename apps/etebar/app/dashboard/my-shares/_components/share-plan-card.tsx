@@ -16,7 +16,7 @@ import { BuySharesDialog } from './buy-shares-dialog'
 import type { ShareEligibilityReason } from '@/lib/personnel/share-eligibility'
 import { purchaseBlockingReason, type ShareEligibilityView } from '@/lib/personnel/share-plan-state'
 import { remainingPurchasable, type PurchaseQuantityRule } from '@/lib/personnel/share-purchase-rules'
-import { DEFAULT_SHARE_ISSUANCE_FEE_RIAL, SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 
 interface ShareData {
   quantity: number
@@ -178,8 +178,12 @@ export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessa
             <div className="rounded-lg bg-accent/50 border border-dashed border-input px-4 py-3 text-sm text-secondary-foreground">
               {t('shares.planCard.feeNotice', {
                 max: (share?.maxQuantity ?? maxAllowedTotal).toLocaleString('fa-IR'),
-                // کارمزد در ریال ذخیره می‌شود؛ فقط همین‌جا به تومان و با رقم فارسی نمایش داده می‌شود
-                fee: Math.round((share?.issuanceFee ?? 0) / 10).toLocaleString('fa-IR'),
+                // کارمزد در ریال ذخیره می‌شود؛ فقط همین‌جا به تومان و با رقم فارسی نمایش داده می‌شود.
+                // اگر issuanceFee تعریف نشده باشد (null از API) حالت خنثی «—» نمایش داده می‌شود (Q7 ETB-M13)
+                fee:
+                  share?.issuanceFee != null
+                    ? Math.round(share.issuanceFee / 10).toLocaleString('fa-IR')
+                    : '—',
               })}
             </div>
           </div>
@@ -190,7 +194,7 @@ export function SharePlanCard({ share, readOnly, purchaseClosed, enrollmentMessa
         <BuySharesDialog
           rule={rule}
           unitPrice={share?.unitPrice ?? SHARE_UNIT_PRICE_RIAL}
-          issuanceFee={share?.issuanceFee ?? DEFAULT_SHARE_ISSUANCE_FEE_RIAL}
+          issuanceFee={share?.issuanceFee ?? 0}
           onClose={() => setShowBuy(false)}
         />
       )}
