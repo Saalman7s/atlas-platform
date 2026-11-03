@@ -14,6 +14,8 @@
 - `GET /api/console/sessions` بی دستگاه pin‌شده ⇒ ۴۰۴ حتی برای OWNER؛ enroll با `x-console-nonce` (از `GET /api/console/nonce`، یک‌بارمصرف — برای send و unlock دو نانس جدا لازم است) + کد OTP از جدول `OTP` (دیتابیس `smart_org_db`, `docker exec atlas-postgres-dev psql -U atlas -d smart_org_db`).
 - `flow-check.mjs` سقف ۲ اسکرین‌شات **در کل اجرا** دارد نه هر فلو؛ و viewport/header-override ندارد (موبایل ۳۶۰px و spoof-Origin از مسیر آن ممکن نیست).
 
+- `GET /api/console/sessions` بی دستگاه pin‌شده ⇒ ۴۰۴ حتی برای OWNER؛ enroll با `x-console-nonce` (از `GET /api/console/nonce`، یک‌بارمصرف) + کد OTP از جدول `OTP` (دیتابیس `smart_org_db`).
+- `flow-check.mjs` سقف ۲ اسکرین‌شات **در کل اجرا** دارد نه هر فلو؛ و viewport/header-override ندارد (موبایل ۳۶۰px و spoof-Origin از مسیر آن ممکن نیست) — برای این‌ها Playwright مستقیم (resolve از `packages/core/scraper`) بزن.
 - ۱۴۰۵/۰۸/۰۹: resize به 360px با state قبلی گاهی به فهرست (rail) برمی‌گردد نه thread؛ باید با URL کامل `?c=<id>` navigate کرد تا thread مستقیم باز شود. دکمه‌ی mobile پنل کناری متن جدا دارد: `نمایش پنل سشن` (نه «نمایش پنل» دسکتاپ).
 - ۱۴۰۵/۰۸/۰۹: «جدید» واقعی برای ریل/thread دکمه‌ی «گفتگوی تازه» است، نه «نوبت تازه» — آن یکی دیالوگ انتخاب نقش برای wake/جانشین‌سازی باز می‌کند (سهمیه‌دار، با احتیاط).
 - ۱۴۰۵/۰۸/۰۹: session پیش‌فرض دسکتاپ (بدون `?c=`) خودش TSTW-M1 است (`c=cmvrcwegs000jqt9yu4mp3c59`, «آزمون بیدارشدن (TSTW-M1) · zeynali», پوشه `/tmp/tstw`) — دیگر لازم نیست با psql دنبالش گشت.
