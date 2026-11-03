@@ -22,7 +22,7 @@ import {
   KeenIcon,
   Skeleton,
 } from '@atlas/ui'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { DEPRECIATION_METHOD_LABEL, NOT_IN_SERVICE_LABEL } from '../../types'
 import { useAssetDetail, useClearAssetInService } from '../hooks/use-asset-detail'
 import { DepreciationScheduleTable } from './depreciation-schedule-table'
@@ -39,6 +39,7 @@ const DISPOSAL_KIND_LABEL: Record<string, string> = {
 export function AssetDetail({ id }: { id: string }) {
   const query = useAssetDetail(id)
   const asset = query.data?.data
+  const { formatMoney: fmt } = useMoney()
 
   const [disposalSheetOpen, setDisposalSheetOpen] = useState(false)
   const [inServiceSheetOpen, setInServiceSheetOpen] = useState(false)
@@ -152,12 +153,12 @@ export function AssetDetail({ id }: { id: string }) {
             {/* بهای تمام‌شده */}
             <div>
               <dt className="text-xs text-muted-foreground mb-0.5">بهای تمام‌شده</dt>
-              <dd className="text-sm font-mono">{formatToman(asset.cost)}</dd>
+              <dd className="text-sm font-mono">{fmt(asset.cost)}</dd>
             </div>
             {/* ارزش اسقاط */}
             <div>
               <dt className="text-xs text-muted-foreground mb-0.5">ارزش اسقاط</dt>
-              <dd className="text-sm font-mono">{formatToman(asset.salvageValue)}</dd>
+              <dd className="text-sm font-mono">{fmt(asset.salvageValue)}</dd>
             </div>
             {/* روش استهلاک */}
             <div>
@@ -178,7 +179,7 @@ export function AssetDetail({ id }: { id: string }) {
             {/* استهلاک انباشتهٔ پیش از ورود */}
             <div>
               <dt className="text-xs text-muted-foreground mb-0.5">استهلاک انباشتهٔ قبلی</dt>
-              <dd className="text-sm font-mono">{formatToman(asset.priorAccumulatedDepreciation)}</dd>
+              <dd className="text-sm font-mono">{fmt(asset.priorAccumulatedDepreciation)}</dd>
             </div>
             {/* شروع استهلاک — ق۱۳ (کارت ۳۸): null = «نه مشمول استهلاک» */}
             <div>
@@ -198,11 +199,11 @@ export function AssetDetail({ id }: { id: string }) {
                 استهلاک انباشته تا امروز
               </span>
               <span className="text-base font-semibold font-mono text-destructive">
-                {formatToman(asset.totalDepreciation)}
+                {fmt(asset.totalDepreciation)}
               </span>
               <span className="text-xs text-muted-foreground block mt-0.5">
-                شامل {formatToman(asset.priorAccumulatedDepreciation)} قبلی +{' '}
-                {formatToman(asset.totalDepreciation - asset.priorAccumulatedDepreciation)} اجراشده
+                شامل {fmt(asset.priorAccumulatedDepreciation)} قبلی +{' '}
+                {fmt(asset.totalDepreciation - asset.priorAccumulatedDepreciation)} اجراشده
               </span>
             </div>
             <div className="rounded-md border border-border bg-muted/30 p-3">
@@ -210,7 +211,7 @@ export function AssetDetail({ id }: { id: string }) {
                 ارزش دفتری جاری
               </span>
               <span className="text-base font-semibold font-mono text-foreground">
-                {formatToman(asset.bookValue)}
+                {fmt(asset.bookValue)}
               </span>
             </div>
           </div>
@@ -272,6 +273,7 @@ interface DisposalData {
 }
 
 function DisposalReadOnly({ disposal }: { disposal: DisposalData }) {
+  const { formatMoney: fmt } = useMoney()
   const isGain = disposal.result > 0
   const isLoss = disposal.result < 0
 
@@ -297,11 +299,11 @@ function DisposalReadOnly({ disposal }: { disposal: DisposalData }) {
           </div>
           <div>
             <dt className="text-xs text-muted-foreground mb-0.5">ارزش دفتری در زمان واگذاری</dt>
-            <dd className="text-sm font-mono">{formatToman(disposal.bookValueAtDisposal)}</dd>
+            <dd className="text-sm font-mono">{fmt(disposal.bookValueAtDisposal)}</dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground mb-0.5">عایدی</dt>
-            <dd className="text-sm font-mono">{formatToman(disposal.proceeds)}</dd>
+            <dd className="text-sm font-mono">{fmt(disposal.proceeds)}</dd>
           </div>
         </dl>
 
@@ -315,7 +317,7 @@ function DisposalReadOnly({ disposal }: { disposal: DisposalData }) {
             <AlertDescription>
               <span className="font-medium">سود واگذاری دارایی</span>
               <span className="block text-xs mt-1">
-                {formatToman(disposal.result)} — درآمد غیرعملیاتی دورهٔ واگذاری و جزء
+                {fmt(disposal.result)} — درآمد غیرعملیاتی دورهٔ واگذاری و جزء
                 سود خالص همان دوره است؛ در بخش «درآمدها و هزینه‌های غیرعملیاتی» گزارش
                 سود دوره نمایش داده می‌شود.
               </span>
@@ -331,7 +333,7 @@ function DisposalReadOnly({ disposal }: { disposal: DisposalData }) {
             <AlertDescription>
               <span className="font-medium">زیان واگذاری دارایی</span>
               <span className="block text-xs mt-1">
-                {formatToman(Math.abs(disposal.result))} — هزینهٔ غیرعملیاتی دورهٔ
+                {fmt(Math.abs(disposal.result))} — هزینهٔ غیرعملیاتی دورهٔ
                 واگذاری و جزء سود (یا زیان) خالص همان دوره است؛ در بخش «درآمدها و
                 هزینه‌های غیرعملیاتی» گزارش سود دوره نمایش داده می‌شود.
               </span>

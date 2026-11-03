@@ -29,8 +29,8 @@ import {
   SheetTitle,
 } from '@atlas/ui'
 import { unpostableMonths } from '@/lib/assets/unpostable-months'
+import { useMoney } from '@/hooks/use-money'
 import { usePeriodList } from '@/app/(protected)/periods/hooks/use-periods'
-import { formatToman, parseTomanInput } from '../../products/lib/format'
 import { useSuppliers } from '../../purchases/hooks/use-purchases'
 import { useCreateAsset, useUpdateAsset } from '../hooks/use-assets'
 import { useAssetGroups } from '../hooks/use-asset-groups'
@@ -120,6 +120,7 @@ function AssetForm({
   const createAsset = useCreateAsset()
   const updateAsset = useUpdateAsset()
   const isPending = createAsset.isPending || updateAsset.isPending
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint } = useMoney()
 
   // دوره‌های بستهٔ مالی — برای هشدار OQ-2=ب در بخش prior
   const periodsQuery = usePeriodList()
@@ -352,8 +353,11 @@ function AssetForm({
               inputMode="numeric"
               disabled={hasEntries}
               value={cost.toLocaleString('en-US')}
-              onChange={(e) => setCost(parseTomanInput(e.target.value) ?? 0)}
+              onChange={(e) => setCost(parseMoneyInput(e.target.value) ?? 0)}
             />
+            {rialEquivalentHint(cost || null) && (
+              <p className="text-xs text-muted-foreground leading-5">{rialEquivalentHint(cost || null)}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="asset-salvage">
@@ -368,8 +372,11 @@ function AssetForm({
               inputMode="numeric"
               disabled={hasEntries}
               value={salvageValue.toLocaleString('en-US')}
-              onChange={(e) => setSalvageValue(parseTomanInput(e.target.value) ?? 0)}
+              onChange={(e) => setSalvageValue(parseMoneyInput(e.target.value) ?? 0)}
             />
+            {rialEquivalentHint(salvageValue || null) && (
+              <p className="text-xs text-muted-foreground leading-5">{rialEquivalentHint(salvageValue || null)}</p>
+            )}
             <p className="text-xs text-muted-foreground leading-5">
               مبلغی که پس از پایان عمر مفید از فروش دارایی انتظار دارید. پیش‌فرض صفر.
             </p>
@@ -426,7 +433,7 @@ function AssetForm({
               {cost > 0 && salvageValue >= 0 && Number(usefulLifeYears) > 0 && (
                 <p className="text-xs text-muted-foreground leading-5">
                   استهلاک ماهانه ≈{' '}
-                  {formatToman(
+                  {fmt(
                     Math.round((cost - salvageValue) / (Number(usefulLifeYears) * 12)),
                   )}
                 </p>
@@ -451,7 +458,7 @@ function AssetForm({
               {cost > 0 && Number(annualRatePercent) > 0 && (
                 <p className="text-xs text-muted-foreground leading-5">
                   استهلاک ماهانهٔ اول ≈{' '}
-                  {formatToman(
+                  {fmt(
                     Math.round(((cost - salvageValue) * Number(annualRatePercent)) / 1200),
                   )}
                   {' '}(نزولی — هر ماه کمتر می‌شود)
@@ -495,12 +502,15 @@ function AssetForm({
                   disabled={hasEntries}
                   value={priorAccumulatedDepreciation.toLocaleString('en-US')}
                   onChange={(e) => {
-                    const v = parseTomanInput(e.target.value) ?? 0
+                    const v = parseMoneyInput(e.target.value) ?? 0
                     setPriorAccumulatedDepreciation(v)
                     // وقتی prior به صفر برمی‌گردد، تاریخ را پاک می‌کنیم
                     if (v === 0) setInServiceDate('')
                   }}
                 />
+                {rialEquivalentHint(priorAccumulatedDepreciation || null) && (
+                  <p className="text-xs text-muted-foreground leading-5">{rialEquivalentHint(priorAccumulatedDepreciation || null)}</p>
+                )}
               </div>
 
               {/* کارت ۴۱ — OQ-1=ج: تاریخ آمادهٔ بهره‌برداری فقط وقتی prior > 0 نمایش داده می‌شود */}

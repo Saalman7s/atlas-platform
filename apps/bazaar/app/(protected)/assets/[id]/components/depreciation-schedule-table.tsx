@@ -1,7 +1,7 @@
 // فاز ۲۱ — جدول استهلاک ماهانهٔ یک دارایی ثابت (کارت ۱۱).
 //
 // Source: apps/bazaar/app/(protected)/periods/[id]/components/profit-distribution-table.tsx
-// — الگوی جدول با ردیف جمع، ScrollArea، formatToman.
+// — الگوی جدول با ردیف جمع، ScrollArea، useMoney.
 //
 // 🔴 فقط DepreciationEntry‌های پوشانده‌شده نشان داده می‌شوند. ردیف پیش‌بینی کنار
 // ردیف پوشانده‌شده گمراه‌کننده است (کارت ۱۱ must) — اگر پیش‌بینی لازم شد، یک
@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from '@atlas/ui'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { AssetDetailEntry } from '../hooks/use-asset-detail'
 
 // نام ماه‌های جلالی — عیناً ترتیب تقویم (کارت ۰۷ این آرایه را هم دارد)
@@ -51,6 +51,7 @@ interface Props {
 }
 
 export function DepreciationScheduleTable({ entries }: Props) {
+  const { formatMoney: fmt } = useMoney()
   if (entries.length === 0) {
     return (
       <Card>
@@ -78,7 +79,7 @@ export function DepreciationScheduleTable({ entries }: Props) {
           <span>جدول استهلاک ماهانه</span>
           <span className="text-xs font-normal text-muted-foreground">
             {entries.length.toLocaleString('fa-IR')} ماه پوشانده‌شده — جمع استهلاک:{' '}
-            {formatToman(totalAmount)}
+            {fmt(totalAmount)}
           </span>
         </CardHeading>
       </CardHeader>
@@ -101,19 +102,19 @@ export function DepreciationScheduleTable({ entries }: Props) {
                       ? jalaliMonthLabel(entry.run.jalaliYear, entry.run.jalaliMonth)
                       : '—'}
                   </TableCell>
-                  <TableCell className="font-mono text-sm">{formatToman(entry.openingBookValue)}</TableCell>
-                  <TableCell className="font-mono text-sm">{formatToman(entry.amount)}</TableCell>
-                  <TableCell className="font-mono text-sm">{formatToman(entry.closingBookValue)}</TableCell>
+                  <TableCell className="font-mono text-sm">{fmt(entry.openingBookValue)}</TableCell>
+                  <TableCell className="font-mono text-sm">{fmt(entry.amount)}</TableCell>
+                  <TableCell className="font-mono text-sm">{fmt(entry.closingBookValue)}</TableCell>
                 </TableRow>
               ))}
               {/* ردیف جمع ─ تفکیک با رنگ پس‌زمینه */}
               <TableRow className="bg-muted/40 font-semibold">
                 <TableCell className="text-sm">جمع کل</TableCell>
-                <TableCell className="font-mono text-sm">{formatToman(openingFirst)}</TableCell>
+                <TableCell className="font-mono text-sm">{fmt(openingFirst)}</TableCell>
                 <TableCell className="font-mono text-sm text-destructive">
-                  {formatToman(totalAmount)}
+                  {fmt(totalAmount)}
                 </TableCell>
-                <TableCell className="font-mono text-sm">{formatToman(closingLast)}</TableCell>
+                <TableCell className="font-mono text-sm">{fmt(closingLast)}</TableCell>
               </TableRow>
             </TableBody>
           </Table>
