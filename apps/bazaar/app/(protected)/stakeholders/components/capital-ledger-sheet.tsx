@@ -60,7 +60,7 @@ export function CapitalLedgerSheet({ open, onOpenChange, stakeholder }: Props) {
 }
 
 function LedgerBody({ stakeholder }: { stakeholder: StakeholderRow }) {
-  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, unitLabel, display } = useMoney()
+  const { formatMoney: fmt, parseMoneyInput, moneyInputValue, rialEquivalentHint, unitLabel } = useMoney()
   const query = useCapitalLedger(stakeholder.id)
   const createMove = useCreateCapitalMove(stakeholder.id)
 
@@ -73,10 +73,10 @@ function LedgerBody({ stakeholder }: { stakeholder: StakeholderRow }) {
   const moves = query.data?.data.moves ?? []
   const balance = query.data?.data.capitalBalance ?? stakeholder.capitalBalance
 
-  // 🔴 `amount` همیشه ریال است (مثل هر مقدار ذخیره‌شده). این فیلد **کنترل‌شده** است، پس
-  // عددی که به کاربر پس داده می‌شود باید در همان واحدی باشد که تایپ می‌کند، وگرنه هر
-  // کاراکتر در حالت تومان ۱۰ برابر برمی‌گردد. تقسیم فقط نمایشی است (PACK §«۴»،«۵»).
-  const amountShown = display.unit === 'TOMAN' ? amount / 10 : amount
+  // 🔴 `amount` همیشه ریال است (مثل هر مقدار ذخیره‌شده) و این فیلد **کنترل‌شده** است، پس
+  // عددی که به کاربر پس داده می‌شود باید در همان واحدی باشد که تایپ می‌کند؛ وگرنه در حالت
+  // تومان هر کاراکتر ۱۰ برابر برمی‌گردد. `moneyInputValue` (کارت ۰۳b) همان جفتِ
+  // round-trip ی `parseMoneyInput` است — این‌جا helper محلی نوشته نمی‌شود.
   const amountHint = rialEquivalentHint(amount)
 
   const needsNote = kind === 'ADJUSTMENT'
@@ -130,7 +130,7 @@ function LedgerBody({ stakeholder }: { stakeholder: StakeholderRow }) {
               id="move-amount"
               dir="ltr"
               inputMode="numeric"
-              value={amountShown.toLocaleString('en-US', { maximumFractionDigits: 1 })}
+              value={moneyInputValue(amount)}
               onChange={(e) => setAmount(parseMoneyInput(e.target.value) ?? 0)}
             />
             {/* OQ-9 = ب — زیر فیلد، معادل ریالی؛ در حالت ریال این متن `null` است و چیزی
