@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { ImageDown, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { useTenantName } from '@/hooks/use-tenant-name'
 import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, KeenIcon } from '@atlas/ui'
 
@@ -14,13 +16,20 @@ import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFoo
  * این دیالوگ فقط موفق/ناموفق بودنِ پرداخت را اعلام می‌کند و بعد از بستن، پارامتر را از آدرس
  * پاک می‌کند تا رفرش صفحه دوباره همین پیام را نشان ندهد.
  */
-export function PaymentResultDialog({ awaitingApproval = false }: { awaitingApproval?: boolean }) {
+interface PaymentResultDialogProps {
+  awaitingApproval?: boolean
+  /** شناسهٔ آخرین خرید واجد شرایط برای دانلود فیش — از purchases گرفته می‌شود چون latestOpenPurchase فاقد id است */
+  receiptPurchaseId?: string
+}
+
+export function PaymentResultDialog({ awaitingApproval = false, receiptPurchaseId }: PaymentResultDialogProps) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const org = useTenantName()
   const payment = searchParams.get('payment')
   const [dismissed, setDismissed] = useState(false)
+  const [downloading, setDownloading] = useState(false)
 
   if (payment !== 'success' && payment !== 'failed') return null
 
@@ -30,6 +39,29 @@ export function PaymentResultDialog({ awaitingApproval = false }: { awaitingAppr
   function close() {
     setDismissed(true)
     router.replace(pathname)
+  }
+
+  async function downloadReceipt() {
+    if (!receiptPurchaseId || downloading) return
+    setDownloading(true)
+    try {
+      const res = await fetch(`/api/shares/purchases/${receiptPurchaseId}/receipt`)
+      if (!res.ok) {
+        toast.error('فیش این تراکنش در دسترس نیست')
+        return
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `فیش-پرداختی-${receiptPurchaseId}.png`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      toast.error('فیش این تراکنش در دسترس نیست')
+    } finally {
+      setDownloading(false)
+    }
   }
 
   return (
@@ -58,6 +90,20 @@ export function PaymentResultDialog({ awaitingApproval = false }: { awaitingAppr
           </div>
         </DialogBody>
         <DialogFooter>
+          {succeeded && receiptPurchaseId && (
+            <Button
+              variant="outline"
+              onClick={downloadReceipt}
+              disabled={downloading}
+              data-testid="payment-result-download"
+            >
+              {downloading
+                ? <Loader2 className="size-4 animate-spin me-1.5" />
+                : <ImageDown className="size-4 me-1.5" />
+              }
+              دانلود فیش
+            </Button>
+          )}
           <Button onClick={close} data-testid="payment-result-close">
             {succeeded ? 'باشه' : 'بستن'}
           </Button>

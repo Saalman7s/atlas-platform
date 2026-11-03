@@ -69,7 +69,14 @@ export default function MySharesPage() {
   return (
     <>
       {/* نتیجهٔ بازگشت از درگاه — ?payment=success|failed در payment-callback ست می‌شود */}
-      <PaymentResultDialog awaitingApproval={share?.latestOpenPurchase?.status === 'AWAITING_APPROVAL'} />
+      <PaymentResultDialog
+        awaitingApproval={share?.latestOpenPurchase?.status === 'AWAITING_APPROVAL'}
+        receiptPurchaseId={
+          share?.purchases.find(
+            (p) => p.quantity > 0 && p.paymentMethod === 'ZIBAL' && (p.status === 'PAID' || p.status === 'AWAITING_APPROVAL'),
+          )?.id
+        }
+      />
       <Container>
         <Toolbar>
           <ToolbarHeading>
