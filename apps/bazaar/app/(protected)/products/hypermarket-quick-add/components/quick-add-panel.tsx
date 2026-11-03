@@ -51,7 +51,7 @@ export function QuickAddPanel({
   onSubmit,
   onCancel,
 }: QuickAddPanelProps) {
-  const { parseMoneyInput, unitLabel, rialEquivalentHint } = useMoney()
+  const { parseMoneyInput, unitLabel, rialEquivalentHint, moneyInputValue } = useMoney()
   return (
     <Card className="p-4 space-y-4">
       {/* errorMessage هم پیام را نشان می‌دهد هم فوکوس را بعد از دریافت پاسخ به ورودی برمی‌گرداند
@@ -104,7 +104,7 @@ export function QuickAddPanel({
                 id="qa-price"
                 dir="ltr"
                 inputMode="numeric"
-                value={price === null ? '' : price.toLocaleString('en-US')}
+                value={moneyInputValue(price)}
                 onChange={(e) => onPriceChange(parseMoneyInput(e.target.value))}
               />
               {/* OQ-9 = ب: معادل ریالی زیر فیلد — فقط در حالت تومان */}

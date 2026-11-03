@@ -77,7 +77,7 @@ export function ProductFormSheet({
   const isSaving = createMutation.isPending || updateMutation.isPending
   const categories = useCategoryList()
   const { settings } = useStoreSettings()
-  const { parseMoneyInput, unitLabel, rialEquivalentHint } = useMoney()
+  const { parseMoneyInput, unitLabel, rialEquivalentHint, moneyInputValue } = useMoney()
 
   const {
     register,
@@ -162,7 +162,7 @@ export function ProductFormSheet({
                         id={`${formId}-price`}
                         dir="ltr"
                         inputMode="numeric"
-                        value={field.value === null ? '' : field.value.toLocaleString('en-US')}
+                        value={moneyInputValue(field.value)}
                         onChange={(e) => field.onChange(parseMoneyInput(e.target.value))}
                       />
                       {/* OQ-9 = ب: معادل ریالی زیر فیلد — فقط در حالت تومان نمایش داده می‌شود */}
