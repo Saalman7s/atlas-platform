@@ -337,7 +337,16 @@ curl http://127.0.0.1:4010/api/v1/health/live
 - بکاپ: `/www/backup/aip-m3-1405-08-13/` (compose، `.env.production` مود ۶۰۰، `docker inspect` هر دو کانتینر).
   تگ rollback: `registry.aatilis.ir/atlas/ai-print-api:rollback-1405-08-13` (از `eff2b01dce68`، ایمیج در حال اجرا).
 
-**ناتمام:** بیلد ایمیج `ai-print-api` روی dev دو بار با خطای شبکه شکست خورد (بار اول
-`pnpm install` حین دانلود باینری native یک پکیج، بار دوم `ECONNRESET` حین `prisma generate`
-در گام build — هر دو شبکه‌ای/گذرا، نه کد) ⇒ **recreate ی `minio` و دیپلوی `ai-print-api` انجام نشد،
-prod دست‌نخورده ماند.** ادامه: بیلد را دوباره امتحان کن؛ اگر باز شکست خورد، شبکه‌ی سندباکس دیو را بسنج.
+**ناتمام (AIP-M3/۲):** بیلد سوم (و آخرین مجاز) هم با همان `ECONNRESET` در همان نقطه شکست
+(۱۷۳.۷ ثانیه، داخل `pnpm turbo run build --filter=@atlas/ai-print-api...`) شکست خورد —
+`npx prisma generate` خودش موفق بود (`.prisma-engines/` + env varهای از قبل درست‌اند)؛
+علت واقعی **تله‌متری خودِ turbo** بود: یک POST بی‌نتیجه (fire-and-forget) که روی شبکه‌ی
+کند/محدودِ dev سوکت TLS را باز نگه می‌دارد تا reset شود، و Node با رفتار پیش‌فرض خودش
+(unhandled rejection) پردازه را می‌کشد — نه کد prisma/pnpm. شاهد: گام هم‌ارز `turbo prune`
+(بدون این بنر تله‌متری) هر سه بار فوری موفق بود؛ فقط `turbo run build` طولانی‌تر زنده می‌ماند
+تا POST معلق بماند. فیکس در کامیت `ec57bdea` (`docker/prod/Dockerfile.api`):
+`ENV TURBO_TELEMETRY_DISABLED=1` در هر دو stage (pruner و builder). **تأییدنشده با بیلد
+چهارم** — کارت سقف ۳ بیلد را گذاشته بود و هر سه مصرف شد؛ ادامه: یک بیلد با این فیکس امتحان
+کن؛ موفق شد ⇒ قدم ۵ تا ۱۰ کارت AIP-M3/۲ (push، `up -d --no-deps minio`/`ai-print-api`،
+پذیرش presigned URL). `recreate` ی `minio` و دیپلوی `ai-print-api` هنوز انجام نشده،
+prod دست‌نخورده ماند.
