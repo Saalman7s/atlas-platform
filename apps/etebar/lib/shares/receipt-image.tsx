@@ -61,8 +61,40 @@ function rialAmount(value: number): SatoriNode {
   return numberWithUnit(faDigits(num), 'ریال')
 }
 
+/**
+ * satori (the renderer behind `next/og`, bundled inside Next — not a direct dependency,
+ * so its text-measurement pass cannot be patched) over-estimates the layout width of
+ * Persian/Arabic strings versus what it actually paints — confirmed by rendering each
+ * label inside a bordered box and comparing the border's right edge (always correctly
+ * flush, `justifyContent: 'flex-end'` positions the *box* correctly) to the right-most
+ * ink pixel of the text drawn inside it (always short of the box edge, by an amount that
+ * does not correlate with character count — e.g. «به», 2 chars, is short by more than
+ * «جمع کل», 6 chars incl. the space). Neither `textAlign` nor `direction: 'rtl'` on the
+ * label box changes this (tested on both wrapped and unwrapped text nodes) — satori
+ * accepts those style keys but they are no-ops for a non-wrapping single-line run here.
+ *
+ * The label set is fixed (10 literals, all in this file, never user content), so each is
+ * corrected with a `marginRight` pull measured the way above. Re-measure if any string
+ * below changes: temporarily add `border: '2px solid red'` to the label `div` below, grep
+ * this file's git history for `_tmp_redbox` scripts used to derive these numbers, or just
+ * eyeball a cropped render with the Read tool.
+ */
+const LABEL_RIGHT_CORRECTION_PX: Record<string, number> = {
+  'مبلغ سهام': 39,
+  'کارمزد صدور': 25,
+  'جمع کل': 15,
+  به: 18,
+  'متعلق به': 44,
+  'تعداد سهم': 28,
+  'تاریخ و ساعت': 39,
+  'از کارت': 15,
+  'شماره پیگیری': 58,
+  'شناسه تراکنش': 67,
+}
+
 /** Label pinned to the card's inner right edge, value to the inner left edge. */
 function row(label: string, value: string | SatoriNode): SatoriNode {
+  const correction = LABEL_RIGHT_CORRECTION_PX[label] ?? 0
   return {
     type: 'div',
     props: {
@@ -86,7 +118,7 @@ function row(label: string, value: string | SatoriNode): SatoriNode {
         {
           type: 'div',
           props: {
-            style: { display: 'flex', flexShrink: 0, width: 200, justifyContent: 'flex-end', color: LABEL_COLOR },
+            style: { display: 'flex', flexShrink: 0, width: 200, justifyContent: 'flex-end', marginRight: -correction, color: LABEL_COLOR },
             children: p(label),
           },
         },
@@ -128,7 +160,7 @@ export function buildReceiptElement(data: ReceiptData, logoDataUri: string): Sat
         {
           type: 'div',
           props: {
-            style: { display: 'flex', fontSize: 52, fontWeight: 700, color: GREEN },
+            style: { display: 'flex', fontSize: 52, fontWeight: 700, color: GREEN, marginLeft: 55 },
             children: p('پرداخت موفق'),
           },
         },
@@ -137,7 +169,7 @@ export function buildReceiptElement(data: ReceiptData, logoDataUri: string): Sat
               {
                 type: 'div',
                 props: {
-                  style: { display: 'flex', fontSize: 26, color: GREY_SUBLINE, marginTop: 8 },
+                  style: { display: 'flex', fontSize: 26, color: GREY_SUBLINE, marginTop: 8, marginLeft: 85 },
                   children: p('در انتظار تأیید تعاونی'),
                 },
               } as SatoriNode,
@@ -184,8 +216,8 @@ export function buildReceiptElement(data: ReceiptData, logoDataUri: string): Sat
         perforation(PAGE_BG, 18),
         brandBar(
           [
-            { type: 'div', props: { style: { display: 'flex', fontSize: 34, fontWeight: 700 }, children: p(data.tenantName) } },
-            { type: 'div', props: { style: { display: 'flex', fontSize: 28, marginTop: 6 }, children: p('با هم، برای رفاه همکاران') } },
+            { type: 'div', props: { style: { display: 'flex', fontSize: 34, fontWeight: 700, marginLeft: 150 }, children: p(data.tenantName) } },
+            { type: 'div', props: { style: { display: 'flex', fontSize: 28, marginTop: 6, marginLeft: 38 }, children: p('با هم، برای رفاه همکاران') } },
           ],
           GREEN,
           CARD_RADIUS,
