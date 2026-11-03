@@ -97,9 +97,13 @@ export function parseMoneyInput(raw: string, display: MoneyDisplay): number | nu
   const normalized = normalizeNumeral(raw)
 
   if (display.unit === 'RIAL') {
+    // کارت ۰۳b — علامت منفی فقط اگر در ابتدا باشد شناسایی می‌شود (مثلاً نتیجهٔ
+    // واگذاری دارایی زیر ریال)؛ رفتار قبلی (فقط رقم‌ها) برای همهٔ ورودی‌های
+    // بدون علامت دست‌نخورده می‌ماند.
     const digits = normalized.replace(/[^\d]/g, '')
     if (!digits) return null
-    return Number(digits)
+    const value = Number(digits)
+    return normalized.trimStart().startsWith('-') ? -value : value
   }
 
   // NQ-3 = الف — «یک رقم اعشار تومان پذیرفته شود»: حداکثر یک رقم بعد از نقطه
@@ -122,4 +126,30 @@ export function parseMoneyInput(raw: string, display: MoneyDisplay): number | nu
 export function rialEquivalentHint(rial: number | null, display: MoneyDisplay): string | null {
   if (display.unit === 'RIAL' || rial === null) return null
   return `معادل ${rial.toLocaleString('fa-IR')} ${RIAL_LABEL}`
+}
+
+/**
+ * کارت ۰۳b — خروجی قابل‌ویرایش برای یک `<input>` کنترل‌شده: برخلاف `formatMoney`
+ * بدون برچسب واحد و بدون جداکنندهٔ هزارتایی/ارقام فارسی است — ارقام لاتین خام،
+ * با نقطهٔ اعشار معمولی زیر `TOMAN` — تا
+ * `parseMoneyInput(formatMoneyInputValue(x, d), d) === x` دقیقاً برقرار بماند،
+ * نه با شانس بلکه با ریاضی صحیح (بدون `parseFloat`/`Math.round`)، هم‌خانوادهٔ
+ * برنچ `TOMAN` خودِ `parseMoneyInput` (NQ-3 = الف).
+ *
+ * `null`/`undefined` → `''` (فیلد خالی). `0` → `'0'` (فیلدهای موجود با ۰ مقداردهی
+ * اولیه می‌شوند).
+ */
+export function formatMoneyInputValue(
+  rial: number | null | undefined,
+  display: MoneyDisplay,
+): string {
+  if (rial === null || rial === undefined) return ''
+  if (display.unit === 'RIAL') {
+    return String(rial)
+  }
+  const sign = rial < 0 ? '-' : ''
+  const abs = Math.abs(rial)
+  const intPart = Math.trunc(abs / 10)
+  const decDigit = abs % 10
+  return decDigit === 0 ? `${sign}${intPart}` : `${sign}${intPart}.${decDigit}`
 }

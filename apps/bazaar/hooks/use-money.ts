@@ -7,6 +7,7 @@
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import {
   formatMoney,
+  formatMoneyInputValue,
   parseMoneyInput,
   rialEquivalentHint,
   resolveMoneyDisplay,
@@ -23,6 +24,9 @@ export function useMoney(surface: MoneySurface = 'SCREEN') {
 
   return {
     formatMoney: (rial: number | null | undefined) => formatMoney(rial, display),
+    // کارت ۰۳b — رندر یک مقدار ریالی داخل `<input>` کنترل‌شده (رفت‌وبرگشتی با
+    // parseMoneyInput بالا)؛ هرگز `rial.toLocaleString(...)` دستی ننویسید.
+    moneyInputValue: (rial: number | null | undefined) => formatMoneyInputValue(rial, display),
     parseMoneyInput: (raw: string) => parseMoneyInput(raw, display),
     rialEquivalentHint: (rial: number | null) => rialEquivalentHint(rial, display),
     unitLabel: display.unitLabel,
