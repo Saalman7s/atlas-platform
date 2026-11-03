@@ -105,3 +105,48 @@ export async function verifyZibalPayment(trackId: string): Promise<ZibalVerifyRe
     raw: data,
   }
 }
+
+interface ZibalInquiryResult {
+  /** `false` یعنی نتیجه نامعلوم (خطای شبکه/HTTP/JSON) — caller نباید خرید را FAILED کند، فقط دوباره تلاش کند. */
+  ok: boolean
+  /**
+   * کد `status` پاسخ inquiry — همان فضای کد callback (−۱ تا ۱۲، جدول `lib/zibal-status.ts`):
+   * −۱ یعنی هنوز روی درگاه در انتظار؛ ۱/۲ یعنی پرداخت‌شده (تأیید‌شده/تأیید‌نشده)؛ بقیه کدهای نهایی شکست‌اند.
+   * `undefined` یعنی پاسخ معتبر JSON بود ولی فیلد `status` نداشت/غیرعددی بود.
+   */
+  status?: number
+  raw: unknown
+}
+
+/**
+ * استعلام فقط‌خوان وضعیت تراکنش (`POST /v1/inquiry`) — رایگان و بدون اثر جانبی روی درگاه؛
+ * برخلاف verify هیچ تسویه‌ای انجام نمی‌دهد. برای reconcile دوره‌ای خریدهای `PENDING` گیرکرده
+ * (`lib/shares/zibal-reconcile.ts`) — هرگز برای اعمال نهایی به‌جای verify استفاده نشود.
+ */
+export async function inquiryZibalPayment(trackId: string): Promise<ZibalInquiryResult> {
+  const merchant = process.env.ETEBAR_ZIBAL_MERCHANT
+  if (!merchant) return { ok: false, raw: { error: 'missing_merchant' } }
+
+  let res: Response
+  try {
+    res = await fetch(`${ZIBAL_BASE_URL}/inquiry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ merchant, trackId }),
+      signal: AbortSignal.timeout(20_000),
+    })
+  } catch (error) {
+    return { ok: false, raw: { error: String(error) } }
+  }
+
+  if (!res.ok) return { ok: false, raw: { httpStatus: res.status } }
+
+  const data = await res.json().catch(() => null)
+  if (!data) return { ok: false, raw: { error: 'invalid_json' } }
+
+  return {
+    ok: true,
+    status: typeof data.status === 'number' ? data.status : undefined,
+    raw: data,
+  }
+}
