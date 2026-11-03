@@ -14,7 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@atlas/ui'
-import { useMoney } from '@/hooks/use-money'
 import { useImportCategories, useSuppliers } from '../hooks/use-import'
 import type { ImportBatchCurrency } from '../types'
 
@@ -30,13 +29,9 @@ export function UploadForm({ onSubmit, isSubmitting }: UploadFormProps) {
   const categories = categoriesQuery.data?.data.items ?? []
   const [supplierName, setSupplierName] = useState('')
   const [categoryId, setCategoryId] = useState('')
-  // OQ-10 = ج: پیش‌فرض رادیو از تنظیم نمایش می‌آید — وقتی سازمان تومان نشان می‌دهد، فاکتور
-  // فروشنده هم احتمالاً تومان است. این تنها استثنای PACK §«۴» (تنظیم نمایش به مسیر ذخیره می‌رسد).
-  // 🔴 NQ-2: با پیش‌فرض OQ-8 (سه نصب موجود = نمایش تومان)، این رادیو از RIAL به TOMAN تغییر
-  // می‌کند — در حالی که parse-invoice.ts:42 می‌گوید بیشتر فاکتورها ریال هستند. ۰۴ گزینهٔ «ج»
-  // را انتخاب کرده؛ تبعات NQ-2 برای ۰۴ مستند شده.
-  const { display } = useMoney()
-  const [currency, setCurrency] = useState<ImportBatchCurrency>(display.unit)
+  // NQ-2 = ج (PACK.md §«پرسش‌های تازه»): پیش‌فرض همیشه RIAL است — «تنظیم پیش فرض ریال باشد».
+  // تنظیم نمایش به این مسیر ذخیره‌سازی نمی‌رسد (PACK §«۴»).
+  const [currency, setCurrency] = useState<ImportBatchCurrency>('RIAL')
   const [file, setFile] = useState<File | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
