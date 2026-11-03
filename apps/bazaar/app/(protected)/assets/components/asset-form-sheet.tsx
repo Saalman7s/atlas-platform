@@ -120,7 +120,7 @@ function AssetForm({
   const createAsset = useCreateAsset()
   const updateAsset = useUpdateAsset()
   const isPending = createAsset.isPending || updateAsset.isPending
-  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint } = useMoney()
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, moneyInputValue } = useMoney()
 
   // دوره‌های بستهٔ مالی — برای هشدار OQ-2=ب در بخش prior
   const periodsQuery = usePeriodList()
@@ -352,7 +352,7 @@ function AssetForm({
               dir="ltr"
               inputMode="numeric"
               disabled={hasEntries}
-              value={cost.toLocaleString('en-US')}
+              value={moneyInputValue(cost)}
               onChange={(e) => setCost(parseMoneyInput(e.target.value) ?? 0)}
             />
             {rialEquivalentHint(cost || null) && (
@@ -371,7 +371,7 @@ function AssetForm({
               dir="ltr"
               inputMode="numeric"
               disabled={hasEntries}
-              value={salvageValue.toLocaleString('en-US')}
+              value={moneyInputValue(salvageValue)}
               onChange={(e) => setSalvageValue(parseMoneyInput(e.target.value) ?? 0)}
             />
             {rialEquivalentHint(salvageValue || null) && (
@@ -500,7 +500,7 @@ function AssetForm({
                   dir="ltr"
                   inputMode="numeric"
                   disabled={hasEntries}
-                  value={priorAccumulatedDepreciation.toLocaleString('en-US')}
+                  value={moneyInputValue(priorAccumulatedDepreciation)}
                   onChange={(e) => {
                     const v = parseMoneyInput(e.target.value) ?? 0
                     setPriorAccumulatedDepreciation(v)
