@@ -14,18 +14,14 @@ interface AgreementFormSheetProps {
 }
 
 export function AgreementFormSheet({ open, onOpenChange, company }: AgreementFormSheetProps) {
-  const { parseMoneyInput, rialEquivalentHint, unitLabel } = useMoney()
+  const { parseMoneyInput, moneyInputValue, rialEquivalentHint, unitLabel, display } = useMoney()
   const [exhibitionId, setExhibitionId] = useState<string | null>(null)
   const [companyPercent, setCompanyPercent] = useState('40')
-  const [ceilingPerPerson, setCeilingPerPerson] = useState('50000000')
+  const [ceilingRial, setCeilingRial] = useState(50_000_000)
   const createMutation = useCreateAgreement(company?.id ?? '')
 
-  const canSubmit = companyPercent !== '' && ceilingPerPerson !== '' && !createMutation.isPending
+  const canSubmit = companyPercent !== '' && ceilingRial > 0 && !createMutation.isPending
 
-  // 🔴 این فیلد مبلغ است، پس ورودی باید از مسیر واحد-آگاه برود، نه Number(...) خام:
-  // وقتی «نمایش تومان» روشن است کاربر تومان تایپ می‌کند و ستون ریالی است (PACK §«۴»).
-  // زیر حالت ریال، parseMoneyInput روی یک رشتهٔ فقط-رقم عیناً همان Number(...) است.
-  const ceilingRial = parseMoneyInput(ceilingPerPerson) ?? 0
   const ceilingHint = rialEquivalentHint(ceilingRial)
 
   async function handleSubmit() {
@@ -55,7 +51,7 @@ export function AgreementFormSheet({ open, onOpenChange, company }: AgreementFor
           </div>
           <div className="space-y-1.5">
             <Label>سقف مشمول به‌ازای هر نفر ({unitLabel}، در کل نمایشگاه)</Label>
-            <Input type="number" min={0} step={1000000} dir="ltr" value={ceilingPerPerson} onChange={(e) => setCeilingPerPerson(e.target.value)} />
+            <Input type="number" min={0} step={display.unit === 'TOMAN' ? 100000 : 1000000} dir="ltr" value={moneyInputValue(ceilingRial)} onChange={(e) => setCeilingRial(parseMoneyInput(e.target.value) ?? 0)} />
             {/* OQ-9 = ب — معادل ریالی زیر فیلد؛ در حالت ریال `null` و چیزی رندر نمی‌شود. */}
             {ceilingHint && <p className="text-xs text-muted-foreground">{ceilingHint}</p>}
           </div>
