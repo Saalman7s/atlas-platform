@@ -54,6 +54,8 @@ interface ZibalVerifyResult {
   ok: boolean
   paid: boolean
   refNumber?: string
+  /** شماره کارت ماسک‌شده توسط خود زیبال (مثل `6219********1234`) — هرگز PAN کامل. */
+  cardNumber?: string
   raw: unknown
 }
 
@@ -85,5 +87,15 @@ export async function verifyZibalPayment(trackId: string): Promise<ZibalVerifyRe
   const data = await res.json().catch(() => null)
   if (!data) return { ok: false, paid: false, raw: { error: 'invalid_json' } }
   const paid = data.result === 100 || data.result === 201
-  return { ok: true, paid, refNumber: data.refNumber ? String(data.refNumber) : undefined, raw: data }
+  // زیبال خودش شماره کارت را ماسک می‌کند (مثل `6219********1234`)؛ اگر یک‌وقت بدون `*` برسد
+  // (باگ/تغییر API)، هرگز آن را نگه نمی‌داریم — شاید PAN کامل باشد.
+  const rawCardNumber = data.cardNumber ? String(data.cardNumber) : undefined
+  const cardNumber = rawCardNumber && rawCardNumber.includes('*') ? rawCardNumber : undefined
+  return {
+    ok: true,
+    paid,
+    refNumber: data.refNumber ? String(data.refNumber) : undefined,
+    cardNumber,
+    raw: data,
+  }
 }
