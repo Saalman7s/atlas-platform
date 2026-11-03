@@ -39,7 +39,7 @@ import {
   TableHeader,
   TableRow,
 } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { CAPITAL_MOVE_LABEL, type CapitalMoveKind } from '../../stakeholders/types'
 import {
   useConfirmPurchase,
@@ -53,6 +53,7 @@ import { PAYMENT_METHOD_LABEL, paidOutAmount, type PaymentOutRow, type PurchaseI
 import { formatItemQty } from '@/lib/units/format-item-qty'
 
 export function PurchaseDetail({ id }: { id: string }) {
+  const { formatMoney: fmt } = useMoney()
   const query = usePurchaseInvoice(id)
   const confirmPurchase = useConfirmPurchase()
   const deletePurchase = useDeletePurchase()
@@ -99,7 +100,7 @@ export function PurchaseDetail({ id }: { id: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>حذف پرداخت</AlertDialogTitle>
             <AlertDialogDescription>
-              پرداخت {deletingPayment ? formatToman(deletingPayment.amount) : ''} حذف می‌شود و قابل بازگشت
+              پرداخت {deletingPayment ? fmt(deletingPayment.amount) : ''} حذف می‌شود و قابل بازگشت
               نیست.
               {invoice.status === 'CONFIRMED' &&
                 ' اگر این پرداخت آوردهٔ سرمایه ساخته باشد، آن حرکت‌ها هم پاک می‌شوند و مانده به فاکتور برمی‌گردد.'}
@@ -143,9 +144,9 @@ export function PurchaseDetail({ id }: { id: string }) {
                 {paid > 0 ? (
                   <>
                     با تأیید، موجودی {invoice.items.length} قلم کالا افزایش می‌یابد. از مبلغ
-                    فاکتور {formatToman(paid)} قبلاً پرداخت شده — همان‌ها به‌عنوان «آوردهٔ
+                    فاکتور {fmt(paid)} قبلاً پرداخت شده — همان‌ها به‌عنوان «آوردهٔ
                     نقدی» ثبت می‌شوند (اگر پرداخت‌کننده مشخص باشد) و فقط مانده
-                    ({formatToman(remaining)}) به‌عنوان «آوردهٔ اعتباری» نصف‌نصف به دفتر
+                    ({fmt(remaining)}) به‌عنوان «آوردهٔ اعتباری» نصف‌نصف به دفتر
                     سرمایهٔ شرکای فعال می‌رود.
                     {remaining <= 0 && ' چون مانده‌ای نمانده، هیچ آوردهٔ اعتباری‌ای ساخته نمی‌شود.'}
                   </>
@@ -181,7 +182,7 @@ export function PurchaseDetail({ id }: { id: string }) {
                 فاکتور #{invoice.number} کامل حذف می‌شود و قابل بازگشت نیست. چون هنوز تأیید
                 نشده، هیچ اثری روی موجودی یا دفتر سرمایه نگذاشته است.
                 {paymentCount > 0 &&
-                  ` ${paymentCount} پرداخت ثبت‌شده به مبلغ ${formatToman(paid)} روی این فاکتور هم همراهش حذف می‌شود.`}
+                  ` ${paymentCount} پرداخت ثبت‌شده به مبلغ ${fmt(paid)} روی این فاکتور هم همراهش حذف می‌شود.`}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -250,11 +251,11 @@ export function PurchaseDetail({ id }: { id: string }) {
 
       <div className="space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <SummaryCard label="مبلغ فاکتور" value={formatToman(invoice.total)} />
-          <SummaryCard label="پرداخت‌شده" value={formatToman(paid)} />
+          <SummaryCard label="مبلغ فاکتور" value={fmt(invoice.total)} />
+          <SummaryCard label="پرداخت‌شده" value={fmt(paid)} />
           <SummaryCard
             label="مانده بدهی"
-            value={formatToman(remaining)}
+            value={fmt(remaining)}
             tone={remaining > 0 ? 'danger' : 'success'}
           />
           <SummaryCard
@@ -295,17 +296,17 @@ export function PurchaseDetail({ id }: { id: string }) {
                       <TableCell className="font-mono">
                         {formatItemQty(item.qty, item.product?.unitCode, item.product?.unit)}
                       </TableCell>
-                      <TableCell className="font-mono">{formatToman(item.unitPrice)}</TableCell>
-                      <TableCell className="font-mono">{formatToman(item.netAmount)}</TableCell>
+                      <TableCell className="font-mono">{fmt(item.unitPrice)}</TableCell>
+                      <TableCell className="font-mono">{fmt(item.netAmount)}</TableCell>
                       <TableCell className="font-mono">
                         {item.allocatedExpense > 0 ? (
-                          <span className="text-primary">+{formatToman(item.allocatedExpense)}</span>
+                          <span className="text-primary">+{fmt(item.allocatedExpense)}</span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
                       <TableCell className="font-mono font-semibold">
-                        {formatToman(item.landedUnitCost)}
+                        {fmt(item.landedUnitCost)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -368,7 +369,7 @@ export function PurchaseDetail({ id }: { id: string }) {
                           className={`font-mono text-sm ${move.amount < 0 ? 'text-destructive' : ''}`}
                         >
                           {move.amount < 0 ? '−' : '+'}
-                          {formatToman(Math.abs(move.amount))}
+                          {fmt(Math.abs(move.amount))}
                         </span>
                       </div>
                     </div>
@@ -417,7 +418,7 @@ function PaymentsCard({
             {(invoice.paymentsOut ?? []).map((payment) => (
               <div key={payment.id} className="rounded-md border border-border p-3 space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-mono">{formatToman(payment.amount)}</span>
+                  <span className="text-sm font-mono">{fmt(payment.amount)}</span>
                   <div className="flex items-center gap-1.5">
                     <Badge variant="secondary" appearance="light" size="sm">
                       {PAYMENT_METHOD_LABEL[payment.method]}

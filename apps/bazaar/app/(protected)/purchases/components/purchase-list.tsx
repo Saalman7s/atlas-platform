@@ -33,7 +33,7 @@ import {
 } from '@atlas/ui'
 import { ColumnDef, PaginationState, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { toJalali } from '@atlas/persian-date'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { usePurchaseList, useSuppliers } from '../hooks/use-purchases'
 import { paidOutAmount, type PurchaseInvoiceRow, type PurchaseInvoiceStatus } from '../types'
 
@@ -59,6 +59,7 @@ const STATUS_TABS: Array<{ key: PurchaseInvoiceStatus | null; label: string }> =
  * مانده مشتق است (total − Σ پرداخت‌ها)، نه یک ستون وضعیتِ ذخیره‌شده.
  */
 function DebtBadge({ row }: { row: PurchaseInvoiceRow }) {
+  const { formatMoney: fmt } = useMoney()
   if (row.status !== 'CONFIRMED') return <span className="text-muted-foreground">—</span>
   const remaining = row.total - paidOutAmount(row)
   if (remaining <= 0) {
@@ -66,12 +67,13 @@ function DebtBadge({ row }: { row: PurchaseInvoiceRow }) {
   }
   return (
     <Badge variant="destructive" appearance="light" size="sm">
-      {formatToman(remaining)}
+      {fmt(remaining)}
     </Badge>
   )
 }
 
 export function PurchaseList() {
+  const { formatMoney: fmt } = useMoney()
   const [{ pageIndex, pageSize }, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<PurchaseInvoiceStatus | null>(null)
@@ -134,14 +136,14 @@ export function PurchaseList() {
       accessorKey: 'total',
       size: 130,
       header: ({ column }) => <DataGridColumnHeader column={column} title="مبلغ" />,
-      cell: ({ row }) => <span className="font-mono">{formatToman(row.original.total)}</span>,
+      cell: ({ row }) => <span className="font-mono">{fmt(row.original.total)}</span>,
     },
     {
       id: 'paid',
       size: 120,
       header: ({ column }) => <DataGridColumnHeader column={column} title="پرداخت‌شده" />,
       cell: ({ row }) => (
-        <span className="font-mono text-xs">{formatToman(paidOutAmount(row.original))}</span>
+        <span className="font-mono text-xs">{fmt(paidOutAmount(row.original))}</span>
       ),
     },
     {
@@ -322,7 +324,7 @@ export function PurchaseList() {
                       </Link>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-border">
-                      <span className="text-sm font-mono">{formatToman(invoice.total)}</span>
+                      <span className="text-sm font-mono">{fmt(invoice.total)}</span>
                       <div className="flex items-center gap-1.5">
                         <DebtBadge row={invoice} />
                         <Badge variant={STATUS_VARIANT[invoice.status]} appearance="light" size="sm">

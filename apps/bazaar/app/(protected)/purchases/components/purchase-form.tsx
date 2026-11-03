@@ -33,7 +33,7 @@ import {
   type ProductCostStage,
 } from '@/components/expense-lines-editor'
 import { ProductSearchCombobox, type ProductSearchHit } from '@/components/product-search-combobox'
-import { formatToman, parseTomanInput } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { QuantityInput } from '@/components/quantity-input'
 import { fromBaseQty, getUnit, validateQtyPrecision } from '@/lib/units/catalog'
 import { useCreatePurchase, useSuppliers, useUpdatePurchase } from '../hooks/use-purchases'
@@ -64,6 +64,10 @@ function todayIso(): string {
 }
 
 export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, display } = useMoney()
+  const toInput = (rial: number) => display.unit === 'TOMAN'
+    ? Math.round(rial / 10).toLocaleString('en-US')
+    : rial.toLocaleString('en-US')
   const router = useRouter()
   const createMutation = useCreatePurchase()
   const updateMutation = useUpdatePurchase()
@@ -320,27 +324,33 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
                           <Input
                             dir="ltr"
                             inputMode="numeric"
-                            value={item.unitPrice.toLocaleString('en-US')}
+                            value={toInput(item.unitPrice)}
                             onChange={(e) =>
-                              patchItem(item.key, { unitPrice: parseTomanInput(e.target.value) ?? 0 })
+                              patchItem(item.key, { unitPrice: parseMoneyInput(e.target.value) ?? 0 })
                             }
                           />
+                          {rialEquivalentHint(item.unitPrice || null) && (
+                            <p className="text-[11px] text-muted-foreground">{rialEquivalentHint(item.unitPrice || null)}</p>
+                          )}
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs">تخفیف قلم</Label>
                           <Input
                             dir="ltr"
                             inputMode="numeric"
-                            value={item.discountAmount.toLocaleString('en-US')}
+                            value={toInput(item.discountAmount)}
                             onChange={(e) =>
-                              patchItem(item.key, { discountAmount: parseTomanInput(e.target.value) ?? 0 })
+                              patchItem(item.key, { discountAmount: parseMoneyInput(e.target.value) ?? 0 })
                             }
                           />
+                          {rialEquivalentHint(item.discountAmount || null) && (
+                            <p className="text-[11px] text-muted-foreground">{rialEquivalentHint(item.discountAmount || null)}</p>
+                          )}
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs">مبلغ خالص</Label>
                           <div className="h-9 flex items-center font-mono text-sm">
-                            {formatToman(amount - item.discountAmount)}
+                            {fmt(amount - item.discountAmount)}
                           </div>
                         </div>
                       </div>
@@ -369,11 +379,11 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
           <CardContent className="space-y-3 pb-5">
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground">جمع اقلام</span>
-              <span className="font-mono">{formatToman(totals.subtotal)}</span>
+              <span className="font-mono">{fmt(totals.subtotal)}</span>
             </div>
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground">تخفیف اقلام</span>
-              <span className="font-mono">{formatToman(totals.itemDiscounts)}</span>
+              <span className="font-mono">{fmt(totals.itemDiscounts)}</span>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="header-discount" className="text-xs">تخفیف کل فاکتور</Label>
@@ -381,16 +391,19 @@ export function PurchaseForm({ invoice }: { invoice?: PurchaseInvoiceRow }) {
                 id="header-discount"
                 dir="ltr"
                 inputMode="numeric"
-                value={discount.toLocaleString('en-US')}
-                onChange={(e) => setDiscount(parseTomanInput(e.target.value) ?? 0)}
+                value={toInput(discount)}
+                onChange={(e) => setDiscount(parseMoneyInput(e.target.value) ?? 0)}
               />
+              {rialEquivalentHint(discount || null) && (
+                <p className="text-[11px] text-muted-foreground">{rialEquivalentHint(discount || null)}</p>
+              )}
               <p className="text-[11px] text-muted-foreground leading-5">
                 به نسبت مبلغ، بین اقلام سرشکن می‌شود تا بهای تمام‌شدهٔ هر کالا درست بماند.
               </p>
             </div>
             <div className="flex items-center justify-between border-t border-border pt-3">
               <span className="font-medium">مبلغ نهایی</span>
-              <span className="font-mono font-semibold">{formatToman(totals.total)}</span>
+              <span className="font-mono font-semibold">{fmt(totals.total)}</span>
             </div>
             {totals.total < 0 && (
               <p className="text-xs text-destructive">تخفیف از مبلغ اقلام بیشتر است.</p>
