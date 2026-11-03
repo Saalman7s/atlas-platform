@@ -1,15 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ── mock @/lib/db ────────────────────────────────────────────────────────────
-const queryRaw = vi.fn()
-const executeRaw = vi.fn()
+// $queryRaw/$executeRaw are no longer used by runZibalReconcile — the global
+// session advisory lock was replaced with an in-process `reconcileRunning` flag
+// (ETB-M13 card 11b).  Only sharePurchase.findMany and findUnique are needed.
 const findMany = vi.fn()
 const findUniqueFee = vi.fn()
 
 vi.mock('@/lib/db', () => ({
   db: {
-    $queryRaw: queryRaw,
-    $executeRaw: executeRaw,
     sharePurchase: { findMany, findUnique: findUniqueFee },
   },
   Prisma: {},
@@ -38,22 +37,33 @@ function makeRow(overrides: Partial<Record<string, unknown>> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  queryRaw.mockResolvedValue([{ locked: true }])
   findUniqueFee.mockResolvedValue(null) // بدون ردیف :fee مگر تست خلافش را بگوید
 })
 
-describe('runZibalReconcile — قفل سراسری', () => {
-  it('قفل گرفته نشد (نمونه/تیک دیگری در حال اجراست) ⇒ هیچ کاری نمی‌کند و unlock هم صدا نمی‌زند', async () => {
-    queryRaw.mockResolvedValue([{ locked: false }])
-    await runZibalReconcile()
-    expect(findMany).not.toHaveBeenCalled()
-    expect(executeRaw).not.toHaveBeenCalled()
+describe('runZibalReconcile — قفل re-entrant درون‌فرایندی', () => {
+  it('فراخوانی دوم در حالی که اولی هنوز در جریان است ⇒ بی‌درنگ برمی‌گردد و inquiry نمی‌زند', async () => {
+    // اولین فراخوانی را معلق نگه می‌داریم (findMany هرگز resolve نمی‌شود تا زمان‌بندی تست را کنترل کنیم)
+    let resolveFindMany!: (rows: never[]) => void
+    findMany.mockReturnValueOnce(new Promise<never[]>((r) => { resolveFindMany = r }))
+
+    const first = runZibalReconcile() // شروع می‌کند — findMany معلق است
+    const second = runZibalReconcile() // باید فوری برگردد چون reconcileRunning=true است
+    await second
+
+    expect(inquiryZibalPayment).not.toHaveBeenCalled()
+
+    // cleanup: اولی را کامل کن
+    resolveFindMany([])
+    await first
   })
 
-  it('قفل گرفته شد ⇒ در پایان حتماً pg_advisory_unlock صدا زده می‌شود (حتی اگر ردیفی نبود)', async () => {
+  it('تیک بعدی پس از اتمام تیک قبلی می‌تواند اجرا شود — قفل آزاد می‌شود (finally)', async () => {
     findMany.mockResolvedValue([])
     await runZibalReconcile()
-    expect(executeRaw).toHaveBeenCalledTimes(1)
+    // دوباره اجرا — باید قفل را بگیرد (reconcileRunning حالا false است)
+    findMany.mockResolvedValue([])
+    await runZibalReconcile()
+    expect(findMany).toHaveBeenCalledTimes(2)
   })
 })
 

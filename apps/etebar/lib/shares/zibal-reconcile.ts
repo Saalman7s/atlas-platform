@@ -9,8 +9,12 @@
  * ندارد)، نه instrumentation.ts، نه cron route. افزودن BullMQ/redis برای این یک job طبق متن کارت
  * («no new dependency or new container without stopping and reporting») توجیه نداشت.
  *
- * ایمنی چند-نمونه‌ای: `pg_try_advisory_lock` سراسری (غیر از قفل per-purchase داخل
- * payment-finalize.ts) — اگر نمونهٔ دیگری/تیک قبلی هنوز در حال اجراست، این تیک بی‌خطر رد می‌شود.
+ * ایمنی re-entrant: قفل درون‌فرایندی (`reconcileRunning`) — production یک container می‌چرخاند
+ * و scheduler یک `setInterval` در همان process است. `pg_try_advisory_lock` سطح session بود و
+ * روی یک pool از connections کار نمی‌کرد: unlock ممکن بود روی connection متفاوتی اجرا شود،
+ * lock را آزاد نکند، و بعد از آن هر تیک که به connection دیگری می‌رسید locked=false می‌دید
+ * و reconciler سکوت می‌کرد (ETB-M13 کارت ۱۱b). قفل per-purchase درون تراکنش
+ * (payment-finalize.ts) درست است و دست‌نخورده باقی ماند.
  */
 import { db } from '@/lib/db'
 import { inquiryZibalPayment, verifyZibalPayment } from '@/lib/zibal'
@@ -28,8 +32,11 @@ export const RECONCILE_MIN_AGE_MS = 5 * 60 * 1000
  */
 export const ZIBAL_SESSION_LIFETIME_MS = 30 * 60 * 1000
 
-/** قفل سراسری تیک reconcile — جدا از قفل per-purchase (`share-purchase:<personnelId>`) در payment-finalize.ts. */
-const RECONCILE_LOCK_KEY = 'zibal-reconcile'
+/**
+ * قفل re-entrant درون‌فرایندی — از اجرای هم‌زمان دو تیک در همان process جلوگیری می‌کند.
+ * هر تیکی که `reconcileRunning === true` ببیند بی‌خطر رد می‌شود.
+ */
+let reconcileRunning = false
 
 function log(message: string) {
   console.log(`[zibal-reconcile] ${message}`)
@@ -90,11 +97,12 @@ async function reconcileOne(
 }
 
 /**
- * یک تیک reconcile. چندبار هم‌زمان صدا زدن ایمن است — نمونه‌ای که قفل را نگیرد فوراً و بی‌خطر برمی‌گردد.
+ * یک تیک reconcile. چندبار هم‌زمان صدا زدن ایمن است — تیکی که هنوز در حال اجراست (قفل
+ * `reconcileRunning`) باعث می‌شود فراخوانی جدید فوراً و بی‌خطر برگردد.
  */
 export async function runZibalReconcile(): Promise<void> {
-  const lock = await db.$queryRaw<[{ locked: boolean }]>`SELECT pg_try_advisory_lock(hashtext(${RECONCILE_LOCK_KEY})) AS locked`
-  if (!lock[0]?.locked) return // نمونهٔ دیگر/تیک قبلی هنوز در حال اجراست
+  if (reconcileRunning) return
+  reconcileRunning = true
 
   try {
     const cutoff = new Date(Date.now() - RECONCILE_MIN_AGE_MS)
@@ -125,6 +133,6 @@ export async function runZibalReconcile(): Promise<void> {
       log(`checked ${candidates.length}, paid ${paid}, failed ${failed}, still-pending ${stillPending}`)
     }
   } finally {
-    await db.$executeRaw`SELECT pg_advisory_unlock(hashtext(${RECONCILE_LOCK_KEY}))`
+    reconcileRunning = false
   }
 }
