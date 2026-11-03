@@ -35,7 +35,7 @@
 // `currentUnitCost`/`purchasePrice`، هیچ‌جا لیترال `0`.
 import bcrypt from 'bcryptjs'
 import { PrismaPg } from '@prisma/adapter-pg'
-import { PrismaClient, Prisma, Role } from '@prisma/bazaar-client'
+import { PrismaClient, Role } from '@prisma/bazaar-client'
 import { normalizePersianText } from '@atlas/persian-text'
 
 // ─── منطق واقعی اپ — همه مستقیماً از apps/bazaar/lib (نه بازنویسی) ──────────────────
@@ -51,8 +51,10 @@ import { resolveCostBasis } from '../../../../../../apps/bazaar/lib/pricing/pric
 import { valueStockAt } from '../../../../../../apps/bazaar/lib/inventory/valuation'
 import { assertPeriodOpen, ClosedPeriodError } from '../../../../../../apps/bazaar/lib/periods/closed-period-guard'
 import { monthlyDepreciation, type DepreciableAsset } from '../../../../../../apps/bazaar/lib/assets/depreciation-schedule'
-
-type Tx = Prisma.TransactionClient
+// کارت ۱۶ — همان مرز خواندن مبلغ که phase17-verify-fixture.ts می‌گیرد (کامنت آن‌جا):
+// این فیکسچر کلاینت خودش را جدا می‌سازد، پس باید applyMoneyExtension را خودش بگیرد.
+import { applyMoneyExtension, type Tx } from '../../../../../../apps/bazaar/lib/db'
+import { sumRial } from '../../../../../../apps/bazaar/lib/money/decimal'
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // ۰ — نگهبان دیتابیس: کارت ۱۴ («به bazaar_db و bazaar_phase17_verify دست نزن») اینجا
@@ -86,7 +88,7 @@ function assertSafeDatabaseUrl(): string {
 
 const DATABASE_URL = assertSafeDatabaseUrl()
 const adapter = new PrismaPg({ connectionString: DATABASE_URL })
-const db = new PrismaClient({ adapter })
+const db = applyMoneyExtension(new PrismaClient({ adapter }))
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // ۱ — فصل هدف: ۱۴۰۵ فصل ۲ (تیر–شهریور). روی این ایستگاه امروز (پاییز ۱۴۰۵) این فصل
@@ -487,7 +489,7 @@ async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
   //
   // 🔁 ایجاد پیش‌نویس: بازنویسی apps/bazaar/app/api/purchase-invoices/route.ts POST.
   const purchaseA = await db.$transaction(async (tx) => {
-    const itemInput: PurchaseItemInput = { productId: productA.id, qty: 100, factor: 1, unitPrice: 10_000 }
+    const itemInput: PurchaseItemInput = { productId: productA.id, qty: 100, factor: 1, unitPrice: 100_000 }
     const computed = computePurchaseItems([itemInput], 0)
     if ('error' in computed) throw new Error(computed.error)
 
@@ -510,7 +512,7 @@ async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
     await replaceExpenseLines(tx, {
       organizationId: org.id,
       source: { kind: 'PURCHASE_INVOICE', purchaseInvoiceId: created.id },
-      lines: [{ categoryName: 'حمل ورودی (فیکسچر ف۲۱)', categoryStage: 'PURCHASE', amount: 50_000, title: 'حمل ورودی' }],
+      lines: [{ categoryName: 'حمل ورودی (فیکسچر ف۲۱)', categoryStage: 'PURCHASE', amount: 500_000, title: 'حمل ورودی' }],
       occurredAt: D.purchaseAInvoiceDate,
       createdById: admin.id,
     })
@@ -519,7 +521,7 @@ async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
       data: {
         organizationId: org.id,
         purchaseInvoiceId: created.id,
-        amount: 650_000,
+        amount: 6_500_000,
         method: 'CASH',
         paidAt: D.paymentAPaidAt,
         paidByStakeholderId: partner1.id,
@@ -597,7 +599,7 @@ async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
     await replaceExpenseLines(tx, {
       organizationId: org.id,
       source: { kind: 'PRODUCTION_ORDER', productionOrderId: created.id },
-      lines: [{ categoryName: 'اجرت تولید (فیکسچر ف۲۱)', categoryStage: 'PRODUCTION', amount: 200_000, title: 'اجرت تولید' }],
+      lines: [{ categoryName: 'اجرت تولید (فیکسچر ف۲۱)', categoryStage: 'PRODUCTION', amount: 2_000_000, title: 'اجرت تولید' }],
       occurredAt: D.productionAProducedAt,
       createdById: admin.id,
     })
@@ -682,7 +684,7 @@ async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
         organizationId: org.id,
         expenseCategoryId: category.id,
         title: 'اجارهٔ انبار فصل هدف (فیکسچر ف۲۱)',
-        amount: 300_000,
+        amount: 3_000_000,
         occurredAt: D.periodExpenseOccurredAt,
         createdById: admin.id,
       },
@@ -696,7 +698,7 @@ async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
   // (تلهٔ کارت ۱۴ — بالا توضیح داده شده).
   const invoiceAId = await db.$transaction(async (tx) => {
     const qty = 20
-    const unitPrice = 25_000
+    const unitPrice = 250_000
     const lineTotal = qty * unitPrice
     const productBFresh = await tx.product.findUniqueOrThrow({
       where: { id: productB.id },
@@ -881,7 +883,7 @@ async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
   await createAsset({
     name: 'یخچال صنعتی (فیکسچر ف۲۱ — خط مستقیم)',
     code: 'FA21A-001',
-    cost: 36_000_000,
+    cost: 360_000_000,
     salvageValue: 0,
     method: 'STRAIGHT_LINE',
     usefulLifeYears: 3,
@@ -896,8 +898,8 @@ async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
   await createAsset({
     name: 'وانت توزیع (فیکسچر ف۲۱ — نزولی)',
     code: 'FA21A-002',
-    cost: 20_000_000,
-    salvageValue: 2_000_000,
+    cost: 200_000_000,
+    salvageValue: 20_000_000,
     method: 'DECLINING_BALANCE',
     usefulLifeYears: null,
     annualRatePercent: 20,
@@ -912,16 +914,16 @@ async function buildOrgADocuments(ctx: Awaited<ReturnType<typeof ensureOrgA>>) {
   await createAsset({
     name: 'دستگاه بسته‌بندی (فیکسچر ف۲۱ — با استهلاک قبلی)',
     code: 'FA21A-003',
-    cost: 15_000_000,
+    cost: 150_000_000,
     salvageValue: 0,
     method: 'STRAIGHT_LINE',
     usefulLifeYears: 2,
     annualRatePercent: null,
-    priorAccumulatedDepreciation: 3_000_000,
+    priorAccumulatedDepreciation: 30_000_000,
     depreciationStartJalaliYear: 1405,
     depreciationStartJalaliMonth: 5, // مرداد — داخل فصل هدف (تیر-مرداد-شهریور)
     acquiredAt: ASSET3_ACQUIRED_AT,
-    payment: { amount: 15_000_000, paidAt: D.asset3PaidAt, stakeholderId: partner2.id },
+    payment: { amount: 150_000_000, paidAt: D.asset3PaidAt, stakeholderId: partner2.id },
   })
 
   console.log('✅ اسناد مالی و دفتر دارایی سازمان A ساخته شدند.')
@@ -943,7 +945,7 @@ async function buildOrgBDocuments(ctx: Awaited<ReturnType<typeof ensureOrgB>>) {
   }
 
   await db.$transaction(async (tx) => {
-    const itemInput: PurchaseItemInput = { productId: product.id, qty: 40, factor: 1, unitPrice: 8_000 }
+    const itemInput: PurchaseItemInput = { productId: product.id, qty: 40, factor: 1, unitPrice: 80_000 }
     const computed = computePurchaseItems([itemInput], 0)
     if ('error' in computed) throw new Error(computed.error)
 
@@ -996,7 +998,7 @@ async function buildOrgBDocuments(ctx: Awaited<ReturnType<typeof ensureOrgB>>) {
 
   await db.$transaction(async (tx) => {
     const qty = 10
-    const unitPrice = 20_000
+    const unitPrice = 200_000
     const lineTotal = qty * unitPrice
     const fresh = await tx.product.findUniqueOrThrow({
       where: { id: product.id },
@@ -1062,7 +1064,7 @@ async function buildOrgCDocuments(ctx: Awaited<ReturnType<typeof ensureOrgC>>) {
   }
 
   await db.$transaction(async (tx) => {
-    const itemInput: PurchaseItemInput = { productId: product.id, qty: 60, factor: 1, unitPrice: 5_000 }
+    const itemInput: PurchaseItemInput = { productId: product.id, qty: 60, factor: 1, unitPrice: 50_000 }
     const computed = computePurchaseItems([itemInput], 0)
     if ('error' in computed) throw new Error(computed.error)
 
@@ -1114,7 +1116,7 @@ async function buildOrgCDocuments(ctx: Awaited<ReturnType<typeof ensureOrgC>>) {
 
   await db.$transaction(async (tx) => {
     const qty = 15
-    const unitPrice = 12_000
+    const unitPrice = 120_000
     const lineTotal = qty * unitPrice
     const fresh = await tx.product.findUniqueOrThrow({
       where: { id: product.id },
@@ -1169,7 +1171,7 @@ async function buildOrgCDocuments(ctx: Awaited<ReturnType<typeof ensureOrgC>>) {
       name: 'ترازوی دیجیتال (فیکسچر ف۲۱ — ج)',
       code: 'FA21C-001',
       acquiredAt: ASSET1_ACQUIRED_AT,
-      cost: 10_000_000,
+      cost: 100_000_000,
       salvageValue: 0,
       method: 'STRAIGHT_LINE',
       usefulLifeYears: 5,
@@ -1278,15 +1280,17 @@ async function printSummary(orgAId: string, orgBId: string, orgCId: string) {
       }),
     ])
 
-  const purchasesValue = (purchasesAgg._sum.netAmount ?? 0) + (purchasesAgg._sum.allocatedExpense ?? 0)
-  const productionConversion = productionAgg._sum.amount ?? 0
-  const periodExpenses = periodCostAgg._sum.amount ?? 0
+  // کارت ۱۶ — §D پک: `aggregate`/`_sum` از نتیجهٔ extension عبور نمی‌کند، همیشه
+  // `Prisma.Decimal` پس می‌دهد، نه number — همان نکتهٔ phase17-verify-fixture.ts.
+  const purchasesValue = sumRial(purchasesAgg._sum.netAmount) + sumRial(purchasesAgg._sum.allocatedExpense)
+  const productionConversion = sumRial(productionAgg._sum.amount)
+  const periodExpenses = sumRial(periodCostAgg._sum.amount)
   const revenue =
-    (confirmedInvoices._sum.customerAmount ?? 0) +
-    (confirmedInvoices._sum.sponsorAmount ?? 0) -
-    (confirmedReturns._sum.refundCustomer ?? 0) -
-    (confirmedReturns._sum.refundSponsor ?? 0)
-  const productionTotalCost = productionTotalCostAgg._sum.totalCost ?? 0
+    sumRial(confirmedInvoices._sum.customerAmount) +
+    sumRial(confirmedInvoices._sum.sponsorAmount) -
+    sumRial(confirmedReturns._sum.refundCustomer) -
+    sumRial(confirmedReturns._sum.refundSponsor)
+  const productionTotalCost = sumRial(productionTotalCostAgg._sum.totalCost)
 
   const orgAMoves = await db.stockMove.findMany({
     where: { organizationId: orgAId, createdAt: { lte: targetRange.endDate } },
