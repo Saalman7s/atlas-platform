@@ -3,7 +3,10 @@
  * (~/projects/shaback/backend/app/api/payments.py).
  *
  * نکته‌ی مهم: مبلغ در API زیبال همیشه به ریال است، نه تومان.
+ *
+ * نگاشت کد → پیام: در `lib/zibal-status.ts` است (client-safe) — اینجا فقط re-export می‌شود.
  */
+export { getZibalStatusMessage } from './zibal-status'
 
 const ZIBAL_BASE_URL = process.env.ETEBAR_ZIBAL_BASE_URL || 'https://gateway.zibal.ir/v1'
 
@@ -48,34 +51,6 @@ export async function requestZibalPayment(params: {
     trackId: String(trackId),
     paymentUrl: `https://gateway.zibal.ir/start/${trackId}`,
   }
-}
-
-/**
- * جدول کدهای `status` بازگشتی زیبال روی callback (مستندات رسمی زیبال، بخش «کدهای وضعیت»).
- * هیچ نسخه‌ی محلی‌ای از این سند در `docs/core/integrations/` یافت نشد و دسترسی به
- * docs.zibal.ir از این محیط ممکن نبود؛ این جدول مستقیماً از کارت ۹ (PACK.md → Q8) گرفته شده —
- * اگر بعداً سند رسمی در دسترس بود، همان باید معیار باشد، نه این فایل.
- */
-const ZIBAL_STATUS_MESSAGES: Record<number, string> = {
-  [-1]: 'پرداخت در انتظار یا رهاشده',
-  1: 'پرداخت شده - تأیید شده',
-  2: 'پرداخت شده - تأیید نشده',
-  3: 'پرداخت در صفحه‌ی بانک لغو شد',
-  4: 'شماره کارت نامعتبر است',
-  5: 'موجودی حساب کافی نیست',
-  6: 'رمز پویا/کارت اشتباه وارد شده است',
-  7: 'تعداد درخواست‌های تراکنش بیش از حد مجاز است',
-  8: 'تعداد پرداخت اینترنتی روزانه بیش از حد مجاز است',
-  9: 'مبلغ پرداخت اینترنتی روزانه بیش از حد مجاز است',
-  10: 'صادرکننده‌ی کارت نامعتبر است',
-  11: 'خطای سوییچ',
-  12: 'کارت قابل دسترسی نیست',
-}
-
-/** پیام فارسی دقیق برای کد `status`/`result` زیبال؛ کد ناشناس ⇒ `undefined` (caller پیام عمومی نشان می‌دهد). */
-export function getZibalStatusMessage(status: number | null | undefined): string | undefined {
-  if (status == null) return undefined
-  return ZIBAL_STATUS_MESSAGES[status]
 }
 
 interface ZibalVerifyResult {

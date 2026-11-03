@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ImageDown, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTenantName } from '@/hooks/use-tenant-name'
+import { getZibalStatusMessage } from '@/lib/zibal-status'
 import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, KeenIcon } from '@atlas/ui'
 
 /**
@@ -28,9 +29,12 @@ export function PaymentResultDialog({ awaitingApproval = false, receiptPurchaseI
   const searchParams = useSearchParams()
   const org = useTenantName()
   const payment = searchParams.get('payment')
-  // پیام دقیق زیبال (callback) برای کدهای شناخته‌شده — getZibalStatusMessage در lib/zibal.ts؛
-  // کد ناشناس ⇒ این پارام نیست و پیام عمومی پایین‌تر نشان داده می‌شود.
-  const reason = searchParams.get('reason')
+  // کد عددی زیبال (`status` callback) — route.ts با `&code=<number>` ارسال می‌کند (نه متن آزاد).
+  // کد ناشناس یا غایب ⇒ `undefined` ⇒ پیام عمومی پایین‌تر نشان داده می‌شود.
+  const rawCode = searchParams.get('code')
+  const reason = rawCode != null && Number.isInteger(Number(rawCode))
+    ? getZibalStatusMessage(Number(rawCode))
+    : undefined
   const [dismissed, setDismissed] = useState(false)
   const [downloading, setDownloading] = useState(false)
 
