@@ -89,7 +89,7 @@ function DisposalSheetBody({
   bookValue: number
   onDone: () => void
 }) {
-  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, unitLabel } = useMoney()
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, moneyInputValue, unitLabel } = useMoney()
   const [kind, setKind] = useState<DisposeKind>('SALE')
   const [disposedAt, setDisposedAt] = useState<string>('')
   const [proceedsRial, setProceedsRial] = useState(0)
@@ -177,7 +177,7 @@ function DisposalSheetBody({
               type="text"
               inputMode="numeric"
               dir="ltr"
-              value={proceedsRial.toLocaleString('en-US')}
+              value={moneyInputValue(proceedsRial)}
               onChange={(e) => setProceedsRial(parseMoneyInput(e.target.value) ?? 0)}
               placeholder={`مبلغ به ${unitLabel}`}
             />
