@@ -28,6 +28,7 @@ import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/
 import { toRial, sumRial } from '@/lib/money/decimal'
 import type { Prisma } from '@prisma/bazaar-client'
 
+import { formatMoney, resolveMoneyDisplay } from '@/lib/money/display'
 const paymentOutCreateSchema = z
   .object({
     purchaseInvoiceId: z.string().trim().nullable().optional(),
@@ -124,7 +125,7 @@ export async function POST(req: NextRequest) {
   // می‌شد نه فلگ featureCapital سازمان.
   const organization = await db.organization.findUnique({
     where: { id: organizationId },
-    select: { featureCapital: true },
+    select: { featureCapital: true, displayTomanInsteadOfRial: true, tomanDisplayScope: true },
   })
   if (!organization) return jsonError('سازمان یافت نشد', 404)
   if (stakeholderId && !organization.featureCapital) {
@@ -285,18 +286,22 @@ export async function POST(req: NextRequest) {
         return jsonError('فاکتور خرید یافت نشد', 404)
       case 'INVOICE_CANCELLED':
         return jsonError('این فاکتور باطل شده است — پرداخت ممکن نیست', 409)
-      case 'OVERPAY_INVOICE':
+      case 'OVERPAY_INVOICE': {
+        const display = resolveMoneyDisplay(organization, 'SCREEN')
         return jsonError(
-          `مبلغ از مانده بیشتر است — مانده این فاکتور ${Number(remaining).toLocaleString('en-US')} تومان است`,
+          `مبلغ از مانده بیشتر است — مانده این فاکتور ${formatMoney(Number(remaining), display)} است`,
           422,
         )
+      }
       case 'NOT_FOUND_EXPENSE':
         return jsonError('سند هزینه یافت نشد', 404)
-      case 'OVERPAY_EXPENSE':
+      case 'OVERPAY_EXPENSE': {
+        const display = resolveMoneyDisplay(organization, 'SCREEN')
         return jsonError(
-          `مبلغ از مانده بیشتر است — مانده این هزینه ${Number(remaining).toLocaleString('en-US')} تومان است`,
+          `مبلغ از مانده بیشتر است — مانده این هزینه ${formatMoney(Number(remaining), display)} است`,
           422,
         )
+      }
       default:
         throw err
     }

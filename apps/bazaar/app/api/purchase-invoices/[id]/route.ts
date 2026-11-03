@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
+import { formatMoney, resolveMoneyDisplay } from '@/lib/money/display'
 import { sumRial } from '@/lib/money/decimal'
 import { startOfTehranDay } from '@/lib/reports/date-range'
 import { computePurchaseItems } from '@/lib/purchasing/compute-items'
@@ -168,8 +169,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     })
     const alreadyPaid = sumRial(paidSum._sum.amount)
     if (totals.total < alreadyPaid) {
+      const org = await db.organization.findUnique({
+        where: { id: organizationId },
+        select: { displayTomanInsteadOfRial: true, tomanDisplayScope: true },
+      })
+      const display = resolveMoneyDisplay(org, 'SCREEN')
       return jsonError(
-        `مبلغ فاکتور نمی‌تواند از مجموع پرداخت‌های ثبت‌شده (${alreadyPaid.toLocaleString('en-US')} تومان) کمتر شود`,
+        `مبلغ فاکتور نمی‌تواند از مجموع پرداخت‌های ثبت‌شده (${formatMoney(alreadyPaid, display)}) کمتر شود`,
         422,
       )
     }
@@ -267,8 +273,13 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const force = req.nextUrl.searchParams.get('force') === '1'
   if (existing.paymentsOut.length > 0 && !force) {
     const total = existing.paymentsOut.reduce((sum, p) => sum + p.amount, 0)
+    const org = await db.organization.findUnique({
+      where: { id: organizationId },
+      select: { displayTomanInsteadOfRial: true, tomanDisplayScope: true },
+    })
+    const display = resolveMoneyDisplay(org, 'SCREEN')
     return jsonError(
-      `این پیش‌نویس ${existing.paymentsOut.length} پرداخت به مبلغ ${total.toLocaleString('en-US')} تومان دارد — برای حذف فاکتور، پرداخت‌ها هم حذف می‌شوند`,
+      `این پیش‌نویس ${existing.paymentsOut.length} پرداخت به مبلغ ${formatMoney(total, display)} دارد — برای حذف فاکتور، پرداخت‌ها هم حذف می‌شوند`,
       409,
     )
   }
