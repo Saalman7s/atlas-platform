@@ -113,3 +113,14 @@ itself returns.
 **Not a question — already decided, recorded so nobody re-opens it:** the receipt is a PNG, not a
 PDF, per Saeed's «خروجی به‌صورت تصویر خوب است»; and it is generated server-side per the measurement
 table above.
+
+## Answers — Saeed, 1405/08/12 (ETB-M11) — binding, supersede the defaults above
+
+| # | decision |
+|---|---|
+| Q1 | **ریال only** (not the recommended (c)) — every amount on the receipt in Persian-digit ریال |
+| Q2 | default: cooperative name alone, no slogan (Saeed may supply one later) |
+| Q3 | **(b)** admin gets the same image — card 6 is unblocked |
+| Q4 | **(b)** separate lines: مبلغ سهام / کارمزد صدور / جمع کل |
+| Q5 | **(b)** green «پرداخت موفق» + grey sub-line for `AWAITING_APPROVAL` |
+| Q6 | default: **(a)** omit the card row when absent |
