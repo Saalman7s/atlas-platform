@@ -83,58 +83,92 @@ export type SatoriNode = {
   props: Record<string, unknown>
 }
 
+/** Net height (px) `perforation()` occupies in its flex parent — dashes + overlap gap, for
+ *  callers that need to size a fixed-height canvas around it (see ETB-M11 receipt fix). */
+export const PERFORATION_HEIGHT = 26
+
 /**
- * The receipt's torn-paper edge: a flex row of small page-coloured circles
- * with a negative top margin, per PACK § "Receipt layout spec" item 5.
+ * The receipt's torn-paper edge, per PACK § "Receipt layout spec" item 5 — a dashed line
+ * followed by a row of page-coloured "hole" circles that straddle the seam into whatever
+ * comes next (the brand bar), via a negative `marginBottom` on the dot row. Needs to be
+ * unmistakable at thumbnail size, not just technically present — undersized/pale dots on a
+ * near-white page read as noise, not a tear (measured on the v1 render, ETB-M11 follow-up).
  */
-export function perforation(color: string, count = 18): SatoriNode {
+export function perforation(pageColor: string, count = 20): SatoriNode {
+  const dotSize = 26
   const dots: SatoriNode[] = Array.from({ length: count }, () => ({
     type: 'div',
     props: {
-      style: {
-        width: 16,
-        height: 16,
-        borderRadius: 8,
-        backgroundColor: color,
-      },
+      style: { width: dotSize, height: dotSize, borderRadius: dotSize / 2, backgroundColor: pageColor, flexShrink: 0 },
     },
+  }))
+  const dashes: SatoriNode[] = Array.from({ length: 2 * count }, () => ({
+    type: 'div',
+    props: { style: { width: 10, height: 3, backgroundColor: pageColor, flexShrink: 0 } },
   }))
 
   return {
     type: 'div',
     props: {
-      style: {
-        display: 'flex',
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginTop: -8,
-      },
-      children: dots,
+      style: { display: 'flex', flexDirection: 'column', width: '100%' },
+      children: [
+        {
+          type: 'div',
+          props: {
+            style: {
+              display: 'flex',
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              width: '100%',
+              paddingLeft: dotSize / 2,
+              paddingRight: dotSize / 2,
+              marginBottom: 10,
+            },
+            children: dashes,
+          },
+        },
+        {
+          type: 'div',
+          props: {
+            style: {
+              display: 'flex',
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              width: '100%',
+              marginBottom: -(dotSize / 2),
+            },
+            children: dots,
+          },
+        },
+      ],
     },
   }
 }
 
 /**
- * The green brand bar at the bottom of the receipt, per PACK § "Receipt
- * layout spec" item 6. Callers must pass `text` already through `fa()`.
+ * The green brand bar at the bottom of the receipt, per PACK § "Receipt layout spec" item 6.
+ * Content-agnostic on purpose: callers pass a `SatoriNode | SatoriNode[]` (typically a
+ * cooperative-name + slogan column, already through `fa()`) rather than a single string, so
+ * this primitive doesn't hard-code a one-line, one-size shape onto every future consumer.
  */
-export function brandBar(text: string, bg: string, radius: number): SatoriNode {
+export function brandBar(children: SatoriNode | SatoriNode[], bg: string, radius: number, minHeight = 96): SatoriNode {
   return {
     type: 'div',
     props: {
       style: {
         display: 'flex',
+        flexDirection: 'column',
         width: '100%',
+        minHeight,
         backgroundColor: bg,
         borderBottomLeftRadius: radius,
         borderBottomRightRadius: radius,
         justifyContent: 'center',
         alignItems: 'center',
-        padding: '16px 0',
+        padding: '14px 24px',
         color: '#ffffff',
-        fontSize: 14,
       },
-      children: text,
+      children: Array.isArray(children) ? children : [children],
     },
   }
 }
