@@ -2,6 +2,8 @@
 
 // Source: apps/etebar/app/dashboard/credits/_components/credits-table.tsx (همان الگوی DataGrid)
 import { useMemo, useState, useEffect, useRef } from 'react'
+import { ImageDown, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import {
   ColumnDef,
@@ -50,6 +52,8 @@ export interface ShareRow {
   membershipNumber: number | null
   workPlace: string | null
   initialQuantity: string | null
+  /** card 10: آخرین خرید PAID/زیبال برای این سهم — null یعنی دکمهٔ فیش نمایش داده نمی‌شود */
+  latestPaidReceiptPurchaseId: string | null
   /** dashboard-polish D: فیلدهای پروفایل (null اگر پروندهٔ پرسنلی پیدا نشد) */
   profile: {
     nationalCode: string | null
@@ -72,6 +76,50 @@ export interface ShareRow {
     profileComplete: boolean
     profileConfirmed: boolean
   } | null
+}
+
+/** دکمهٔ دانلود فیش پرداخت — فقط برای ردیف‌های PAID/زیبال (card 10) */
+function ReceiptDownloadButton({ purchaseId }: { purchaseId: string }) {
+  const [loading, setLoading] = useState(false)
+
+  async function download(e: React.MouseEvent) {
+    e.stopPropagation()
+    if (loading) return
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/shares/purchases/${purchaseId}/receipt`)
+      if (!res.ok) {
+        toast.error('فیش این تراکنش در دسترس نیست')
+        return
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `فیش-پرداختی-${purchaseId}.png`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      toast.error('فیش این تراکنش در دسترس نیست')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      mode="icon"
+      size="sm"
+      disabled={loading}
+      onClick={download}
+      aria-label="دانلود فیش پرداخت"
+      title="دانلود فیش پرداخت"
+      data-testid="download-receipt-button"
+    >
+      {loading ? <Loader2 className="size-4 animate-spin" /> : <ImageDown className="size-4" />}
+    </Button>
+  )
 }
 
 /** منوی سه‌نقطه — همان الگوی `credits-table.tsx` */
@@ -314,9 +362,17 @@ export function SharesTable() {
       {
         id: 'actions',
         header: '',
-        cell: ({ row }) => <ShareActions item={row.original} onEdit={setEditTarget} onProfile={setProfileTarget} />,
-        size: 60,
-        meta: { skeleton: <Skeleton className="size-8 rounded" /> },
+        cell: ({ row }) => {
+          const purchaseId = row.original.latestPaidReceiptPurchaseId
+          return (
+            <div className="flex items-center gap-0.5">
+              {purchaseId && <ReceiptDownloadButton purchaseId={purchaseId} />}
+              <ShareActions item={row.original} onEdit={setEditTarget} onProfile={setProfileTarget} />
+            </div>
+          )
+        },
+        size: 96,
+        meta: { skeleton: <Skeleton className="h-8 w-16 rounded" /> },
         enableSorting: false,
         enableHiding: false,
         enableResizing: false,

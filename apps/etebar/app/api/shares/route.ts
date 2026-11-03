@@ -147,6 +147,25 @@ export async function GET(req: NextRequest) {
   }
   const personnelMap = new Map(personnel.map((p) => [p.id, p]))
 
+  // شناسهٔ آخرین خرید PAID/زیبال برای هر سهم — برای دکمهٔ دانلود فیش در جدول سهامداران (card 10)
+  const paidReceiptPurchases = await db.sharePurchase.findMany({
+    where: {
+      shareId: { in: shares.map((s) => s.id) },
+      status: 'PAID',
+      paymentMethod: 'ZIBAL',
+      quantity: { gt: 0 },
+      NOT: { trackId: { endsWith: ':fee' } },
+    },
+    select: { id: true, shareId: true },
+    orderBy: { paidAt: { sort: 'desc', nulls: 'last' } },
+  })
+  const latestPaidReceiptByShare = new Map<string, string>()
+  for (const p of paidReceiptPurchases) {
+    if (!latestPaidReceiptByShare.has(p.shareId)) {
+      latestPaidReceiptByShare.set(p.shareId, p.id)
+    }
+  }
+
   // گزینه‌های فیلتر «محل خدمت» از خود دادهٔ سهامداران (همین سازمان)
   const workPlaceGroups = await db.share.groupBy({
     by: ['workPlace'],
@@ -179,6 +198,8 @@ export async function GET(req: NextRequest) {
       membershipNumber: s.membershipNumber,
       workPlace: s.workPlace,
       initialQuantity: toDecimalString(s.initialQuantity),
+      // card 10: دکمهٔ دانلود فیش برای ردیف‌هایی که خرید PAID/زیبال دارند
+      latestPaidReceiptPurchaseId: latestPaidReceiptByShare.get(s.id) ?? null,
     }
   })
 
