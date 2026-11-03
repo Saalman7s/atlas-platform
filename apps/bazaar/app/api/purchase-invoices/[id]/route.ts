@@ -173,7 +173,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         where: { id: organizationId },
         select: { displayTomanInsteadOfRial: true, tomanDisplayScope: true },
       })
-      const display = resolveMoneyDisplay(org, 'SCREEN')
+      const display = resolveMoneyDisplay(org ?? { displayTomanInsteadOfRial: false, tomanDisplayScope: 'INVOICE_AND_PRINT' }, 'SCREEN')
       return jsonError(
         `مبلغ فاکتور نمی‌تواند از مجموع پرداخت‌های ثبت‌شده (${formatMoney(alreadyPaid, display)}) کمتر شود`,
         422,
@@ -277,7 +277,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       where: { id: organizationId },
       select: { displayTomanInsteadOfRial: true, tomanDisplayScope: true },
     })
-    const display = resolveMoneyDisplay(org, 'SCREEN')
+    const display = resolveMoneyDisplay(org ?? { displayTomanInsteadOfRial: false, tomanDisplayScope: 'INVOICE_AND_PRINT' }, 'SCREEN')
     return jsonError(
       `این پیش‌نویس ${existing.paymentsOut.length} پرداخت به مبلغ ${formatMoney(total, display)} دارد — برای حذف فاکتور، پرداخت‌ها هم حذف می‌شوند`,
       409,
