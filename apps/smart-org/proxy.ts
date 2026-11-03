@@ -20,6 +20,8 @@ export async function middleware(req: NextRequest) {
   // مسیرهای عمومی (بدون session) — فاز ۰ مصرف‌کننده‌ای ندارد، برای فازهای بعد نگه داشته شده
   const isPublicApi = pathname.startsWith('/api/public')
 
+  // `/` لندینگ عمومی است (کارت ۰۷ ی demo) — کاربر واردشده را page.tsx خودش redirect می‌کند.
+
   if (isAuthPage && isLoggedIn) return NextResponse.redirect(new URL('/dashboard', req.nextUrl))
   if (isDashboard && !isLoggedIn) {
     const loginUrl = new URL('/login', req.nextUrl)
