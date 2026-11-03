@@ -222,6 +222,13 @@ AIPRINT_DEFAULT_TENANT_SLUG=default
 AIPRINT_MINIO_BUCKET=aip-assets
 AIPRINT_AI_PROVIDER_MOCK=false
 
+# presigned URL های MinIO باید با آدرسی که مرورگر/webhook caller واقعاً به آن
+# دسترسی دارد امضا شوند (نه هاست‌نیم داخلی داکر "minio") — minio.service.ts:33-45.
+# دامنه موقت است (ai.aatilis.ir بعداً عوض می‌شود ⇒ فقط از این env، نه هاردکود).
+AIPRINT_MINIO_PUBLIC_ENDPOINT=files.ai.aatilis.ir
+AIPRINT_MINIO_PUBLIC_PORT=443
+AIPRINT_MINIO_PUBLIC_USE_SSL=true
+
 # جدید — فاز ۴ (S4-1) و فاز ۲ (B2-2)، در docker-compose.prod.yml وایر شده‌اند
 # بدون این دو، سرویس رمزنگاری کلید پرووایدر بی‌صدا از کلید پیش‌فرض ناامن dev استفاده می‌کند
 # و صفحات مدیریت tenant در داشبورد (dashboard/tenants) با ۴۰۱ شکست می‌خورند.
@@ -311,3 +318,26 @@ curl http://127.0.0.1:4010/api/v1/health/live
    - سرور اشتراکی گاهی زیر بار سنگین کند می‌شد (تا ۱۳-۲۰ ثانیه response time) و timeout هر تلاش webhook فقط ۵ ثانیه بود؛ به ۱۵ ثانیه افزایش یافت (`packages/core/wp/src/index.ts`). علت خودِ بار سرور (نشتی zombie process، بی‌ربط به این تایم‌اوت) مستند شده در [`docs/core/docker/PID1_ZOMBIE_REAPING.md`](../../core/docker/PID1_ZOMBIE_REAPING.md).
 
 بعد از هر سه فیکس، یک سفارش تست کامل end-to-end (upload → order → processing → `PREVIEW_READY` با TIFF واقعی CMYK 300dpi → webhook دریافت‌شده در `aipp_last_webhook` وردپرس) با موفقیت تأیید شد.
+
+---
+
+## ۱۰. دیپلوی ۱۴۰۵/۰۸/۱۳ — MinIO عمومی (`files.ai.aatilis.ir`) + لاگ webhook (AIP-M3، ناتمام)
+
+روی سرور (`docker-compose.prod.yml`/`.env.production` محلی، نه گیت) انجام شد:
+- `.env.production`: سه متغیر `AIPRINT_MINIO_PUBLIC_*` بالا اضافه شد.
+- دو hunk کامیت `12e54184` (env سرویس `ai-print-api` + انتشار `127.0.0.1:9010:9000` روی سرویس `minio`)
+  از قبل روی `docker-compose.prod.yml` سرور بود (جلسه‌ی AIP-M2، ۱۴۰۵/۰۸/۰۶)؛ با
+  `docker compose config` برای هر دو سرویس تأیید شد.
+- vhost nginx تازه `files.ai.aatilis.ir` (الگو: `wpdev-preview.uzify.ir.conf` — دستی، نه aaPanel GUI؛
+  acme_v2.py ی خود aaPanel فقط renew/revoke را از CLI می‌پذیرد، نه صدور گواهی تازه) +
+  گواهی Let's Encrypt با `certbot certonly --webroot` (مثل `panel.aatilis.ir`/`wpdev-preview.uzify.ir` —
+  همان ابزار دوم که روی این سرور کنار aaPanel جاافتاده)؛ `nginx -t` + reload موفق.
+  پروکسی به `127.0.0.1:9010` با `proxy_set_header Host $http_host` (امضای presigned به Host بسته است)،
+  `client_max_body_size 512m`، `proxy_buffering off`.
+- بکاپ: `/www/backup/aip-m3-1405-08-13/` (compose، `.env.production` مود ۶۰۰، `docker inspect` هر دو کانتینر).
+  تگ rollback: `registry.aatilis.ir/atlas/ai-print-api:rollback-1405-08-13` (از `eff2b01dce68`، ایمیج در حال اجرا).
+
+**ناتمام:** بیلد ایمیج `ai-print-api` روی dev دو بار با خطای شبکه شکست خورد (بار اول
+`pnpm install` حین دانلود باینری native یک پکیج، بار دوم `ECONNRESET` حین `prisma generate`
+در گام build — هر دو شبکه‌ای/گذرا، نه کد) ⇒ **recreate ی `minio` و دیپلوی `ai-print-api` انجام نشد،
+prod دست‌نخورده ماند.** ادامه: بیلد را دوباره امتحان کن؛ اگر باز شکست خورد، شبکه‌ی سندباکس دیو را بسنج.
