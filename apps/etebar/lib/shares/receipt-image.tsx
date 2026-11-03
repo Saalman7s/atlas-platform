@@ -90,9 +90,18 @@ function rialAmount(value: number): SatoriNode {
  * (`data.tenantName`), not just the 10 literal labels a table could enumerate.
  *
  * Costs one extra tiny `ImageResponse` render per distinct (text, fontSize, weight,
- * containerWidth) tuple — negligible next to the main 880×1520 render.
+ * containerWidth) tuple — negligible next to the main 880×1520 render. Memoised in
+ * `measureRightGapCache` (card 4e item 2) since `centredText`'s callers (title, subline,
+ * slogan) pass fixed strings, and `tenantName` repeats per org — only ever cold on the
+ * very first receipt for a given string.
  */
+const measureRightGapCache = new Map<string, number>()
+
 async function measureRightGap(text: string, fontSize: number, weight: 400 | 700, containerWidth: number, fonts: SatoriFont[]): Promise<number> {
+  const cacheKey = `${text}\u0000${fontSize}\u0000${weight}\u0000${containerWidth}`
+  const cached = measureRightGapCache.get(cacheKey)
+  if (cached !== undefined) return cached
+
   const probeHeight = Math.ceil(fontSize * 1.6)
   const tree: SatoriNode = {
     type: 'div',
@@ -105,22 +114,106 @@ async function measureRightGap(text: string, fontSize: number, weight: 400 | 700
   const buf = Buffer.from(await image.arrayBuffer())
   const { data, info } = await sharp(buf).raw().ensureAlpha().toBuffer({ resolveWithObject: true })
   const { width, height, channels } = info
-  for (let x = width - 1; x >= 0; x--) {
+  let gap = 0 // blank/whitespace text — nothing to correct
+  outer: for (let x = width - 1; x >= 0; x--) {
     for (let y = 0; y < height; y++) {
-      if (data[(y * width + x) * channels] > 20) return width - 1 - x
+      if (data[(y * width + x) * channels] > 20) {
+        gap = width - 1 - x
+        break outer
+      }
     }
   }
-  return 0 // blank/whitespace text — nothing to correct
+  measureRightGapCache.set(cacheKey, gap)
+  return gap
 }
 
-/** Fixed width of the label column in `row()` — the measurement probe must use the same
- *  width, since a box narrower than the text's natural width changes satori's layout. */
+/** Fixed width of the label column in `row()` — any probe for it must use the same width,
+ *  since a box narrower than the text's natural width changes satori's layout. */
 const LABEL_COLUMN_WIDTH = 200
 const LABEL_FONT_SIZE = 28
 
-/** Label pinned to the card's inner right edge, value to the inner left edge. */
-async function row(label: string, value: string | SatoriNode, fonts: SatoriFont[]): Promise<SatoriNode> {
-  const correction = await measureRightGap(label, LABEL_FONT_SIZE, 700, LABEL_COLUMN_WIDTH, fonts)
+/**
+ * Row-label right-edge correction (card 4e item 1 — regression on the two longest labels).
+ *
+ * `measureRightGap`'s isolated black-box probe (a bare div in a throwaway canvas) gave the
+ * wrong answer for exactly «شماره پیگیری» and «شناسه تراکنش»: it measured a smaller gap than
+ * the real row needs, so after `row()` applied it those two labels landed 8-16px short of
+ * every other label's right edge. Confirmed by direct comparison (card 4e report): rendering
+ * the *same* label inside the real `row()`/column/card/page nesting (correction forced to 0,
+ * then reading back where the ink actually lands) gives a different, larger gap than the
+ * isolated probe for these two strings — satori's layout for a label box does not reliably
+ * match between a tiny standalone probe and the same box embedded in the real flex tree, and
+ * only a few of the ten labels are wide enough to expose the difference.
+ *
+ * Fix: measure inside a minimal copy of the real structure (page → card → padding box → rows
+ * column → one zero-correction row) instead of a bare box, then read back the shortfall from
+ * the card's known inner-right-edge x (`ROW_LABEL_TARGET_X`) directly — no isolated probe, no
+ * per-string override. Confirmed value-independent (same result for four different `value`
+ * strings including empty — `row()`'s `flexGrow: 1` value column absorbs all of it), so the
+ * probe always uses an empty value and the result is cacheable by label text alone. Labels are
+ * a fixed ~10-string set, so after the first receipt this is a cache hit for every one of them.
+ */
+const labelCorrectionCache = new Map<string, number>()
+
+/** Absolute x of the card's inner-right content edge in the final PAGE_WIDTH×* render — card
+ *  left edge (page centers the card) + card padding + row width. Row labels must land here. */
+const ROW_LABEL_TARGET_X = (PAGE_WIDTH - CARD_WIDTH) / 2 + 48 + (CARD_WIDTH - 48 * 2)
+
+async function measureLabelCorrection(label: string, fonts: SatoriFont[]): Promise<number> {
+  const cached = labelCorrectionCache.get(label)
+  if (cached !== undefined) return cached
+
+  const probeRow = row(label, '', 0)
+  const skeleton: SatoriNode = {
+    type: 'div',
+    props: {
+      style: { display: 'flex', flexDirection: 'column', alignItems: 'center', width: PAGE_WIDTH, backgroundColor: PAGE_BG, paddingTop: 60, fontFamily: 'Vazirmatn' },
+      children: {
+        type: 'div',
+        props: {
+          style: { display: 'flex', flexDirection: 'column', width: CARD_WIDTH, backgroundColor: CARD_BG },
+          children: {
+            type: 'div',
+            props: {
+              style: { display: 'flex', flexDirection: 'column', width: '100%', padding: 48 },
+              children: { type: 'div', props: { style: { display: 'flex', flexDirection: 'column', width: '100%', marginTop: 32 }, children: probeRow } },
+            },
+          },
+        },
+      },
+    },
+  }
+  const probeCanvasHeight = 400
+  const image = new ImageResponse(skeleton as unknown as ConstructorParameters<typeof ImageResponse>[0], { width: PAGE_WIDTH, height: probeCanvasHeight, fonts })
+  const buf = Buffer.from(await image.arrayBuffer())
+  const { data, info } = await sharp(buf).raw().ensureAlpha().toBuffer({ resolveWithObject: true })
+  const { width, channels } = info
+  // Row content starts right after page padding (60) + card padding (48) + rows-column
+  // marginTop (32); generous band (60px) comfortably covers the one row's ink regardless of
+  // label font ascent/descent.
+  const yFrom = 60 + 48 + 32
+  const yTo = Math.min(yFrom + 60, info.height)
+  let rightmostX = -1
+  outer: for (let x = width - 1; x >= 0; x--) {
+    for (let y = yFrom; y < yTo; y++) {
+      const idx = (y * width + x) * channels
+      const r = data[idx]
+      const g = data[idx + 1]
+      const b = data[idx + 2]
+      if (!(r > 240 && g > 240 && b > 240)) {
+        rightmostX = x
+        break outer
+      }
+    }
+  }
+  const correction = rightmostX < 0 ? 0 : ROW_LABEL_TARGET_X - rightmostX
+  labelCorrectionCache.set(label, correction)
+  return correction
+}
+
+/** Label pinned to the card's inner right edge, value to the inner left edge. `correction`
+ *  comes from `measureLabelCorrection` — this function itself is now pure/sync. */
+function row(label: string, value: string | SatoriNode, correction: number): SatoriNode {
   return {
     type: 'div',
     props: {
@@ -233,13 +326,14 @@ export async function buildReceiptElement(data: ReceiptData, logoDataUri: string
   if (data.refNumber) rowSpecs.push(['شماره پیگیری', faDigits(data.refNumber)])
   if (data.trackId) rowSpecs.push(['شناسه تراکنش', faDigits(data.trackId)])
 
-  const [rows, titleText, sublineText, tenantNameText, sloganText] = await Promise.all([
-    Promise.all(rowSpecs.map(([label, value]) => row(label, value, fonts))),
+  const [corrections, titleText, sublineText, tenantNameText, sloganText] = await Promise.all([
+    Promise.all(rowSpecs.map(([label]) => measureLabelCorrection(label, fonts))),
     centredText('پرداخت موفق', 52, 700, fonts, { color: GREEN }),
     data.status === 'AWAITING_APPROVAL' ? centredText('در انتظار تأیید تعاونی', 26, 400, fonts, { color: GREY_SUBLINE, marginTop: 8 }) : null,
     centredText(data.tenantName, 34, 700, fonts),
     centredText('با هم، برای رفاه همکاران', 28, 400, fonts, { marginTop: 6 }),
   ])
+  const rows = rowSpecs.map(([label, value], i) => row(label, value, corrections[i]))
 
   const titleBlock: SatoriNode = {
     type: 'div',
