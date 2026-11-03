@@ -13,6 +13,7 @@ updated: ۱۴۰۵/۰۸/۰۶
 
 ## ورود در dev
 
+- ۱۴۰۵/۰۸/۱۳: حساب واقعی tech01 (۰۹۱۲۳۷۷۴۲۲۶، linuxUser=tech01) رمز فیکسچر `atlas1234` را نپذیرفت؛ رمز واقعی را فقط خودش/سعید دارد — حدس نزن.
 - ۱۴۰۵/۰۸/۰۶: `/login` فرم `input[name=mobile]` + `input[name=password]` + `signIn('password',{redirect:false})`؛ موفق ⇒ `/dashboard`. OWNER=۰۹۱۲۰۰۰۰۰۰۱، MEMBER=۰۹۱۲۰۰۹۰۰۰۲، رمز هر دو `atlas1234`.
 - کنسول device-pin ندارد به‌صورت پیش‌فرض در storageState تازه؛ باید دستی enroll شود (زیر).
 
@@ -28,6 +29,8 @@ updated: ۱۴۰۵/۰۸/۰۶
 
 ## تله‌ها
 
+- ۱۴۰۵/۰۸/۱۳: دکمه‌ی «ارسال» واقعی را force-click هم گاهی واقعاً کلیک نمی‌کند (DOM تغییر می‌کند ولی چیزی ارسال نمی‌شود)؛ `textarea.press('Enter')` بعد از fill قابل‌اعتمادتر است.
+- ۱۴۰۵/۰۸/۱۳: کلیک دستی MCP روی فرم ورود گاهی بی‌خطا به `/login?mobile=…` برمی‌گردد (ظاهراً سشن/HMR کهنه)؛ `flow-check.mjs` با همان سلکتورها موفق بود — برای ورود همیشه از runner استفاده کن.
 - ۱۴۰۵/۰۸/۱۲: ریل `/dashboard/chat` دیگر عنوان «سشن‌های کنسول» تنها ندارد — عنوان ترکیبی «گفتگوها و سشن‌ها» است؛ بخش دوم حالا برای هر عضوی با `linuxUser` در دامنه هم رندر می‌شود (نه فقط OWNER)، نه فقط با متنِ قبلی بسنج.
 - ۱۴۰۵/۰۸/۱۲: کلیک روی دکمه‌ی «ارسال»/«گفتگوی تازه» در حالت dev گاهی با `<nextjs-portal>` (overlay توسعه‌ی Next) قفل می‌شود — «element intercepts pointer events»؛ با Playwright خام `{force:true}` رد می‌شود ولی `flow-check.mjs` گزینه‌ی force ندارد، پس آن کلیک‌ها آن‌جا تایم‌اوت می‌خورند هرچند با اسکریپت مستقیم کار می‌کنند.
 - ۱۴۰۵/۰۸/۱۲: ساختن fixture user با `docker exec atlas-postgres-dev psql` محلی (نه ssh/pct) کار می‌کند — `saeed` عضو گروه `docker` است و پروسه همین‌جا سرو می‌شود؛ پاک‌سازی‌اش اما به `ConsoleAuditLog` می‌خورَد (append-only با trigger) ⇒ ردیف User را نمی‌شود DELETE کرد اگر برایش audit log ثبت شده — فقط `isActive=false` + برچسب RETIRED.
@@ -36,9 +39,7 @@ updated: ۱۴۰۵/۰۸/۰۶
 - ۱۴۰۵/۰۸/۲۸: `console_unlock` کوکی ی storageState بعد چند روز منقضی می‌شود؛ هر فعل نوشتنی (ارسال پیام، wake) دیالوگ «باز کردن کنسول» را دوباره باز می‌کند؛ درخواست مکرر OTP با پیام قرمز «تعداد درخواست‌های کد... بیش از حد مجاز» rate-limit می‌شود — چند دقیقه صبر کن.
 - ۱۴۰۵/۰۸/۲۸: دکمه‌ی واقعی «جداکردن» ی سر-هدر گفتگو خودش کاری نمی‌کند؛ کلیکش دیالوگ «انتخاب سشن کنسول» را باز می‌کند که آن تو یک دکمه‌ی قرمز «جداکردن» کنار سشن متصل هست — همان را بزن.
 - ۱۴۰۵/۰۸/۲۸: در 1280px/360px، `textarea`/دکمه‌ی «ارسال» واقعی گفتگو با `getByText('ارسال')` چندتایی می‌خورَد چون یک پنل مخفی ادمین (فهرست کل سشن‌های claude agents، با دکمه‌های توقف/جانشین/بیدار کردن/ارسال پیام) همیشه در DOM همان صفحه هست؛ باید با `xpath=//textarea/ancestor::div[1]` اسکوپ کرد.
-- `signIn`/NextAuth روی این dev با `NEXTAUTH_URL=...:3019` پیکربندی شده؛ `/api/console/*` فقط Origin ی `3019`/`3919` را قبول می‌کند حتی وقتی اپ روی ۳۰۲۹ سرو می‌شود — با مرورگر معمولی روی ۳۰۲۹، فعل‌های POST کنسول با «origin نامعتبر» ۴۰۳ می‌خورند؛ برای pin/unlock باید هدر `Origin: http://localhost:3019` دستی فرستاده شود (curl) یا اصلاً از ۳۰۱۹ باز شود.
-- `GET /api/console/sessions` بی دستگاه pin‌شده ⇒ ۴۰۴ حتی برای OWNER؛ enroll با `x-console-nonce` (از `GET /api/console/nonce`، یک‌بارمصرف — برای send و unlock دو نانس جدا لازم است) + کد OTP از جدول `OTP` (دیتابیس `smart_org_db`, `docker exec atlas-postgres-dev psql -U atlas -d smart_org_db`).
-- `flow-check.mjs` سقف ۲ اسکرین‌شات **در کل اجرا** دارد نه هر فلو؛ و viewport/header-override ندارد (موبایل ۳۶۰px و spoof-Origin از مسیر آن ممکن نیست).
+- سه نکته‌ی قدیمی‌تر (Origin کنسول، enroll/OTP، سقف اسکرین‌شات) ⇒ `BROWSER_NOTES-archive.md`.
 
 ## هشدار نادرست
 
@@ -53,5 +54,6 @@ updated: ۱۴۰۵/۰۸/۰۶
 
 <!-- یک سطر به ازای هر موج: تاریخ، موج، ok/failed، sha -->
 <!-- قدیمی‌تر از ۱۴۰۵/۰۸/۰۹ ⇒ BROWSER_NOTES-archive.md -->
+- ۱۴۰۵/۰۸/۱۳ — PERUSER ۳-۷ تکمیل شد (رمز موقت tech01 از مدیر رسید): بند۱/۲/۳/۴ هر چهار سبز — جزئیات در گزارش. نکته‌ی فنی: کوکی `console_device` کهنه‌ی سشن مرورگر مشترک باعث ۴۰۴ کاذب در unlock شد؛ `clearCookies({name:'console_device'})` رفعش کرد.
 - ۱۴۰۵/۰۸/۱۲ — موج SMO-M25 (per-user chat/console) روی 3019، HEAD `cd36dad6` (gate را مدیر با root سنجید، tester نتوانست — بالا): بند۳ sec01-scope ok (`instances:["sec01"]` تنها، نشتی صفر)؛ بند۵ saeed-all-instances ok (`instances:["saeed","tech01","sec01"]`)؛ بند۴ attach cross-instance ok (۴۰۴ «یافت نشد»)؛ بند۱/۲ (فهرست ایستگاه چت sec01/tech01 تنها همان ایستگاه) ok از API+picker UI، اما رفت‌وبرگشت پیام واقعی pwd confirm نشد (نسنجیده — پایین). fixture/ConsoleDevice/گفتگوی تست همه پاک شدند؛ فقط ردیف User ی فیکسچر tech01 ماند (isActive=false, بالا).
 - ۱۴۰۵/۰۸/۰۹ — تست پایانی پاکت روی 3019: جزئیات در آرشیو.
