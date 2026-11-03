@@ -1,10 +1,12 @@
 # Card 06 — rial in products, inventory, import and price campaigns
 
-**Status: done (with one pending dependency on card 03b)**
+**Status: done**
 
 ## Commits
 1. `d4a2885e` — 8 source files + this doc (initial sweep)
 2. `9b1a0f0f` — `moneyInputValue` usage in 2 input components (per coordinator message on 03b)
+3. `aa2e0e11` — this doc (initial)
+4. `dc367ea8` — fix: رادیوی واحد import همیشه RIAL (NQ-2 = ج correction, see below)
 
 ## Files changed (8)
 - `apps/bazaar/app/(protected)/products/components/product-list.tsx`
@@ -23,7 +25,7 @@ grep -rn "formatToman|parseTomanInput|تومان" <my paths>
 Before: 21 hits (formatToman×8, parseTomanInput×5, import×8, label تومان×8 including radio)
 After: 8 hits — all justified:
 - 4 × JSX comment `{/* OQ-9 = ب: ... فقط در حالت تومان */}` — intentional explanation
-- 3 × upload-form.tsx code comments naming OQ-10/NQ-2 — intentional
+- 1 × upload-form.tsx code comment naming NQ-2 = ج — intentional
 - 1 × upload-form.tsx `:92` `<Label>تومان</Label>` — supplier-file radio label, explicitly NOT
   routed through unitLabel per card spec (storage path, not display)
 
@@ -50,12 +52,12 @@ incompatible library (TanStack Table API — not my code).
 `product-list.tsx`: columns array was already inside `useMemo` inside `ProductList` —
 used the hook directly, added `fmt` to the `useMemo` dep array. No factory needed.
 
-## OQ-10 = ج / NQ-2 — radio default
-`upload-form.tsx`: `useState<ImportBatchCurrency>(display.unit)` where `display` comes
-from `useMoney()`. Comment names OQ-10 and NQ-2. The consequence documented:
-with OQ-8's seeded default (three existing installs = toman display), this radio now
-defaults to TOMAN while `parse-invoice.ts:42` noted most supplier invoices are rial.
-04 chose OQ-10 = ج knowing this; NQ-2 records the tradeoff.
+## NQ-2 = ج — radio default (corrected in dc367ea8)
+Initial implementation used `display.unit` from `useMoney()` (reading OQ-10 = ج from
+the card text). Coordinator corrected: PACK.md §«پرسش‌های تازه» records NQ-2 = ج as
+«تنظیم پیش‌فرض ریال باشد» — radio is always `'RIAL'`, display setting does not reach
+this storage path. Fixed: `useState<ImportBatchCurrency>('RIAL')`, `useMoney` import
+removed, comment updated.
 
 ## OQ-9 = ب — rial-equivalent hints
 4 input fields received `rialEquivalentHint(...)` below:
