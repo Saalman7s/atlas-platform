@@ -78,19 +78,26 @@ export function mapRunnerLine(line: unknown): AiHubEvent[] {
  * version instead surfaces it there ("whichever actually carries it", per
  * the card). One detector, two call sites, so they can never disagree.
  *
- * Sample text (RECONSTRUCTED from the card's measured note — no account
- * was actually exhausted while this card ran, so this was never captured
- * live): "You've hit your session limit · resets 8:50pm (Asia/Tehran)".
- * Matches on the specific phrase "session limit", not the bare word
- * "limit" (which also appears in ordinary rate-limit chatter that is NOT
- * this failure), and optionally pulls a 12-hour `H:MMam/pm` reset time out
- * of it, normalised to a 24-hour `HH:MM` string — Persian-digit rendering
- * and the station name are the APP's job (`chatErrorMessage`), never this
- * service's; this function returns plain ASCII, or `null` for "no reset
- * time in the text" (still a quota-exhausted match, just without a time).
+ * Sample text (LIVE CAPTURE 1405/08/13 — account actually hit the limit
+ * during a card run): "You've hit your 5-hour limit · resets 3am
+ * (Asia/Tehran)". Earlier card-21 comment said "RECONSTRUCTED"; this is
+ * the real thing. Matches on the quota-limit family of phrases (session /
+ * usage / weekly / N-hour limit), not the bare word "limit" (which also
+ * appears in ordinary rate-limit chatter and tool-use-limit notices that
+ * are NOT this failure — both excluded by the word-boundary pattern).
+ * Optionally pulls a 12-hour `H[:MM]am/pm` reset time out of the text,
+ * normalised to a 24-hour `HH:MM` string; minutes default to `00` when
+ * absent (e.g. `3am` → `03:00`). `12am` → `00:00`, `12pm` → `12:00`
+ * (the `% 12` logic handles both). Persian-digit rendering and the station
+ * name are the APP's job (`chatErrorMessage`), never this service's; this
+ * function returns plain ASCII, or `null` for "no reset time in the text"
+ * (still a quota-exhausted match, just without a time).
+ *
+ * Pattern covers: "session limit", "5-hour limit", "weekly limit",
+ * "usage limit". Does NOT match: "rate limit", "tool use limit".
  */
-const SESSION_LIMIT_PATTERN = /session limit/i;
-const RESET_TIME_PATTERN = /resets?\s+(\d{1,2}):(\d{2})\s*(am|pm)/i;
+const SESSION_LIMIT_PATTERN = /\b(?:session|usage|weekly|\d+-hour)\s+limit\b/i;
+const RESET_TIME_PATTERN = /resets?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i;
 
 function detectQuotaExhaustion(text: string): { resetTime24h: string | null } | null {
   if (!SESSION_LIMIT_PATTERN.test(text)) return null;
@@ -98,7 +105,8 @@ function detectQuotaExhaustion(text: string): { resetTime24h: string | null } | 
   if (!match) return { resetTime24h: null };
   let hour = Number(match[1]) % 12;
   if (/pm/i.test(match[3])) hour += 12;
-  return { resetTime24h: `${String(hour).padStart(2, '0')}:${match[2]}` };
+  const minutes = match[2] ?? '00';
+  return { resetTime24h: `${String(hour).padStart(2, '0')}:${minutes}` };
 }
 
 function mapStderrLine(obj: Record<string, unknown>): AiHubEvent[] {
