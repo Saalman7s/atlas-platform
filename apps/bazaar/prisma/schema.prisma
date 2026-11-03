@@ -253,8 +253,8 @@ model Organization {
   // است این ستون بی‌اثر است و خوانده نمی‌شود.
   tomanDisplayScope         TomanDisplayScope @default(INVOICE_AND_PRINT)
 
-  // گرد کردن مبلغ دریافتی نقدی به نزدیک‌ترین مضرب (تومان). ۰ = خاموش.
-  // در ایران عملاً هیچ فروشگاهی زیر ۱۰۰۰ تومان خرد نمی‌دهد؛ ولی پیش‌فرض عمداً خاموش
+  // گرد کردن مبلغ دریافتی نقدی به نزدیک‌ترین مضرب (ریال). ۰ = خاموش.
+  // در ایران عملاً هیچ فروشگاهی زیر ۱۰٬۰۰۰ ریال خرد نمی‌دهد؛ ولی پیش‌فرض عمداً خاموش
   // است تا نصب موجود (تعاونی) رفتارش تغییر نکند.
   cashRoundingStep Decimal @default(0) @db.Decimal(20,0)
 
@@ -617,7 +617,7 @@ model ImportBatch {
   categoryId     String
   fileName       String
   fileSize       Int
-  currency       ImportBatchCurrency @default(RIAL) // واحد پول متن فاکتور، پیش از تبدیل به تومان
+  currency       ImportBatchCurrency @default(RIAL) // واحد پول متن فاکتور فروشنده، پیش از تبدیل به ریال
   status         ImportBatchStatus @default(PENDING)
   invoiceDate    String?           // تاریخ فاکتور فروشنده به‌صورت خام شمسی، مثل «۱۴۰۵/۰۶/۰۳»
   uploadedById   String
@@ -2251,9 +2251,8 @@ enum JournalEntryStatus {
 }
 
 // ت۱۸ + ت۱۹ + ت۲۲ + ت۲۳ + ت۲۵ + ت۲۸ + ت۲۹ + ت۳۱: سند حسابداری (header). 🔴 واحد پایهٔ
-// مبلغ ریال است (ت۳۱) — این با بقیهٔ bazaar (Invoice و مدل‌های عملیاتی امروز
-// Int // تومان) عمداً ناهمسان است؛ نقطهٔ تبدیل مرزی است که PostingRule گام ۴ می‌سازد
-// (× ۱۰)، نه اینجا.
+// مبلغ ریال است (ت۳۱)؛ کارت ۰۱ (۱۴۰۵/۰۸/۱۰) تمام بقیهٔ bazaar را هم ریال کرد
+// (Decimal(20,0)، نه Int). نقطهٔ تبدیل مرزی PostingRule گام ۴ است (× ۱۰)، نه اینجا.
 model JournalEntry {
   id             String   @id @default(uuid())
   organizationId String

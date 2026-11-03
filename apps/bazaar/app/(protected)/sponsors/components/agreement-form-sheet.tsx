@@ -17,7 +17,7 @@ export function AgreementFormSheet({ open, onOpenChange, company }: AgreementFor
   const { parseMoneyInput, rialEquivalentHint, unitLabel } = useMoney()
   const [exhibitionId, setExhibitionId] = useState<string | null>(null)
   const [companyPercent, setCompanyPercent] = useState('40')
-  const [ceilingPerPerson, setCeilingPerPerson] = useState('5000000')
+  const [ceilingPerPerson, setCeilingPerPerson] = useState('50000000')
   const createMutation = useCreateAgreement(company?.id ?? '')
 
   const canSubmit = companyPercent !== '' && ceilingPerPerson !== '' && !createMutation.isPending
@@ -55,7 +55,7 @@ export function AgreementFormSheet({ open, onOpenChange, company }: AgreementFor
           </div>
           <div className="space-y-1.5">
             <Label>سقف مشمول به‌ازای هر نفر ({unitLabel}، در کل نمایشگاه)</Label>
-            <Input type="number" min={0} step={100000} dir="ltr" value={ceilingPerPerson} onChange={(e) => setCeilingPerPerson(e.target.value)} />
+            <Input type="number" min={0} step={1000000} dir="ltr" value={ceilingPerPerson} onChange={(e) => setCeilingPerPerson(e.target.value)} />
             {/* OQ-9 = ب — معادل ریالی زیر فیلد؛ در حالت ریال `null` و چیزی رندر نمی‌شود. */}
             {ceilingHint && <p className="text-xs text-muted-foreground">{ceilingHint}</p>}
           </div>
