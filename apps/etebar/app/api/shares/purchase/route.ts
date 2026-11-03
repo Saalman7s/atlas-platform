@@ -122,6 +122,13 @@ export async function POST(req: NextRequest) {
   // PENDING زیر یک قفل مشورتی روی همین پرسنل تا دو درخواست هم‌زمان هر دو رد نشوند یا هر دو رد نشوند.
   const shareSettings = await getShareSettings()
 
+  // گیت اجباری: کارمزد صدور باید در تنظیمات تعریف شده باشد — بدون عدد پیش‌فرض (Q7 ETB-M13)
+  if (shareSettings.issuanceFee === null) {
+    return jsonError('کارمزد صدور سهام در تنظیمات سامانه تعریف نشده است. لطفاً با مدیریت تماس بگیرید.', 400)
+  }
+  // پس از گیت بالا TypeScript نوع را به number محدود نمی‌کند (prop narrowing در closure قابل اعتماد نیست)
+  const issuanceFee: number = shareSettings.issuanceFee
+
   let purchase: { id: string }
   let feePurchase: { id: string }
   let quantity: number
@@ -183,8 +190,8 @@ export async function POST(req: NextRequest) {
           shareId: shareRecord.id,
           quantity: 0,
           unitPrice: 0,
-          feeAmount: shareSettings.issuanceFee,
-          totalAmount: shareSettings.issuanceFee,
+          feeAmount: issuanceFee,
+          totalAmount: issuanceFee,
           status: 'PENDING',
           paymentMethod: 'ZIBAL',
         },
@@ -200,7 +207,7 @@ export async function POST(req: NextRequest) {
     throw error
   }
 
-  const totalAmount = quantity * SHARE_UNIT_PRICE_RIAL + shareSettings.issuanceFee
+  const totalAmount = quantity * SHARE_UNIT_PRICE_RIAL + issuanceFee
 
   const callbackUrl = `${process.env.NEXTAUTH_URL ?? ''}/api/shares/payment-callback`
   const zibalResult = await requestZibalPayment({
