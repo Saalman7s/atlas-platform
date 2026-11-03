@@ -214,11 +214,73 @@ function queueDepth() {
 
 // ───────────────────────────────────────────────────────── memory gate
 
+// Path where the Proxmox host pushes its own MemAvailable (kB) every ~10s
+// via services/transcriber/scripts/host-memavail.sh + a systemd timer.
+// Override with TRANSCRIBER_HOST_MEMAVAIL_FILE for tests.
+const HOST_MEMAVAIL_FILE =
+  process.env.TRANSCRIBER_HOST_MEMAVAIL_FILE || '/run/host-memavail';
+
+// Warn only once so we don't flood the log on every request.
+let _hostMemWarnedOnce = false;
+
+/**
+ * Read host MemAvailable (MB) from the file the host timer pushes into the CT.
+ * Returns null when the file is absent, stale (>60s), or unparseable — the
+ * caller falls back to CT-only in that case.
+ */
+function hostMemAvailableMb() {
+  try {
+    const stat = fs.statSync(HOST_MEMAVAIL_FILE);
+    const ageMs = Date.now() - stat.mtimeMs;
+    if (ageMs > 60_000) {
+      if (!_hostMemWarnedOnce) {
+        console.warn(
+          `[transcriber] host-memavail file is stale (${Math.round(ageMs / 1000)}s old) — ` +
+            'falling back to CT-only memory guard. Check that the host timer is running.'
+        );
+        _hostMemWarnedOnce = true;
+      }
+      return null;
+    }
+    const text = fs.readFileSync(HOST_MEMAVAIL_FILE, 'utf8').trim();
+    const kb = Number(text);
+    if (!Number.isFinite(kb) || kb < 0) {
+      if (!_hostMemWarnedOnce) {
+        console.warn(
+          `[transcriber] host-memavail file contains unexpected value ${JSON.stringify(text)} — ` +
+            'falling back to CT-only memory guard.'
+        );
+        _hostMemWarnedOnce = true;
+      }
+      return null;
+    }
+    _hostMemWarnedOnce = false; // reset if file becomes valid again
+    return Math.floor(kb / 1024);
+  } catch (err) {
+    if (err.code !== 'ENOENT' && !_hostMemWarnedOnce) {
+      console.warn(
+        `[transcriber] could not read host-memavail file (${err.message}) — ` +
+          'falling back to CT-only memory guard.'
+      );
+      _hostMemWarnedOnce = true;
+    }
+    return null;
+  }
+}
+
+/**
+ * Effective available memory in MB: min(CT MemAvailable, host MemAvailable).
+ * If the host file is absent/stale/invalid, uses CT-only (existing behaviour).
+ */
 function memAvailableMb() {
   const text = fs.readFileSync('/proc/meminfo', 'utf8');
   const match = text.match(/^MemAvailable:\s+(\d+)\s*kB/m);
   if (!match) return null; // non-Linux / unreadable — caller treats as "unknown"
-  return Math.floor(Number(match[1]) / 1024);
+  const ctMb = Math.floor(Number(match[1]) / 1024);
+
+  const hostMb = hostMemAvailableMb();
+  if (hostMb === null) return ctMb; // no host data — CT-only (legacy behaviour)
+  return Math.min(ctMb, hostMb);
 }
 
 // ─────────────────────────────────────────────────────────── srt/md parse

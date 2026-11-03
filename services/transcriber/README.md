@@ -29,6 +29,7 @@ immediately before every spawn (not just at startup).
 | `TRANSCRIBER_MIN_AVAILABLE_MB` | no | `2560` | see "Measured" below |
 | `TRANSCRIBER_TIMEOUT_MS` | no | `150000` | see "Measured" below |
 | `TRANSCRIBER_MAX_BYTES` | no | `10485760` | independent ceiling on this service's own input |
+| `TRANSCRIBER_HOST_MEMAVAIL_FILE` | no | `/run/host-memavail` | path the host timer writes into the CT (see below); override for tests |
 
 ## API
 
@@ -64,6 +65,13 @@ Responses:
   SIGKILL after 5s if it's still alive.
 - `mkdtemp(os.tmpdir() + '/transcriber-*')` is removed in a `finally`-
   equivalent on every path (success, every error status, timeout, abort).
+- **Host-memory guard**: the memory gate uses `min(CT MemAvailable, host MemAvailable)`
+  so OOM pressure on the Proxmox host (which has a 20 GB cap on CT 103) is
+  visible before spawning. The host pushes its own `MemAvailable` (kB) into
+  `/run/host-memavail` every ~10s via `scripts/host-memavail.sh` + a
+  systemd timer. If the file is absent, stale (>60s), or unparseable the
+  server falls back to CT-only (existing behaviour) and logs one warning.
+  Override the path with `TRANSCRIBER_HOST_MEMAVAIL_FILE` for tests.
 
 ## Measured (card 19, dev LXC, 1405-08-04 — re-measure before trusting these numbers on a different machine)
 
@@ -134,13 +142,20 @@ there; stop the old PID first if you actually want to restart.
 ## Tests
 
 ```bash
+# Full suite (auth, queue, timeout, abort, cleanup):
 node services/transcriber/__checks__/run.js
+
+# Host-memory guard (fresh small → 503, fresh large → 200, stale → CT-only 200):
+node services/transcriber/__checks__/host-memavail.check.js
 ```
 
-Starts a scratch instance against a fake tool dir
+`run.js` starts a scratch instance against a fake tool dir
 (`__checks__/fake-tool/{transcribe,hf_fetch}.py` — never faster-whisper,
 never a real model, never the saeed/redman/zeynali runner ports) and
 exercises auth, baseline success, `model_unavailable`, `413`, `422`
 (no-output), the FIFO queue, `429` (queue full), `504` (timeout, killed
 well inside its own 10s sleep), abort/client-disconnect (slot released),
 and — last — asserts zero leftover `/tmp/transcriber-*` directories.
+
+`host-memavail.check.js` tests the host-memory guard in isolation via
+`TRANSCRIBER_HOST_MEMAVAIL_FILE`, no new dependencies.
