@@ -30,7 +30,7 @@ import {
   toProductPayload,
   type ProductFormValues,
 } from '../lib/validation'
-import { parseTomanInput } from '../lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { ProductRow } from '../types'
 
 const DIMENSION_LABEL: Record<Dimension, string> = { WEIGHT: 'وزن', VOLUME: 'حجم', COUNT: 'شمارشی' }
@@ -77,6 +77,7 @@ export function ProductFormSheet({
   const isSaving = createMutation.isPending || updateMutation.isPending
   const categories = useCategoryList()
   const { settings } = useStoreSettings()
+  const { parseMoneyInput, unitLabel, rialEquivalentHint } = useMoney()
 
   const {
     register,
@@ -151,18 +152,24 @@ export function ProductFormSheet({
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor={`${formId}-price`}>قیمت فروش (تومان)</Label>
+                <Label htmlFor={`${formId}-price`}>قیمت فروش ({unitLabel})</Label>
                 <Controller
                   control={control}
                   name="price"
                   render={({ field }) => (
-                    <Input
-                      id={`${formId}-price`}
-                      dir="ltr"
-                      inputMode="numeric"
-                      value={field.value === null ? '' : field.value.toLocaleString('en-US')}
-                      onChange={(e) => field.onChange(parseTomanInput(e.target.value))}
-                    />
+                    <>
+                      <Input
+                        id={`${formId}-price`}
+                        dir="ltr"
+                        inputMode="numeric"
+                        value={field.value === null ? '' : field.value.toLocaleString('en-US')}
+                        onChange={(e) => field.onChange(parseMoneyInput(e.target.value))}
+                      />
+                      {/* OQ-9 = ب: معادل ریالی زیر فیلد — فقط در حالت تومان نمایش داده می‌شود */}
+                      {rialEquivalentHint(field.value) && (
+                        <p className="text-xs text-muted-foreground">{rialEquivalentHint(field.value)}</p>
+                      )}
+                    </>
                   )}
                 />
                 <FieldError message={errors.price?.message} />

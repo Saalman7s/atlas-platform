@@ -33,7 +33,7 @@ import { KeenIcon } from '@atlas/ui'
 import { ListToolbar } from '@atlas/ui'
 import { ScrollArea, ScrollBar } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
-import { formatToman } from '../lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { formatItemQty } from '@/lib/units/format-item-qty'
 import { useDebouncedSearch } from '../hooks/use-debounced-search'
 import { useDeleteProduct, useProductList } from '../hooks/use-products'
@@ -87,6 +87,7 @@ export function ProductList() {
 
   const items: ProductRow[] = data?.data?.items ?? []
   const total = data?.data?.pagination?.total ?? 0
+  const { formatMoney: fmt } = useMoney()
 
   const columns = useMemo<ColumnDef<ProductRow>[]>(
     () => [
@@ -109,7 +110,7 @@ export function ProductList() {
       {
         id: 'price',
         header: ({ column }) => <DataGridColumnHeader title="قیمت" visibility column={column} />,
-        cell: ({ row }) => <span className="text-sm font-mono">{formatToman(row.original.price)}</span>,
+        cell: ({ row }) => <span className="text-sm font-mono">{fmt(row.original.price)}</span>,
         size: 140,
         meta: { headerTitle: 'قیمت', skeleton: <Skeleton className="h-5 w-24" /> },
         enableSorting: false,
@@ -191,7 +192,7 @@ export function ProductList() {
         enableHiding: false,
       },
     ],
-    [],
+    [fmt],
   )
 
   const table = useReactTable({
@@ -305,7 +306,7 @@ export function ProductList() {
                         </Button>
                       </div>
                       <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
-                        <span className="text-sm font-mono">{formatToman(product.price)}</span>
+                        <span className="text-sm font-mono">{fmt(product.price)}</span>
                         {product.unit && (
                           <span className="text-xs text-muted-foreground">{product.unit}</span>
                         )}
