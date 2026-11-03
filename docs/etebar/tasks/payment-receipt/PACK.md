@@ -119,7 +119,7 @@ table above.
 | # | decision |
 |---|---|
 | Q1 | **ریال only** (not the recommended (c)) — every amount on the receipt in Persian-digit ریال |
-| Q2 | default: cooperative name alone, no slogan (Saeed may supply one later) |
+| Q2 | **slogan: «با هم، برای رفاه همکاران»** (Saeed, from the tavonigas site) — brand bar = cooperative name + this slogan, through `fa()` |
 | Q3 | **(b)** admin gets the same image — card 6 is unblocked |
 | Q4 | **(b)** separate lines: مبلغ سهام / کارمزد صدور / جمع کل |
 | Q5 | **(b)** green «پرداخت موفق» + grey sub-line for `AWAITING_APPROVAL` |
