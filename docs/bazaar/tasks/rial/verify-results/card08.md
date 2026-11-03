@@ -1,8 +1,34 @@
 # Card 08 — verify results
 
-**Commit:** `089e13d0` — 18 files, +178/−120. `git show --name-only` confirmed exactly the
-18 files the card lists, nothing foreign (siblings had ~40 other files dirty in this shared
-worktree at the time; staged and committed with an explicit pathspec).
+**Commits:** `089e13d0` (the sweep — 18 files, +178/−120) · `de3a7d9c` (manager correction,
+1 file — the controlled money input now uses card 03b's `moneyInputValue`).
+`git show --name-only` on each confirmed exactly my own files, nothing foreign (siblings had
+~40 other files dirty in this shared worktree at the time; staged and committed with an
+explicit pathspec both times).
+
+## Manager correction, mid-card — card 03b's `moneyInputValue`
+
+The manager's note landed after `089e13d0`: a controlled money `<input>` must not pair
+`value={rial.toLocaleString(...)}` with `onChange={parseMoneyInput(...)}`, and card 03b is
+adding `moneyInputValue(rial)` to `useMoney()` as `parseMoneyInput`'s round-trip partner.
+
+**One input in this card is controlled** — `CapitalMove.amount` in
+`stakeholders/components/capital-ledger-sheet.tsx`. It now reads
+`value={moneyInputValue(amount)}`; the local `amountShown` derivation I had written
+(improvement 2 below) is gone, and I did **not** write a replacement helper.
+
+The other three money inputs keep the user's **typed string** in state
+(`value={cash}` / `value={counted}` / `value={ceilingPerPerson}`) and only convert to rial
+on read, so they never echo a rial number back into the field and do not need the helper.
+That is why only one file changed.
+
+🔴 **Card 03b had not committed when I typechecked** (`grep moneyInputValue hooks/use-money.ts`
+→ 0). As the manager predicted, `tsc` reports exactly one error in my paths:
+`capital-ledger-sheet.tsx(63,46): error TS2339: Property 'moneyInputValue' does not exist`.
+Three sibling files are waiting on the same name (`pos/page.tsx:82`,
+`products/components/product-form-sheet.tsx:80`,
+`products/hypermarket-quick-add/components/quick-add-panel.tsx:54`), so this clears for all
+four the moment 03b lands. eslint on the amended file: clean.
 
 ## Survey — re-measured 1405/08/12, post phase-19 merge and post cards 03/07/09/10/13/15
 
@@ -93,14 +119,14 @@ from an open one's.
    below the field (OQ-9 = ب). Under `RIAL` — the default for every install after NQ-2 = ج —
    `parseMoneyInput` on a digits-only string is byte-for-byte the old `parseInt`/`Number`,
    so nothing changes today; the guard only matters once the setting flips.
-2. **The controlled-input round-trip bug in `capital-ledger-sheet`.** That field is
-   *controlled* off the stored rial number (`value={amount.toLocaleString(...)}`). Parsing
-   input as toman while echoing rial back would have multiplied the field by ten on every
-   keystroke. The displayed value is now derived in the display unit
-   (`amountShown = display.unit === 'TOMAN' ? amount / 10 : amount`, `maximumFractionDigits: 1`).
-   This is the only `/ 10` in the diff and it is a pure display division at the render edge,
-   which PACK §«۴» names as permitted. The other three inputs keep their raw string in state,
-   so they were never exposed to this.
+2. **The controlled-input round-trip bug in `capital-ledger-sheet`** — found independently,
+   then handed to the right owner. That field is *controlled* off the stored rial number
+   (`value={amount.toLocaleString(...)}`), so parsing input as toman while echoing rial back
+   would have multiplied the field by ten on every keystroke. I first fixed it with a local
+   derivation in `089e13d0`; the manager's note arrived next and pointed at card 03b's
+   `moneyInputValue`, so `de3a7d9c` replaced my local version with the shared helper. The
+   diff therefore now contains **no `/ 10` and no digit change at all**. The other three
+   inputs keep their raw typed string in state and were never exposed to this.
 3. **Unit labels come from `unitLabel`, not a literal.** All four input labels read
    `({unitLabel})`, so they follow the setting instead of asserting a unit (item 6's
    "or better" branch).
@@ -117,9 +143,10 @@ from an open one's.
 
 - `agreement-form-sheet.tsx` got a parser and a hint, not just the label the card scoped it
   to — see improvement 1. Nothing else in the card was skipped or reinterpreted.
-- Sweep item 8 honoured strictly: **no digit in the diff changed** outside improvement 2's
-  display division. Audited with
-  `git show 089e13d0 -U0 | grep '^[+-]' | grep '[0-9]'` and read line by line.
+- Sweep item 8 honoured strictly: **no digit in the final diff changed.** Audited with
+  `git show 089e13d0 -U0 | grep '^[+-]' | grep '[0-9]'`, read line by line; the one `/ 10`
+  that audit found was improvement 2's display division, and `de3a7d9c` removed even that in
+  favour of card 03b's helper.
 
 ## Acceptance
 
@@ -137,12 +164,16 @@ cd apps/bazaar && npx vitest run lib
   `return-form.tsx` `exhaustive-deps` (95→96, warning), `return-list.tsx`
   `react-hooks/incompatible-library` on `useReactTable` (78→85, warning). Scratch dir
   removed. The other 15 files are clean.
-- **`tsc --noEmit` → one error, not mine and not the usual one:**
-  `lib/accounting/journal/balance.ts(36,1): error TS1128` — a syntax error in a sibling's
-  live in-flight edit (that file is `M` in `git status` and owned by another card).
-  **Zero errors in my 18 files.** Note for the manager: the pack's documented
-  pre-existing error `lib/sponsor/import-roster.ts:21` **no longer appears** — something
-  landed a fix for it, so the "no new errors beyond that one" baseline needs restating.
+- **`tsc --noEmit`, run twice.** After `089e13d0`: one error, and not the usual one —
+  `lib/accounting/journal/balance.ts(36,1): error TS1128`, a syntax error in a sibling's
+  live in-flight edit. **Zero errors in my 18 files.** After `de3a7d9c` (that sibling having
+  since landed): the pre-existing `lib/sponsor/import-roster.ts:21` is back, plus the four
+  `moneyInputValue` errors waiting on card 03b (one of them mine, by the manager's
+  instruction) and two more in siblings' files —
+  `purchases/components/purchase-detail.tsx(421,56): Cannot find name 'fmt'` and
+  `app/api/invoices/[id]/payments/route.ts(95,41)` passing a nullable settings object to
+  `MoneyDisplaySettings`. **Neither is mine; both are worth the manager's attention** — the
+  first looks like a half-applied sweep edit in card 07's paths.
 - **`vitest run lib` → 554 passed / 4 failed / 15 files failed to load.** My commit touches
   **no file under `lib/`**, so none of these can be mine. Causes, for the record:
   `BAZAAR_DATABASE_URL لازم است` on the DB-backed suites (environment, not code), the
