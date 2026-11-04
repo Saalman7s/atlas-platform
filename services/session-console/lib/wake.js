@@ -7,7 +7,9 @@ const {
   wakeSpawnTimeoutMs,
   wakeEvidencePollTimeoutMs,
   wakeEvidencePollIntervalMs,
+  remoteControlMode,
 } = require('../config');
+const { stripRemoteControl, hasRemoteControl } = require('./strip-rc');
 
 /**
  * Card 47's `must:` rule 9, same "never guess" spirit as `lib/successor.js`'s
@@ -155,13 +157,37 @@ function spawnResumeFallback(claudeBin, stationDir, cwd, sessionId, respawnFlags
 }
 
 /**
- * Orchestrates the card's two-path command choice. Mode 1 first, always —
- * it is the DEFAULT per `~/.claude/CLAUDE.md` ("برای سشن stop شده روی همان
- * حساب `claude respawn <id>`"). Falls back to mode 2 ONLY on a non-zero
- * exit from mode 1 that is NOT a quota failure — a quota-exhausted account
- * would fail the resume path identically (same account, same exhausted
- * quota), so retrying via a second spawn is pointless and would just add a
- * second wasted process on a dead account.
+ * SMO-M30: pure helper used by `attemptWake` and exported for unit tests.
+ * Decides, given the job's `respawnFlags` and the configured RC mode,
+ * whether to skip `claude respawn` (mode 1) and what flags to pass to
+ * `claude --bg --resume` (mode 2).
+ *
+ * `claude respawn` replays state.json's flags verbatim — there is NO way
+ * to strip `--remote-control` from that path (checked: `claude respawn
+ * --help` offers no override flag). Therefore, when RC is off and the
+ * stored flags contain `--remote-control`, we skip mode 1 entirely and
+ * go straight to mode 2 with stripped flags. This is the decision the
+ * card requires (SMO-M30 §3: "اگر نیست، وقتی RC خاموش است و respawnFlags
+ * حاوی remote-control است، مستقیم mode 2 را با flags پاک‌شده بزن").
+ *
+ * Returns `{ skipRespawn: bool, cleanFlags: Array }` where:
+ *   skipRespawn — when true, the caller must NOT try mode 1.
+ *   cleanFlags  — the flags to pass to mode 2 (stripped when RC is off,
+ *                 original when RC is on).
+ */
+function computeWakeArgs(respawnFlags, rcMode) {
+  if (rcMode === 'on') {
+    return { skipRespawn: false, cleanFlags: respawnFlags };
+  }
+  const cleanFlags = stripRemoteControl(respawnFlags || []);
+  const skipRespawn = hasRemoteControl(respawnFlags || []);
+  return { skipRespawn, cleanFlags };
+}
+
+/**
+ * Orchestrates the card's two-path command choice. Mode 1 first, unless
+ * SMO-M30's RC policy forces a skip (see `computeWakeArgs`). Falls back to
+ * mode 2 on a non-zero exit from mode 1 that is NOT a quota failure.
  *
  * `cwd`/`sessionId` are only ever needed for the mode-2 fallback (mode 1
  * takes neither) and are validated lazily, right here, at the point they
@@ -173,21 +199,25 @@ function spawnResumeFallback(claudeBin, stationDir, cwd, sessionId, respawnFlags
  * build is incomplete"), never guessed.
  */
 async function attemptWake({ claudeBin, stationDir, short, cwd, sessionId, respawnFlags }) {
-  const respawnResult = await spawnRespawn(claudeBin, stationDir, short);
-  if (respawnResult.ok) {
-    return { ok: true, path: 'respawn', stdout: respawnResult.stdout, stderr: respawnResult.stderr };
-  }
-  if (respawnResult.error === 'station_quota_exhausted') {
-    return respawnResult;
+  const { skipRespawn, cleanFlags } = computeWakeArgs(respawnFlags, remoteControlMode);
+
+  if (!skipRespawn) {
+    const respawnResult = await spawnRespawn(claudeBin, stationDir, short);
+    if (respawnResult.ok) {
+      return { ok: true, path: 'respawn', stdout: respawnResult.stdout, stderr: respawnResult.stderr };
+    }
+    if (respawnResult.error === 'station_quota_exhausted') {
+      return respawnResult;
+    }
   }
 
   if (!cwd || !sessionId) {
     return { ok: false, error: 'missing_respawn_flags' };
   }
 
-  const resumeResult = await spawnResumeFallback(claudeBin, stationDir, cwd, sessionId, respawnFlags);
+  const resumeResult = await spawnResumeFallback(claudeBin, stationDir, cwd, sessionId, cleanFlags);
   if (resumeResult.ok) {
-    return { ok: true, path: 'resume', stdout: resumeResult.stdout, stderr: resumeResult.stderr };
+    return { ok: true, path: skipRespawn ? 'resume_rc_off' : 'resume', stdout: resumeResult.stdout, stderr: resumeResult.stderr };
   }
   return resumeResult;
 }
@@ -242,6 +272,7 @@ module.exports = {
   hasValidRespawnFlags,
   spawnRespawn,
   spawnResumeFallback,
+  computeWakeArgs,
   attemptWake,
   pollForWakeEvidence,
 };

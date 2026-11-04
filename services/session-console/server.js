@@ -66,6 +66,7 @@ const {
   planSuccessor,
   spawnSuccessor,
   substituteName,
+  applyRcPolicy,
   extractTopicFromDeadName,
   buildClosedChainName,
 } = require('./lib/successor');
@@ -903,13 +904,15 @@ async function handleSuccessor(req, res, code) {
     }
 
     const newName = buildClosedChainName(titleTemplate, claim.code, topic) || `${label} (${claim.code})`;
-    const flags = substituteName(plan.respawnFlags, newName);
-    if (!flags) {
+    const rawFlags = substituteName(plan.respawnFlags, newName, config.remoteControlMode);
+    if (!rawFlags) {
       // `-n` missing from the dead member's own respawnFlags — never
       // guessed (same 🔴 rule as every other branch of this route).
       sendJson(res, 409, { error: 'missing_respawn_flags' });
       return;
     }
+    // SMO-M30: strip --remote-control when the policy is 'off' (default).
+    const flags = applyRcPolicy(rawFlags, config.remoteControlMode);
 
     plan = { ...plan, newName, flags };
   }

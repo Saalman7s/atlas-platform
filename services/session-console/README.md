@@ -26,6 +26,7 @@ per-station `~/.claude*/jobs/*/state.json` + `timeline.jsonl` +
 | `SESSION_CONSOLE_HOST` | no | `127.0.0.1` | 🔴 **May only be a loopback spelling** (`127.0.0.1` / `localhost` / `::1`). The server refuses to start with anything else, including `0.0.0.0` and claude-runner's own `172.17.0.1` bridge address — the card's hard limit is enforced in code, not left to the deploying session to remember. |
 | `SESSION_CONSOLE_PORT` | no | `4033` | Measured free; `4030`–`4032` are claude-runner's three stations. |
 | `SESSION_CONSOLE_STATE_FILE` | no | `/etc/atlas/session-console.state` | Kill switch. File exists and content (trimmed) is exactly `off` → every request gets `503 {"error":"console_disabled"}`. File missing → console on. Any OTHER read error (permissions, I/O) → **fails closed** (treated as off) — a kill switch that silently serves when its own file can't be read would defeat the point of having one. |
+| `SESSION_CONSOLE_REMOTE_CONTROL` | no | `off` | SMO-M30. `off` (default) — sessions spawned by this service (successor + wake) start **without** `--remote-control`, so they never appear in claude.ai/code's Remote Control pane. Set to `on` to restore the original pass-through behaviour. |
 
 ## Routes (all `GET`, all require `Authorization: Bearer <SESSION_CONSOLE_TOKEN>`)
 

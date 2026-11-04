@@ -230,4 +230,20 @@ module.exports = {
   // polling cadence as the wake verb's own evidence poll above.
   answerPollTimeoutMs: 8_000,
   answerPollIntervalMs: 500,
+
+  // --- Card SMO-M30 (remote-control policy) --------------------------------
+
+  // 'off' (default) — sessions spawned by this service (successor and
+  // wake-mode-2) start WITHOUT any `--remote-control` flag and are
+  // therefore invisible in claude.ai/code's Remote Control pane — the
+  // behaviour Saeed asked for (1405/08/13): managers launched from the
+  // smart-org panel should not appear in Remote Control.
+  //
+  // 'on' — passes `--remote-control` through (the original behaviour;
+  // set `SESSION_CONSOLE_REMOTE_CONTROL=on` in the service's env to
+  // restore it).
+  //
+  // Any value other than the literal string 'on' is treated as 'off'.
+  remoteControlMode:
+    (process.env.SESSION_CONSOLE_REMOTE_CONTROL || '').trim().toLowerCase() === 'on' ? 'on' : 'off',
 };
