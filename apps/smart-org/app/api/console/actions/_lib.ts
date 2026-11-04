@@ -23,6 +23,7 @@ import {
   ConsoleUpstreamError,
 } from '@/lib/console/client'
 import { listConsoleInstances } from '@/lib/console/instances'
+import { resignUnlockTokenFor } from '@/lib/console/auth/token'
 import type { ConsoleInstance } from '@/lib/console/types'
 
 export { isValidStation, isValidShortId, isConsoleConfigured, ConsoleNotConfiguredError, ConsoleUpstreamError }
@@ -73,13 +74,20 @@ export async function consoleWriteFetch(
 
   if (!instance?.token) throw new ConsoleNotConfiguredError()
 
+  // هر کنسول توکن unlock را با `SESSION_CONSOLE_TOKEN` ی خودش verify می‌کند.
+  // توکنی که پنل صادر کرده با secret ی پنل امضا شده — برای instance ی غیر
+  // saeed (مثلاً sec01/tech01) که secret متفاوتی دارد، باید پیش از ارسال با
+  // secret ی آن instance دوباره امضا شود. برای saeed (که secret یکی است)
+  // resign خروجی یکسانی می‌دهد و رفتار فرقی نمی‌کند.
+  const resignedToken = resignUnlockTokenFor(unlockToken, instance.token) ?? unlockToken
+
   let res: Response
   try {
     res = await fetch(`${instance.baseUrl}${path}`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${instance.token}`,
-        'x-console-unlock': unlockToken,
+        'x-console-unlock': resignedToken,
         'content-type': 'application/json',
       },
       body: JSON.stringify(body),
