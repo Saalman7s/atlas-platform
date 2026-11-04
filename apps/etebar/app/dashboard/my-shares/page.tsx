@@ -11,7 +11,8 @@ import { SharePlanCard } from './_components/share-plan-card'
 import { SharePurchaseHistory } from './_components/share-purchase-history'
 import { ShareInfoCards } from './_components/share-info-cards'
 import { PaymentResultDialog } from './_components/payment-result-dialog'
-import { IdentityProblemsBanner, type IdentityProblem } from '@/components/shared/identity-problems-banner'
+import { IdentityProblemsBanner, FIX_IN_PROFILE_CODES, type IdentityProblem } from '@/components/shared/identity-problems-banner'
+import { useEnrollmentStatus } from '@/hooks/use-enrollment-status'
 import type { ShareEligibilityReason } from '@/lib/personnel/share-eligibility'
 import type { PurchaseQuantityRule } from '@/lib/personnel/share-purchase-rules'
 
@@ -43,6 +44,7 @@ interface ShareData {
 
 export default function MySharesPage() {
   const { data: session } = useSession()
+  const { data: enrollment } = useEnrollmentStatus()
 
   const { data, isLoading } = useQuery<{ success: boolean; data: ShareData }>({
     queryKey: ['my-shares', session?.user?.id],
@@ -55,11 +57,26 @@ export default function MySharesPage() {
   })
 
   const share = data?.data
+  // کارت سهام خودش یک پیام + یک دکمهٔ «تکمیل اطلاعات» دارد؛ مشکل‌هایی که همان صفحه حلشان می‌کند دوباره در بنر نیایند
+  const cardShowsCompletion =
+    !!share && ((!share.shareEligibility.ok && ['PROFILE_INCOMPLETE', 'IDENTITY_UNVERIFIED', 'IDENTITY_NEEDS_REVIEW'].includes(share.shareEligibility.reason)) || !share.profileComplete)
+  const bannerProblems = share
+    ? cardShowsCompletion
+      ? share.identityProblems.filter((p) => !FIX_IN_PROFILE_CODES.includes(p.code) && p.code !== 'NEEDS_REVIEW')
+      : share.identityProblems
+    : []
 
   return (
     <>
       {/* نتیجهٔ بازگشت از درگاه — ?payment=success|failed در payment-callback ست می‌شود */}
-      <PaymentResultDialog awaitingApproval={share?.latestOpenPurchase?.status === 'AWAITING_APPROVAL'} />
+      <PaymentResultDialog
+        awaitingApproval={share?.latestOpenPurchase?.status === 'AWAITING_APPROVAL'}
+        receiptPurchaseId={
+          share?.purchases.find(
+            (p) => p.quantity > 0 && p.paymentMethod === 'ZIBAL' && (p.status === 'PAID' || p.status === 'AWAITING_APPROVAL'),
+          )?.id
+        }
+      />
       <Container>
         <Toolbar>
           <ToolbarHeading>
@@ -78,8 +95,12 @@ export default function MySharesPage() {
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 lg:gap-7.5">
             <div className="xl:col-span-2">
               <div className="flex flex-col gap-5 lg:gap-7.5">
-                {share && share.identityProblems.length > 0 && <IdentityProblemsBanner problems={share.identityProblems} />}
-                <SharePlanCard share={share} />
+                {bannerProblems.length > 0 && <IdentityProblemsBanner problems={bannerProblems} />}
+                <SharePlanCard
+                  share={share}
+                  purchaseClosed={enrollment?.purchaseClosed}
+                  enrollmentMessage={enrollment?.message}
+                />
                 <SharePurchaseHistory purchases={share?.purchases ?? []} limit={5} showViewAllLink />
               </div>
             </div>

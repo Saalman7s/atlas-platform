@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "main": "./index.ts",
   "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./session": "./session/index.ts",
+    "./session/client": "./session/client.ts"
+  },
   "dependencies": {
     "bcryptjs": "3.0.3",
     "next": "*",

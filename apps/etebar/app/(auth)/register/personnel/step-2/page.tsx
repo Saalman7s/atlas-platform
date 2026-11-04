@@ -14,8 +14,6 @@ const RESEND_SECONDS = 120
 interface SignupState {
   personnelId: string
   mobile: string
-  firstName: string
-  lastName: string
   organizationName: string
 }
 

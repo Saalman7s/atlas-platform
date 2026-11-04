@@ -164,9 +164,32 @@ RUN --mount=type=cache,id=next-cache-${APP_NAME},target=/app/apps/${APP_NAME}/.n
 # a real failure once (ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION after 85
 # minutes). `sharing=locked` forces them to take turns instead of
 # stampeding the registry together.
-RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
+#
+# `--store-dir=/pnpm/store`, mounting the SAME cache id the `pnpm install`
+# step above uses, is required here too — without it, `deploy` falls back to
+# its own default store (an unmounted path inside the container, e.g.
+# /root/.local/share/pnpm/store), which starts empty on every build. That
+# cold store is why better-sqlite3@11.10.0 (pulled in transitively via
+# prisma's optional peer dep) rebuilds from source on *every* deploy: its
+# install script runs `prebuild-install || node-gyp rebuild --release`,
+# prebuild-install fails (no GitHub reachability on an offline builder), and
+# node-gyp falls through to fetching node-vXX-headers.tar.gz from
+# nodejs.org, which this stage has no path to either — `ENV
+# npm_config_nodedir=/usr/local` and the matching line in .npmrc (see above)
+# turn out not to prevent this: they're read by `pnpm install`'s own build,
+# but `deploy` ignores them for its own separately-run lifecycle scripts.
+# Pointing `deploy` at the exact same store the preceding `pnpm install`
+# step just populated (built against /usr/local's in-image headers, zero
+# network) makes pnpm's content-addressable side-effects cache return that
+# already-built binary instead of rebuilding — verified empirically: a cold
+# `--store-dir` triggers the node-gyp rebuild, a second deploy reusing that
+# same store-dir does not run the install script again at all. No network
+# fetch happens either way once the store is warm, which it always is here
+# since the install step runs first in this same build.
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
     --mount=type=cache,id=pnpm-metadata,target=/root/.cache/pnpm,sharing=locked \
-    npm_config_trust_lockfile=true pnpm --filter=@atlas/database deploy --prod /prisma-runtime
+    npm_config_trust_lockfile=true pnpm --filter=@atlas/database deploy --prod --store-dir=/pnpm/store /prisma-runtime
 
 # ── runner ────────────────────────────────────────────────
 FROM ${BASE_IMAGE_REGISTRY}/node:22-bookworm-slim AS runner

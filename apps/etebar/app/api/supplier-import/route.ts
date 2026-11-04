@@ -6,6 +6,8 @@ import { ensureInstallmentSchemaCompat } from '@/lib/db-installment-compat'
 import { calcInstallmentBreakdown } from '@/lib/utils/installment-calc'
 import { parseJalaliDateString } from '@/lib/utils/parse-jalali-date'
 import { importAndValidateExcelData, type ColumnMapping } from '@atlas/excel-import'
+import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
 
 const numberPreprocess = (val: unknown) => {
   if (val == null || val === '') return undefined
@@ -36,6 +38,7 @@ const rowSchema = z.object({
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 

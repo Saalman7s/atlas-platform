@@ -4,6 +4,8 @@ import { personnelFormSchema } from '@/lib/validations/personnel'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { getIdentityStatus, type IdentitySnapshotPersonnel } from '@/lib/identity/status'
 import { deriveSerialNumber, formatMembershipNumber } from '@/lib/utils/shares'
+import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
 
 function serialize(item: { monthlyLimit: { toString(): string }; currentDebt: { toString(): string } } & Record<string, unknown>) {
   return { ...item, monthlyLimit: toDecimalString(item.monthlyLimit), currentDebt: toDecimalString(item.currentDebt) }
@@ -12,6 +14,7 @@ function serialize(item: { monthlyLimit: { toString(): string }; currentDebt: { 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
@@ -68,6 +71,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
@@ -81,6 +85,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const updated = await db.personnel.update({
     where: { id },
     data: {
+      // ویرایش صریح مدیر، تأیید پروفایل عضو را می‌پراند (my-shares-v2 §۱.۲-ب)
+      profileConfirmedAt: null,
       personnelCode: data.personnelCode || null,
       nationalCode: data.nationalCode || null,
       firstName: data.firstName,
@@ -116,6 +122,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(_req2: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
@@ -128,6 +135,7 @@ export async function DELETE(_req2: NextRequest, { params }: { params: Promise<{
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
@@ -144,7 +152,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     // ساخته نشد (انحراف فاز ۴)؛ طبق همان یادداشت از همین PATCH عمومی پوشش داده می‌شود
     'identityReviewStatus', 'identityReviewNote']
 
-  const updateData: Record<string, unknown> = {}
+  // ویرایش صریح مدیر، تأیید پروفایل عضو را می‌پراند (my-shares-v2 §۱.۲-ب)
+  const updateData: Record<string, unknown> = { profileConfirmedAt: null }
   for (const key of allowed) {
     if (key in body) {
       if ((key === 'birthDate' || key === 'employmentDate') && body[key]) {

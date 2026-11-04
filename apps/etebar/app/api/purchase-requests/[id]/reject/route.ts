@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { purchaseRequestRejectSchema } from '@/lib/validations/introduction-request'
 import { jsonError, requireSession } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
   if (!FULL_ACCESS_ROLES.includes(user.role)) return jsonError('دسترسی غیرمجاز', 403)
 
   const { id } = await params

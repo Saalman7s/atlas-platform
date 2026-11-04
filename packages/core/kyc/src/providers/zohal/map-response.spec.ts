@@ -15,6 +15,7 @@ import genericError503 from './__fixtures__/generic-error-503.json'
 import realUnauthorized401 from './__fixtures__/real-unauthorized-401.json'
 import realIdentityNotMatched from './__fixtures__/real-identity-not-matched.json'
 import realIdentityMatchedArabic from './__fixtures__/real-identity-matched-arabic-letters.json'
+import zohalInsufficientCredit from './__fixtures__/zohal-insufficient-credit.json'
 
 type Fixture = { httpStatus: number; body: unknown; requestId?: string }
 
@@ -44,6 +45,15 @@ describe('mapShahkarResponse', () => {
   it('400 result=6 invalid با پیشوند national_code → INVALID_INPUT فیلد nationalCode', () => {
     const result = mapShahkarResponse(callFromFixture(shahkarInvalidNationalCode))
     expect(result).toMatchObject({ outcome: 'INVALID_INPUT', field: 'nationalCode' })
+  })
+
+  it('result=6/invalid با پیام کیف‌پول → INSUFFICIENT_CREDIT (نه INVALID_INPUT)', () => {
+    const result = mapShahkarResponse(callFromFixture(zohalInsufficientCredit))
+    expect(result).toMatchObject({
+      outcome: 'PROVIDER_ERROR',
+      code: 'INSUFFICIENT_CREDIT',
+      message: 'کیف پول اعتبار کافی جهت انجام فرایند درخواست را ندارد لطفا حساب خود را شارژ کنید',
+    })
   })
 
   it('404 → SERVICE_NOT_FOUND', () => {
@@ -136,6 +146,11 @@ describe('mapNationalIdentityResponse', () => {
   it('400 result=6 invalid با پیشوند national_code → INVALID_INPUT فیلد nationalCode', () => {
     const result = mapNationalIdentityResponse(callFromFixture(identityInvalidNationalCode), '0499370899')
     expect(result).toMatchObject({ outcome: 'INVALID_INPUT', field: 'nationalCode' })
+  })
+
+  it('result=6/invalid با پیام کیف‌پول → INSUFFICIENT_CREDIT (ثبت احوال هم)', () => {
+    const result = mapNationalIdentityResponse(callFromFixture(zohalInsufficientCredit), '0499370899')
+    expect(result).toMatchObject({ outcome: 'PROVIDER_ERROR', code: 'INSUFFICIENT_CREDIT' })
   })
 
   it('404/500/503 مثل شاهکار نگاشت می‌شوند', () => {

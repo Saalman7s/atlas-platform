@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 
 const PERSONNEL_ROLES = ['PERSONNEL']
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADMIN']
@@ -15,6 +16,7 @@ export async function POST(
 ) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
 
   const canConfirm = PERSONNEL_ROLES.includes(user.role) || FULL_ACCESS_ROLES.includes(user.role)
   if (!canConfirm) return jsonError('دسترسی غیرمجاز', 403)

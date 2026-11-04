@@ -4,7 +4,6 @@ import { db } from '@/lib/db'
 import { jsonError } from '@/lib/api-helpers'
 import { personnelRegisterSchema } from '@/lib/validations/personnel-auth'
 import { verifyOTP } from '@/lib/otp'
-import { getIdentityModeRegistration } from '@/lib/identity/settings'
 import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
 import { wasRecentlyVerified } from '@/lib/identity/verify-personnel'
 import { jalaliBirthDateToGregorian } from '@/lib/identity/jalali-birth-date'
@@ -16,6 +15,7 @@ import {
   type RegistryNames,
 } from '@/lib/identity/apply-verification'
 import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
+import { getEnrollmentSettings, isRegistrationClosed, enrollmentClosedMessage, enrollmentClosedResponse } from '@/lib/settings/enrollment-deadline'
 
 /**
  * POST /api/auth/personnel/register
@@ -26,6 +26,12 @@ import { normalizeNationalCode, toJalaliBirthDate } from '@atlas/kyc/utils'
  * (IDENTITY_VERIFICATION.md §۷.۳). فرد «غیبت»: ثبت‌نام کامل می‌شود ولی ورود خودکار نه.
  */
 export async function POST(req: NextRequest) {
+  // گیت مهلت ثبت‌نام — مرحله‌ی نهایی (سرور مرجع اصلی)
+  const enrollmentSettings = await getEnrollmentSettings()
+  if (isRegistrationClosed(enrollmentSettings)) {
+    return enrollmentClosedResponse(enrollmentClosedMessage(enrollmentSettings))
+  }
+
   const body = await req.json().catch(() => null)
   const parsed = personnelRegisterSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
@@ -44,31 +50,30 @@ export async function POST(req: NextRequest) {
   const existingUser = await db.user.findFirst({ where: { phone: mobile } })
   if (existingUser) return jsonError('این شماره موبایل قبلاً در سامانه ثبت شده است', 409)
 
-  const mode = await getIdentityModeRegistration()
+  // احراز هویت در ثبت‌نام همیشه enforce است (PACK.md تصمیم ۵) — شرط‌های قبلی (که وابسته به
+  // getIdentityModeRegistration بودند) به چک بی‌قیدوشرط تبدیل شدند.
   const jalaliBirthDate = toJalaliBirthDate(birthDate)
   let identityVerified = false
   let registry: RegistryNames | null = null
 
-  if (mode !== 'off') {
-    const alreadyCurrent = isIdentityCurrent({ ...personnel, nationalCode, birthDate }) && isMobileCurrent({ ...personnel, nationalCode, mobile })
-    if (alreadyCurrent) {
-      identityVerified = true
-    } else {
-      const recent = await wasRecentlyVerified({
-        personnelId: personnel.id,
-        nationalCode,
-        mobile,
-        jalaliBirthDate,
-        context: 'REGISTER',
-        checks: ['MOBILE_OWNERSHIP', 'NATIONAL_IDENTITY'],
-      })
-      identityVerified = recent.verified
-      registry = recent.verified ? registryFromCheck(recent) : null
-    }
+  const alreadyCurrent = isIdentityCurrent({ ...personnel, nationalCode, birthDate }) && isMobileCurrent({ ...personnel, nationalCode, mobile })
+  if (alreadyCurrent) {
+    identityVerified = true
+  } else {
+    const recent = await wasRecentlyVerified({
+      personnelId: personnel.id,
+      nationalCode,
+      mobile,
+      jalaliBirthDate,
+      context: 'REGISTER',
+      checks: ['MOBILE_OWNERSHIP', 'NATIONAL_IDENTITY'],
+    })
+    identityVerified = recent.verified
+    registry = recent.verified ? registryFromCheck(recent) : null
+  }
 
-    if (mode === 'enforce' && !identityVerified) {
-      return jsonError('احراز هویت منقضی شده، از ابتدا شروع کنید', 400)
-    }
+  if (!identityVerified) {
+    return jsonError('احراز هویت منقضی شده، از ابتدا شروع کنید', 400)
   }
 
   const hashedPassword = await bcrypt.hash(password, 12)
@@ -118,8 +123,16 @@ export async function POST(req: NextRequest) {
     throw err
   }
 
-  // فرد «غیبت»: ثبت‌نام و احراز هویت کامل می‌شود ولی ورود خودکار نه (§۷.۳)
-  const signInBlocked = personnel.attendanceStatus === 'ABSENT' ? ('ABSENT' as const) : null
+  // فرد «غیبت» یا ثبت‌نام خارج از فهرست در انتظار تأیید مدیر: ثبت‌نام و احراز هویت کامل می‌شود
+  // (User ساخته می‌شود) ولی ورود خودکار نه (§۷.۳؛ PACK.md پاسخ سعید به سؤال ۱ — «ثبت‌نام ثبت
+  // می‌شود ولی فعال نیست»، نه «ثبت‌نام نمی‌شود»). تأیید ثبت‌نام اولویت دارد؛ هر دو هم‌زمان ممکن
+  // است (کسی که هم غایب لیست است و هم هنوز تأیید نشده) و پاسخ باید دلیل واقعی‌تر را نشان دهد.
+  const signInBlocked =
+    personnel.registrationApprovalStatus === 'PENDING'
+      ? ('PENDING_APPROVAL' as const)
+      : personnel.attendanceStatus === 'ABSENT'
+        ? ('ABSENT' as const)
+        : null
 
   return NextResponse.json({
     success: true,

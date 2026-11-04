@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { ensureInstallmentSchemaCompat } from '@/lib/db-installment-compat'
 import { checkPurchaseInstallmentCredit } from '@/lib/utils/credit-calc'
 import { checkBillingPeriodForInvoice, markPeriodNeedsResync } from '@/lib/utils/billing-period-server'
@@ -27,6 +28,7 @@ export async function POST(
 ) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
 
   const canComplete = SUPPLIER_ROLES.includes(user.role) || FULL_ACCESS_ROLES.includes(user.role)
   if (!canComplete) return jsonError('دسترسی غیرمجاز', 403)

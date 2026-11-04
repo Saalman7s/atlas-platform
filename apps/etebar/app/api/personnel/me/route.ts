@@ -3,12 +3,13 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { PROFILE_REQUIRED_FIELDS, getMissingProfileFields, isProfileComplete, type ProfileRequiredField } from '@/lib/utils/personnel-profile'
-import { getIdentityStatus, isIdentityCurrent } from '@/lib/identity/status'
+import { getIdentityStatus, isFatherNameLocked, isIdentityCurrent } from '@/lib/identity/status'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
 import { getIdentityProblems } from '@/lib/identity/identity-problems'
 import { getLastCheckOutcomes } from '@/lib/identity/last-check-outcomes'
 import { normalizePersianText } from '@atlas/excel-import'
 import { toJalaliBirthDate } from '@atlas/kyc/utils'
+import { IRAN_GEO, citiesOfProvince } from '@/lib/constants/iran-geo'
 
 async function findSelfPersonnel(userPhone: string | null | undefined, userEmail: string | null | undefined) {
   return db.personnel.findFirst({
@@ -49,11 +50,15 @@ export async function GET() {
       phone: personnel.phone,
       emergencyPhone: personnel.emergencyPhone,
       address: personnel.address,
+      province: personnel.province,
+      city: personnel.city,
       postalCode: personnel.postalCode,
       idBookletImageUrl: personnel.idBookletImageUrl,
       nationalCardImageUrl: personnel.nationalCardImageUrl,
       profileComplete: isProfileComplete(personnel),
       missingFields: getMissingProfileFields(personnel),
+      // my-shares-v2 §۱.۶: کد ملی احرازشده فقط با مدیر عوض می‌شود
+      nationalCodeLocked: isIdentityCurrent(personnel),
       identityStatus: getIdentityStatus(personnel),
       identityVerifiedAt: personnel.identityVerifiedAt,
       mobileVerifiedAt: personnel.mobileVerifiedAt,
@@ -109,6 +114,9 @@ const updateSchema = z.object({
   phone: optionalRaw,
   emergencyPhone: optionalRaw,
   address: optionalText,
+  // dashboard-polish E: استان/شهر از فهرست ثابت `iran-geo.ts` — اعتبارسنجی در PATCH (مقدار قدیمی ذخیره‌شده مجاز می‌ماند)
+  province: optionalText,
+  city: optionalText,
   postalCode: optionalRaw,
   // خروجی /api/upload یک مسیر نسبی (/api/files/...) است، نه URL مطلق — z.string().url() ردش می‌کرد
   idBookletImageUrl: optionalRaw,
@@ -153,14 +161,27 @@ export async function PATCH(req: NextRequest) {
   if (
     parsed.data.fatherName !== undefined &&
     parsed.data.fatherName !== personnel.fatherName &&
-    isIdentityCurrent(personnel)
+    isFatherNameLocked(personnel)
   ) {
     return jsonError('پس از احراز هویت، نام پدر را فقط مدیر می‌تواند تغییر دهد', 409)
   }
 
+  // استان/شهر: فقط مقدار فهرست ثابت (یا همان مقدار قدیمی ذخیره‌شده، تا ذخیرهٔ بقیهٔ فرم برای دادهٔ قدیمی نشکند)
+  const { province, city } = parsed.data
+  if (province != null && !(province in IRAN_GEO) && province !== personnel.province) {
+    return jsonError('استان انتخاب‌شده معتبر نیست', 422)
+  }
+  if (city != null) {
+    const effectiveProvince = province !== undefined ? province : personnel.province
+    if (city !== personnel.city && !citiesOfProvince(effectiveProvince).includes(city)) {
+      return jsonError('شهر انتخاب‌شده با استان همخوانی ندارد', 422)
+    }
+  }
+
   const updated = await db.personnel.update({
     where: { id: personnel.id },
-    data: parsed.data,
+    // ویرایش صریح هر فیلدی، تأیید پروفایل را می‌پراند (my-shares-v2 §۱.۲-ب) — حتی با مقدار یکسان
+    data: { ...parsed.data, profileConfirmedAt: null },
   })
 
   return NextResponse.json({

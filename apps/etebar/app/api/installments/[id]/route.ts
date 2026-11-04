@@ -2,8 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { getCurrentMonthPayment, canPayInstallmentMonth } from '@/lib/utils/purchase-calc'
 import { Prisma, InstallmentStatus } from '@prisma/etebar-client'
+import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
 
 const paymentSchema = z.object({
   paidAmount: z.number().min(0).optional(),
@@ -40,6 +43,8 @@ function serialize(item: any) {
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
@@ -58,6 +63,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     const user = await requireSession()
     if (!user) return jsonError('دسترسی غیرمجاز', 401)
+    if (await isCreditLocked(user)) return creditModuleDisabledResponse()
+    if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
     const organizationId = getOrgFilter(user)
     const { id } = await params
 

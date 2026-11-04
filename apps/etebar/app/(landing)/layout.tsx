@@ -4,6 +4,9 @@
 // نخورده‌اند و از این‌جا چیزی نمی‌خوانند. Server Component — صفحه باید سریع و قابل‌ایندکس بماند.
 import type { CSSProperties, ReactNode } from 'react'
 import { landingPalette, type LandingPaletteKey } from '@/config/landing'
+// اسکریپت بوت نشانگر نشست (کارت ۰۴ از ۰۰) — باید پیش از paint بنشیند تا CSS اسلات درست را قبل از
+// hydration انتخاب کند (همان الگوی next-themes، PACK.md §۳). Server-renderable، بی 'use client'.
+import { SessionIndicatorScript } from '@atlas/auth/session'
 
 // blueDeep → --lk-blue-deep
 const toVar = (key: LandingPaletteKey) => `--lk-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
@@ -30,6 +33,7 @@ export default function LandingLayout({ children }: { children: ReactNode }) {
       className="w-full self-start min-h-dvh bg-[var(--lk-paper)] text-[var(--lk-ink)] antialiased"
       style={paletteVars}
     >
+      <SessionIndicatorScript />
       {children}
     </div>
   )

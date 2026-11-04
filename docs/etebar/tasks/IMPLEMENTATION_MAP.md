@@ -106,11 +106,33 @@
 ### ✅ سیستم (System)
 - `app/dashboard/users/page.tsx` — کاربران سیستم
 - `app/dashboard/logs/page.tsx` — لاگ فعالیت‌ها
-- `app/dashboard/settings/page.tsx` — تنظیمات سیستم
+- `app/dashboard/settings/page.tsx` — تنظیمات سیستم (گروه‌ها: عمومی، اعتبارات، احراز هویت، سهام، مهلت ثبت‌نام/خرید ETB-M5، **سامانه اعتبار** ETB-M7)
 - `app/dashboard/profile/page.tsx` — پروفایل کاربر
 - `app/dashboard/notifications/page.tsx` — اعلان‌ها
 
 ---
+
+### ✅ سهام من v2 (my-shares-v2) — [`tasks/my-shares-v2/PACK.md`](./my-shares-v2/PACK.md)
+- دروازهٔ پرداخت = `getShareEligibility` (`lib/personnel/share-eligibility.ts`) + دلیل `PROFILE_NOT_CONFIRMED`؛ `POST /api/shares/confirm-profile`؛ ستون‌های `Personnel.profileConfirmedAt/profileConfirmedHash`؛ `computeProfileHash` در `lib/personnel/profile-confirmation.ts`
+- UI: `app/dashboard/my-shares/_components/{share-plan-card,buy-shares-dialog}.tsx` (دکمهٔ هوشمند + مرحلهٔ تأیید) · `complete-profile/**` (اصلاح کد ملی تا قبل از احراز) · `components/shared/identity-problems-banner.tsx`
+
+### ✅ کلید سامانه اعتبار (credit-module-toggle) — [`features/CREDIT_MODULE.md`](../features/CREDIT_MODULE.md)
+- `lib/credit-module/**` (`rules.ts` قاعدهٔ نقش و ماشین حالت دکمهٔ هیرو، `index.ts` گارد سروری، `content.ts` متن «به‌زودی») · تب «سامانه اعتبار»: `app/dashboard/settings/_components/credit-module-form.tsx`
+- `layout.tsx` ی قفل در `app/dashboard/{credits,purchase-requests,introductions,introduction-requests,installments,settlements,suppliers,contracts,promotions}/` — دوباره نسازید
+
+### ✅ لندینگ و جایگاه پویای نشست (landing-session)
+- `app/(landing)/components/session/**` — هدر/هیرو (جزیره‌های کلاینتی، CSS اسلات‌ها) · `app/api/session/landing/route.ts` — پاکت `no-store` (دوباره نسازید)
+
+### ✅ ثبت‌نام و ورود v2 (registration-v2، ۱۴۰۵/۰۸/۰۹)
+- ثبت‌نام فرم واحد: `app/(auth)/register/personnel/{step-1,step-2,step-3,success}` · `app/api/auth/personnel/{verify,send-otp,register}` (مسیرهای بازنشسته و `login-otp` و `api/auth/register` حذف شده‌اند — دوباره نسازید)
+- تنظیمات ثبت‌نام خارج از فهرست: `lib/settings/off-roster-registration.ts` · تب «ثبت‌نام» در `app/dashboard/settings/_components/` · کلیدهای `registration.*` در `lib/constants/settings.ts`
+- صف تأیید مدیر: `app/dashboard/personnel/registration-approvals/**` · `app/api/personnel/registration-approvals/**`
+
+### ✅ فیش پرداختی تصویری (payment-receipt، ۱۴۰۵/۰۸/۱۲)
+- **دانلود قبض:** `app/api/shares/purchases/[id]/receipt/route.ts` — داده‌لود `lib/shares/receipt.ts`، تصویرساز `lib/shares/receipt-image.tsx`
+- **موتور rendering:** `packages/core/og` — کتابخانهٔ `next/og` + `fa()` wrapper برای حل مسئلهٔ space satori (NBSP)
+- **Reconcile زیبال:** `lib/shares/zibal-reconcile.ts` — هر ۵ دقیقه استعلام درخواست‌های `PENDING`, finalize در `lib/shares/finalize-purchase.ts`
+- **داده و authorization:** `lib/shares/receipt.ts` — تابع `loadReceiptData()`, احراز ownership + `IDENTITY_ADMIN_ROLES`، ۴۰۴ برای دسترسی رد
 
 ## 🎯 فلوچارت فرآیندها
 

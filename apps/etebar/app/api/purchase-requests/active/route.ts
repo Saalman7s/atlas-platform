@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { purchaseRequestStatusLabels } from '@/lib/constants/credit'
 
 const ACTIVE_STATUSES = ['PENDING', 'TERMS_SET', 'CONFIRMED'] as const
@@ -12,6 +13,7 @@ const ACTIVE_STATUSES = ['PENDING', 'TERMS_SET', 'CONFIRMED'] as const
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
 
   const personnelId = req.nextUrl.searchParams.get('personnelId') ?? ''
   const supplierId = req.nextUrl.searchParams.get('supplierId') ?? ''
