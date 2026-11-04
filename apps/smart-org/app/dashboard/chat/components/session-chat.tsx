@@ -88,8 +88,17 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const [stopOpen, setStopOpen] = useState(false)
   const [successorOpen, setSuccessorOpen] = useState(false)
   const [wakeOpen, setWakeOpen] = useState(false)
+  // SMO-M29: synthetic "in" bubbles from transcript polling — surfaces
+  // assistant replies that arrived via SendMessage (not in timeline.jsonl).
+  const [transcriptLines, setTranscriptLines] = useState<ConsoleTimelineLine[]>([])
   const scrollRef = useRef<HTMLDivElement>(null)
   const atBottomRef = useRef(true)
+  // ISO timestamp of the last successful send; transcript polling only surfaces
+  // assistant messages that appeared at or after this minute (string prefix
+  // compare works for ISO-8601, transcript.js truncates to 16 chars).
+  const lastSendAtRef = useRef<string | null>(null)
+  // Active poll timers — cleared on unmount or when a new session is selected.
+  const pollTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
 
   const mutation = useSendConsoleMessageAction()
 
@@ -97,11 +106,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const shortId = row?.id
   const instance = row?.instance
 
-  // Merge timeline lines and sent messages into a single time-sorted list.
-  // Dedupe: a sent bubble whose text already appears verbatim in a timeline
-  // line is dropped — the timeline "confirmed" the message, so showing both
-  // would duplicate it. If the timeline never carries user text, every sent
-  // bubble survives and is placed at its own timestamp.
+  // Merge timeline lines, transcript-only lines, and sent messages into a
+  // single time-sorted list.  Dedupe: a sent bubble whose text already
+  // appears verbatim in a timeline line is dropped.  Transcript lines that
+  // duplicate a timeline line are also dropped — confirmedTexts covers both.
   const mergedItems = useMemo<MergedItem[]>(() => {
     // Collect all timeline texts that could "confirm" a sent message.
     const confirmedTexts = new Set<string>()
@@ -113,6 +121,15 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     const result: MergedItem[] = []
     for (let i = 0; i < lines.length; i++) {
       result.push({ kind: 'line', line: lines[i], index: i })
+    }
+    // SMO-M29: synthetic lines from transcript (SendMessage replies).
+    // `at` is the full ISO send timestamp so they sort after the user's turn.
+    for (let i = 0; i < transcriptLines.length; i++) {
+      const tl = transcriptLines[i]
+      const t = tl.text ?? ''
+      if (t && !confirmedTexts.has(t)) {
+        result.push({ kind: 'line', line: tl, index: lines.length + i })
+      }
     }
     for (const msg of sentMessages) {
       if (!confirmedTexts.has(msg.text)) {
@@ -128,7 +145,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     })
 
     return result
-  }, [lines, sentMessages])
+  }, [lines, sentMessages, transcriptLines])
 
   // ---- SSE connection — same logic as session-detail.tsx ----
   useEffect(() => {
@@ -216,6 +233,47 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     }
   }, [station, shortId, instance])
 
+  // Clear transcript lines and pending poll timers when the session changes.
+  useEffect(() => {
+    return () => {
+      for (const t of pollTimersRef.current) clearTimeout(t)
+      pollTimersRef.current = []
+      setTranscriptLines([])
+      lastSendAtRef.current = null
+    }
+  }, [station, shortId, instance])
+
+  // SMO-M29: poll the transcript endpoint once and update transcriptLines with
+  // any new assistant messages that arrived after lastSendAt.  Used by doSend
+  // below on a staggered schedule (2 s, 5 s, 12 s, 25 s) so a reply that
+  // comes via SendMessage (not in timeline.jsonl) appears as an "in" bubble.
+  const pollTranscriptOnce = useCallback(async () => {
+    if (!station || !shortId || !lastSendAtRef.current) return
+    const sinceMin = lastSendAtRef.current.slice(0, 16) // "2026-11-04T10:30"
+    const instanceParam = instance ? `&instance=${encodeURIComponent(instance)}` : ''
+    try {
+      const res = await fetch(
+        `/api/console/sessions/${station}/${shortId}/transcript?tail=10${instanceParam}`,
+        { cache: 'no-store' },
+      )
+      if (!res.ok) return
+      const data = (await res.json().catch(() => null)) as { messages?: { type: string; timestamp: string; text: string }[] } | null
+      const messages = data?.messages
+      if (!Array.isArray(messages)) return
+      const newLines: ConsoleTimelineLine[] = messages
+        .filter((m) => m.type === 'assistant' && m.text && m.timestamp >= sinceMin)
+        .map((m) => ({
+          // Use the transcript timestamp with appended seconds so the line
+          // sorts correctly among the SSE timeline lines.
+          at: m.timestamp.length >= 16 ? m.timestamp + ':00.000Z' : m.timestamp,
+          text: m.text,
+        }))
+      if (newLines.length > 0) setTranscriptLines(newLines)
+    } catch {
+      // Network error — silent; the user can open the transcript dialog.
+    }
+  }, [station, shortId, instance])
+
   // Auto-scroll: keep the viewport at the bottom while new content arrives,
   // but let the user scroll up without being yanked back (atBottomRef).
   const onScroll = useCallback(() => {
@@ -242,7 +300,14 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         { station, short: shortId, text, instance },
         {
           onSuccess: () => {
-            // local bubble stays as confirmation the text was delivered
+            // Record send time and schedule transcript polls to surface any
+            // SendMessage reply that is invisible in the SSE timeline.
+            lastSendAtRef.current = new Date().toISOString()
+            setTranscriptLines([]) // reset stale lines from a previous send
+            for (const t of pollTimersRef.current) clearTimeout(t)
+            pollTimersRef.current = [2_000, 5_000, 12_000, 25_000].map((delay) =>
+              setTimeout(() => { void pollTranscriptOnce() }, delay),
+            )
           },
           onError: (err) => {
             if (err instanceof ConsoleStepUpRequiredError) {
@@ -260,7 +325,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         },
       )
     },
-    [station, shortId, instance, mutation],
+    [station, shortId, instance, mutation, pollTranscriptOnce],
   )
 
   const send = useCallback(() => {

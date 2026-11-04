@@ -20,9 +20,27 @@ const readline = require('node:readline');
  * array is trimmed back down to `tail` every time it grows past 2×`tail`
  * instead of being allowed to grow with the whole file.
  *
+ * SMO-M29: assistant turns that contain ONLY a `SendMessage` tool_use
+ * directed at a panel-owned tmp socket (`uds:` path or `tmp-*` from-name)
+ * produce no `type:"text"` block — the original digest.py logic drops them
+ * silently. We surface those as assistant text using `input.message` so the
+ * panel's transcript endpoint (and the chat view that polls it) can show
+ * the reply. Only assistant turns are affected; user turns are unchanged.
+ *
  * Resolves to an array of `{ type, timestamp, text }`, oldest first,
  * length ≤ `tail`.
  */
+
+/** Returns true if `to` names a tmp socket the panel created for one
+ * message delivery: a UDS path starting with "uds:" or a bare from-name
+ * in "tmp-*" form (e.g. "tmp-e4"). */
+function isPanelSocket(to) {
+  if (typeof to !== 'string') return false;
+  if (to.startsWith('uds:')) return true;
+  // bare name used as from-name: "tmp-e4", "tmp-12", …
+  return /(?:^|\/)tmp-[a-z0-9]+$/.test(to);
+}
+
 function tailMessages(transcriptPath, tail) {
   return new Promise((resolve, reject) => {
     let kept = [];
@@ -50,6 +68,22 @@ function tailMessages(transcriptPath, tail) {
           .filter((part) => part && typeof part === 'object' && part.type === 'text')
           .map((part) => part.text || '')
           .join(' ');
+        // SMO-M29: if the assistant replied only via SendMessage (no text
+        // block), extract the message text from the tool_use input so the
+        // panel sees the reply.  Runs only when no text block was found to
+        // avoid duplicating messages that were delivered both ways.
+        if (!text.trim() && type === 'assistant') {
+          const panelReply = content.find(
+            (part) =>
+              part &&
+              typeof part === 'object' &&
+              part.type === 'tool_use' &&
+              part.name === 'SendMessage' &&
+              part.input &&
+              isPanelSocket(part.input.to),
+          );
+          if (panelReply) text = String(panelReply.input.message || '');
+        }
       } else {
         text = '';
       }
