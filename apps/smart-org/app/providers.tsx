@@ -5,6 +5,7 @@ import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-qu
 import { useState } from "react"
 import { toast } from "sonner"
 import { AuthSessionProvider } from "@/components/providers/session-provider"
+import { IdleSessionGuard } from "@/providers/idle-session-provider"
 import { I18nProvider } from "@/providers/i18n-provider"
 import { SettingsProvider, ThemeProvider } from "@atlas/ui"
 import { APP_SETTINGS } from "@/config/settings.config"
@@ -24,6 +25,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthSessionProvider>
+      <IdleSessionGuard />
       <I18nProvider>
         <SettingsProvider initialSettings={APP_SETTINGS}>
           <ThemeProvider storageKey="smart-org-theme">
