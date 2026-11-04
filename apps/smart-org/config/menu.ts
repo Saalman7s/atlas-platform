@@ -28,6 +28,8 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'گفتگو', path: '/dashboard/chat', icon: 'message-text-2' },
   // کارت ۲۳ (موازی) صفحه‌اش را می‌سازد؛ تا فرود آن، این لینک ۴۰۴ می‌دهد.
   { title: 'کاربران', path: '/dashboard/users', icon: 'users' },
+  // کارت ۳ ی pack ی demo
+  { title: 'چارت سازمانی', path: '/dashboard/org-chart', icon: 'chart-line-up' },
   // کارت ۲۸ ی pack ی chat — تنها آیتم افزوده‌ی آن کارت.
   // کارت ۶۶: `roles: ['OWNER']` حذف شد — دسترسی از سرور (DB + scopeFor) می‌آید،
   // نه از JWT. `requires: 'console'` ⇒ SidebarMenu این آیتم را فقط وقتی
