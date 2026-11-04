@@ -19,8 +19,26 @@ Usage:
     python3 attach_answer.py <short> <claudeBin> <claudeConfigDir> <keysCsv> [wait1Seconds]
 
 <keysCsv> is a comma-separated list of named keys: down, up, left, right,
-enter, tab, space, esc, ctrlz. Any other token is sent as a literal string
-(escape hatch; `lib/answer.js`'s `computeAnswerKeys` never emits one today).
+enter, tab, space, esc, ctrlz. A token of the form `file:<path>` (SMO-M31/10b)
+means: read that file's UTF-8 text (written by `lib/answer.js`'s
+`runAttachAnswer` via `writeSecretTempFile` — the actual "دیگر" free text
+never crosses into THIS script's own argv/ps line) and type it into the
+CLI's "Type something." inline editor. Any other unrecognised token is sent
+as a literal string (escape hatch; `lib/answer.js`'s `computeAnswerKeys`
+never emits one today).
+
+Free-text delivery, measured on a disposable session (SMO-M31/10b — see
+this card's own report for the session id): the "Type something." field is
+a single-line inline editor, NOT the main compose box's bracketed-paste
+input (`attach_send.py`'s own mechanism) — a literal `\n` there is either
+swallowed or ends the edit early, so any newline in the file's text is
+flattened to a single space before typing, same "چندخطی نمی‌پذیرد" posture
+the card asked for. The flattened text is written to the pty in ONE
+`os.write` call (not char-by-char): the field is a normal raw-mode
+keystroke reader, the same as every other `SEQ` token above already sent
+as one multi-byte write, and splitting it into one write per character
+measured no difference in what landed — only cost ~N×0.6s of extra wall
+time for no benefit.
 
 Prints the captured, ANSI-stripped terminal output (last 2500 chars) to
 stdout for the caller's diagnostics, and exits 0 on a normal run. A
@@ -97,6 +115,15 @@ def main():
     for token in keys_csv.split(","):
         token = token.strip()
         if not token:
+            continue
+        if token.startswith("file:"):
+            file_path = token[len("file:"):]
+            with open(file_path, "r", encoding="utf-8") as f:
+                text = f.read()
+            # Single-line "Type something." editor — see module docstring.
+            text = text.replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+            os.write(fd, text.encode("utf-8"))
+            time.sleep(0.6)
             continue
         s = SEQ.get(token, token)
         os.write(fd, s.encode())

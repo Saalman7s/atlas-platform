@@ -1351,7 +1351,10 @@ async function handleUpload(req, res, station, short) {
 // (`lib/attach_answer.py`; `SendMessage` does not reach it — the spike's own
 // finding). Guards identical to `handleMessage`: `verifyUnlock(req,
 // 'write')`, `writeRateLimiter.tryWrite`, `validateStationAndShort`. Body is
-// `{answers: number[][], snapshot}` or `{cancel: true, snapshot}`.
+// `{answers: number[][], freeTexts?: (string|null)[], snapshot}` or
+// `{cancel: true, snapshot}` — `freeTexts[i]` (SMO-M31/10b) carries question
+// i's "دیگر" option text when that option was chosen for it, `null`/absent
+// otherwise.
 //
 // Order matters here: the per-short lock is acquired BEFORE the state is
 // re-read, so two concurrent POSTs can never both pass the snapshot check
@@ -1391,6 +1394,7 @@ async function handleAnswer(req, res, station, short) {
 
   const cancel = body.cancel === true;
   let rawAnswers = null;
+  let rawFreeTexts = null;
   if (!cancel) {
     if (
       !Array.isArray(body.answers) ||
@@ -1400,6 +1404,30 @@ async function handleAnswer(req, res, station, short) {
       return;
     }
     rawAnswers = body.answers;
+
+    // SMO-M31/10b: `freeTexts[i]` carries the "دیگر" option's typed text for
+    // question i, or `null`/`undefined` when that question did not use it.
+    // Optional on the wire (older/simpler callers never send it), but once
+    // present it must line up 1:1 with `answers` — a mismatched length is
+    // the same "stale/wrong-shape UI" failure `answers_length_mismatch`
+    // below already guards against, just caught earlier. Each present
+    // entry must be non-empty (card: "اگر «دیگر» انتخاب شده متن خالی نباشد")
+    // and at most `config.maxFreeTextChars` — a human typing in a panel
+    // field, nowhere near a resource-exhaustion vector, but still a fixed
+    // ceiling rather than an open one.
+    if (body.freeTexts !== undefined) {
+      if (
+        !Array.isArray(body.freeTexts) ||
+        body.freeTexts.length !== rawAnswers.length ||
+        !body.freeTexts.every(
+          (t) => t === null || t === undefined || (typeof t === 'string' && t.length > 0 && t.length <= config.maxFreeTextChars),
+        )
+      ) {
+        sendJson(res, 400, { error: 'invalid_free_texts' });
+        return;
+      }
+      rawFreeTexts = body.freeTexts;
+    }
   }
 
   const lockKey = `${station}/${short}`;
@@ -1461,12 +1489,18 @@ async function handleAnswer(req, res, station, short) {
           // fall through — multiSelect defaults to false below
         }
       }
+      // SMO-M31/10b: `optionCount` is `state.json`'s own `block.questions[i]
+      // .options.length` — the CLI's synthetic "Type something." entry sits
+      // right after the last REAL option at this same index, never reported
+      // in `block` itself (card's own measured finding, see `computeAnswerKeys`'s
+      // docstring in lib/answer.js).
       const questionsForKeys = block.questions.map((q, i) => ({
         multiSelect: !!(pending && pending[i] && pending[i].multiSelect === true),
+        optionCount: Array.isArray(q.options) ? q.options.length : 0,
       }));
 
       try {
-        keys = computeAnswerKeys({ questions: questionsForKeys, answers: rawAnswers });
+        keys = computeAnswerKeys({ questions: questionsForKeys, answers: rawAnswers, freeTexts: rawFreeTexts });
       } catch (err) {
         sendJson(res, 400, { error: 'invalid_answers', detail: err.message });
         return;
@@ -1478,6 +1512,7 @@ async function handleAnswer(req, res, station, short) {
       stationDir: dir,
       short,
       keys,
+      freeTexts: rawFreeTexts,
       timeoutMs: config.answerSubprocessTimeoutMs,
     });
     if (!sendResult.ok) {

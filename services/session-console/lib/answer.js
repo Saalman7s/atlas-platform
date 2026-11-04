@@ -3,6 +3,7 @@
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { readJobState } = require('./session-state');
+const { writeSecretTempFile, removeTempFile } = require('./tempfile');
 
 // --- computeAnswerKeys -------------------------------------------------------
 
@@ -191,18 +192,60 @@ function computeAnswerKeys(input) {
  * bad attach can't take the request down with an unhandled rejection.
  * `timeoutMs` guards against a stuck pty (e.g. a hung `claude attach`)
  * holding the per-short lock forever.
+ *
+ * SMO-M31/10b: `keys` may contain `'__ft:N__'` markers from
+ * `computeAnswerKeys` — each is resolved HERE, before spawn, to a secret
+ * 0600 temp file (`lib/tempfile.js`'s `writeSecretTempFile`, same contract
+ * `lib/attach-send.js`'s caller already uses for message text) carrying
+ * `freeTexts[N]`'s actual value. Only that file's PATH crosses into argv as
+ * `file:<path>` — the Persian/free text itself never appears on this
+ * process's or `attach_answer.py`'s own command line (`ps` visibility),
+ * same anti-argv posture `server.js`'s own comment requires for every write
+ * verb that carries Saeed's own text. Every temp file is removed in a
+ * `finally`-equivalent (every settle path below), not just the happy one —
+ * a leftover file under `os.tmpdir()` is itself the leak this scheme exists
+ * to avoid.
  */
-function runAttachAnswer({ claudeBin, stationDir, short, keys, timeoutMs }) {
+function runAttachAnswer({ claudeBin, stationDir, short, keys, freeTexts, timeoutMs }) {
   return new Promise((resolve) => {
     const scriptPath = path.join(__dirname, 'attach_answer.py');
-    const keysCsv = keys.join(',');
+
+    const tempFiles = [];
+    let resolvedKeys;
+    try {
+      resolvedKeys = keys.map((token) => {
+        const m = /^__ft:(\d+)__$/.exec(token);
+        if (!m) return token;
+        const qi = Number(m[1]);
+        const text = Array.isArray(freeTexts) ? freeTexts[qi] : undefined;
+        if (typeof text !== 'string' || text.length === 0) {
+          throw new Error(`runAttachAnswer: missing free text for question ${qi}`);
+        }
+        const filePath = writeSecretTempFile('session-console-answer', text);
+        tempFiles.push(filePath);
+        return `file:${filePath}`;
+      });
+    } catch (err) {
+      resolve({ ok: false, error: err.message });
+      return;
+    }
+
+    const keysCsv = resolvedKeys.join(',');
+    const cleanupTempFiles = () => {
+      for (const f of tempFiles) removeTempFile(f);
+    };
 
     let child;
     try {
-      child = spawn('python3', [scriptPath, short, claudeBin, stationDir, keysCsv], {
+      // `-I`: same isolated-interpreter posture `lib/attach-send.js` already
+      // uses for its own `attach_send.py` spawn — no PYTHONPATH/user
+      // site-packages from this process's environment can shadow a stdlib
+      // module the script imports.
+      child = spawn('python3', ['-I', scriptPath, short, claudeBin, stationDir, keysCsv], {
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (err) {
+      cleanupTempFiles();
       resolve({ ok: false, error: `spawn failed: ${err.message}` });
       return;
     }
@@ -215,6 +258,7 @@ function runAttachAnswer({ claudeBin, stationDir, short, keys, timeoutMs }) {
       if (settled) return;
       settled = true;
       child.kill('SIGKILL');
+      cleanupTempFiles();
       resolve({ ok: false, error: `attach_answer.py timed out after ${timeoutMs}ms` });
     }, timeoutMs);
 
@@ -228,12 +272,14 @@ function runAttachAnswer({ claudeBin, stationDir, short, keys, timeoutMs }) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      cleanupTempFiles();
       resolve({ ok: false, error: `child process error: ${err.message}` });
     });
     child.on('close', (code) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      cleanupTempFiles();
       if (code !== 0) {
         resolve({ ok: false, error: `attach_answer.py exited with code ${code}: ${stderr.trim().slice(0, 500)}` });
         return;
