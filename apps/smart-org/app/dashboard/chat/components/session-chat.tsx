@@ -23,6 +23,7 @@ import {
   toPersianDigits,
 } from '../../console/strings'
 import { shortenCwd, type ConsoleSessionRow, type ConsoleTimelineLine, type ConsoleTranscriptMessage, type ConsoleTranscriptFile } from '../../console/types'
+import type { ConsoleQuestion, ConsoleQuestionResult } from '@/lib/console/types'
 import { classifySession } from '../../console/components/session-classify'
 import { TranscriptDialog } from '../../console/components/transcript-dialog'
 import { StopDialog } from '../../console/_actions/stop-dialog'
@@ -96,6 +97,73 @@ const TRANSCRIPT_TAIL = 20
 // `failed` stays locked: the CLI may reject it and we cannot safely verify.
 const INPUT_LOCKED_STATES = new Set(['stopped', 'failed'])
 
+// ── AskUserQuestion helpers (SMO-M29/6B) ─────────────────────────────────────
+
+/** Fetch the pending question for a blocked session. Returns `null` on 204
+ * (no question), or the parsed `{questions, snapshot}` on 200. */
+async function fetchQuestion(
+  station: string,
+  short: string,
+  instance: string | undefined,
+): Promise<ConsoleQuestionResult | null> {
+  const instanceParam = instance ? `?instance=${encodeURIComponent(instance)}` : ''
+  const res = await fetch(
+    `/api/console/sessions/${station}/${short}/question${instanceParam}`,
+    { cache: 'no-store' },
+  )
+  if (res.status === 204) return null
+  if (!res.ok) throw new Error(chatStrings.questionCardError)
+  const data = (await res.json().catch(() => null)) as {
+    questions?: ConsoleQuestion[]
+    snapshot?: string
+  } | null
+  if (!Array.isArray(data?.questions) || typeof data?.snapshot !== 'string') {
+    throw new Error(chatStrings.questionCardError)
+  }
+  return { questions: data.questions, snapshot: data.snapshot }
+}
+
+/** Submit selected answers (or cancel) for a question card.
+ * Returns `'ok'`, `'changed'` (409 — caller should re-poll), or throws a
+ * user-facing Persian error string. */
+async function submitAnswer(
+  station: string,
+  short: string,
+  instance: string | undefined,
+  body: { answers: number[][]; snapshot: string } | { cancel: true; snapshot: string },
+): Promise<'ok' | 'changed'> {
+  const nonce = await fetchNonce()
+  const instanceParam = instance ? `?instance=${encodeURIComponent(instance)}` : ''
+  const res = await fetch(
+    `/api/console/sessions/${station}/${short}/answer${instanceParam}`,
+    {
+      method: 'POST',
+      headers: {
+        [CONSOLE_NONCE_HEADER]: nonce,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    },
+  )
+  if (res.status === 409) return 'changed'
+  const data = (await res.json().catch(() => null)) as {
+    ok?: boolean
+    reason?: string
+    success?: boolean
+    error?: string
+    requiresUnlock?: boolean
+  } | null
+  if (res.status === 401 && data?.requiresUnlock) {
+    const err = new Error(chatStrings.questionCardUnlockRequired) as Error & { requiresUnlock: true }
+    ;(err as unknown as { requiresUnlock: boolean }).requiresUnlock = true
+    throw err
+  }
+  if (!res.ok || data?.ok === false) {
+    throw new Error(data?.reason ?? data?.error ?? chatStrings.questionCardError)
+  }
+  return 'ok'
+}
+
 function extractChainCode(name: string | undefined): string {
   if (!name) return ''
   const match = /\(([A-Z][A-Z0-9_-]*)-M\d+\)\s*$/.exec(name)
@@ -149,6 +217,14 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const [stopOpen, setStopOpen] = useState(false)
   const [successorOpen, setSuccessorOpen] = useState(false)
   const [wakeOpen, setWakeOpen] = useState(false)
+  // SMO-M29/6B: AskUserQuestion poll state
+  const [questionResult, setQuestionResult] = useState<ConsoleQuestionResult | null>(null)
+  const [questionStep, setQuestionStep] = useState(0)
+  /** selections[questionIndex] = Set of chosen option indices */
+  const [questionSelections, setQuestionSelections] = useState<Map<number, Set<number>>>(new Map())
+  const [questionBusy, setQuestionBusy] = useState(false)
+  const [questionError, setQuestionError] = useState<string | null>(null)
+  const questionPollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   // SMO-M29: messages from transcript polling — surfaces assistant replies that
   // arrived via SendMessage (not in timeline.jsonl), and attached files from
   // SendUserFile.  Stored as ConsoleTranscriptMessage so the files field survives.
@@ -375,6 +451,65 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     }
   }, [station, shortId, instance])
 
+  // SMO-M29/6B: poll for a pending question every 3 s while the session is
+  // blocked. Stops as soon as the session is no longer blocked OR the upstream
+  // returns 204 (no question). Re-starts if the session becomes blocked again.
+  const isBlocked = row?.state === 'blocked'
+  useEffect(() => {
+    if (!station || !shortId || !isBlocked) {
+      // Session not blocked — clear any pending question card and stop polling.
+      if (questionPollRef.current) {
+        clearInterval(questionPollRef.current)
+        questionPollRef.current = null
+      }
+      setQuestionResult(null)
+      setQuestionStep(0)
+      setQuestionSelections(new Map())
+      setQuestionError(null)
+      return
+    }
+
+    let cancelled = false
+
+    async function poll() {
+      if (cancelled || !station || !shortId) return
+      try {
+        const result = await fetchQuestion(station, shortId, instance)
+        if (cancelled) return
+        if (result === null) {
+          // No question pending — keep polling; the blocked state may surface
+          // a question on the next tick (the session is still blocked).
+          setQuestionResult(null)
+        } else {
+          // New question arrived. If the snapshot is the same, leave the user's
+          // existing selection intact; otherwise reset to a fresh selection.
+          setQuestionResult((prev) => {
+            if (prev?.snapshot !== result.snapshot) {
+              setQuestionStep(0)
+              setQuestionSelections(new Map())
+              setQuestionError(null)
+            }
+            return result
+          })
+        }
+      } catch {
+        // Network/upstream error — silent; don't clear an existing question.
+      }
+    }
+
+    void poll() // immediate first tick
+    questionPollRef.current = setInterval(() => { void poll() }, 3_000)
+
+    return () => {
+      cancelled = true
+      if (questionPollRef.current) {
+        clearInterval(questionPollRef.current)
+        questionPollRef.current = null
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [station, shortId, instance, isBlocked])
+
   // Auto-scroll: keep the viewport at the bottom while new content arrives,
   // but let the user scroll up without being yanked back (atBottomRef).
   const onScroll = useCallback(() => {
@@ -438,6 +573,65 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       )
     },
     [station, shortId, instance, mutation, pollTranscriptOnce],
+  )
+
+  // ---- AskUserQuestion submit (SMO-M29/6B) ----
+  /**
+   * Submit the user's selected answers for the current question step (or all
+   * questions). `cancel` = true means the user dismissed the question card.
+   * On a 409 (question changed) the question card is re-fetched immediately.
+   * On a requiresUnlock error the StepUp dialog opens.
+   */
+  const doAnswerQuestion = useCallback(
+    async (cancel: boolean) => {
+      if (!station || !shortId || !questionResult) return
+      setQuestionBusy(true)
+      setQuestionError(null)
+
+      // Build answers array: one entry per question, each entry is the
+      // sorted list of selected option indices.
+      const answers = questionResult.questions.map((_, qi) => {
+        const sel = questionSelections.get(qi)
+        return sel ? Array.from(sel).sort((a, b) => a - b) : []
+      })
+
+      const body = cancel
+        ? ({ cancel: true, snapshot: questionResult.snapshot } as const)
+        : ({ answers, snapshot: questionResult.snapshot } as const)
+
+      try {
+        const outcome = await submitAnswer(station, shortId, instance, body)
+        setQuestionBusy(false)
+        if (outcome === 'changed') {
+          // The question changed under us — re-poll immediately.
+          setQuestionError(chatStrings.questionCardChanged)
+          try {
+            const fresh = await fetchQuestion(station, shortId, instance)
+            setQuestionResult(fresh)
+            setQuestionStep(0)
+            setQuestionSelections(new Map())
+          } catch {
+            // silent; next scheduled poll will pick it up
+          }
+          return
+        }
+        // Success (or cancel accepted) — clear the question card.
+        setQuestionResult(null)
+        setQuestionStep(0)
+        setQuestionSelections(new Map())
+        setQuestionError(null)
+      } catch (err) {
+        setQuestionBusy(false)
+        const errAny = err as Error & { requiresUnlock?: boolean }
+        if (errAny.requiresUnlock) {
+          setPendingText('__question_answer__')
+          setStepUp('write')
+          return
+        }
+        setQuestionError(errAny instanceof Error ? errAny.message : chatStrings.questionCardError)
+      }
+    },
+    [station, shortId, instance, questionResult, questionSelections],
   )
 
   /**
@@ -712,6 +906,150 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         </div>
       )}
 
+      {/* ---- AskUserQuestion card (SMO-M29/6B) ---- */}
+      {/* Shown when the session is blocked and a question is waiting. Sits above
+          the Composer so the user can answer without scrolling. */}
+      {questionResult && questionResult.questions.length > 0 && (() => {
+        const q = questionResult.questions[questionStep]
+        if (!q) return null
+        const isMulti = q.multiSelect !== false // true or null ⇒ multi
+        const sel = questionSelections.get(questionStep) ?? new Set<number>()
+        const total = questionResult.questions.length
+
+        function toggleOption(idx: number) {
+          setQuestionSelections((prev) => {
+            const next = new Map(prev)
+            const cur = new Set(next.get(questionStep) ?? [])
+            if (isMulti) {
+              if (cur.has(idx)) cur.delete(idx)
+              else cur.add(idx)
+            } else {
+              cur.clear()
+              cur.add(idx)
+            }
+            next.set(questionStep, cur)
+            return next
+          })
+        }
+
+        const canSubmit = !questionBusy &&
+          questionResult.questions.every((_unused, qi) => {
+            const s = questionSelections.get(qi)
+            return s && s.size > 0
+          })
+
+        return (
+          <div className="shrink-0 border-t border-border bg-background/95 px-4 py-3">
+            {/* Header */}
+            <div className="mb-2 flex items-center gap-2">
+              {q.header && (
+                <Badge variant="warning" className="shrink-0 text-xs">
+                  {q.header}
+                </Badge>
+              )}
+              {total > 1 && (
+                <span className="ms-auto text-[0.6875rem] text-muted-foreground">
+                  {chatStrings.questionStepOf(questionStep + 1, total)}
+                </span>
+              )}
+            </div>
+
+            {/* Question text */}
+            <p dir="auto" className="mb-3 text-sm font-medium text-foreground">
+              {q.question}
+            </p>
+
+            {/* Options */}
+            <div className="mb-3 flex flex-col gap-1.5">
+              {q.options.map((opt, idx) => {
+                const chosen = sel.has(idx)
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={questionBusy}
+                    onClick={() => toggleOption(idx)}
+                    className={`flex w-full items-start gap-3 rounded-lg border px-3 py-2.5 text-start transition-colors
+                      ${chosen
+                        ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                        : 'border-border bg-card hover:border-primary/40 hover:bg-accent/30'
+                      }
+                      ${questionBusy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                  >
+                    {/* Radio/checkbox indicator */}
+                    <span
+                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-${isMulti ? 'sm' : 'full'} border-2 transition-colors
+                        ${chosen ? 'border-primary bg-primary' : 'border-muted-foreground/40'}`}
+                    >
+                      {chosen && (
+                        <span className={`${isMulti ? 'h-2.5 w-2.5' : 'h-2 w-2'} rounded-${isMulti ? 'xs' : 'full'} bg-white`} />
+                      )}
+                    </span>
+                    <span className="flex flex-col gap-0.5">
+                      <span className="text-sm font-semibold text-foreground">{opt.label}</span>
+                      {opt.description && (
+                        <span className="text-xs text-muted-foreground">{opt.description}</span>
+                      )}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Step nav (multi-question) */}
+            {total > 1 && (
+              <div className="mb-2 flex gap-2">
+                {questionStep > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={questionBusy}
+                    onClick={() => setQuestionStep((s) => s - 1)}
+                  >
+                    <KeenIcon icon="arrow-right" className="text-xs" />
+                  </Button>
+                )}
+                {questionStep < total - 1 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={questionBusy || !sel.size}
+                    onClick={() => setQuestionStep((s) => s + 1)}
+                    className="ms-auto"
+                  >
+                    <KeenIcon icon="arrow-left" className="text-xs" />
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {/* Error */}
+            {questionError && (
+              <p dir="auto" className="mb-2 text-xs text-destructive">{questionError}</p>
+            )}
+
+            {/* Action buttons */}
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                disabled={!canSubmit}
+                onClick={() => void doAnswerQuestion(false)}
+              >
+                {questionBusy ? chatStrings.questionCardSubmitting : chatStrings.questionCardSubmit}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={questionBusy}
+                onClick={() => void doAnswerQuestion(true)}
+              >
+                {chatStrings.questionCardCancel}
+              </Button>
+            </div>
+          </div>
+        )
+      })()}
+
       {/* ---- Composer — always pinned at the bottom ---- */}
       {/* Pattern: chat-sheet.tsx's SheetFooter input row; reuses this app's own Composer */}
       <div className="shrink-0">
@@ -811,7 +1149,12 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           const text = pendingText
           setStepUp(null)
           setPendingText(null)
-          if (text) doSend(text)
+          if (text === '__question_answer__') {
+            // The step-up was triggered by a question answer — retry.
+            void doAnswerQuestion(false)
+          } else if (text) {
+            doSend(text)
+          }
         }}
       />
     </div>
