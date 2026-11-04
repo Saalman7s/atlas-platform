@@ -25,7 +25,7 @@
 import type { ConsoleInstance, ConsoleSessionRow, ConsoleTimelineLine } from '@/lib/console/types'
 import { getSessions, getTimeline } from '@/lib/console/client'
 import { consoleWriteFetch } from '@/app/api/console/actions/_lib'
-import { verifyUnlockToken, issueUnlockToken, type ConsoleVerbClass } from '@/lib/console/auth'
+import { issueUnlockToken, type ConsoleVerbClass } from '@/lib/console/auth'
 import { logConsoleAudit } from '@/lib/console/audit'
 import type { AiHubEvent } from './sse'
 
@@ -110,7 +110,6 @@ export type ConsoleSendResolution =
 export async function resolveConsoleSendTarget(params: {
   station: string
   short: string
-  rawUnlockToken: string | null
   userId: string
   audit: ConsoleSendAuditContext
   /** کارت ۶۹ — نمونه‌ی حل‌شده‌ی همین گفتگو (`conversation.consoleInstance ??
@@ -129,32 +128,24 @@ export async function resolveConsoleSendTarget(params: {
   if (!target) return { kind: 'session_not_found' }
 
   if (!shouldWakeFirst(target)) {
-    // سشن زنده است — فقط `message` لازم است، کلاس `write`، عیناً از کوکی.
-    const writeUnlock = verifyUnlockToken(params.rawUnlockToken, params.userId, 'write')
-    if (!writeUnlock) return { kind: 'requires_unlock', verbClass: 'write' }
-    return { kind: 'ready', wokenFirst: false, messageUnlockToken: params.rawUnlockToken as string }
+    // سشن زنده است — فقط `message` لازم است، کلاس `write`، مستقیماً از گیت
+    // (SMO-M30/7: دیگر از کوکی خوانده نمی‌شود — gate.ok همان شرط کافی است).
+    return { kind: 'ready', wokenFirst: false, messageUnlockToken: issueUnlockToken(params.userId, 'write') }
   }
 
-  // سشن زنده نیست — کلاس `spawn` لازم است (کارت: «کوکی باید کلاس spawn هم
-  // داشته باشد»). 🔴 یک کوکی `console_unlock` فقط یک کلاس را هم‌زمان حمل
-  // می‌کند (`issueUnlockToken` یک توکن تک‌کلاسه می‌سازد، نه چند کلاسه) و
-  // `services/session-console`'s own `handleMessage` دقیقاً کلاس `write`
-  // می‌خواهد — یک توکن `spawn` را با `401` خام رد می‌کند (تطبیق دقیق کلاس،
-  // بی هیچ سلسله‌مراتبی، در `lib/unlock-token.js`). پس توکن `spawn` را
-  // عیناً فقط به `wake` می‌دهیم؛ برای `message` ی بعدی، یک توکن `write`ی
-  // تازه با همین امضاکننده (`issueUnlockToken`، همان تابعی که مسیر
-  // `/api/console/unlock` خودش برای هر unlock استفاده می‌کند) می‌سازیم —
-  // نه دور زدنِ step-up، بلکه ترجمه‌ی یک step-up ی زنده و تأییدشده (کلاس
-  // بالاتر، `spawn`) به توکن کلاس پایین‌تری که همان یک ارسال نیاز دارد؛ بی
-  // این، «wake-first» با معماری تک‌کلاسه‌ی امروز هرگز به مرحله‌ی واقعی
-  // فرستادن پیام نمی‌رسید.
-  const spawnUnlock = verifyUnlockToken(params.rawUnlockToken, params.userId, 'spawn')
-  if (!spawnUnlock) return { kind: 'requires_unlock', verbClass: 'spawn' }
+  // سشن زنده نیست — کلاس `spawn` لازم است. `services/session-console`'s own
+  // `handleMessage` دقیقاً کلاس `write` می‌خواهد — یک توکن `spawn` را با
+  // `401` خام رد می‌کند (تطبیق دقیق کلاس، بی هیچ سلسله‌مراتبی، در
+  // `lib/unlock-token.js`). پس یک توکن `spawn` فقط به `wake` می‌دهیم؛ برای
+  // `message` ی بعدی یک توکن `write`ی تازه می‌سازیم. (SMO-M30/7: هر دو
+  // اکنون بی‌قید-و-شرط از `issueUnlockToken` می‌آیند، نه از کوکی verify‌شده
+  // — gate.ok پیش از این تابع تضمین شده است.)
+  const spawnToken = issueUnlockToken(params.userId, 'spawn')
 
   const { status, json } = await consoleWriteFetch(
     params.instance,
     `/sessions/${params.station}/${params.short}/wake`,
-    params.rawUnlockToken as string,
+    spawnToken,
     {},
   )
   const woken = status === 200 && json?.woken === true
