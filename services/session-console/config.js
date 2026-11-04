@@ -45,7 +45,8 @@ module.exports = {
   defaultTranscriptTail: 20,
 
   // Card: "سطل توکن: ۶۰ خواندن/دقیقه به‌ازای توکن".
-  rateLimitPerMinute: 60,
+  // CORE-M59 (۱۴۰۵/۰۸/۱۴): prod (3029) و dev (3019) یک توکن را شریک‌اند ⇒ ۶۰ کم بود (429 ⇒ «کنسول در دسترس نیست»)
+  rateLimitPerMinute: Number(process.env.SESSION_CONSOLE_READ_LIMIT_PER_MIN) || 60,
   rateLimitWindowMs: 60_000,
 
   // `claude agents --json --all` / `claude --version` must not hang the
