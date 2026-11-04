@@ -118,6 +118,10 @@ export interface ConsoleTranscriptMessage {
   type: 'user' | 'assistant'
   timestamp: string
   text: string
+  /** Full ISO timestamp (not truncated to minutes); used for correct sorting
+   * among timeline messages. Omitted if the transcript source did not provide
+   * a timestamp. */
+  at?: string
   /** Files attached to this message via `SendUserFile` (SMO-M29). Present
    * only on turns that actually produced at least one file. */
   files?: ConsoleTranscriptFile[]
