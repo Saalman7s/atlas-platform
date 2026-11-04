@@ -232,3 +232,22 @@ export async function getTranscript(
   const data = (await res.json().catch(() => null)) as { messages?: unknown } | null
   return Array.isArray(data?.messages) ? (data!.messages as ConsoleTranscriptMessage[]) : []
 }
+
+/** `GET /sessions/:station/:short/file?path=<encoded>` (card SMO-M29/3A adds
+ * this endpoint on the session-console side; this card's proxy route uses it).
+ * Returns the raw upstream `Response` so the caller can stream the body
+ * directly without buffering — `consoleFetch` owns the token header and the
+ * connection; the Next.js route owns forwarding status/headers/body. Validation
+ * of `station` and `shortId` is done here (second layer after the route's own
+ * check) so a malformed segment never reaches the upstream URL template. */
+export async function fetchConsoleFile(
+  instance: ConsoleInstance | undefined,
+  station: string,
+  shortId: string,
+  filePath: string,
+): Promise<Response> {
+  if (!isValidStation(station) || !isValidShortId(shortId)) {
+    throw new ConsoleUpstreamError(400, 'ورودی نامعتبر')
+  }
+  return consoleFetch(instance, `/sessions/${station}/${shortId}/file?path=${encodeURIComponent(filePath)}`)
+}
