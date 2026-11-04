@@ -2,6 +2,7 @@
 'use client'
 
 import { ReactNode } from 'react'
+import Image from 'next/image'
 import { Card, CardContent } from '@atlas/ui'
 import { branding } from '@/config/branding'
 
@@ -13,10 +14,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <Card className="w-full max-w-[420px]">
             <CardContent className="p-8">
               <div className="mb-6 text-center">
-                <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-primary mb-3">
-                  <span className="text-primary-foreground font-bold text-xl">
-                    {branding.shortName.slice(0, 1)}
-                  </span>
+                <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-primary/10 mb-3 p-2">
+                  <Image src={branding.logo} alt={branding.name} width={48} height={48} className="object-contain" />
                 </div>
                 <h1 className="text-xl font-bold text-foreground">{branding.name}</h1>
               </div>
