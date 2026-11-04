@@ -49,6 +49,7 @@ const { buildChains } = require('./lib/chains');
 const { readJobState, jobDir } = require('./lib/session-state');
 const { safeJoin, assertContains } = require('./lib/path-guard');
 const { tailMessages, extractSendUserFilePaths, mimeFromExtension, findPendingAskUserQuestion } = require('./lib/transcript');
+const { extractTasks } = require('./lib/tasks');
 const {
   computeAnswerKeys,
   runAttachAnswer,
@@ -646,6 +647,66 @@ async function handleQuestion(req, res, station, short) {
   });
 
   sendJson(res, 200, { questions, snapshot });
+}
+
+/**
+ * `GET /sessions/:station/:short/tasks` (SMO-M31/11b) — the session's own
+ * task-list card in the panel's chat. Derived purely from the transcript's
+ * `TodoWrite`/`TaskCreate`/`TaskUpdate` tool_use calls (`lib/tasks.js`); no
+ * state.json field is involved, same posture as `/question` reading the
+ * transcript for `header`/`multiSelect`. A session with no such calls yet
+ * simply has an empty list — not an error.
+ */
+async function handleTasks(req, res, station, short) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    return;
+  }
+
+  const dir = STATIONS.get(station);
+  let state;
+  try {
+    state = readJobState(dir, short);
+  } catch (err) {
+    console.error(`[session-console] state.json read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'state_read_failed' });
+    return;
+  }
+  if (!state) {
+    sendJson(res, 404, { error: 'session_not_found' });
+    return;
+  }
+
+  const transcriptPath = state.linkScanPath;
+  if (!transcriptPath || typeof transcriptPath !== 'string') {
+    // No transcript yet (brand-new session) ⇒ no tasks yet, not an error.
+    sendJson(res, 200, { tasks: [] });
+    return;
+  }
+
+  let safeTranscriptPath;
+  try {
+    safeTranscriptPath = assertContains(dir, transcriptPath);
+  } catch {
+    sendJson(res, 502, { error: 'transcript_path_outside_station' });
+    return;
+  }
+
+  let tasks;
+  try {
+    tasks = await extractTasks(safeTranscriptPath);
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      sendJson(res, 200, { tasks: [] });
+      return;
+    }
+    console.error(`[session-console] tasks read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'tasks_read_failed' });
+    return;
+  }
+
+  sendJson(res, 200, { tasks });
 }
 
 // --- Write verbs (card 30) ---------------------------------------------------
@@ -1538,13 +1599,13 @@ const server = http.createServer((req, res) => {
 
   // Resolve which route this is BEFORE auth, so an unknown path is a plain
   // 404 regardless of token — same ordering claude-runner uses. The closed
-  // vocabulary is now 13 routes total (5 GET from card 27, 1 GET `roles`
-  // from card 54, 1 GET `question` from card SMO-M29/6A, 3 POST from card
-  // 30, 1 POST `wake` from card 47, 1 POST `upload` from card SMO-M29/4,
-  // 1 POST `answer` from card SMO-M29/6A) — no write verb for `roles` is
-  // ever matched here, by construction (card 54's own `pass:` check: `POST
-  // /roles` must fall through to the same 404 every other unmatched path
-  // gets).
+  // vocabulary is now 14 routes total (5 GET from card 27, 1 GET `roles`
+  // from card 54, 1 GET `question` from card SMO-M29/6A, 1 GET `tasks` from
+  // card SMO-M31/11b, 3 POST from card 30, 1 POST `wake` from card 47, 1
+  // POST `upload` from card SMO-M29/4, 1 POST `answer` from card
+  // SMO-M29/6A) — no write verb for `roles` is ever matched here, by
+  // construction (card 54's own `pass:` check: `POST /roles` must fall
+  // through to the same 404 every other unmatched path gets).
   let route = null;
   if (req.method === 'GET') {
     if (segments.length === 1 && segments[0] === 'stations') {
@@ -1563,6 +1624,8 @@ const server = http.createServer((req, res) => {
       route = { name: 'file', station: segments[1], short: segments[2] };
     } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'question') {
       route = { name: 'question', station: segments[1], short: segments[2] };
+    } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'tasks') {
+      route = { name: 'tasks', station: segments[1], short: segments[2] };
     }
   } else if (req.method === 'POST') {
     if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'message') {
@@ -1592,7 +1655,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'roles', 'timeline', 'transcript', 'file', 'question']);
+  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'roles', 'timeline', 'transcript', 'file', 'question', 'tasks']);
   if (READ_ROUTES.has(route.name)) {
     // Unchanged from card 27: the 60/minute-per-token read bucket, and the
     // request carries no body worth reading.
@@ -1620,6 +1683,7 @@ const server = http.createServer((req, res) => {
     transcript: () => handleTranscript(req, res, route.station, route.short, url.searchParams),
     file: () => handleFile(req, res, route.station, route.short, url.searchParams),
     question: () => handleQuestion(req, res, route.station, route.short),
+    tasks: () => handleTasks(req, res, route.station, route.short),
     message: () => handleMessage(req, res, route.station, route.short),
     stop: () => handleStop(req, res, route.station, route.short),
     successor: () => handleSuccessor(req, res, route.code),
