@@ -64,7 +64,23 @@ export async function GET(req: NextRequest) {
     // کارت ۶۶: `instances` — کلیدِ همه‌ی نمونه‌های درون دامنه، حتی اگر سشنی ندارند.
     // UI از این برای نمایشِ badge ی نمونه (وقتی بیش از یک نمونه) و هشدارِ نمونه‌ی بی‌دسترس استفاده می‌کند.
     const instanceKeys = instances.map((i) => i.key)
-    return NextResponse.json({ success: true, configured: true, sessions, failed, instances: instanceKeys })
+
+    // کارت SMO-M28: فقط نمونه‌های مربوط به کاربر را نشان بده، حتی برای OWNER
+    let responseFailedArray = failed
+    if (gate.scope.kind === 'own') {
+      // عضو معمولی: فقط نمونه‌ی خودش
+      const ownScope = gate.scope as { kind: 'own'; instance: string }
+      responseFailedArray = failed.filter((f) => f.instance === ownScope.instance)
+    } else {
+      // OWNER/PlatformAdmin: فقط نمونه‌ی خودش (اگر linuxUser تعیین شده است)
+      if (gate.user.linuxUser) {
+        responseFailedArray = failed.filter((f) => f.instance === gate.user.linuxUser)
+      } else {
+        responseFailedArray = []
+      }
+    }
+
+    return NextResponse.json({ success: true, configured: true, sessions, failed: responseFailedArray, instances: instanceKeys })
   } catch (error) {
     await audit('ERROR', { message: error instanceof Error ? error.message : String(error) })
     if (error instanceof ConsoleUpstreamError) {
