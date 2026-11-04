@@ -3,7 +3,8 @@
 const { spawn } = require('node:child_process');
 const { buildChains, enrichWithJobState } = require('./chains');
 const { detectQuotaExhaustion } = require('./quota');
-const { chainNamePattern, successorSpawnTimeoutMs } = require('../config');
+const { chainNamePattern, successorSpawnTimeoutMs, remoteControlMode } = require('../config');
+const { stripRemoteControl } = require('./strip-rc');
 
 /** `(<CODE>-M<n>)` → `(<CODE>-M<n+1>)`, preserving the ORIGINAL case of the
  * code as it appears in the session's own name (not `chain.code`, which
@@ -30,27 +31,47 @@ function nextName(name) {
  * byte-identical, never patched with a guessed value. The check below
  * only ever touches a `--remote-control` token whose value is the exact
  * old name; anything else (valueless, or carrying something unrelated)
- * is left alone. */
-function substituteName(respawnFlags, newName) {
+ * is left alone.
+ *
+ * SMO-M30: RC-name substitution only runs when `rcMode === 'on'`. When
+ * RC is off, `--remote-control` tokens are stripped entirely by
+ * `computeSuccessorFlags`, so there is no name there to substitute. */
+function substituteName(respawnFlags, newName, rcMode) {
   const idx = respawnFlags.indexOf('-n');
   if (idx === -1 || idx + 1 >= respawnFlags.length) return null;
   const oldName = respawnFlags[idx + 1];
   const copy = respawnFlags.slice();
   copy[idx + 1] = newName;
 
-  for (let i = 0; i < copy.length; i++) {
-    const el = copy[i];
-    if (typeof el !== 'string' || !el.startsWith('--remote-control')) continue;
-    if (el === `--remote-control=${oldName}`) {
-      copy[i] = `--remote-control=${newName}`;
-    } else if (el === '--remote-control' && i + 1 < copy.length && copy[i + 1] === oldName) {
-      copy[i + 1] = newName;
+  if (rcMode === 'on') {
+    for (let i = 0; i < copy.length; i++) {
+      const el = copy[i];
+      if (typeof el !== 'string' || !el.startsWith('--remote-control')) continue;
+      if (el === `--remote-control=${oldName}`) {
+        copy[i] = `--remote-control=${newName}`;
+      } else if (el === '--remote-control' && i + 1 < copy.length && copy[i + 1] === oldName) {
+        copy[i + 1] = newName;
+      }
+      // else: valueless or carries something unrelated — never touched.
     }
-    // else: valueless (card's measured `wake.js` shape) or carries some
-    // other value — never touched, never guessed.
   }
 
   return copy;
+}
+
+/**
+ * SMO-M30: applies the RC policy to successor flags. Testable pure helper
+ * used by `planSuccessor` (م‌۷ live-chain path) and exported so server.js
+ * can apply the same policy on the م‌۸ closed-chain path after its own
+ * `substituteName` call.
+ *
+ * When `rcMode === 'on'`: returns the flags array unchanged (RC is kept,
+ * name already substituted by the caller's `substituteName`).
+ * When `rcMode === 'off'`: strips all `--remote-control` tokens.
+ */
+function applyRcPolicy(flags, rcMode) {
+  if (rcMode === 'on') return flags;
+  return stripRemoteControl(flags);
 }
 
 /**
@@ -148,10 +169,11 @@ function planSuccessor(sessions, stations, code) {
       return { ok: false, error: 'missing_respawn_flags' };
     }
 
-    const flags = substituteName(respawnFlags, newName);
-    if (!flags) {
+    const rawFlags = substituteName(respawnFlags, newName, remoteControlMode);
+    if (!rawFlags) {
       return { ok: false, error: 'missing_respawn_flags' };
     }
+    const flags = applyRcPolicy(rawFlags, remoteControlMode);
 
     if (!self.cwd) {
       return { ok: false, error: 'missing_respawn_flags' };
@@ -278,6 +300,7 @@ module.exports = {
   spawnSuccessor,
   nextName,
   substituteName,
+  applyRcPolicy,
   extractTopicFromDeadName,
   buildClosedChainName,
 };
