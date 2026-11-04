@@ -233,7 +233,7 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
         </div>
       )}
 
-      {row.state === 'blocked' && (
+      {(row.state === 'blocked' || row?.status === 'waiting') && (
         <div className={`border-b px-4 py-2 ${isQuestion ? 'border-warning/30 bg-warning/5' : 'border-destructive/30 bg-destructive/5'}`}>
           <p dir="auto" className={`text-xs font-medium ${isQuestion ? 'text-warning' : 'text-destructive'}`}>
             {consoleStrings.blockedBadge} — {consoleStrings.blockedHint}

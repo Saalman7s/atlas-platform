@@ -454,7 +454,9 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   // SMO-M29/6B: poll for a pending question every 3 s while the session is
   // blocked. Stops as soon as the session is no longer blocked OR the upstream
   // returns 204 (no question). Re-starts if the session becomes blocked again.
-  const isBlocked = row?.state === 'blocked'
+  // SMO-M29/7 fix: AskUserQuestion sets state='working' + status='waiting',
+  // NOT state='blocked'. Both shapes must start the question poll.
+  const isBlocked = row?.state === 'blocked' || row?.status === 'waiting'
   useEffect(() => {
     if (!station || !shortId || !isBlocked) {
       // Session not blocked — clear any pending question card and stop polling.
@@ -745,7 +747,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       </div>
 
       {/* ---- Blocked banner ---- */}
-      {row.state === 'blocked' && (
+      {(row.state === 'blocked' || row?.status === 'waiting') && (
         <div
           className={`shrink-0 border-b px-4 py-2 ${
             isQuestion ? 'border-warning/30 bg-warning/5' : 'border-destructive/30 bg-destructive/5'
