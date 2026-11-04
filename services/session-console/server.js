@@ -47,7 +47,7 @@ const { listAllSessions } = require('./lib/sessions');
 const { buildChains } = require('./lib/chains');
 const { readJobState, jobDir } = require('./lib/session-state');
 const { safeJoin, assertContains } = require('./lib/path-guard');
-const { tailMessages } = require('./lib/transcript');
+const { tailMessages, extractSendUserFilePaths, mimeFromExtension } = require('./lib/transcript');
 const { ReadRateLimiter, WriteRateLimiter } = require('./lib/rate-limit');
 const { isConsoleOff } = require('./lib/kill-switch');
 const { verifyUnlockToken } = require('./lib/unlock-token');
@@ -416,6 +416,146 @@ async function handleTranscript(req, res, station, short, query) {
   }
 
   sendJson(res, 200, { messages });
+}
+
+/** Maximum file size (bytes) the /file endpoint will serve. */
+const FILE_MAX_BYTES = 50 * 1024 * 1024; // 50 MB
+
+/**
+ * `GET /sessions/:station/:short/file?path=<absolute path urlencoded>`
+ *
+ * SMO-M29 (3A): serves a file that a session delivered via `SendUserFile`.
+ *
+ * Security model: the file is served ONLY if the requested `path` (after
+ * realpath normalisation) appears verbatim in a `SendUserFile` tool_use
+ * `input.files` entry in this session's own transcript.  Realpath is
+ * compared on both sides so symlinks and `..` segments in the stored path
+ * cannot be used to serve a different file.  If `realpath` fails on either
+ * side (file removed, dangling symlink) the check fails closed → 404.
+ *
+ * Additional guards: the file must be a regular file (no device nodes, no
+ * FIFOs) and ≤ 50 MB.  The auth and rate-limit layers are identical to the
+ * transcript endpoint — this route sits in the same `READ_ROUTES` set.
+ */
+async function handleFile(req, res, station, short, query) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    return;
+  }
+
+  const rawPath = query.get('path');
+  if (!rawPath || typeof rawPath !== 'string' || !rawPath.startsWith('/')) {
+    sendJson(res, 400, { error: 'missing_or_relative_path' });
+    return;
+  }
+
+  // Load transcript path from state.json (same as handleTranscript).
+  const dir = STATIONS.get(station);
+  let state;
+  try {
+    state = readJobState(dir, short);
+  } catch (err) {
+    console.error(`[session-console] state.json read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'state_read_failed' });
+    return;
+  }
+  if (!state) {
+    sendJson(res, 404, { error: 'session_not_found' });
+    return;
+  }
+  const transcriptPath = state.linkScanPath;
+  if (!transcriptPath || typeof transcriptPath !== 'string') {
+    sendJson(res, 404, { error: 'no_transcript_path' });
+    return;
+  }
+
+  let safeTranscriptPath;
+  try {
+    safeTranscriptPath = assertContains(dir, transcriptPath);
+  } catch {
+    sendJson(res, 502, { error: 'transcript_path_outside_station' });
+    return;
+  }
+
+  // Extract every path that this session legitimately sent via SendUserFile.
+  let allowedPaths;
+  try {
+    allowedPaths = await extractSendUserFilePaths(safeTranscriptPath);
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      sendJson(res, 404, { error: 'transcript_not_found' });
+      return;
+    }
+    console.error(`[session-console] transcript read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'transcript_read_failed' });
+    return;
+  }
+
+  // Normalise the requested path with realpath, then compare against each
+  // allowed path (also normalised). Both realpaths must succeed — a missing
+  // file fails closed, never open.
+  let requestedReal;
+  try {
+    requestedReal = fs.realpathSync(rawPath);
+  } catch {
+    sendJson(res, 404, { error: 'file_not_found' });
+    return;
+  }
+
+  let matched = false;
+  for (const ap of allowedPaths) {
+    let apReal;
+    try {
+      apReal = fs.realpathSync(ap);
+    } catch {
+      continue; // path stored in transcript no longer resolvable — skip
+    }
+    if (apReal === requestedReal) {
+      matched = true;
+      break;
+    }
+  }
+
+  if (!matched) {
+    // 404, not 403: do not confirm whether the path exists elsewhere.
+    sendJson(res, 404, { error: 'file_not_in_session' });
+    return;
+  }
+
+  // Stat the resolved path: must be a regular file, must be within the size cap.
+  let stat;
+  try {
+    stat = fs.statSync(requestedReal);
+  } catch {
+    sendJson(res, 404, { error: 'file_not_found' });
+    return;
+  }
+  if (!stat.isFile()) {
+    sendJson(res, 404, { error: 'not_a_file' });
+    return;
+  }
+  if (stat.size > FILE_MAX_BYTES) {
+    sendJson(res, 413, { error: 'file_too_large' });
+    return;
+  }
+
+  const name = require('node:path').basename(requestedReal);
+  const mime = mimeFromExtension(name);
+  const encoded = encodeURIComponent(name);
+
+  res.writeHead(200, {
+    'content-type': mime,
+    'content-length': String(stat.size),
+    'content-disposition': `inline; filename*=UTF-8''${encoded}`,
+  });
+
+  const stream = fs.createReadStream(requestedReal);
+  stream.pipe(res);
+  stream.on('error', (err) => {
+    console.error(`[session-console] file read error for ${requestedReal}: ${err.message}`);
+    if (!res.writableEnded) res.end();
+  });
 }
 
 // --- Write verbs (card 30) ---------------------------------------------------
@@ -943,6 +1083,8 @@ const server = http.createServer((req, res) => {
       route = { name: 'timeline', station: segments[1], short: segments[2] };
     } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'transcript') {
       route = { name: 'transcript', station: segments[1], short: segments[2] };
+    } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'file') {
+      route = { name: 'file', station: segments[1], short: segments[2] };
     }
   } else if (req.method === 'POST') {
     if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'message') {
@@ -968,7 +1110,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'roles', 'timeline', 'transcript']);
+  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'roles', 'timeline', 'transcript', 'file']);
   if (READ_ROUTES.has(route.name)) {
     // Unchanged from card 27: the 60/minute-per-token read bucket, and the
     // request carries no body worth reading.
@@ -994,6 +1136,7 @@ const server = http.createServer((req, res) => {
     roles: () => handleRoles(req, res),
     timeline: () => handleTimeline(req, res, route.station, route.short, url.searchParams),
     transcript: () => handleTranscript(req, res, route.station, route.short, url.searchParams),
+    file: () => handleFile(req, res, route.station, route.short, url.searchParams),
     message: () => handleMessage(req, res, route.station, route.short),
     stop: () => handleStop(req, res, route.station, route.short),
     successor: () => handleSuccessor(req, res, route.code),
