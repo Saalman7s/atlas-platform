@@ -42,7 +42,9 @@ export const chatStrings = {
   emptyMessagesBody: 'پاسخ، همان‌طور که نوشته می‌شود، همین‌جا نشان داده می‌شود.',
   loadingMessages: 'در حال خواندن پیام‌ها…',
 
-  composerPlaceholder: 'پیام خود را بنویسید… (Enter برای ارسال، Shift+Enter برای خط تازه)',
+  composerPlaceholder: 'پیام خود را بنویسید…',
+  /** Shown below the input row on desktop only (hidden on touch devices). */
+  composerHintDesktop: 'Ctrl+Enter برای ارسال',
   send: 'ارسال',
   sending: 'در حال ارسال…',
   writing: 'در حال نوشتن…',
