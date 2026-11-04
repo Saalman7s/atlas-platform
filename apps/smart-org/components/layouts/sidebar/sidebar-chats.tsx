@@ -1,77 +1,80 @@
 'use client'
-// فهرست اخیر گفتگوها در سایدبار — زیر منو، مثل «Recents» ی claude.ai.
-// تصمیم سعید ۱۴۰۵/۰۸/۱۴: ریل گفتگوها از صفحه‌ی چت حذف شد و اینجا آمد.
-// داده از GET /api/chat می‌آید (همان endpoint که کارگاه چت مصرف می‌کند).
-// حالت جمع‌شده‌ی سایدبار: کامپوننت چیزی رندر نمی‌کند.
-// 🔴 `useSearchParams` نیاز به `Suspense` دارد — `SidebarChats` را مستقیم
-// export نمی‌کنیم؛ wrapper با Suspense export می‌شود.
-import { Suspense, useEffect, useState } from 'react'
-import Link from 'next/link'
+// تصمیم سعید ۱۴۰۵/۰۸/۱۴ — محوریت سشن‌های CLI.
+// این کامپوننت به‌جای گفتگوها، سشن‌های مدیرهای هوشمند را در سایدبار نشان می‌دهد.
+// - داده از همان `useConsoleSessions` ای که `SessionRail` مصرف می‌کرد.
+// - کلیک → `/dashboard/chat?s=<triple-key>` (همان URL که قبلاً از ریل باز می‌شد).
+// - گیت دسترسی: `useConsoleAccess` — کسی که امروز سشنی نمی‌دید، باز هم نبیند.
+// - حالت جمع‌شده‌ی سایدبار: `forceShow=false` → پنهان.
+// - نام بخش: «مدیرهای هوشمند» (نه «سشن‌ها» — تصمیم سعید در همین کارت).
+import { Suspense } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Button, KeenIcon } from '@atlas/ui'
+import { ScrollArea } from '@atlas/ui'
 import { useSidebar } from '@/hooks/use-sidebar'
-import { cn } from '@/lib/utils'
-import type { ConversationSummary } from '@/app/dashboard/chat/types'
+import { useConsoleAccess } from '@/components/layouts/console-access-context'
+import { useConsoleSessions } from '@/components/session-rail/use-console-sessions'
+import { SessionRow } from '@/components/session-rail/rail-rows'
 
-function SidebarChatsInner({ forceShow = false }: { forceShow?: boolean }) {
+function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
   const { isCollapsed } = useSidebar()
-  const [conversations, setConversations] = useState<ConversationSummary[]>([])
+  const showConsole = useConsoleAccess()
   const router = useRouter()
   const searchParams = useSearchParams()
   const pathname = usePathname()
-  const activeId = searchParams.get('c')
   const isChatPage = pathname.startsWith('/dashboard/chat')
+  const activeSKey = isChatPage ? (searchParams.get('s') ?? null) : null
 
-  useEffect(() => {
-    fetch('/api/chat')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { conversations: ConversationSummary[] } | null) => {
-        if (data?.conversations) setConversations(data.conversations)
-      })
-      .catch(() => {/* بی‌صدا */})
-  }, [pathname])
+  const { visibility, sessions, loading, instances, stationErrors, failedInstances } = useConsoleSessions()
 
-  // حالت جمع‌شده: پنهان (در کشوی موبایل با forceShow=true نادیده گرفته می‌شود)
   if (isCollapsed && !forceShow) return null
+  if (!showConsole) return null
+  if (visibility === 'hidden') return null
+
+  const showInstanceBadge = instances.length > 1
 
   return (
     <div className="border-t border-border pb-2">
       <div className="flex items-center justify-between gap-1 px-5 py-2.5">
         <p className="text-[0.6875rem] font-medium uppercase text-muted-foreground/70">
-          گفتگوها
+          مدیرهای هوشمند
         </p>
-        <Button
-          variant="ghost"
-          mode="icon"
-          size="sm"
-          className="size-6"
-          title="گفتگوی تازه"
-          aria-label="گفتگوی تازه"
-          onClick={() => router.push('/dashboard/chat')}
-        >
-          <KeenIcon icon="plus" className="text-sm" />
-        </Button>
       </div>
 
-      <div className="space-y-0.5 px-3">
-        {conversations.length === 0 && (
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">گفتگویی وجود ندارد</p>
-        )}
-        {conversations.map((conv) => (
-          <Link
-            key={conv.id}
-            href={`/dashboard/chat?c=${conv.id}`}
-            className={cn(
-              'flex items-center gap-2 rounded px-2 py-1.5 text-sm transition-colors',
-              'text-accent-foreground hover:text-primary hover:bg-muted/60',
-              isChatPage && activeId === conv.id && 'bg-muted text-primary font-medium',
-            )}
-          >
-            <KeenIcon icon="message-text-2" className="shrink-0 text-sm opacity-60" />
-            <span className="truncate">{conv.title?.trim() || 'بدون عنوان'}</span>
-          </Link>
+      <ScrollArea className="max-h-72" viewportClassName="px-3">
+        {/* هشدار نمونه‌های بی‌دسترس */}
+        {failedInstances.map((fi) => (
+          <p key={`fi:${fi.instance}`} dir="auto" className="px-2 py-0.5 text-[0.6875rem] text-destructive">
+            {`کنسول ${fi.instance} در دسترس نیست`}
+          </p>
         ))}
-      </div>
+        {stationErrors.map((row) => (
+          <p key={`se:${row.station}`} dir="auto" className="px-2 py-0.5 text-[0.6875rem] text-destructive">
+            {row.station}
+          </p>
+        ))}
+
+        {loading && sessions.length === 0 && (
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">در حال بارگذاری…</p>
+        )}
+
+        {!loading && sessions.length === 0 && (
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">سشنی وجود ندارد</p>
+        )}
+
+        <div className="space-y-0.5">
+          {sessions.map((row) => {
+            const tripleKey = `${row.instance ?? ''}:${row.station}:${row.id ?? ''}`
+            return (
+              <SessionRow
+                key={tripleKey}
+                row={row}
+                active={activeSKey === tripleKey}
+                onSelect={() => router.push(`/dashboard/chat?s=${encodeURIComponent(tripleKey)}`)}
+                showInstance={showInstanceBadge}
+              />
+            )
+          })}
+        </div>
+      </ScrollArea>
     </div>
   )
 }
@@ -79,7 +82,7 @@ function SidebarChatsInner({ forceShow = false }: { forceShow?: boolean }) {
 export function SidebarChats({ forceShow = false }: { forceShow?: boolean }) {
   return (
     <Suspense fallback={null}>
-      <SidebarChatsInner forceShow={forceShow} />
+      <SidebarSessionsInner forceShow={forceShow} />
     </Suspense>
   )
 }

@@ -35,8 +35,9 @@ export const chatStrings = {
   chooseOllamaModel: 'یا بدون ایستگاه — با مدل محلی:',
   cancel: 'لغو',
 
-  emptyThreadTitle: 'گفتگویی انتخاب نشده است',
-  emptyThreadBody: 'از فهرست یک گفتگو را انتخاب کنید یا گفتگوی تازه‌ای بسازید.',
+  // تصمیم سعید ۱۴۰۵/۰۸/۱۴: محوریت سشن — نه گفتگو
+  emptyThreadTitle: 'مدیری انتخاب نشده است',
+  emptyThreadBody: 'از فهرست مدیرهای هوشمند در سایدبار، یک مدیر را انتخاب کنید.',
   emptyMessagesTitle: 'اولین پیام را بنویسید',
   emptyMessagesBody: 'پاسخ، همان‌طور که نوشته می‌شود، همین‌جا نشان داده می‌شود.',
   loadingMessages: 'در حال خواندن پیام‌ها…',
