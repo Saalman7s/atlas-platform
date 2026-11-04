@@ -13,7 +13,7 @@
 //  · Composer replaces the upstream's Input + inline send button
 //  · MessageDialog removed — composer is the send path
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Avatar, AvatarFallback, Badge, Button, KeenIcon } from '@atlas/ui'
 import { parseConsoleSse } from '@/lib/console/sse'
 import {
@@ -63,6 +63,11 @@ interface SentMessage {
   at: string
 }
 
+/** One entry in the merged, time-sorted chat list. */
+type MergedItem =
+  | { kind: 'line'; line: ConsoleTimelineLine; index: number }
+  | { kind: 'sent'; msg: SentMessage }
+
 export interface SessionChatProps {
   row: ConsoleSessionRow | null
   onBack?: () => void
@@ -91,6 +96,39 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const station = row?.station
   const shortId = row?.id
   const instance = row?.instance
+
+  // Merge timeline lines and sent messages into a single time-sorted list.
+  // Dedupe: a sent bubble whose text already appears verbatim in a timeline
+  // line is dropped — the timeline "confirmed" the message, so showing both
+  // would duplicate it. If the timeline never carries user text, every sent
+  // bubble survives and is placed at its own timestamp.
+  const mergedItems = useMemo<MergedItem[]>(() => {
+    // Collect all timeline texts that could "confirm" a sent message.
+    const confirmedTexts = new Set<string>()
+    for (const line of lines) {
+      const t = line.text ?? line.detail ?? ''
+      if (t) confirmedTexts.add(t)
+    }
+
+    const result: MergedItem[] = []
+    for (let i = 0; i < lines.length; i++) {
+      result.push({ kind: 'line', line: lines[i], index: i })
+    }
+    for (const msg of sentMessages) {
+      if (!confirmedTexts.has(msg.text)) {
+        result.push({ kind: 'sent', msg })
+      }
+    }
+
+    // Sort ascending by ISO timestamp (string comparison is correct for ISO-8601).
+    result.sort((a, b) => {
+      const ta = a.kind === 'line' ? a.line.at : a.msg.at
+      const tb = b.kind === 'line' ? b.line.at : b.msg.at
+      return ta < tb ? -1 : ta > tb ? 1 : 0
+    })
+
+    return result
+  }, [lines, sentMessages])
 
   // ---- SSE connection — same logic as session-detail.tsx ----
   useEffect(() => {
@@ -191,7 +229,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     const node = scrollRef.current
     if (!node) return
     if (atBottomRef.current) node.scrollTop = node.scrollHeight
-  }, [lines.length, sentMessages.length])
+  }, [mergedItems.length])
 
   // ---- Send ----
   const doSend = useCallback(
@@ -332,8 +370,32 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             <p className="py-8 text-center text-xs text-destructive">{errorMessage}</p>
           )}
 
-          {/* Timeline lines as "in" bubbles (from Claude) */}
-          {lines.map((line, index) => {
+          {/* Time-sorted merge of timeline lines ("in") and sent messages ("out").
+               Sent bubbles whose text was already confirmed by a timeline line
+               are deduped out in the mergedItems memo above. */}
+          {mergedItems.map((item) => {
+            if (item.kind === 'sent') {
+              const { msg } = item
+              return (
+                <div key={msg.id} className="flex items-end justify-end gap-3">
+                  <div className="flex max-w-[80%] flex-col items-end gap-1">
+                    <div className="rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs">
+                      <p dir="auto" className="whitespace-pre-wrap">{msg.text}</p>
+                    </div>
+                    <span className="text-xs text-secondary-foreground">
+                      {toPersianDigits(new Date(msg.at).toLocaleTimeString('fa-IR'))}
+                    </span>
+                  </div>
+                  <Avatar className="size-9 shrink-0">
+                    <AvatarFallback>
+                      <KeenIcon icon="user" className="text-sm" />
+                    </AvatarFallback>
+                  </Avatar>
+                </div>
+              )
+            }
+
+            const { line, index } = item
             const hasContent = !!(line.text || line.detail)
             const timeStr = toPersianDigits(new Date(line.at).toLocaleTimeString('fa-IR'))
 
@@ -373,25 +435,6 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               </div>
             )
           })}
-
-          {/* Sent messages as "out" bubbles (from user) */}
-          {sentMessages.map((msg) => (
-            <div key={msg.id} className="flex items-end justify-end gap-3">
-              <div className="flex max-w-[80%] flex-col items-end gap-1">
-                <div className="rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs">
-                  <p dir="auto" className="whitespace-pre-wrap">{msg.text}</p>
-                </div>
-                <span className="text-xs text-secondary-foreground">
-                  {toPersianDigits(new Date(msg.at).toLocaleTimeString('fa-IR'))}
-                </span>
-              </div>
-              <Avatar className="size-9 shrink-0">
-                <AvatarFallback>
-                  <KeenIcon icon="user" className="text-sm" />
-                </AvatarFallback>
-              </Avatar>
-            </div>
-          ))}
         </div>
       </div>
 
