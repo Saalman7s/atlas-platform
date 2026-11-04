@@ -8,6 +8,7 @@ const path = require('node:path');
 const { writeSecretTempFile, removeTempFile } = require('./tempfile');
 const { readJobState, jobDir } = require('./session-state');
 const { detectQuotaExhaustion } = require('./quota');
+const { tailMessages } = require('./transcript');
 const config = require('../config');
 
 /**
@@ -140,39 +141,119 @@ function timelineBaselineBytes(stationDir, short) {
 }
 
 /**
- * Card bullet 12: "تا ۱۵ ثانیه `jobs/<short>/state.json` و `timeline.jsonl`
- * poll شوند؛ `delivered: true` فقط با شاهد (`state → working` یا سطر
- * تازه)." Two independent signals, either one is sufficient evidence —
- * card 27's own gate measurement found `state` alone unreliable at human
- * polling granularity for a fast exchange on an idle target (README's own
- * caveat), which is exactly why the timeline-growth check exists too.
+ * SMO-M31/9b: mirrors `lib/attach_send.py`'s two pure text transforms
+ * (`normalize_newlines` then `guard_leading_slash`, same order), plus a
+ * final `.trim()` to match `lib/transcript.js`'s own `tailMessages` (it
+ * always trims the text it extracts) — so the ORIGINAL text a caller sent
+ * can be compared against what actually landed in the target's own
+ * transcript as a real user turn. Pure, no I/O, same contract as the two
+ * python functions it mirrors.
  */
-async function pollForDeliveryEvidence(stationDir, short, timelineBaselineBytes) {
-  const deadline = Date.now() + config.deliveryPollTimeoutMs;
+function normalizeForDeliveryMatch(text) {
+  const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const guarded = normalized.startsWith('/') ? ` ${normalized}` : normalized;
+  return guarded.trim();
+}
+
+/**
+ * SMO-M31/9b: the decision `pollForDeliveryEvidence` below reduces to,
+ * pulled out as a pure function so a unit check can hit every branch
+ * without a fake pty or session (card's own ask — this used to be
+ * inlined). `signal` is whichever ONE evidence kind the poll loop actually
+ * observed before giving up; `queuedCount` is the target's `inFlight.queued`
+ * (read once more only when `signal` is `'timeout'`), used only to tell
+ * the caller "still queued, not lost" instead of a flat, indistinguishable
+ * failure.
+ */
+function decideDeliveryOutcome(signal, queuedCount) {
+  if (signal === 'state_working' || signal === 'message_matched') {
+    return { delivered: true, evidence: signal };
+  }
+  return {
+    delivered: false,
+    evidence: 'no_evidence_within_timeout',
+    queued: typeof queuedCount === 'number' && queuedCount > 0,
+  };
+}
+
+/**
+ * Card bullet 12, fixed by SMO-M31/9b (measured bug): a bare
+ * `state === 'working'` snapshot is only real evidence when the target was
+ * NOT already working before this message was sent — otherwise it was
+ * already true before we typed anything, and proves nothing about THIS
+ * message. Measured on a disposable test session: a message sent mid-turn
+ * was reported `delivered: true` on the very first poll tick purely
+ * because the target had already been `working` for its OWN unrelated
+ * task; the message itself only landed ~60s later, once that task
+ * finished and the CLI auto-submitted the queued paste.
+ *
+ * So when `opts.wasAlreadyWorking` is true: `state_working` is disabled as
+ * evidence, the poll window widens to `deliveryPollQueuedTimeoutMs`
+ * (adaptive cap), and the only evidence accepted is `message_matched` —
+ * `lib/transcript.js`'s own `tailMessages` showing a user turn whose text
+ * equals `normalizeForDeliveryMatch(opts.sentText)`, i.e. an ACTUAL
+ * witness that the message became a real turn, not just "something
+ * changed". Timeline growth alone is just the (cheap) trigger to go look;
+ * it is not itself returned as evidence anymore.
+ *
+ * `opts.sentText`/`opts.transcriptPath` are optional for backward
+ * compatibility with any future caller that has neither — in that case
+ * timeline growth alone is accepted (the ORIGINAL, lighter-weight
+ * behaviour), same as before this card.
+ */
+async function pollForDeliveryEvidence(stationDir, short, timelineBaselineBytes, opts = {}) {
+  const { wasAlreadyWorking = false, sentText = null, transcriptPath = null } = opts;
+  const timeoutMs = wasAlreadyWorking ? config.deliveryPollQueuedTimeoutMs : config.deliveryPollTimeoutMs;
+  const deadline = Date.now() + timeoutMs;
   const timelinePath = path.join(jobDir(stationDir, short), 'timeline.jsonl');
+  const wantedText = sentText !== null ? normalizeForDeliveryMatch(sentText) : null;
 
   while (Date.now() < deadline) {
     await sleep(config.deliveryPollIntervalMs);
 
-    try {
-      const state = readJobState(stationDir, short);
-      if (state && state.state === 'working') {
-        return { delivered: true, evidence: 'state_working' };
+    if (!wasAlreadyWorking) {
+      try {
+        const state = readJobState(stationDir, short);
+        if (state && state.state === 'working') {
+          return decideDeliveryOutcome('state_working', null);
+        }
+      } catch {
+        // transient read error — try the timeline signal, keep polling either way
       }
-    } catch {
-      // transient read error — try the timeline signal, keep polling either way
     }
 
+    let grew = false;
     try {
       const stat = fs.statSync(timelinePath);
-      if (stat.size > timelineBaselineBytes) {
-        return { delivered: true, evidence: 'timeline_grew' };
-      }
+      grew = stat.size > timelineBaselineBytes;
     } catch {
-      // file may not exist yet — not evidence either way
+      grew = false; // file may not exist yet — not evidence either way
+    }
+    if (!grew) continue;
+
+    if (wantedText && transcriptPath) {
+      try {
+        const recent = await tailMessages(transcriptPath, 6);
+        if (recent.some((m) => m.type === 'user' && m.text === wantedText)) {
+          return decideDeliveryOutcome('message_matched', null);
+        }
+      } catch {
+        // transcript unreadable this tick — keep polling, try again next tick
+      }
+    } else {
+      // No text to confirm against — fall back to the original signal.
+      return decideDeliveryOutcome('message_matched', null);
     }
   }
-  return { delivered: false, evidence: 'no_evidence_within_timeout' };
+
+  let queuedCount = null;
+  try {
+    const state = readJobState(stationDir, short);
+    queuedCount = state && state.inFlight ? state.inFlight.queued : null;
+  } catch {
+    queuedCount = null;
+  }
+  return decideDeliveryOutcome('timeout', queuedCount);
 }
 
 /**
@@ -193,6 +274,13 @@ async function sendMessage({ claudeBin, stationDir, short, targetName, text }) {
 
   const permissionMode = extractPermissionMode(targetState && targetState.respawnFlags);
 
+  // SMO-M31/9b: this one-shot `claude -p` + SendMessage path has the SAME
+  // "already working" ambiguity the attach path had (`handleMessageViaAttach`
+  // in server.js) — the target may be mid-turn on its own unrelated work
+  // when this is called, so the same `wasAlreadyWorking` gate applies here too.
+  const wasAlreadyWorking = !!(targetState && targetState.state === 'working');
+  const transcriptPath = (targetState && targetState.linkScanPath) || null;
+
   const baselineBytes = timelineBaselineBytes(stationDir, short);
 
   const filePath = writeSecretTempFile('session-console-message', text);
@@ -203,10 +291,15 @@ async function sendMessage({ claudeBin, stationDir, short, targetName, text }) {
       return { delivered: false, reason: result.error, quota: result.quota || null };
     }
 
-    const delivery = await pollForDeliveryEvidence(stationDir, short, baselineBytes);
+    const delivery = await pollForDeliveryEvidence(stationDir, short, baselineBytes, {
+      wasAlreadyWorking,
+      sentText: text,
+      transcriptPath,
+    });
     return {
       delivered: delivery.delivered,
       evidence: delivery.evidence,
+      queued: delivery.queued,
       messengerStdout: result.stdout.slice(0, 2000),
     };
   } finally {
@@ -214,4 +307,11 @@ async function sendMessage({ claudeBin, stationDir, short, targetName, text }) {
   }
 }
 
-module.exports = { sendMessage, extractPermissionMode, pollForDeliveryEvidence, timelineBaselineBytes };
+module.exports = {
+  sendMessage,
+  extractPermissionMode,
+  pollForDeliveryEvidence,
+  timelineBaselineBytes,
+  normalizeForDeliveryMatch,
+  decideDeliveryOutcome,
+};

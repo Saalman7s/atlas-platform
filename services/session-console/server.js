@@ -763,6 +763,14 @@ async function handleMessageViaAttach(res, station, short, dir, target, text) {
     sendJson(res, 404, { error: 'session_not_found' });
     return;
   }
+
+  // SMO-M31/9b: captured BEFORE the wake branch below can change it — "was
+  // this target already working on its OWN turn before we typed anything"
+  // decides whether `pollForDeliveryEvidence` may trust a bare
+  // `state === 'working'` snapshot as evidence (it may not, if so: that
+  // was already true and this message may just be sitting queued).
+  const wasAlreadyWorking = state.state === 'working';
+
   if (state.block && Array.isArray(state.block.questions) && state.block.questions.length > 0) {
     // Card bullet 1: "blocked + status=waiting (an open AskUserQuestion):
     // don't type." Typing free text into an open question's option list
@@ -852,8 +860,17 @@ async function handleMessageViaAttach(res, station, short, dir, target, text) {
         sendJson(res, 200, { delivered: false, reason: sendResult.error });
         return;
       }
-      const delivery = await pollForDeliveryEvidence(dir, short, baselineBytes);
-      sendJson(res, 200, { delivered: delivery.delivered, evidence: delivery.evidence });
+      // SMO-M31/9b: `wasAlreadyWorking` makes the poll widen its window
+      // and require an actual matching user turn (`message_matched`)
+      // instead of trusting a `state === 'working'` snapshot that was
+      // already true before this message existed — see
+      // `lib/messenger.js`'s own comment on `pollForDeliveryEvidence`.
+      const delivery = await pollForDeliveryEvidence(dir, short, baselineBytes, {
+        wasAlreadyWorking,
+        sentText: text,
+        transcriptPath: state.linkScanPath || null,
+      });
+      sendJson(res, 200, { delivered: delivery.delivered, evidence: delivery.evidence, queued: delivery.queued });
     } finally {
       removeTempFile(filePath);
     }
