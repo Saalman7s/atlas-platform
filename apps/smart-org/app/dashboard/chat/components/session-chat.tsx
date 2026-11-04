@@ -391,11 +391,20 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   }, [mergedItems.length])
 
   // ---- Send ----
+  /**
+   * Core send: fires the mutation and manages optimistic bubble + error state.
+   * `files` is display-only chip data — the actual paths were already embedded
+   * in `text` before this is called, so the StepUp retry path can just call
+   * `doSend(pendingText)` without any re-upload.
+   */
   const doSend = useCallback(
-    (text: string) => {
+    (text: string, files?: { name: string; size: number }[]) => {
       if (!station || !shortId || !text.trim()) return
       const id = `sent-${Date.now()}`
-      setSentMessages((prev) => [...prev, { id, text, at: new Date().toISOString() }])
+      setSentMessages((prev) => [
+        ...prev,
+        { id, text, at: new Date().toISOString(), files: files?.length ? files : undefined },
+      ])
       setSendError(null)
       mutation.mutate(
         { station, short: shortId, text, instance },
@@ -417,6 +426,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               // adds a fresh bubble. Without this removal the bubble
               // would appear twice (once now, once after unlock).
               setSentMessages((prev) => prev.filter((m) => m.id !== id))
+              // Store pending text with paths already embedded so the
+              // retry does NOT re-upload the files.
               setPendingText(text)
               setStepUp(err.verbClass)
               return
@@ -429,12 +440,48 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     [station, shortId, instance, mutation, pollTranscriptOnce],
   )
 
-  const send = useCallback(() => {
+  /**
+   * Upload all pending attachments sequentially, build the final message text
+   * (appending `پیوست‌ها:\n- <path>` lines), then call `doSend`.
+   * Clears the attachment chips on success; sets `uploadError` on failure.
+   * This is the outer entry-point from the Composer's send button.
+   */
+  const send = useCallback(async () => {
     const text = draft.trim()
-    if (!text) return
+    const files = attachedFiles
+    if (!text && files.length === 0) return
+    if (!station || !shortId) return
+
+    if (files.length > 0) {
+      setUploadBusy(true)
+      setUploadError(null)
+      const uploaded: { path: string; name: string; size: number }[] = []
+      try {
+        for (const att of files) {
+          // eslint-disable-next-line no-await-in-loop
+          const result = await uploadFile(station, shortId, instance, att.file)
+          uploaded.push(result)
+        }
+      } catch (err) {
+        setUploadBusy(false)
+        setUploadError(err instanceof Error ? err.message : chatStrings.uploadError)
+        return
+      }
+      setUploadBusy(false)
+      setAttachedFiles([])
+
+      const pathLines = uploaded.map((u) => `- ${u.path}`).join('\n')
+      const finalText = text
+        ? `${text}\n\nپیوست‌ها:\n${pathLines}`
+        : `پیوست‌ها:\n${pathLines}`
+      setDraft('')
+      doSend(finalText, uploaded.map((u) => ({ name: u.name, size: u.size })))
+      return
+    }
+
     setDraft('')
     doSend(text)
-  }, [draft, doSend])
+  }, [draft, attachedFiles, station, shortId, instance, doSend, setUploadBusy, setUploadError, setAttachedFiles])
 
   if (!row || !station || !shortId) {
     return (
@@ -546,7 +593,29 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                 <div key={msg.id} className="flex items-end justify-end gap-3">
                   <div className="flex max-w-[80%] flex-col items-end gap-1">
                     <div className="rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs">
-                      <p dir="auto" className="whitespace-pre-wrap">{msg.text}</p>
+                      {msg.text && (
+                        <p dir="auto" className="whitespace-pre-wrap">{msg.text}</p>
+                      )}
+                      {Array.isArray(msg.files) && msg.files.length > 0 && (
+                        <div className={`flex flex-wrap gap-1.5${msg.text ? ' mt-2' : ''}`}>
+                          {msg.files.map((f, i) => (
+                            <div
+                              // eslint-disable-next-line react/no-array-index-key
+                              key={`${f.name}-${i}`}
+                              className="flex items-center gap-1.5 rounded border border-primary-foreground/30 bg-primary-foreground/10 px-2 py-1"
+                              title={f.name}
+                            >
+                              <KeenIcon icon="document" className="shrink-0 text-xs" />
+                              <span className="max-w-[12rem] truncate text-xs">{f.name}</span>
+                              {f.size > 0 && (
+                                <span className="shrink-0 text-[0.6875rem] opacity-70">
+                                  {formatFileSize(f.size)}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <span className="text-xs text-secondary-foreground">
                       {toPersianDigits(new Date(msg.at).toLocaleTimeString('fa-IR'))}
@@ -653,7 +722,28 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           busy={mutation.isPending}
           disabled={isInputLocked}
           disabledReason={isInputLocked ? 'سشن پایان یافته — ارسال پیام ممکن نیست.' : null}
+          attachments={attachedFiles}
+          onAttach={(newFiles) =>
+            setAttachedFiles((prev) => [
+              ...prev,
+              ...newFiles.map((f) => ({
+                key: `${f.name}-${f.size}-${Date.now()}-${Math.random()}`,
+                file: f,
+                name: f.name,
+                size: f.size,
+              })),
+            ])
+          }
+          onRemoveAttachment={(key) =>
+            setAttachedFiles((prev) => prev.filter((a) => a.key !== key))
+          }
+          uploadBusy={uploadBusy}
         />
+        {uploadError && (
+          <p className="px-4 pb-2 text-xs text-destructive" role="alert">
+            {uploadError}
+          </p>
+        )}
       </div>
 
       {/* ---- Dialogs ---- */}
