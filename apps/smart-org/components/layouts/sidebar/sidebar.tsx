@@ -11,6 +11,7 @@ import { Sidebar as CoreSidebar } from '@atlas/ui'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { branding } from '@/config/branding'
 import { SidebarMenu } from './sidebar-menu'
+import { SidebarChats } from './sidebar-chats'
 
 export function Sidebar() {
   const { isCollapsed, toggleCollapse, toggle } = useSidebar()
@@ -48,6 +49,7 @@ export function Sidebar() {
       onTabletToggle={toggle}
     >
       <SidebarMenu />
+      <SidebarChats />
     </CoreSidebar>
   )
 }

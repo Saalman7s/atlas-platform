@@ -37,8 +37,11 @@ const RAIL_WIDTH = 'w-[17.5rem]'
 const SIDE_PANEL_WIDTH = 'w-[22.5rem]'
 
 export interface WorkspaceShellProps {
-  /** ستونِ اول — همیشه mount می‌ماند (poll ی سشن‌ها نباید قطع شود). */
-  rail: ReactNode
+  /**
+   * ستونِ اول — اگر داده نشود، رشته تمام عرض را می‌گیرد.
+   * تصمیم سعید ۱۴۰۵/۰۸/۱۴: ریل گفتگوها به سایدبار اصلی رفت.
+   */
+  rail?: ReactNode
   /** ستونِ میانی — رشته + composer، یا `SessionDetail`، یا حالتِ خالی. */
   children: ReactNode
   /**
@@ -51,11 +54,12 @@ export interface WorkspaceShellProps {
   /**
    * موبایل: کدام ستون دیده شود. `true` ⇒ ریل، `false` ⇒ رشته.
    * روی تبلت/دسکتاپ بی‌اثر است — آنجا هر دو ستون هستند.
+   * وقتی `rail` نداده شده، این prop بی‌اثر است.
    */
-  railOnMobile: boolean
+  railOnMobile?: boolean
 }
 
-export function WorkspaceShell({ rail, children, sidePanel, banners, railOnMobile }: WorkspaceShellProps) {
+export function WorkspaceShell({ rail, children, sidePanel, banners, railOnMobile = false }: WorkspaceShellProps) {
   // ۷۶۸px = `md` ی Tailwind، همان مرزی که کارت ۵۰ب در `dashboard-layout.tsx`
   // و `header.tsx` گذاشت. زیرِ آن کشو، بالایش ستون.
   const isMobile = useIsMobile(768)
@@ -85,7 +89,7 @@ export function WorkspaceShell({ rail, children, sidePanel, banners, railOnMobil
           می‌ماند. روی موبایل نیست: آنجا برگشت به ریل با دکمه‌ی «بازگشت» ی
           خودِ رشته انجام می‌شود (کارت ۴۶).
         */}
-        <div className={cn('shrink-0 flex-col items-center border-e border-border py-2', isMobile ? 'hidden' : 'flex')}>
+        <div className={cn('shrink-0 flex-col items-center border-e border-border py-2', (!rail || isMobile) ? 'hidden' : 'flex')}>
           <Button
             variant="ghost"
             mode="icon"
@@ -102,11 +106,12 @@ export function WorkspaceShell({ rail, children, sidePanel, banners, railOnMobil
           </Button>
         </div>
 
-        {/* ستونِ ۱ — ریل. هرگز unmount نمی‌شود: poll ی سشن‌ها و
-            `onSessionsChange` ی کارت ۴۶/۵۰ از همین‌جا می‌آیند. */}
-        <aside data-slot="workshop-rail" className={railClass}>
-          {rail}
-        </aside>
+        {/* ستونِ ۱ — ریل. فقط وقتی `rail` داده شده رندر می‌شود. */}
+        {rail !== undefined && (
+          <aside data-slot="workshop-rail" className={railClass}>
+            {rail}
+          </aside>
+        )}
 
         {/* ستونِ ۲ — رشته + composer */}
         <main data-slot="workshop-thread" className={threadClass}>
