@@ -112,14 +112,14 @@ export interface LandingContent {
 
 export function getLandingContent(): LandingContent {
   const name = process.env.NEXT_PUBLIC_BRAND_NAME || 'سازمان هوشمند'
-  const logo = process.env.NEXT_PUBLIC_BRAND_LOGO || '/media/app/logo.svg'
+  const logo = process.env.NEXT_PUBLIC_BRAND_LOGO || '/media/brand/logo.png'
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || ''
 
   return {
     meta: {
       title: `${name} — سامانه‌ی جامع مدیریت سازمان`,
       description:
-        'مدیریت یکپارچه‌ی سازمان با مدیرهای هوشمند، اسناد n‌طرفه، و استقرار روی سرور خودتان',
+        'مدیریت یکپارچه‌ی سازمان با مدیرهای هوشمند، اسناد چندطرفه، و استقرار روی سرور خودتان',
       siteUrl,
     },
     nav: {
@@ -154,13 +154,13 @@ export function getLandingContent(): LandingContent {
         {
           icon: 'file-text',
           title: 'قرارداد و حقوقی',
-          body: 'اسناد n‌طرفه با راهبر قابل انتقال. تاریخچه‌ی بند به بند. صادرات به PDF و مارک‌داون.',
+          body: 'اسناد چندطرفه با راهبر قابل انتقال. تاریخچه‌ی بند به بند. صادرات به PDF و مارک‌داون.',
           color: 'purple',
         },
         {
           icon: 'bar-chart-2',
-          title: 'فروش و CRM',
-          body: 'سرنخ → پروپوزال → قرارداد در یک جریان. داشبورد BI روی داده‌ی واقعی سازمان.',
+          title: 'فروش و مشتریان',
+          body: 'سرنخ → پروپوزال → قرارداد در یک جریان. گزارش و داشبورد مدیریتی روی داده‌ی واقعی سازمان.',
           color: 'pink',
         },
         {
@@ -189,14 +189,14 @@ export function getLandingContent(): LandingContent {
         },
         {
           icon: 'users',
-          title: 'دسترسی per-user کارمند',
+          title: 'دسترسی اختصاصی کارمند',
           body: 'هر کارمند فقط به آنچه نیاز دارد دسترسی دارد. مدیریت نقش و محیط کاری از پنل.',
           color: 'purple',
         },
         {
           icon: 'server',
           title: 'زیرساخت و سرور',
-          body: 'نظارت بر سرورها، سرویس‌ها، و زیرساخت on-premise. تمام در یک داشبورد.',
+          body: 'نظارت بر سرورها، سرویس‌ها، و زیرساخت روی سرور سازمان. تمام در یک داشبورد.',
           color: 'blue',
         },
       ],
@@ -205,22 +205,22 @@ export function getLandingContent(): LandingContent {
       eyebrow: 'استقرار',
       title: 'روی سرور خودتان، با قالب‌های ما',
       intro:
-        'نصب on-premise با لایسنس مشخص. داده‌ها پیش شماست، قالب‌ها و مدیرهای هوشمند از ابر ما می‌آیند.',
+        'نصب روی سرور خودتان با لایسنس مشخص. داده‌ها پیش شماست، قالب‌ها و مدیرهای هوشمند از ابر ما می‌آیند.',
       items: [
         {
           icon: 'server',
           title: 'نصب روی سرور خودتان',
-          body: 'بسته‌ی deploy-kit. یک دستور نصب. دیتابیس و فایل‌ها روی زیرساخت خودتان.',
+          body: 'بسته‌ی نصب آماده. یک دستور نصب. دیتابیس و فایل‌ها روی زیرساخت خودتان.',
         },
         {
           icon: 'cloud',
           title: 'قالب‌ها از ابر ما',
-          body: 'قالب‌های سند نسخه‌دار. به‌روزرسانی کنترل‌شده مثل migration. تصمیم ارتقا با شماست.',
+          body: 'قالب‌های سند نسخه‌دار. به‌روزرسانی کنترل‌شده و مرحله‌به‌مرحله. تصمیم ارتقا با شماست.',
         },
         {
           icon: 'cpu',
           title: 'هوش مصنوعی از درگاه ما',
-          body: 'سنجش و سقف مصرف AI از درگاه اختصاصی. مدل on-premise اختیاری.',
+          body: 'سنجش و سقف مصرف هوش مصنوعی از درگاه اختصاصی. مدل محلی روی سرور خودتان هم ممکن است.',
         },
       ],
     },
