@@ -43,6 +43,7 @@ import { useMenu } from '@/hooks/use-menu'
 import { useScrollPosition } from '@/hooks/use-scroll-position'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { useConsoleAccess } from '@/components/layouts/console-access-context'
+import { useChatTitle } from '@/components/layouts/chat-title-context'
 import { cn } from '@/lib/utils'
 
 /** `WorkspaceRole` ی `packages/core/database/prisma/smart-org/schema.prisma` */
@@ -73,6 +74,8 @@ export function Header() {
   const { getBreadcrumb } = useMenu(pathname)
   const { user } = useCurrentUser()
   const showConsole = useConsoleAccess()
+  // SMO-M28: نام سشن انتخاب‌شده در چت — برای breadcrumb «گفتگو › <نام سشن>»
+  const { chatSessionTitle } = useChatTitle()
 
   // بستن کشو هنگام رفتن به مسیر دیگر — بدون useEffect (الگوی میزبان).
   const [prevPathname, setPrevPathname] = useState(pathname)
@@ -81,10 +84,19 @@ export function Header() {
     setIsSidebarSheetOpen(false)
   }
 
-  const breadcrumbItems = useMemo(
-    () => getBreadcrumb(sidebarMenu) as MenuItem[],
-    [getBreadcrumb],
-  )
+  const breadcrumbItems = useMemo(() => {
+    const base = getBreadcrumb(sidebarMenu) as MenuItem[]
+    // وقتی سشنی انتخاب شده، عنوانش کنار «گفتگو» می‌نشیند؛ وگرنه فقط «گفتگو».
+    // نام‌های خیلی طولانی با «…» کوتاه می‌شوند (بیش از ۴۰ کاراکتر).
+    if (chatSessionTitle) {
+      const truncated =
+        chatSessionTitle.length > 40
+          ? chatSessionTitle.slice(0, 40) + '…'
+          : chatSessionTitle
+      return [...base, { title: truncated }]
+    }
+    return base
+  }, [getBreadcrumb, chatSessionTitle])
 
   const roleLabel = user?.isPlatformAdmin
     ? (PLATFORM_ROLE_LABELS[user?.platformRole ?? ''] ?? 'مدیر پلتفرم')

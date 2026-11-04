@@ -60,6 +60,8 @@ import { WorkspaceShell } from './workspace-shell'
 // کارت ۵۳: پنل کناری کارگاه (محیط / تغییرات).
 import { WorkspaceSidePanel, useSidePanelOpen } from './side-panel'
 import { sidePanelStrings } from './side-panel/strings'
+// SMO-M28: نام سشن انتخاب‌شده ⇒ breadcrumb هدر «گفتگو › <نام سشن>»
+import { useChatTitle } from '@/components/layouts/chat-title-context'
 
 /** Mirror of `shouldWakeFirst` from `lib/ai/console-bridge.ts` — pure, no
  * imports needed. Keeps the client bundle clean of server-only code. */
@@ -112,6 +114,8 @@ function titleFromFirstMessage(text: string): string {
 }
 
 export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatWorkspaceProps) {
+  // SMO-M28: نام سشن انتخاب‌شده ⇒ breadcrumb هدر «گفتگو › <نام سشن>»
+  const { setChatSessionTitle } = useChatTitle()
   // SMO-M27: useSearchParams replaces window.location.search for reactive ?s= sync.
   // This component must be wrapped in <Suspense> (done in page.tsx).
   const searchParams = useSearchParams()
@@ -661,6 +665,15 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
         typeof r.id === 'string' && sessionKey(r.instance, r.station, r.id) === activeSessionKey
       ) ?? null)
     : null
+
+  // SMO-M28: هر بار که سشن انتخاب‌شده عوض شد، عنوان breadcrumb هدر را به‌روز کن.
+  // پاک‌سازی (null) هنگام unmount یا بی‌انتخابی انجام می‌شود.
+  useEffect(() => {
+    setChatSessionTitle(selectedSession?.name ?? null)
+    return () => {
+      setChatSessionTitle(null)
+    }
+  }, [selectedSession?.name, setChatSessionTitle])
 
   // کارت ۵۰: اطلاعات سشن چسبیده
   const attachedStation = activeConversation?.consoleStation ?? null
