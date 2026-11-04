@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { purchaseRequestSetTermsSchema } from '@/lib/validations/introduction-request'
 import { jsonError, requireSession } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { calculatePurchaseTerms } from '@/lib/utils/purchase-calc'
 import { checkPurchaseInstallmentCredit } from '@/lib/utils/credit-calc'
 import { getServiceFeeRate } from '@/lib/settings/get-settings'
@@ -12,6 +13,7 @@ const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN', 'OPERATOR', 'ORGANIZATION_ADM
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
 
   const canSetTerms = SUPPLIER_ROLES.includes(user.role) || FULL_ACCESS_ROLES.includes(user.role)
   if (!canSetTerms) return jsonError('دسترسی غیرمجاز', 403)

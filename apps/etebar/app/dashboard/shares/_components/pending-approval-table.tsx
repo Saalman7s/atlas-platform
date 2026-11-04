@@ -2,6 +2,7 @@
 
 // تب «در انتظار تأیید» پنل مدیر (SHAREHOLDER_REGISTER.md §۶)
 import { useState } from 'react'
+import { ImageDown, Loader2 } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { toJalaliDateTime } from '@atlas/persian-date'
@@ -190,7 +191,34 @@ export function PendingApprovalTable() {
   const { t } = useTranslation()
   const { data, isLoading } = usePendingApprovals()
   const [selected, setSelected] = useState<PendingPurchase | null>(null)
+  // شناسه‌ی ردیفی که دانلودش در حال انجام است (null = هیچ‌کدام)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const items = data?.data?.items ?? []
+
+  // تمام ردیف‌های این جدول AWAITING_APPROVAL هستند و از طریق زیبال پرداخت شده‌اند
+  // (تخصیص دستی و سود سهام مستقیم PAID می‌شوند — Security rule: PACK.md §"Security rule")
+  async function downloadReceipt(p: PendingPurchase) {
+    if (downloadingId) return
+    setDownloadingId(p.id)
+    try {
+      const res = await fetch(`/api/shares/purchases/${p.id}/receipt`)
+      if (!res.ok) {
+        toast.error('فیش این تراکنش در دسترس نیست')
+        return
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `فیش-پرداختی-${p.id}.png`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      toast.error('فیش این تراکنش در دسترس نیست')
+    } finally {
+      setDownloadingId(null)
+    }
+  }
 
   if (isLoading) {
     return (
@@ -240,9 +268,26 @@ export function PendingApprovalTable() {
                   <TableCell className="font-mono text-sm" dir="ltr">{formatNumber(Number(p.totalAmount))}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{toJalaliDateTime(p.createdAt)}</TableCell>
                   <TableCell>
-                    <Button variant="outline" size="sm" onClick={() => setSelected(p)} data-testid="review-purchase-button">
-                      {t('shares.pending.reviewButton')}
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" onClick={() => setSelected(p)} data-testid="review-purchase-button">
+                        {t('shares.pending.reviewButton')}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!!downloadingId}
+                        onClick={() => downloadReceipt(p)}
+                        aria-label="دانلود فیش پرداختی"
+                        title="دانلود فیش پرداختی"
+                        className="size-8 p-0"
+                        data-testid="download-receipt-button"
+                      >
+                        {downloadingId === p.id
+                          ? <Loader2 className="size-4 animate-spin" />
+                          : <ImageDown className="size-4" />
+                        }
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

@@ -120,6 +120,13 @@
       "selectAll": "انتخاب همه",
       "dragToReorder": "کشیدن برای جابه‌جایی"
     },
+    "comingSoon": {
+      "label": "به‌زودی",
+      "inPhase": "در فاز {{phase}}",
+      "toastDescription": "این بخش هنوز فعال نشده است. آنچه می‌بینید داده‌ی نمونه است، نه داده‌ی واقعی شما.",
+      "sampleData": "داده‌ی این صفحه نمونه است و در حساب شما ذخیره نمی‌شود.",
+      "sampleDataInPhase": "داده‌ی این صفحه نمونه است و در حساب شما ذخیره نمی‌شود — در فاز {{phase}} واقعی می‌شود."
+    },
     "loading": "در حال بارگذاری...",
     "common": {
       "close": "بستن",
@@ -157,6 +164,15 @@
       "mobileChanged": {
         "title": "شماره موبایل تغییر کرد",
         "description": "شمارهٔ موبایل حساب شما با موفقیت تغییر کرد. برای ادامه با شمارهٔ جدید وارد شوید."
+      },
+      "pendingApproval": {
+        "title": "در انتظار تأیید مدیر",
+        "description": "ثبت‌نام شما ثبت شده و در انتظار تأیید مدیریت است. پس از تأیید، امکان ورود فراهم می‌شود."
+      },
+      "rejected": {
+        "title": "ثبت‌نام رد شده",
+        "withNote": "ثبت‌نام شما به این دلیل رد شده: {{note}}",
+        "withoutNote": "ثبت‌نام شما رد شده است — برای اطلاعات بیشتر با مدیریت تماس بگیرید."
       }
     }
   },
@@ -556,30 +572,120 @@
       "saveSuccess": "اطلاعات سهام بروزرسانی شد"
     },
     "banner": {
-      "fixMobileButton": "ثبت شمارهٔ به نام خودم"
+      "fixMobileButton": "ثبت شمارهٔ به نام خودم",
+      "fixProfileButton": "تکمیل اطلاعات"
     },
     "completeProfile": {
+      "nationalCodeLockedHint": "کد ملی شما احراز شده است؛ برای تغییر آن با مدیر تماس بگیرید.",
+      "nationalCodeEditHint": "اگر کد ملی ثبت‌شده درست نیست، اینجا اصلاح کنید؛ با «احراز هویت» همزمان استعلام می‌شود.",
+      "readyToBuy": "اکنون می‌توانید خرید و تأیید نهایی را انجام دهید.",
       "idIssuePlace": "محل صدور",
-      "workPlace": "محل خدمت",
-      "fatherNameLocked": "از ثبت احوال"
+      "workPlace": "محل خدمت در شرکت گاز",
+      "fatherNameLocked": "از ثبت احوال",
+      "back": "بازگشت",
+      "province": "استان",
+      "city": "شهر",
+      "address": "آدرس",
+      "addressPlaceholder": "خیابان، کوچه، پلاک، واحد",
+      "selectProvince": "انتخاب استان",
+      "selectCity": "انتخاب شهر",
+      "selectProvinceFirst": "ابتدا استان را انتخاب کنید",
+      "provinceCityRequired": "استان و شهر را انتخاب کنید"
     },
     "units": {
       "shareCount": "{{count}} سهم",
       "rial": "{{amount}} ریال"
     },
+    "confirm": {
+      "title": "بررسی و تأیید اطلاعات",
+      "intro": "پیش از پرداخت، اطلاعات ثبت‌شدهٔ خود را یک بار مرور کنید.",
+      "warning": "در صورت صحیح نبودن اطلاعات شما، فرایند سهامدار شدن شما تا دور بعدی افزایش سرمایه تعاونی تأخیر خواهد افتاد.",
+      "checkbox": "اطلاعات بالا را بررسی کرده و صحت آن را تأیید می‌کنم",
+      "loading": "در حال دریافت اطلاعات شما…",
+      "loadError": "دریافت اطلاعات ممکن نشد؛ لطفاً دوباره تلاش کنید.",
+      "confirmError": "ثبت تأیید اطلاعات ممکن نشد",
+      "editLink": "ویرایش اطلاعات",
+      "fields": {
+        "name": "نام و نام خانوادگی",
+        "fatherName": "نام پدر",
+        "nationalCode": "کد ملی",
+        "birthDate": "تاریخ تولد",
+        "mobile": "تلفن همراه",
+        "idIssuePlace": "محل صدور",
+        "workPlace": "محل خدمت در شرکت گاز",
+        "address": "نشانی",
+        "postalCode": "کد پستی"
+      }
+    },
     "planCard": {
       "title": "سهامدار تعاونی",
+      "titleInactive": "عضویت در تعاونی",
       "badgeActive": "عضو فعال",
       "badgeInactive": "بدون عضویت",
       "descriptionActive": "شما عضو تعاونی هستید و می‌توانید بر اساس سقف مجاز، سهم بیشتری خریداری کنید.",
-      "descriptionInactive": "برای عضویت در تعاونی، اولین خرید سهم خود را انجام دهید؛ پس از تأیید {{org}}، شمارهٔ عضویت صادر و سهام به موجودی شما اضافه می‌شود.",
+      "descriptionInactive": "برای عضویت در تعاونی، اولین خرید سهم خود را انجام دهید؛ پس از تأیید {{org}}، شما سهامدار تعاونی خواهید شد.",
       "buyButton": "خرید سهم",
+      "completeButton": "تکمیل اطلاعات",
       "currentQuantityLabel": "تعداد سهام فعلی",
-      "approxValueLabel": "ارزش تقریبی سهام",
+      "approxValueLabel": "ارزش سهام",
       "maxAllowedLabel": "حداکثر مجاز خرید الان",
       "capUsage": "سهام شما نسبت به سقف مجاز فعلی ({{current}} از {{max}} سهم)",
       "profileIncompleteMessage": "برای فعال‌شدن امکان خرید سهم، ابتدا باید اطلاعات عضویت خود را تکمیل کنید (فیلدهای باقی‌مانده: {{fields}}).",
-      "feeNotice": "طبق تصمیم هیئت‌مدیره، هر یک از پرسنل می‌تواند سهام خود را تا سقف {{max}} سهم افزایش دهد. برای صدور سهام مبلغ {{fee}} ریال کارمزد در نظر گرفته می‌شود."
+      "feeNotice": "طبق تصمیم هیئت‌مدیره، هر یک از پرسنل می‌تواند سهام خود را تا سقف {{max}} سهم افزایش دهد. برای صدور سهام مبلغ {{fee}} تومان کارمزد در نظر گرفته می‌شود."
+    },
+    "holders": {
+      "searchPlaceholder": "جستجو: نام، کد پرسنلی، کد ملی، موبایل",
+      "columns": {
+        "nationalCode": "کد ملی",
+        "mobile": "موبایل",
+        "workPlace": "محل خدمت",
+        "province": "استان",
+        "city": "شهر",
+        "address": "آدرس",
+        "postalCode": "کد پستی",
+        "fatherName": "نام پدر",
+        "birthDate": "تاریخ تولد",
+        "idIssuePlace": "محل صدور",
+        "idBookletNumber": "شماره شناسنامه",
+        "emergencyPhone": "تلفن ضروری",
+        "profileComplete": "کامل‌بودن پروفایل",
+        "profileConfirmed": "تأیید پروفایل"
+      },
+      "filters": {
+        "profileComplete": "کامل‌بودن پروفایل",
+        "profileConfirmed": "تأیید پروفایل",
+        "province": "استان",
+        "city": "شهر",
+        "workPlace": "محل خدمت",
+        "yesComplete": "کامل",
+        "noComplete": "ناقص",
+        "yesConfirmed": "تأییدشده",
+        "noConfirmed": "تأییدنشده"
+      },
+      "badge": {
+        "complete": "کامل",
+        "incomplete": "ناقص",
+        "confirmed": "تأییدشده",
+        "notConfirmed": "تأییدنشده"
+      },
+      "menu": {
+        "actions": "عملیات",
+        "viewProfile": "مشاهده پروفایل",
+        "editShares": "ویرایش تعداد سهام",
+        "openPersonnel": "پروندهٔ پرسنلی"
+      },
+      "profile": {
+        "title": "پروفایل سهامدار",
+        "personal": "مشخصات",
+        "contact": "تماس و نشانی",
+        "documents": "مدارک",
+        "idBookletImage": "تصویر شناسنامه",
+        "nationalCardImage": "تصویر کارت ملی",
+        "noDocument": "بارگذاری نشده",
+        "openPersonnel": "پروندهٔ پرسنلی",
+        "close": "بستن",
+        "missing": "فیلدهای باقی‌مانده"
+      }
     }
   }
 }

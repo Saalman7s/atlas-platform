@@ -2,43 +2,58 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { clientIp, jsonError } from '@/lib/api-helpers'
 import { personnelVerifySchema } from '@/lib/validations/personnel-auth'
-import { personnelNameMatches } from '@/lib/utils/personnel-name-match'
+import { getEnrollmentSettings, isRegistrationClosed, enrollmentClosedMessage, enrollmentClosedResponse } from '@/lib/settings/enrollment-deadline'
+import { getOffRosterSettings, isOffRosterAllowed, offRosterApprovalMode } from '@/lib/settings/off-roster-registration'
 import { getIdentityModeRegistration } from '@/lib/identity/settings'
 import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
 import { getTenantName } from '@/lib/organization/tenant-name'
+import { verifiedPersonnelData, normalizedRegistryNames, type RegistryNames } from '@/lib/identity/apply-verification'
+import type { Prisma } from '@prisma/etebar-client'
 
 /**
  * POST /api/auth/personnel/verify
  * مرحله‌ی ۱ ثبت‌نام پرسنل: بررسی وجود پرسنل + احراز هویت زحل (IDENTITY_VERIFICATION.md §۷.۳)
- * - mode=CODE: کد پرسنلی + نام (رسمی/قراردادی) — کد ملی هم اجباری شد
- * - mode=NATIONAL: کد ملی + نام (ارکان ثالث — معمولاً کد پرسنلی داخلی ندارند)
  *
- * موبایل دیگر شرط جستجو نیست — چون بسیاری از رکوردها موقع ایمپورت موبایل نداشتند؛
- * نام برای تایید هویت استفاده می‌شود و اگر Personnel.mobile از قبل خالی باشد، در
- * POST /api/auth/personnel/register همین موبایل روی رکورد ثبت می‌شود.
+ * registration-v2 (PACK.md تصمیم‌های ۱/۲): یک فرم برای همه — شاغل و بازنشستهٔ در فهرست. جستجو
+ * فقط با کد ملی در `Personnel` (`deletedAt: null`) — نه کد پرسنلی، نه نوع استخدام. نام/
+ * نام‌خانوادگی پرسیده نمی‌شود؛ از ثبت احوال می‌آید و تطبیق نام دیگر مانع ثبت‌نام نیست (تصمیم ۴).
  *
  * نتیجهٔ احراز هویت این‌جا فقط چک و لاگ می‌شود — نوشتن snapshot روی رکورد در `register` انجام
  * می‌شود (بعد از OTP؛ به کلاینت اعتماد نمی‌شود، بخش ۷.۳).
  */
 export async function POST(req: NextRequest) {
+  // گیت مهلت ثبت‌نام — زودترین نقطه در مسیر ثبت‌نام پرسنل شاغل
+  const enrollmentSettings = await getEnrollmentSettings()
+  if (isRegistrationClosed(enrollmentSettings)) {
+    return enrollmentClosedResponse(enrollmentClosedMessage(enrollmentSettings))
+  }
+
   const body = await req.json().catch(() => null)
   const parsed = personnelVerifySchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
 
-  const { mobile, firstName, lastName, nationalCode, birthDate, consent } = parsed.data
-  const identifierWhere = parsed.data.mode === 'CODE'
-    ? { personnelCode: parsed.data.personnelCode }
-    : { nationalCode: parsed.data.nationalCode }
+  const { mobile, nationalCode, birthDate, consent } = parsed.data
 
   const personnel = await db.personnel.findFirst({
-    where: { ...identifierWhere, deletedAt: null },
+    where: { nationalCode, deletedAt: null },
     include: { organization: { select: { name: true } } },
   })
 
-  if (!personnel || !personnelNameMatches(firstName, lastName, personnel.firstName, personnel.lastName)) {
-    return NextResponse.json({ success: false, error: 'PERSONNEL_NOT_FOUND' }, { status: 404 })
+  if (!personnel) {
+    // registration-v2 PACK.md تصمیم ۳ — کد ملی در فهرست نیست: اگر تنظیم خاموش است، رفتار
+    // پیش‌فرض قبلی عوض نمی‌شود (۴۰۴ همان پیام). اگر روشن است، مسیر ثبت‌نام خارج از فهرست
+    // (کارت ۰۶) اجرا می‌شود — بی رکورد قبلی، رکورد فقط بعد از VERIFIED ساخته می‌شود.
+    const offRosterSettings = await getOffRosterSettings()
+    if (!isOffRosterAllowed(offRosterSettings)) {
+      return NextResponse.json({
+        success: false,
+        error: 'NOT_IN_ROSTER',
+        message: 'شما در فهرست پرسنل سامانه نیستید — با مدیریت تماس بگیرید.',
+      }, { status: 404 })
+    }
+    return registerOffRosterPersonnel(req, { mobile, nationalCode, birthDate, consent }, offRosterSettings)
   }
   if (personnel.status === 'INACTIVE') {
     return NextResponse.json({ success: false, error: 'PERSONNEL_INACTIVE' }, { status: 403 })
@@ -47,59 +62,139 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'ALREADY_REGISTERED' }, { status: 409 })
   }
   // اگر رکورد از قبل موبایل ثبت‌شده دارد، باید با موبایل واردشده یکسان باشد — کسی نمی‌تواند
-  // صرفاً با دانستن نام و کد، موبایل رکورد یک نفر دیگر را overwrite کند
+  // صرفاً با دانستن کد ملی، موبایل رکورد یک نفر دیگر را overwrite کند
   if (personnel.mobile && personnel.mobile !== mobile) {
     return NextResponse.json({ success: false, error: 'MOBILE_MISMATCH' }, { status: 409 })
   }
-  // رکورد بدون کد ملی (مثلاً یکی از ۵ ردیف بدون کد ملی لیست رسمی): کد ملی ورودی نباید مال
-  // Personnel دیگری در همان سازمان باشد — جلوی جعل هویت با دانستن فقط کد پرسنلی و نام همکار
-  if (!personnel.nationalCode) {
-    const dupNational = await db.personnel.findFirst({
-      where: { organizationId: personnel.organizationId, nationalCode, deletedAt: null, id: { not: personnel.id } },
-      select: { id: true },
-    })
-    if (dupNational) return NextResponse.json({ success: false, error: 'PERSONNEL_NOT_FOUND' }, { status: 404 })
-  } else if (personnel.nationalCode !== nationalCode) {
-    return NextResponse.json({ success: false, error: 'PERSONNEL_NOT_FOUND' }, { status: 404 })
-  }
 
+  // احراز هویت در ثبت‌نام همیشه enforce است (PACK.md تصمیم ۵) — getIdentityModeRegistration
+  // دیگر 'off' برنمی‌گرداند، پس شرط‌های قبلی به فراخوانی بی‌قیدوشرط تبدیل شدند.
   const mode = await getIdentityModeRegistration()
-  if (mode !== 'off') {
-    const outcome = await verifyPersonnel({
-      context: 'REGISTER',
-      mode,
-      personnelId: personnel.id,
-      organizationId: personnel.organizationId,
-      actorUserId: null,
-      ipAddress: clientIp(req),
-      consent,
-      nationalCode,
-      mobile,
-      birthDate,
-      recordFirstName: personnel.firstName,
-      recordLastName: personnel.lastName,
-      mobileAlreadyCurrent: isMobileCurrent({ ...personnel, mobile, nationalCode }),
-      identityAlreadyCurrent: isIdentityCurrent({ ...personnel, nationalCode, birthDate }),
-      rateLimit: true,
-    })
+  const outcome = await verifyPersonnel({
+    context: 'REGISTER',
+    mode,
+    personnelId: personnel.id,
+    organizationId: personnel.organizationId,
+    actorUserId: null,
+    ipAddress: clientIp(req),
+    consent,
+    nationalCode,
+    mobile,
+    birthDate,
+    // نام رکورد عمداً داده نمی‌شود — تطبیق نام دیگر مانع ثبت‌نام نیست (PACK.md تصمیم ۴)؛
+    // `decide.ts` با `recordFirstName`/`recordLastName` نامعلوم همیشه `VERIFIED` برمی‌گرداند.
+    mobileAlreadyCurrent: isMobileCurrent({ ...personnel, mobile, nationalCode }),
+    identityAlreadyCurrent: isIdentityCurrent({ ...personnel, nationalCode, birthDate }),
+    rateLimit: true,
+  })
 
-    if (mode === 'enforce' && outcome.code !== 'VERIFIED') {
-      if (outcome.code === 'NAME_MISMATCH') {
-        await db.personnel.update({ where: { id: personnel.id }, data: { identityReviewStatus: 'NEEDS_REVIEW' } })
-      }
-      const { message, httpStatus } = identityOutcomeMessage(outcome, await getTenantName(personnel.organizationId))
-      return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
-    }
+  if (outcome.code !== 'VERIFIED') {
+    const { message, httpStatus } = identityOutcomeMessage(outcome, await getTenantName(personnel.organizationId))
+    return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
   }
 
   return NextResponse.json({
     success: true,
     personnelId: personnel.id,
-    firstName: personnel.firstName,
-    lastName: personnel.lastName,
     organizationName: personnel.organization.name,
     // برای UI فاز ۵ — پیام غیبت پیشاپیش در مرحلهٔ ۳ نشان داده می‌شود (§۷.۳)؛ منبع مرجع همچنان
     // پاسخ `register` (`signInBlocked`) است، این فیلد فقط برای اطلاع‌رسانی زودهنگام است.
     attendanceStatus: personnel.attendanceStatus,
   })
+}
+
+/**
+ * ثبت‌نام خارج از فهرست (PACK.md تصمیم ۳، کارت ۰۶) — کد ملی در `Personnel` نیست و تنظیم
+ * `registration.allowOffRoster` روشن است. برخلاف مسیر بالا (پرسنل فهرستی)، این‌جا رکوردی
+ * برای تطبیق نام نیست (§بالا، همان دلیلی که `recordFirstName`/`recordLastName` داده نمی‌شود)،
+ * و snapshot احراز هویت *همین‌جا* روی رکورد تازه نوشته می‌شود — نه در `register` — چون رکورد
+ * تا این لحظه وجود نداشت تا snapshotی روی آن بنشیند. منطق ساخت رکورد از
+ * `app/api/auth/personnel/retired/create/route.ts:96-112` گرفته شده (organizationId از
+ * `db.organization.findFirst`، `status: 'ACTIVE'`) — بی کد پرسنلی و بی نام ورودی کاربر
+ * (نام از ثبت احوال می‌آید، PACK.md تصمیم ۱).
+ */
+async function registerOffRosterPersonnel(
+  req: NextRequest,
+  input: { mobile: string; nationalCode: string; birthDate: string; consent: boolean },
+  offRosterSettings: Record<string, string>,
+) {
+  const { mobile, nationalCode, birthDate, consent } = input
+
+  const organization = await db.organization.findFirst({ select: { id: true, name: true } })
+  if (!organization) return jsonError('سازمانی در سامانه یافت نشد — با پشتیبانی تماس بگیرید', 500)
+
+  // احراز هویت در ثبت‌نام همیشه enforce است (PACK.md تصمیم ۵) — همان mode پرسنل فهرستی
+  const mode = await getIdentityModeRegistration()
+  const outcome = await verifyPersonnel({
+    context: 'REGISTER',
+    mode,
+    personnelId: null,
+    organizationId: organization.id,
+    actorUserId: null,
+    ipAddress: clientIp(req),
+    consent,
+    nationalCode,
+    mobile,
+    birthDate,
+    // رکوردی نیست تا نام ورودی (که اصلاً گرفته نمی‌شود) با آن تطبیق داده شود
+    rateLimit: true,
+  })
+
+  if (outcome.code !== 'VERIFIED') {
+    const { message, httpStatus } = identityOutcomeMessage(outcome, organization.name)
+    return NextResponse.json({ success: false, error: outcome.code, message }, { status: httpStatus })
+  }
+
+  const registry: RegistryNames | null = outcome.registryPerson
+    ? { firstName: outcome.registryPerson.firstName, lastName: outcome.registryPerson.lastName, fatherName: outcome.registryPerson.fatherName }
+    : null
+
+  if (!registry) {
+    // گارد ایمنی — نباید برسد: چک‌های پیش‌فرض شاملNATIONAL_IDENTITY‌اند، پس VERIFIED همیشه
+    // registryPerson دارد. اگر provider روزی رفتار کرد، به‌جای ساخت رکورد بی‌نام، خطا بده.
+    console.error('registerOffRosterPersonnel: VERIFIED outcome بی registryPerson')
+    return jsonError('خطای پیکربندی سرویس هویت — با پشتیبانی تماس بگیرید', 500)
+  }
+
+  const approvalMode = offRosterApprovalMode(offRosterSettings)
+
+  try {
+    // `verifiedPersonnelData` برای `update` تایپ شده (همهٔ فیلدها اختیاری/قابل‌عملگر) — این‌جا
+    // برای `create` به کار می‌رود، پس به مقدارهای خام (نه عملگر) cast می‌شود؛ در عمل چون ورودی
+    // همیشه مقدار ساده (نه `FieldUpdateOperationsInput`) می‌سازد، این cast امن است. `firstName`/
+    // `lastName` (الزامی در `create`، برخلاف `update`) جدا و صریح از `normalizedRegistryNames`
+    // ست می‌شوند تا نوع اختیاری `verifiedData` مانع `create` نشود.
+    const verifiedData = verifiedPersonnelData({ nationalCode, birthDate, mobile, registry }) as Partial<Prisma.PersonnelUncheckedCreateInput>
+    const normalizedName = normalizedRegistryNames(registry)
+
+    const created = await db.$transaction(async (tx) =>
+      tx.personnel.create({
+        data: {
+          ...verifiedData,
+          organizationId: organization.id,
+          mobile,
+          firstName: normalizedName.firstName,
+          lastName: normalizedName.lastName,
+          fatherName: normalizedName.fatherName,
+          status: 'ACTIVE',
+          selfRegisteredOffRoster: true,
+          rosterStatus: 'NOT_LISTED',
+          registrationRequestedAt: new Date(),
+          registrationApprovalStatus: approvalMode === 'ADMIN' ? 'PENDING' : 'NONE',
+        },
+      }),
+    )
+
+    return NextResponse.json({
+      success: true,
+      personnelId: created.id,
+      organizationName: organization.name,
+      attendanceStatus: created.attendanceStatus,
+    })
+  } catch (err: unknown) {
+    if (err && typeof err === 'object' && 'code' in err && err.code === 'P2002') {
+      return jsonError('این کد ملی یا شماره موبایل قبلاً ثبت شده است', 409)
+    }
+    throw err
+  }
 }

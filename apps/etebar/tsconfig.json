@@ -32,6 +32,12 @@
       "@atlas/auth": [
         "../../packages/core/auth/index.ts"
       ],
+      "@atlas/auth/session": [
+        "../../packages/core/auth/session/index.ts"
+      ],
+      "@atlas/auth/session/client": [
+        "../../packages/core/auth/session/client.ts"
+      ],
       "@atlas/types": [
         "../../packages/core/types/index.ts"
       ],

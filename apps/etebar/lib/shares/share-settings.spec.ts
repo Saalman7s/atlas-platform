@@ -17,18 +17,27 @@ describe('getShareSettings', () => {
     expect(await getShareSettings()).toEqual({ issuanceFee: 750000, minQuantity: 10, maxQuantity: 50 })
   })
 
-  it('کلید غایب (دیتابیس قدیمی بدون ensureSystemSettings) → fallback به پیش‌فرض', async () => {
+  it('کلید کارمزد غایب → issuanceFee: null (بدون fallback عددی)', async () => {
     findMany.mockResolvedValue([])
-    expect(await getShareSettings()).toEqual({ issuanceFee: 500000, minQuantity: 20, maxQuantity: 20 })
+    expect(await getShareSettings()).toEqual({ issuanceFee: null, minQuantity: 20, maxQuantity: 20 })
   })
 
-  it('مقدار غیرعددی/اعشاری/منفی → fallback به پیش‌فرض همان کلید', async () => {
+  it('کلید کارمزد خالی (value: "") → issuanceFee: null', async () => {
+    findMany.mockResolvedValue([
+      { key: 'shares.issuanceFee', value: '' },
+      { key: 'shares.minQuantity', value: '20' },
+      { key: 'shares.maxQuantity', value: '20' },
+    ])
+    expect(await getShareSettings()).toEqual({ issuanceFee: null, minQuantity: 20, maxQuantity: 20 })
+  })
+
+  it('مقدار غیرعددی/اعشاری برای کارمزد → issuanceFee: null', async () => {
     findMany.mockResolvedValue([
       { key: 'shares.issuanceFee', value: 'abc' },
       { key: 'shares.minQuantity', value: '2.5' },
       { key: 'shares.maxQuantity', value: '-5' },
     ])
-    expect(await getShareSettings()).toEqual({ issuanceFee: 500000, minQuantity: 20, maxQuantity: 20 })
+    expect(await getShareSettings()).toEqual({ issuanceFee: null, minQuantity: 20, maxQuantity: 20 })
   })
 
   it('maxQuantity کمتر از minQuantity ذخیره‌شده (نباید رخ دهد) → سقف به حداقل بالا کشیده می‌شود', async () => {
@@ -36,6 +45,15 @@ describe('getShareSettings', () => {
       { key: 'shares.minQuantity', value: '30' },
       { key: 'shares.maxQuantity', value: '20' },
     ])
-    expect(await getShareSettings()).toEqual({ issuanceFee: 500000, minQuantity: 30, maxQuantity: 30 })
+    expect(await getShareSettings()).toEqual({ issuanceFee: null, minQuantity: 30, maxQuantity: 30 })
+  })
+
+  it('کارمزد صفر معتبر است (صدور سهام رایگان)', async () => {
+    findMany.mockResolvedValue([
+      { key: 'shares.issuanceFee', value: '0' },
+      { key: 'shares.minQuantity', value: '10' },
+      { key: 'shares.maxQuantity', value: '50' },
+    ])
+    expect(await getShareSettings()).toEqual({ issuanceFee: 0, minQuantity: 10, maxQuantity: 50 })
   })
 })

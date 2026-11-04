@@ -48,6 +48,7 @@
 | [`BULK_IMPORT.md`](./features/BULK_IMPORT.md) | ایمپورت گروهی |
 | [`PAYMENT_FLEXIBILITY_SUMMARY.md`](./features/PAYMENT_FLEXIBILITY_SUMMARY.md) | انعطاف‌پذیری پرداخت |
 | [`PAYMENT_FLEXIBILITY_TEST.md`](./features/PAYMENT_FLEXIBILITY_TEST.md) | تست انعطاف‌پذیری پرداخت |
+| [`PAYMENT_RECEIPT.md`](./features/PAYMENT_RECEIPT.md) | فیش پرداختی تصویری خرید سهم |
 | [`PERSONNEL_SIGNUP.md`](./features/PERSONNEL_SIGNUP.md) | ثبت‌نام پرسنل (تکمیل شد) |
 | [`SHAREHOLDER.md`](./features/SHAREHOLDER.md) | فیچر سهامداران — نسخه‌ی اول پیاده شد |
 | [`SHAREHOLDER_REGISTER.md`](./features/SHAREHOLDER_REGISTER.md) | دفتر سهامداران: شمارهٔ عضویت/مسلسل، تأیید مدیر، استعلام دسته‌ای، خروجی اتاق تعاون — طرح پیاده‌سازی |

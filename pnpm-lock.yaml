@@ -1099,6 +1099,9 @@ importers:
       '@atlas/kyc':
         specifier: workspace:*
         version: link:../../packages/core/kyc
+      '@atlas/og':
+        specifier: workspace:*
+        version: link:../../packages/core/og
       '@atlas/persian-date':
         specifier: workspace:*
         version: link:../../packages/core/persian-date
@@ -2769,6 +2772,12 @@ importers:
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
+
+  packages/core/og:
+    dependencies:
+      next:
+        specifier: '*'
+        version: 16.2.10(@babel/core@7.29.0)(@opentelemetry/api@1.9.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
 
   packages/core/persian-date:
     dependencies:

@@ -10,6 +10,8 @@ export interface MenuItem {
   disabled?: boolean
   separator?: boolean
   heading?: string
+  /** آیتم سامانه اعتبار — با کلید خاموش برای هر نقش جز SUPER_ADMIN «به زودی» می‌شود (credit-module-toggle) */
+  creditModule?: boolean
 }
 
 export const sidebarMenu: MenuItem[] = [
@@ -24,24 +26,24 @@ export const sidebarMenu: MenuItem[] = [
 
   // خرید اعتباری
   { heading: "خرید اعتباری", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR", "SUPPLIER", "PERSONNEL"] },
-  { title: "اعتبارات", path: "/dashboard/credits", icon: "wallet", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
-  { title: "اعتبارات", icon: "wallet", roles: ["PERSONNEL"], disabled: true },
-  { title: "خریدهای اعتباری", path: "/dashboard/purchase-requests", icon: "document", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR", "SUPPLIER"] },
-  { title: "خریدهای اعتباری", icon: "document", roles: ["PERSONNEL"], disabled: true },
-  { title: "معرفی‌نامه‌ها", path: "/dashboard/introductions", icon: "document", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
-  { title: "معرفی‌نامه‌ها", icon: "document", roles: ["PERSONNEL"], disabled: true },
+  { title: "اعتبارات", path: "/dashboard/credits", icon: "wallet", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"], creditModule: true },
+  { title: "اعتبارات", icon: "wallet", roles: ["PERSONNEL"], disabled: true, creditModule: true },
+  { title: "خریدهای اعتباری", path: "/dashboard/purchase-requests", icon: "document", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR", "SUPPLIER"], creditModule: true },
+  { title: "خریدهای اعتباری", icon: "document", roles: ["PERSONNEL"], disabled: true, creditModule: true },
+  { title: "معرفی‌نامه‌ها", path: "/dashboard/introductions", icon: "document", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"], creditModule: true },
+  { title: "معرفی‌نامه‌ها", icon: "document", roles: ["PERSONNEL"], disabled: true, creditModule: true },
 
   // اقساط و تسویه (لینک مستقیم، بالای حسابداری)
-  { title: "اقساط", path: "/dashboard/installments", icon: "calendar", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
-  { title: "اقساط", icon: "calendar", roles: ["PERSONNEL"], disabled: true },
-  { title: "تسویه حساب", path: "/dashboard/settlements", icon: "calculator", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
+  { title: "اقساط", path: "/dashboard/installments", icon: "calendar", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"], creditModule: true },
+  { title: "اقساط", icon: "calendar", roles: ["PERSONNEL"], disabled: true, creditModule: true },
+  { title: "تسویه حساب", path: "/dashboard/settlements", icon: "calculator", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"], creditModule: true },
 
   // فروشگاه‌ها و قراردادها
   { heading: "فروشگاه‌ها و قراردادها", roles: ["SUPER_ADMIN", "ADMIN", "SUPPLIER", "PERSONNEL"] },
-  { title: "فروشگاه‌ها", path: "/dashboard/suppliers", icon: "shop", roles: ["SUPER_ADMIN", "ADMIN", "SUPPLIER"] },
-  { title: "فروشگاه‌ها", icon: "shop", roles: ["PERSONNEL"], disabled: true },
-  { title: "قراردادها", path: "/dashboard/contracts", icon: "notepad", roles: ["SUPER_ADMIN", "ADMIN"] },
-  { title: "تبلیغات", path: "/dashboard/promotions", icon: "abstract-14", roles: ["SUPER_ADMIN", "ADMIN"] },
+  { title: "فروشگاه‌ها", path: "/dashboard/suppliers", icon: "shop", roles: ["SUPER_ADMIN", "ADMIN", "SUPPLIER"], creditModule: true },
+  { title: "فروشگاه‌ها", icon: "shop", roles: ["PERSONNEL"], disabled: true, creditModule: true },
+  { title: "قراردادها", path: "/dashboard/contracts", icon: "notepad", roles: ["SUPER_ADMIN", "ADMIN"], creditModule: true },
+  { title: "تبلیغات", path: "/dashboard/promotions", icon: "abstract-14", roles: ["SUPER_ADMIN", "ADMIN"], creditModule: true },
 
   // حسابداری
   { heading: "حسابداری", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },

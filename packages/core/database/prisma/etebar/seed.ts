@@ -162,7 +162,7 @@ async function main() {
 
   console.log('✅ Seed complete!')
   console.log('')
-  console.log('   🔑 Login: saeed@etebar.local / 123456')
+  console.log('   🔑 Login: saeed@aatilis.ir / 123456')
   console.log('   📱 Phone: 09154290363')
   console.log('')
   console.log('   📊 Organizational units loaded from CSV')

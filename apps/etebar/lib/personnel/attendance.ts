@@ -9,10 +9,15 @@ import fa from '@/i18n/messages/fa.json'
  *
  * فقط نقش واقعی `PERSONNEL` مسدود می‌شود؛ مدیری که خودش پرسنل غایب است وارد می‌شود (گیت خرید سهم
  * در پنل شخصی جداست — فاز ۴). به تنظیمات وابسته نیست: تا برگهٔ غیبت وارد نشده، همه `PRESENT` هستند.
+ *
+ * **تأیید ثبت‌نام خارج از فهرست** (registration-v2 PACK.md، پاسخ سعید به سؤال ۱) — همین گیت است،
+ * با اولویت بالاتر از غیبت: `PENDING` یا `REJECTED` بودن `registrationApprovalStatus` یعنی حساب
+ * هنوز اجازهٔ ورود ندارد، حتی اگر وضعیت غیبتش هم «حاضر» باشد. `APPROVED`/`NONE` (پرسنل فهرستی
+ * عادی) به گیت غیبت زیر می‌رسند، بدون تغییر رفتار قبلی.
  */
 
 export interface SignInBlock {
-  reason: 'ABSENT'
+  reason: 'ABSENT' | 'PENDING_APPROVAL' | 'REJECTED'
   code: 423
   message: string
   attendanceListDate: string | null
@@ -24,14 +29,39 @@ export function absentSignInMessage(attendanceListDate: string | null): string {
   return attendanceListDate ? messages.withDate.replace('{{date}}', attendanceListDate) : messages.withoutDate
 }
 
+/** پیام «در انتظار تأیید مدیر» — ثبت‌نام خارج از فهرست با تأیید مدیر، قبل از تصمیم */
+export function pendingApprovalSignInMessage(): string {
+  return fa.auth.login.pendingApproval.description
+}
+
+/** پیام رد ثبت‌نام — با یادداشت مدیر اگر باشد، وگرنه متن عمومی */
+export function rejectedSignInMessage(reviewNote: string | null): string {
+  const messages = fa.auth.login.rejected
+  return reviewNote ? messages.withNote.replace('{{note}}', reviewNote) : messages.withoutNote
+}
+
 export async function getSignInBlock(user: { id: string; role: string }): Promise<SignInBlock | null> {
   if (user.role !== 'PERSONNEL') return null
 
   const personnel = await db.personnel.findFirst({
     where: { userId: user.id, deletedAt: null },
-    select: { attendanceStatus: true, attendanceListDate: true },
+    select: {
+      attendanceStatus: true,
+      attendanceListDate: true,
+      registrationApprovalStatus: true,
+      registrationReviewNote: true,
+    },
   })
-  if (personnel?.attendanceStatus !== 'ABSENT') return null
+  if (!personnel) return null
+
+  if (personnel.registrationApprovalStatus === 'PENDING') {
+    return { reason: 'PENDING_APPROVAL', code: 423, message: pendingApprovalSignInMessage(), attendanceListDate: null }
+  }
+  if (personnel.registrationApprovalStatus === 'REJECTED') {
+    return { reason: 'REJECTED', code: 423, message: rejectedSignInMessage(personnel.registrationReviewNote), attendanceListDate: null }
+  }
+
+  if (personnel.attendanceStatus !== 'ABSENT') return null
 
   return {
     reason: 'ABSENT',

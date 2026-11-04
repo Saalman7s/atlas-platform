@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
 import { DashboardLayout } from '@/components/layouts/dashboard-layout'
 import { getSignInBlock } from '@/lib/personnel/attendance'
+import { isCreditModuleEnabled } from '@/lib/credit-module'
 
 export default async function Layout({ children }: { children: ReactNode }) {
   const session = await getServerSession(authOptions)
@@ -14,5 +15,5 @@ export default async function Layout({ children }: { children: ReactNode }) {
   const block = await getSignInBlock({ id: session.user.id, role: session.user.actualRole ?? session.user.role })
   if (block) redirect(`/login?reason=absent${block.attendanceListDate ? `&date=${encodeURIComponent(block.attendanceListDate)}` : ''}`)
 
-  return <DashboardLayout>{children}</DashboardLayout>
+  return <DashboardLayout creditModuleEnabled={await isCreditModuleEnabled()}>{children}</DashboardLayout>
 }
