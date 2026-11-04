@@ -30,10 +30,8 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'کاربران', path: '/dashboard/users', icon: 'users' },
   // کارت ۳ ی pack ی demo
   { title: 'چارت سازمانی', path: '/dashboard/org-chart', icon: 'chart-line-up' },
-  // کارت ۲۸ ی pack ی chat — تنها آیتم افزوده‌ی آن کارت.
-  // کارت ۶۶: `roles: ['OWNER']` حذف شد — دسترسی از سرور (DB + scopeFor) می‌آید،
-  // نه از JWT. `requires: 'console'` ⇒ SidebarMenu این آیتم را فقط وقتی
-  // ConsoleAccessContext مقدار `true` دارد نشان می‌دهد (گیت واقعی سمت سرور
-  // در هر مسیر app/api/console/** است، کارت ۲۹؛ این فقط آیتم را پنهان می‌کند).
-  { title: 'کنسول سشن‌ها (ثبت دستگاه)', path: '/dashboard/console', icon: 'technology-4', requires: 'console' },
+  // کارت ۲۸ / تصمیم سعید ۱۴۰۵/۰۸/۱۴: «مدیریت دستگاه‌ها» از سایدبار به منوی
+  // کاربر در هدر رفت (فقط برای کسانی که console دسترسی دارند).
+  // آیتم زیر کامنت‌شده نگه می‌داریم تا path و requires فراموش نشود:
+  // { title: 'مدیریت دستگاه‌ها', path: '/dashboard/console', icon: 'technology-4', requires: 'console' },
 ]

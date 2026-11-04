@@ -717,22 +717,10 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
       {/* کارت ۵۲: ستون‌بندی در `workspace-shell.tsx` است — اینجا فقط منطق و
           محتوا می‌ماند. موبایل همچنان یک ستون در هر لحظه (`mobileView`). */}
       <WorkspaceShell
-        railOnMobile={mobileView === 'list'}
         sidePanel={sidePanelNode}
         banners={
           <>
-            {/* 🔴 چ‌ت۲ — permanent, above the fold, read before anything is typed. */}
-            <Alert variant="info" appearance="light" size="md">
-              <AlertIcon>
-                <KeenIcon icon="shield-tick" className="text-base" />
-              </AlertIcon>
-              <div>
-                <AlertTitle dir="auto">{chatStrings.visibilityTitle}</AlertTitle>
-                <AlertDescription dir="auto" className="leading-6">
-                  {chatStrings.visibilityBody}
-                </AlertDescription>
-              </div>
-            </Alert>
+            {/* بنر «خصوصی نیست»: تصمیم سعید ۱۴۰۵/۰۸/۱۴ — حذف شد از نمای اصلی */}
 
             {banner && (
               <Alert variant="destructive" appearance="light" size="md" close onClose={() => setBanner(null)}>
@@ -751,50 +739,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
             )}
           </>
         }
-        rail={
-          <SessionRail
-            conversations={conversations}
-            loadingConversations={loadingList}
-            activeConversationId={activeId}
-            onSelectConversation={(id) => {
-              // گفتگو انتخاب شد: سشن را پاک کن تا دو پارامتر هم‌زمان نباشند
-              setActiveSessionKey(null)
-              setPendingChoice(undefined)
-              setActiveId(id)
-              setMobileView('thread')
-            }}
-            creating={creating}
-            stations={stations}
-            ollamaModels={ollamaModels}
-            pickerOpen={pickerOpen}
-            onNewClick={onNewClick}
-            onPickStation={(station) => startDraft(station ? { station } : null)}
-            onPickOllama={(modelId) => startDraft({ ollamaModel: modelId })}
-            onCancelPicker={() => setPickerOpen(false)}
-            stationLabel={stationLabel}
-            selectedSessionKey={activeSessionKey}
-            // کارت ۴۶: سشن انتخاب شد ⇒ SessionDetail در ستون اصلی رندر می‌شود.
-            // بی redirect به /dashboard/console — یک کارگاه، یک ریل.
-            // کارت ۶۶: کلید سه‌تایی `instance:station:shortId`.
-            onSelectSession={(row) => {
-              const key = `${row.instance ?? ''}:${row.station}:${row.id ?? ''}`
-              setActiveSessionKey(key)
-              setActiveId(null)
-              setPendingChoice(undefined)
-              setMobileView('session')
-              const url = new URL(window.location.href)
-              let changed = false
-              if (url.searchParams.has('c')) { url.searchParams.delete('c'); changed = true }
-              if (url.searchParams.get('s') !== key) { url.searchParams.set('s', key); changed = true }
-              if (changed) window.history.replaceState(null, '', url.toString())
-            }}
-            // کارت ۴۶: sessions از ریل (یک poll) به اینجا می‌رسند تا selectedSession derive شود.
-            onSessionsChange={handleSessionsChange}
-            // کارت ۵۰: visibility signal و کلید سشن چسبیده
-            onConsoleAvailabilityChange={handleConsoleAvailabilityChange}
-            attachedSessionKey={attachedSessionKey}
-          />
-        }
+        // تصمیم سعید ۱۴۰۵/۰۸/۱۴: ریل گفتگوها به سایدبار اصلی رفت — `rail` prop حذف شد.
       >
         {/* ─── حالت (ج): سشن انتخاب‌شده ⇒ SessionDetail ─── */}
         {activeSessionKey ? (

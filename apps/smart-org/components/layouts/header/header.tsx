@@ -22,8 +22,10 @@ import { signOut } from 'next-auth/react'
 import {
   Button,
   Container,
+  DropdownMenuItem,
   HeaderBreadcrumb,
   HeaderUserMenu,
+  KeenIcon,
   Sheet,
   SheetBody,
   SheetContent,
@@ -32,6 +34,7 @@ import {
   SheetTrigger,
   useIsMobile,
 } from '@atlas/ui'
+import Image from 'next/image'
 import { SidebarMenu } from '../sidebar/sidebar-menu'
 import { sidebarMenu, type MenuItem } from '@/config/menu'
 import { branding } from '@/config/branding'
@@ -39,6 +42,7 @@ import { useCurrentUser } from '@/hooks/use-current-user'
 import { useMenu } from '@/hooks/use-menu'
 import { useScrollPosition } from '@/hooks/use-scroll-position'
 import { useSidebar } from '@/hooks/use-sidebar'
+import { useConsoleAccess } from '@/components/layouts/console-access-context'
 import { cn } from '@/lib/utils'
 
 /** `WorkspaceRole` ی `packages/core/database/prisma/smart-org/schema.prisma` */
@@ -68,6 +72,7 @@ export function Header() {
   const headerSticky = scrollPosition > 0
   const { getBreadcrumb } = useMenu(pathname)
   const { user } = useCurrentUser()
+  const showConsole = useConsoleAccess()
 
   // بستن کشو هنگام رفتن به مسیر دیگر — بدون useEffect (الگوی میزبان).
   const [prevPathname, setPrevPathname] = useState(pathname)
@@ -96,8 +101,11 @@ export function Header() {
         {/* موبایل/تبلت: نام برند + دکمه‌ی ناوبری — سمت راست (start) در RTL
             این div زیر lg (< 1024px) نمایش دارد: هم موبایل هم تبلت. */}
         <div className="flex lg:hidden items-center gap-2.5 order-first">
-          <Link href="/dashboard" className="shrink-0 font-bold text-foreground">
-            {branding.shortName}
+          <Link href="/dashboard" className="flex shrink-0 items-center gap-2" aria-label={branding.name}>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 p-1">
+              <Image src={branding.logo} alt={branding.name} width={32} height={32} className="object-contain" />
+            </span>
+            <span className="font-bold text-foreground">{branding.shortName}</span>
           </Link>
           {mobileMode ? (
             /* موبایل (< 768px): کشوی ناوبری */
@@ -158,6 +166,16 @@ export function Header() {
             profileHref={null}
             settingsHref={null}
             onSignOut={() => signOut({ callbackUrl: '/login' })}
+            extraMenuItems={
+              showConsole ? (
+                <DropdownMenuItem asChild>
+                  <Link href="/dashboard/console" className="flex items-center gap-2">
+                    <KeenIcon icon="technology-4" className="size-4" />
+                    مدیریت دستگاه‌ها
+                  </Link>
+                </DropdownMenuItem>
+              ) : undefined
+            }
           />
         </div>
       </Container>
