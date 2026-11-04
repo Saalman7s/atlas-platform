@@ -42,6 +42,19 @@
   50%       { box-shadow: 0 0 0 7px color-mix(in srgb, var(--so-pink) 0%, transparent); }
 }
 
+/* موکاپ داشبورد — پس‌زمینه‌ی شیشه‌ای با گرادیان */
+.mockup {
+  background:
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--so-purple) 18%, transparent) 0%,
+      color-mix(in srgb, var(--so-deep) 85%, transparent) 50%,
+      color-mix(in srgb, var(--so-pink) 10%, transparent) 100%
+    );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .float, .floatSlow, .pulse { animation: none; }
 }
