@@ -118,21 +118,19 @@ async function runResolveConsoleSendTargetChecks() {
     const foundOnB = await resolveConsoleSendTarget({
       station: 'stB',
       short: 'bbbbbbbb',
-      rawUnlockToken: null,
       userId: 'u1',
       audit,
       instance: instanceB,
     })
     check(
-      'instance B + its own station/short ⇒ session found (requires_unlock, not session_not_found)',
-      foundOnB.kind === 'requires_unlock',
+      'instance B + its own station/short ⇒ session found (ready, not session_not_found)',
+      foundOnB.kind === 'ready',
       JSON.stringify(foundOnB),
     )
 
     const notFoundOnA = await resolveConsoleSendTarget({
       station: 'stB',
       short: 'bbbbbbbb',
-      rawUnlockToken: null,
       userId: 'u1',
       audit,
       instance: instanceA,
@@ -146,21 +144,19 @@ async function runResolveConsoleSendTargetChecks() {
     const foundOnA = await resolveConsoleSendTarget({
       station: 'stA',
       short: 'aaaaaaaa',
-      rawUnlockToken: null,
       userId: 'u1',
       audit,
       instance: instanceA,
     })
     check(
-      'instance A + its own station/short ⇒ session found (requires_unlock)',
-      foundOnA.kind === 'requires_unlock',
+      'instance A + its own station/short ⇒ session found (ready)',
+      foundOnA.kind === 'ready',
       JSON.stringify(foundOnA),
     )
 
     const notFoundOnB = await resolveConsoleSendTarget({
       station: 'stA',
       short: 'aaaaaaaa',
-      rawUnlockToken: null,
       userId: 'u1',
       audit,
       instance: instanceB,
