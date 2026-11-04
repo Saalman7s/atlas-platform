@@ -37,7 +37,7 @@ export const consoleStrings = {
   emptySessions: 'سشنی پیدا نشد.',
   station: 'ایستگاه',
   cwd: 'مسیر',
-  blockedBadge: 'منتظر سعید',
+  blockedBadge: 'منتظر پاسخ',
   blockedHint: 'برای جواب‌دادن فعلاً claude attach روی ترمینال لازم است.',
   stationErrorPrefix: 'ایستگاه',
   stationErrorSuffix: 'در دسترس نیست',
@@ -74,7 +74,7 @@ export const consoleStrings = {
   stateLabels: {
     working: 'در حال کار',
     idle: 'بی‌کار',
-    blocked: 'منتظر سعید',
+    blocked: 'منتظر پاسخ',
     done: 'تمام‌شده',
     stopped: 'متوقف‌شده',
     failed: 'ناموفق',

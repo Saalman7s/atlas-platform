@@ -7,7 +7,8 @@
 //   • CSRF origin check
 //   • console gate (must be authenticated with a valid device)
 //   • CSRF nonce (one-time, consumed per-request)
-//   • unlock-token of class `write` (cookie `console_unlock`)
+//   • unlock-token of class `write`, minted directly off the gate
+//     (SMO-M30/7 — no separate OTP step-up; see gate.ts/token.ts)
 //   • resign token for the target instance (each instance has its own secret)
 //   • audit log on every request (OK / DENY / ERROR)
 //
@@ -24,8 +25,7 @@ import {
   isAllowedOrigin,
   consumeConsoleNonce,
   CONSOLE_NONCE_HEADER,
-  verifyUnlockToken,
-  UNLOCK_COOKIE,
+  issueUnlockToken,
   resignUnlockTokenFor,
   assertInstanceInScope,
   defaultInstanceKey,
@@ -77,16 +77,9 @@ export async function POST(
     return NextResponse.json({ success: false, error: 'ورودی نامعتبر' }, { status: 400 })
   }
 
-  // 🔴 Upload is a write verb — requires class `write` unlock token.
-  const unlockToken = req.cookies.get(UNLOCK_COOKIE)?.value ?? null
-  const unlock = verifyUnlockToken(unlockToken, gate.user.id, 'write')
-  if (!unlock) {
-    await audit('DENY', { reason: 'no_unlock' })
-    return NextResponse.json(
-      { success: false, error: 'قفل نوشتن باز نیست. مجوز را تمدید کنید.', requiresUnlock: true },
-      { status: 401 },
-    )
-  }
+  // SMO-M30/7: upload is a write verb — the token is minted directly off
+  // the gate now (no separate OTP step-up cookie to check/fail on).
+  const unlockToken = issueUnlockToken(gate.user.id, 'write')
 
   const requestedInstance = req.nextUrl.searchParams.get('instance')?.trim()
   const instanceKey =
