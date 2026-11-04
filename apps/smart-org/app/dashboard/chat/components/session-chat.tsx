@@ -39,6 +39,7 @@ import {
 import { Composer, type PendingAttachment } from './composer'
 import { chatStrings } from '../strings'
 import { textDir, splitParagraphs } from '../text-dir'
+import { isWorkingStatusLine, formatElapsedTimeFa } from '../working-status'
 import { Markdown } from '../markdown'
 import { SystemTagsView } from './system-tag-card'
 
@@ -196,10 +197,10 @@ type MergedItem =
    * the `files` array without widening `ConsoleTimelineLine`. */
   | { kind: 'transcript'; msg: ConsoleTranscriptMessage; index: number }
 
-/** An extended display item — may be a collapsed working-state indicator. */
-type DisplayItem =
-  | MergedItem
-  | { kind: 'working-indicator'; at: string }
+/** An extended display item — working-status-only lines are filtered out before
+ * this list is built; the animated indicator is rendered separately after the
+ * list, always at the bottom. */
+type DisplayItem = MergedItem
 
 export interface SessionChatProps {
   row: ConsoleSessionRow | null
@@ -313,31 +314,54 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     return result
   }, [lines, sentMessages, transcriptMessages])
 
-  // Collapse consecutive state-only `working` lines into a single animated indicator.
+  // Filter out working-status-only heartbeat lines (state='working', no text).
+  // These are internal progress notes from the session console, not user messages.
+  // A single animated indicator is rendered after the list instead.
+  // Lines with actual text content (even if state='working') are kept.
   const displayItems = useMemo<DisplayItem[]>(() => {
-    const result: DisplayItem[] = []
-    let workingRun: { at: string } | null = null
-    for (const item of mergedItems) {
-      const isWorkingStateOnly =
-        item.kind === 'line' &&
-        !item.line.text &&
-        !item.line.detail &&
-        item.line.state === 'working'
-      if (isWorkingStateOnly) {
-        workingRun = { at: item.line.at }
-      } else {
-        if (workingRun) {
-          result.push({ kind: 'working-indicator', at: workingRun.at })
-          workingRun = null
-        }
-        result.push(item)
+    return mergedItems.filter(
+      (item) => !(item.kind === 'line' && isWorkingStatusLine(item.line)),
+    )
+  }, [mergedItems])
+
+  // Derive whether the session is currently producing working-state heartbeats
+  // (the last SSE line is a pure working heartbeat with no text).
+  // This drives the animated indicator that is always rendered at the bottom.
+  const isCurrentlyWorking = useMemo(() => {
+    if (!lines.length) return false
+    const last = lines[lines.length - 1]!
+    return isWorkingStatusLine(last)
+  }, [lines])
+
+  // Find the timestamp of the FIRST line in the current working run so we can
+  // show an accurate elapsed time (how long this turn has been running).
+  const workingRunStartedAt = useMemo((): string | null => {
+    if (!isCurrentlyWorking) return null
+    // Walk backwards to find where the working run begins.
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i]!
+      if (!isWorkingStatusLine(line)) {
+        // lines[i+1] is the first working line in this run.
+        return i + 1 < lines.length ? lines[i + 1]!.at : null
       }
     }
-    if (workingRun) {
-      result.push({ kind: 'working-indicator', at: workingRun.at })
+    // All lines are working-only.
+    return lines[0]?.at ?? null
+  }, [isCurrentlyWorking, lines])
+
+  // Live elapsed-time counter — ticks every second while the session is working.
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  useEffect(() => {
+    if (!workingRunStartedAt) {
+      setElapsedSeconds(0)
+      return
     }
-    return result
-  }, [mergedItems])
+    const startMs = new Date(workingRunStartedAt).getTime()
+    const tick = () => setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startMs) / 1000)))
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [workingRunStartedAt])
 
   // ---- SSE connection — same logic as session-detail.tsx ----
   useEffect(() => {
@@ -572,7 +596,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     const node = scrollRef.current
     if (!node) return
     if (atBottomRef.current) node.scrollTop = node.scrollHeight
-  }, [displayItems.length])
+  // isCurrentlyWorking drives the indicator that is part of the scrollable
+  // content; scroll when it appears or disappears so the user sees it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayItems.length, isCurrentlyWorking])
 
   // ---- Send ----
   /**
@@ -827,24 +854,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             <p className="py-8 text-center text-xs text-destructive">{errorMessage}</p>
           )}
 
-          {/* Time-sorted merge of timeline lines ("in") and sent messages ("out"),
-               with consecutive state-only working lines collapsed into one indicator.
-               Sent bubbles whose text was confirmed by a timeline line are deduped. */}
+          {/* Time-sorted merge of timeline lines ("in") and sent messages ("out").
+               Working-status-only heartbeats are filtered out before this map;
+               the single animated indicator is rendered after the list. */}
           {displayItems.map((item) => {
-            // ── Working indicator (collapsed "در حال کار" runs) ──────────────
-            if (item.kind === 'working-indicator') {
-              return (
-                <div key={`wi-${item.at}`} className="flex justify-center py-2">
-                  <div className="flex items-center gap-2.5 rounded-full bg-primary/5 px-4 py-1.5 ring-1 ring-primary/15">
-                    <WorkingSpinnerSvg />
-                    <span className="text-xs font-medium text-primary">
-                      {consoleStrings.stateLabels['working']}
-                    </span>
-                  </div>
-                </div>
-              )
-            }
-
             if (item.kind === 'sent') {
               const { msg } = item
               return (
@@ -978,6 +991,27 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               </FadeInMessage>
             )
           })}
+
+          {/* ── Working indicator — always last, never inline in the timeline ──
+               Rendered here (inside the scrollable space-y-3.5 div) so the
+               auto-scroll picks it up when it appears. Only shown while the
+               session is producing working-state heartbeats. Displays elapsed
+               time since the start of the current working turn. */}
+          {isCurrentlyWorking && (
+            <div className="flex justify-center py-2">
+              <div className="flex items-center gap-2.5 rounded-full bg-primary/5 px-4 py-1.5 ring-1 ring-primary/15">
+                <WorkingSpinnerSvg />
+                <span className="text-xs font-medium text-primary">
+                  {consoleStrings.stateLabels['working']}
+                </span>
+                {elapsedSeconds > 0 && (
+                  <span dir="ltr" className="text-xs text-muted-foreground">
+                    {formatElapsedTimeFa(elapsedSeconds)}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
