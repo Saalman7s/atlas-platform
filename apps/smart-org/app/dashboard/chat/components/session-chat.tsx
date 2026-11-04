@@ -13,7 +13,7 @@
 //  · Composer replaces the upstream's Input + inline send button
 //  · MessageDialog removed — composer is the send path
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Avatar, AvatarFallback, Badge, Button, KeenIcon } from '@atlas/ui'
 import { parseConsoleSse } from '@/lib/console/sse'
 import {
@@ -196,6 +196,11 @@ type MergedItem =
    * the `files` array without widening `ConsoleTimelineLine`. */
   | { kind: 'transcript'; msg: ConsoleTranscriptMessage; index: number }
 
+/** An extended display item — may be a collapsed working-state indicator. */
+type DisplayItem =
+  | MergedItem
+  | { kind: 'working-indicator'; at: string }
+
 export interface SessionChatProps {
   row: ConsoleSessionRow | null
   onBack?: () => void
@@ -234,6 +239,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const [transcriptMessages, setTranscriptMessages] = useState<ConsoleTranscriptMessage[]>([])
   const scrollRef = useRef<HTMLDivElement>(null)
   const atBottomRef = useRef(true)
+  /** Set to true after the first SSE `offset` event — marks transition to live edge. */
+  const initialLoadDoneRef = useRef(false)
+  /** Keys of timeline lines that arrived after the initial load (animate on render). */
+  const newLineIdsRef = useRef(new Set<string>())
   // ISO timestamp of the last successful send; transcript polling only surfaces
   // assistant messages that appeared at or after this minute (string prefix
   // compare works for ISO-8601, transcript.js truncates to 16 chars).
@@ -304,6 +313,32 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     return result
   }, [lines, sentMessages, transcriptMessages])
 
+  // Collapse consecutive state-only `working` lines into a single animated indicator.
+  const displayItems = useMemo<DisplayItem[]>(() => {
+    const result: DisplayItem[] = []
+    let workingRun: { at: string } | null = null
+    for (const item of mergedItems) {
+      const isWorkingStateOnly =
+        item.kind === 'line' &&
+        !item.line.text &&
+        !item.line.detail &&
+        item.line.state === 'working'
+      if (isWorkingStateOnly) {
+        workingRun = { at: item.line.at }
+      } else {
+        if (workingRun) {
+          result.push({ kind: 'working-indicator', at: workingRun.at })
+          workingRun = null
+        }
+        result.push(item)
+      }
+    }
+    if (workingRun) {
+      result.push({ kind: 'working-indicator', at: workingRun.at })
+    }
+    return result
+  }, [mergedItems])
+
   // ---- SSE connection — same logic as session-detail.tsx ----
   useEffect(() => {
     if (!station || !shortId) return
@@ -316,6 +351,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     setLines([])
     setErrorMessage(null)
     setStatus('connecting')
+    initialLoadDoneRef.current = false
+    newLineIdsRef.current = new Set()
 
     function scheduleReconnect() {
       if (cancelled) return
@@ -352,10 +389,17 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           if (cancelled) return
           if (event.type === 'line') {
             setStatus('live')
+            if (initialLoadDoneRef.current) {
+              // Mark this line as "new" so it gets typed/faded in.
+              newLineIdsRef.current.add(
+                `${event.line.at}:${event.line.text ?? event.line.detail ?? event.line.state ?? ''}`,
+              )
+            }
             setLines((prev) => [...prev, event.line])
           } else if (event.type === 'offset') {
             setStatus('live')
             offset = event.offset
+            initialLoadDoneRef.current = true
           } else if (event.type === 'closed') {
             if (event.reason === 'stopped') {
               // Session was truly terminated — do not reconnect.
@@ -528,7 +572,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     const node = scrollRef.current
     if (!node) return
     if (atBottomRef.current) node.scrollTop = node.scrollHeight
-  }, [mergedItems.length])
+  }, [displayItems.length])
 
   // ---- Send ----
   /**
@@ -749,21 +793,22 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         </div>
       </div>
 
-      {/* ---- Blocked banner ---- */}
-      {(row.state === 'blocked' || row?.status === 'waiting') && (
-        <div
-          className={`shrink-0 border-b px-4 py-2 ${
-            isQuestion ? 'border-warning/30 bg-warning/5' : 'border-destructive/30 bg-destructive/5'
-          }`}
+      {/* ---- Blocked banner — always rendered; height/opacity transition on state change ---- */}
+      <div
+        aria-hidden={!isBlocked}
+        className={`shrink-0 overflow-hidden border-b transition-all duration-300 ease-in-out ${
+          isBlocked
+            ? `px-4 py-2 opacity-100 ${isQuestion ? 'border-warning/30 bg-warning/5' : 'border-destructive/30 bg-destructive/5'}`
+            : 'max-h-0 border-transparent bg-transparent opacity-0'
+        }`}
+      >
+        <p
+          dir="rtl"
+          className={`text-xs font-medium ${isQuestion ? 'text-warning' : 'text-destructive'}`}
         >
-          <p
-            dir="rtl"
-            className={`text-xs font-medium ${isQuestion ? 'text-warning' : 'text-destructive'}`}
-          >
-            {consoleStrings.blockedBadge} — {consoleStrings.blockedHint}
-          </p>
-        </div>
-      )}
+          {consoleStrings.blockedBadge} — {consoleStrings.blockedHint}
+        </p>
+      </div>
 
       {/* ---- Timeline: chat-sheet bubbles ---- */}
       {/* SheetBody pattern from chat-sheet.tsx: `scrollable-y-auto grow space-y-3.5` */}
@@ -782,10 +827,24 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             <p className="py-8 text-center text-xs text-destructive">{errorMessage}</p>
           )}
 
-          {/* Time-sorted merge of timeline lines ("in") and sent messages ("out").
-               Sent bubbles whose text was already confirmed by a timeline line
-               are deduped out in the mergedItems memo above. */}
-          {mergedItems.map((item) => {
+          {/* Time-sorted merge of timeline lines ("in") and sent messages ("out"),
+               with consecutive state-only working lines collapsed into one indicator.
+               Sent bubbles whose text was confirmed by a timeline line are deduped. */}
+          {displayItems.map((item) => {
+            // ── Working indicator (collapsed "در حال کار" runs) ──────────────
+            if (item.kind === 'working-indicator') {
+              return (
+                <div key={`wi-${item.at}`} className="flex justify-center py-2">
+                  <div className="flex items-center gap-2.5 rounded-full bg-primary/5 px-4 py-1.5 ring-1 ring-primary/15">
+                    <WorkingSpinnerSvg />
+                    <span className="text-xs font-medium text-primary">
+                      {consoleStrings.stateLabels['working']}
+                    </span>
+                  </div>
+                </div>
+              )
+            }
+
             if (item.kind === 'sent') {
               const { msg } = item
               return (
@@ -878,9 +937,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             const { line, index } = item
             const hasContent = !!(line.text || line.detail)
             const timeStr = toPersianDigits(new Date(line.at).toLocaleTimeString('fa-IR'))
+            const lineId = `${line.at}:${line.text ?? line.detail ?? line.state ?? ''}`
+            const isNewLine = newLineIdsRef.current.has(lineId)
 
             if (!hasContent) {
-              // State-only line — compact pill separator
+              // State-only line — compact pill separator (not working: those are collapsed above)
               return (
                 <div key={lineKey(line, index)} className="flex justify-center">
                   <span className="rounded-full bg-muted/50 px-3 py-0.5 text-[0.6875rem] text-muted-foreground">
@@ -892,26 +953,29 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
 
             // "in" bubble — same as chat-sheet.tsx's `message.in` branch
             return (
-              <div key={lineKey(line, index)} className="flex items-end gap-3">
-                {/* Avatar — no fabricated face, icon fallback instead */}
-                <Avatar className="size-9 shrink-0">
-                  <AvatarFallback className="bg-primary/10 text-primary">
-                    <KeenIcon icon="technology-4" className="text-sm" />
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex max-w-[80%] flex-col gap-1">
-                  <div className="rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs">
-                    {line.state && (
-                      <p className="mb-0.5 text-[0.6875rem] text-muted-foreground">
-                        {stateLabelFa(line.state)}
-                      </p>
-                    )}
-                    {/* SMO-M30/3b: session console lines can contain markdown */}
-                    <Markdown text={line.text ?? line.detail ?? ''} />
+              <FadeInMessage key={lineKey(line, index)} animate={isNewLine}>
+                <div className="flex items-end gap-3">
+                  {/* Avatar — no fabricated face, icon fallback instead */}
+                  <Avatar className="size-9 shrink-0">
+                    <AvatarFallback className="bg-primary/10 text-primary">
+                      <KeenIcon icon="technology-4" className="text-sm" />
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex max-w-[80%] flex-col gap-1">
+                    <div className="rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs">
+                      {line.state && (
+                        <p className="mb-0.5 text-[0.6875rem] text-muted-foreground">
+                          {stateLabelFa(line.state)}
+                        </p>
+                      )}
+                      {/* SMO-M30/3b: session console lines can contain markdown.
+                          New lines (arrived after initial load) get the typing effect. */}
+                      <TypedMessage text={line.text ?? line.detail ?? ''} animate={isNewLine} />
+                    </div>
+                    <span className="text-xs text-muted-foreground">{timeStr}</span>
                   </div>
-                  <span className="text-xs text-muted-foreground">{timeStr}</span>
                 </div>
-              </div>
+              </FadeInMessage>
             )
           })}
         </div>
@@ -1256,6 +1320,110 @@ function FileAttachments({
           </div>
         )
       })}
+    </div>
+  )
+}
+
+// ── prefers-reduced-motion hook ───────────────────────────────────────────────
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const handler = (e: MediaQueryListEvent) => setReduced(e.matches)
+    mq.addEventListener('change', handler)
+    return () => mq.removeEventListener('change', handler)
+  }, [])
+  return reduced
+}
+
+// ── Working indicator ─────────────────────────────────────────────────────────
+
+/**
+ * Rotating arc spinner — inspired by Claude's loading mark.
+ * Honours `prefers-reduced-motion` via Tailwind's `motion-reduce:` variant.
+ */
+function WorkingSpinnerSvg({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 18 18"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0 animate-spin motion-reduce:animate-none text-primary"
+      style={{ animationDuration: '1.4s', animationTimingFunction: 'linear' }}
+    >
+      {/* Soft outer ring */}
+      <circle cx="9" cy="9" r="7" stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.2" />
+      {/* Bright arc — the "head" of the spinner */}
+      <path d="M9 2 A7 7 0 0 1 16 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      {/* Centre dot */}
+      <circle cx="9" cy="9" r="2.5" fill="currentColor" />
+    </svg>
+  )
+}
+
+// ── Typing effect ─────────────────────────────────────────────────────────────
+
+/**
+ * Renders message text with an optional character-reveal animation for new
+ * messages. Markdown is applied progressively — the parser handles partial
+ * text gracefully (unclosed fences stay as code blocks, etc.).
+ *
+ * Max duration: 1.2 s for any message length. No effect on first load
+ * (`animate=false`) or when `prefers-reduced-motion` is active.
+ */
+function TypedMessage({ text, animate }: { text: string; animate: boolean }) {
+  const prefersReduced = usePrefersReducedMotion()
+  const shouldAnimate = animate && !prefersReduced
+  const [displayedText, setDisplayedText] = useState(shouldAnimate ? '' : text)
+
+  useEffect(() => {
+    if (!shouldAnimate) {
+      setDisplayedText(text)
+      return
+    }
+    const STEPS = 36
+    // Scale duration with length (8ms/char), capped at 1200ms, min 300ms.
+    const duration = Math.min(1200, Math.max(300, text.length * 8))
+    const intervalMs = Math.max(16, duration / STEPS)
+    let step = 0
+    const id = setInterval(() => {
+      step++
+      const show = Math.round((step / STEPS) * text.length)
+      setDisplayedText(text.slice(0, Math.min(show, text.length)))
+      if (step >= STEPS || show >= text.length) {
+        clearInterval(id)
+        setDisplayedText(text)
+      }
+    }, intervalMs)
+    return () => clearInterval(id)
+  }, [text, shouldAnimate])
+
+  return <Markdown text={displayedText} />
+}
+
+// ── Fade-in entry animation ───────────────────────────────────────────────────
+
+/**
+ * Wraps a new message bubble in a 300ms opacity fade-in.
+ * When `animate` is false (initial load, no motion pref) it renders immediately.
+ */
+function FadeInMessage({ children, animate }: { children: ReactNode; animate: boolean }) {
+  const [visible, setVisible] = useState(!animate)
+  useEffect(() => {
+    if (!animate) return
+    const id = requestAnimationFrame(() => setVisible(true))
+    return () => cancelAnimationFrame(id)
+  }, [animate])
+  return (
+    <div className={`transition-opacity duration-300 ease-out ${visible ? 'opacity-100' : 'opacity-0'}`}>
+      {children}
     </div>
   )
 }

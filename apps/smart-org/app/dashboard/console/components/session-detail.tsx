@@ -254,15 +254,29 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
           <p className="py-8 text-center text-xs text-destructive">{errorMessage}</p>
         )}
         <div className="space-y-2">
-          {lines.map((line, index) => (
-            <div key={lineKey(line, index)} dir="auto" className="rounded-md border border-border bg-muted/30 px-2.5 py-1.5 text-xs">
-              <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                <span>{line.state ? stateLabelFa(line.state) : ''}</span>
-                <span dir="ltr">{toPersianDigits(new Date(line.at).toLocaleTimeString('fa-IR'))}</span>
+          {collapseWorkingLines(lines).map((item, idx) => {
+            if (item.kind === 'working-indicator') {
+              return (
+                <div key={`wi-${item.at}`} className="flex items-center gap-2.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-2 text-xs">
+                  <WorkingSpinnerSvg />
+                  <span className="font-medium text-primary">{consoleStrings.stateLabels['working']}</span>
+                  {item.detail && (
+                    <span dir="auto" className="text-muted-foreground">· {item.detail}</span>
+                  )}
+                </div>
+              )
+            }
+            const { line, index } = item
+            return (
+              <div key={lineKey(line, index)} dir="auto" className="rounded-md border border-border bg-muted/30 px-2.5 py-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                  <span>{line.state ? stateLabelFa(line.state) : ''}</span>
+                  <span dir="ltr">{toPersianDigits(new Date(line.at).toLocaleTimeString('fa-IR'))}</span>
+                </div>
+                <p className="mt-0.5 whitespace-pre-wrap break-words text-foreground">{line.text ?? line.detail ?? ''}</p>
               </div>
-              <p className="mt-0.5 whitespace-pre-wrap break-words text-foreground">{line.text ?? line.detail ?? ''}</p>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </div>
 
@@ -332,6 +346,54 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
         </>
       )}
     </div>
+  )
+}
+
+// ── Working indicator helpers ─────────────────────────────────────────────────
+
+type DetailLine =
+  | { kind: 'line'; line: ConsoleTimelineLine; index: number }
+  | { kind: 'working-indicator'; at: string; detail?: string }
+
+/** Collapse consecutive state-only `working` lines into a single indicator. */
+function collapseWorkingLines(lines: ConsoleTimelineLine[]): DetailLine[] {
+  const result: DetailLine[] = []
+  let workingRun: { at: string; detail?: string } | null = null
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    const isWorkingStateOnly = !line.text && !line.detail && line.state === 'working'
+    if (isWorkingStateOnly) {
+      workingRun = { at: line.at, detail: undefined }
+    } else {
+      if (workingRun) {
+        result.push({ kind: 'working-indicator', at: workingRun.at })
+        workingRun = null
+      }
+      result.push({ kind: 'line', line, index: i })
+    }
+  }
+  if (workingRun) {
+    result.push({ kind: 'working-indicator', at: workingRun.at })
+  }
+  return result
+}
+
+/** Rotating arc spinner — honours `prefers-reduced-motion` via Tailwind's `motion-reduce:`. */
+function WorkingSpinnerSvg({ size = 16 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0 animate-spin motion-reduce:animate-none text-primary"
+      style={{ animationDuration: '1.4s', animationTimingFunction: 'linear' }}
+    >
+      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.2" />
+      <path d="M8 2 A6 6 0 0 1 14 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="8" cy="8" r="2" fill="currentColor" />
+    </svg>
   )
 }
 
