@@ -6,7 +6,6 @@
 'use client'
 
 import Link from 'next/link'
-import Image from 'next/image'
 import { Sidebar as CoreSidebar } from '@atlas/ui'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { branding } from '@/config/branding'
@@ -26,10 +25,12 @@ export function Sidebar() {
           aria-label={`${branding.name} — ${branding.tagline}`}
         >
           {/* حالت باز — ⚠️ روی خودِ `.default-logo` utility نمایشی نگذار (ر.ک. payroll) */}
+          {/* لوگو با <img> ساده (نه next/image) تا size-9/p-1 مشکل نسازد */}
           <span className="default-logo">
             <span className="flex items-center gap-2.5 py-5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1">
-                <Image src={branding.logo} alt={branding.name} width={36} height={36} className="object-contain" />
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/90 p-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={branding.logo} alt={branding.name} width={28} height={28} className="object-contain" />
               </span>
               <span className="flex flex-col leading-tight">
                 <span className="text-sm font-bold text-mono">{branding.shortName}</span>
@@ -39,8 +40,9 @@ export function Sidebar() {
           </span>
 
           {/* حالت جمع‌شده — demo1.css این را `display:flex` می‌کند */}
-          <span className="small-logo size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1">
-            <Image src={branding.logo} alt={branding.name} width={36} height={36} className="object-contain" />
+          <span className="small-logo size-9 shrink-0 items-center justify-center rounded-lg bg-white/90 p-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={branding.logo} alt={branding.name} width={28} height={28} className="object-contain" />
           </span>
         </Link>
       }

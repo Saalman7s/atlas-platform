@@ -3,7 +3,9 @@
 // تصمیم سعید ۱۴۰۵/۰۸/۱۴: ریل گفتگوها از صفحه‌ی چت حذف شد و اینجا آمد.
 // داده از GET /api/chat می‌آید (همان endpoint که کارگاه چت مصرف می‌کند).
 // حالت جمع‌شده‌ی سایدبار: کامپوننت چیزی رندر نمی‌کند.
-import { useEffect, useState } from 'react'
+// 🔴 `useSearchParams` نیاز به `Suspense` دارد — `SidebarChats` را مستقیم
+// export نمی‌کنیم؛ wrapper با Suspense export می‌شود.
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Button, KeenIcon } from '@atlas/ui'
@@ -11,7 +13,7 @@ import { useSidebar } from '@/hooks/use-sidebar'
 import { cn } from '@/lib/utils'
 import type { ConversationSummary } from '@/app/dashboard/chat/types'
 
-export function SidebarChats({ forceShow = false }: { forceShow?: boolean }) {
+function SidebarChatsInner({ forceShow = false }: { forceShow?: boolean }) {
   const { isCollapsed } = useSidebar()
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const router = useRouter()
@@ -71,5 +73,13 @@ export function SidebarChats({ forceShow = false }: { forceShow?: boolean }) {
         ))}
       </div>
     </div>
+  )
+}
+
+export function SidebarChats({ forceShow = false }: { forceShow?: boolean }) {
+  return (
+    <Suspense fallback={null}>
+      <SidebarChatsInner forceShow={forceShow} />
+    </Suspense>
   )
 }

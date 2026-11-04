@@ -1,6 +1,6 @@
 // فوتر لندینگ — Server Component. ساده و تمیز.
 import Link from 'next/link'
-import Image from 'next/image'
+
 import type { LandingContent } from '@/config/landing'
 
 export function LandingFooter({ footer }: { footer: LandingContent['footer'] }) {
@@ -14,7 +14,8 @@ export function LandingFooter({ footer }: { footer: LandingContent['footer'] }) 
           {/* لوگو + نام */}
           <Link href="/" className="flex items-center gap-3">
             <span className="relative size-9 shrink-0 overflow-hidden rounded-xl bg-[var(--so-purple)]/10 p-1">
-              <Image src={footer.logo} alt={footer.logoAlt} width={36} height={36} className="object-contain" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={footer.logo} alt={footer.logoAlt} width={36} height={36} className="object-contain" />
             </span>
             <div className="leading-tight">
               <div className="font-extrabold text-[var(--so-ink)]">{footer.name}</div>
