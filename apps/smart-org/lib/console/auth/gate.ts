@@ -27,6 +27,7 @@ export interface ConsoleGateUser {
   id: string
   mobile: string
   name: string
+  linuxUser: string | null
 }
 
 /** `all` = OWNER/PlatformAdmin (همه‌ی نمونه‌ها، فقط خواندن + RC — تنگ‌کردنِ
@@ -126,7 +127,7 @@ export async function getConsoleGate(req: NextRequest, opts: ConsoleGateOptions 
   })
   if (!scope) return { ok: false, reason: 'no-linux-user' }
 
-  const gateUser: ConsoleGateUser = { id: sessionUser.id, mobile: sessionUser.mobile, name: sessionUser.name }
+  const gateUser: ConsoleGateUser = { id: sessionUser.id, mobile: sessionUser.mobile, name: sessionUser.name, linuxUser: dbUser?.linuxUser ?? null }
 
   if (!requireDevice) {
     return { ok: true, user: gateUser, scope }
