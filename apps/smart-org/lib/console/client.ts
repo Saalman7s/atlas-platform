@@ -292,6 +292,10 @@ export async function getQuestion(
  * secret (the caller/route layer does this via `resignUnlockTokenFor`,
  * same as `consoleWriteFetch` in `actions/_lib.ts`).
  *
+ * `freeTexts[i]` (SMO-M31/10c) carries the "دیگر" option's typed text for
+ * question i, or `null`/absent when that question did not use it — same
+ * shape session-console's own `handleAnswer` validates, forwarded verbatim.
+ *
  * Returns:
  *  - `{ ok: true }` on success
  *  - `{ ok: false, reason }` when the service rejected the answer
@@ -302,7 +306,9 @@ export async function postAnswer(
   station: string,
   shortId: string,
   resignedToken: string,
-  body: { answers: number[][]; snapshot: string } | { cancel: true; snapshot: string },
+  body:
+    | { answers: number[][]; freeTexts?: (string | null)[]; snapshot: string }
+    | { cancel: true; snapshot: string },
 ): Promise<ConsoleAnswerResult> {
   if (!isValidStation(station) || !isValidShortId(shortId)) {
     throw new ConsoleUpstreamError(400, 'ورودی نامعتبر')

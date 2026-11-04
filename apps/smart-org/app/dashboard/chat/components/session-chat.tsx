@@ -14,7 +14,7 @@
 //  · MessageDialog removed — composer is the send path
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Avatar, AvatarFallback, Badge, Button, KeenIcon } from '@atlas/ui'
+import { Avatar, AvatarFallback, Badge, Button, Input, KeenIcon } from '@atlas/ui'
 import { parseConsoleSse } from '@/lib/console/sse'
 import {
   consoleStrings,
@@ -134,7 +134,9 @@ async function submitAnswer(
   station: string,
   short: string,
   instance: string | undefined,
-  body: { answers: number[][]; snapshot: string } | { cancel: true; snapshot: string },
+  body:
+    | { answers: number[][]; freeTexts?: (string | null)[]; snapshot: string }
+    | { cancel: true; snapshot: string },
 ): Promise<'ok' | 'changed'> {
   const nonce = await fetchNonce()
   const instanceParam = instance ? `?instance=${encodeURIComponent(instance)}` : ''
@@ -231,6 +233,14 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const [questionStep, setQuestionStep] = useState(0)
   /** selections[questionIndex] = Set of chosen option indices */
   const [questionSelections, setQuestionSelections] = useState<Map<number, Set<number>>>(new Map())
+  // SMO-M31/10c: "دیگر" free-text option. `questionOtherSelected` holds the
+  // question indices where "دیگر" itself is chosen (kept separate from
+  // `questionSelections`'s real option indices — the CLI's synthetic "Type
+  // something." entry is never reported in `options`, see `lib/answer.js`'s
+  // docstring); `questionFreeTexts[qi]` is the typed text, meaningful only
+  // while `questionOtherSelected` has `qi`.
+  const [questionOtherSelected, setQuestionOtherSelected] = useState<Set<number>>(new Set())
+  const [questionFreeTexts, setQuestionFreeTexts] = useState<Map<number, string>>(new Map())
   const [questionBusy, setQuestionBusy] = useState(false)
   const [questionError, setQuestionError] = useState<string | null>(null)
   const questionPollRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -538,6 +548,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       setQuestionResult(null)
       setQuestionStep(0)
       setQuestionSelections(new Map())
+      setQuestionOtherSelected(new Set())
+      setQuestionFreeTexts(new Map())
       setQuestionError(null)
       return
     }
@@ -560,6 +572,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             if (prev?.snapshot !== result.snapshot) {
               setQuestionStep(0)
               setQuestionSelections(new Map())
+              setQuestionOtherSelected(new Set())
+              setQuestionFreeTexts(new Map())
               setQuestionError(null)
             }
             return result
@@ -665,15 +679,25 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       setQuestionError(null)
 
       // Build answers array: one entry per question, each entry is the
-      // sorted list of selected option indices.
+      // sorted list of selected option indices. SMO-M31/10c: when "دیگر" is
+      // chosen for a question, `freeTexts[qi]` carries its trimmed text;
+      // `answers[qi]` still carries any REAL options ticked alongside it
+      // (checkbox questions may combine both) — convention the service's
+      // own `computeAnswerKeys` expects, see `lib/answer.js`.
       const answers = questionResult.questions.map((_, qi) => {
         const sel = questionSelections.get(qi)
         return sel ? Array.from(sel).sort((a, b) => a - b) : []
       })
+      const anyOther = questionOtherSelected.size > 0
+      const freeTexts = anyOther
+        ? questionResult.questions.map((_, qi) =>
+            questionOtherSelected.has(qi) ? (questionFreeTexts.get(qi) ?? '').trim() : null,
+          )
+        : undefined
 
       const body = cancel
         ? ({ cancel: true, snapshot: questionResult.snapshot } as const)
-        : ({ answers, snapshot: questionResult.snapshot } as const)
+        : ({ answers, freeTexts, snapshot: questionResult.snapshot } as const)
 
       try {
         const outcome = await submitAnswer(station, shortId, instance, body)
@@ -686,6 +710,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             setQuestionResult(fresh)
             setQuestionStep(0)
             setQuestionSelections(new Map())
+            setQuestionOtherSelected(new Set())
+            setQuestionFreeTexts(new Map())
           } catch {
             // silent; next scheduled poll will pick it up
           }
@@ -695,6 +721,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         setQuestionResult(null)
         setQuestionStep(0)
         setQuestionSelections(new Map())
+        setQuestionOtherSelected(new Set())
+        setQuestionFreeTexts(new Map())
         setQuestionError(null)
       } catch (err) {
         setQuestionBusy(false)
@@ -707,7 +735,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         setQuestionError(errAny instanceof Error ? errAny.message : chatStrings.questionCardError)
       }
     },
-    [station, shortId, instance, questionResult, questionSelections],
+    [station, shortId, instance, questionResult, questionSelections, questionOtherSelected, questionFreeTexts],
   )
 
   /**
@@ -1046,13 +1074,60 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             next.set(questionStep, cur)
             return next
           })
+          if (!isMulti) {
+            // Radio is exclusive — picking a real option deselects "دیگر" for
+            // this question (SMO-M31/10c).
+            setQuestionOtherSelected((prev) => {
+              if (!prev.has(questionStep)) return prev
+              const next = new Set(prev)
+              next.delete(questionStep)
+              return next
+            })
+          }
         }
 
+        /** Toggle (checkbox) or select (radio) the "دیگر" entry for the
+         * current question step (SMO-M31/10c). Radio: picking "دیگر" clears
+         * any real option already chosen, same exclusivity as the options
+         * themselves. Checkbox: "دیگر" coexists with ticked real options. */
+        function toggleOther() {
+          if (isMulti) {
+            setQuestionOtherSelected((prev) => {
+              const next = new Set(prev)
+              if (next.has(questionStep)) next.delete(questionStep)
+              else next.add(questionStep)
+              return next
+            })
+          } else {
+            setQuestionSelections((prev) => {
+              const next = new Map(prev)
+              next.set(questionStep, new Set())
+              return next
+            })
+            setQuestionOtherSelected((prev) => {
+              const next = new Set(prev)
+              next.add(questionStep)
+              return next
+            })
+          }
+        }
+
+        /** A question is answered when it has a real option chosen, or
+         * "دیگر" is chosen AND its free text is non-empty (card: "وقتی «دیگر»
+         * انتخاب شده خالی نباشد"). */
+        function isAnswered(qi: number): boolean {
+          if (questionOtherSelected.has(qi)) {
+            return (questionFreeTexts.get(qi) ?? '').trim().length > 0
+          }
+          const s = questionSelections.get(qi)
+          return Boolean(s && s.size > 0)
+        }
+
+        const otherChosen = questionOtherSelected.has(questionStep)
+        const otherText = questionFreeTexts.get(questionStep) ?? ''
+
         const canSubmit = !questionBusy &&
-          questionResult.questions.every((_unused, qi) => {
-            const s = questionSelections.get(qi)
-            return s && s.size > 0
-          })
+          questionResult.questions.every((_unused, qi) => isAnswered(qi))
 
         return (
           <div className="shrink-0 border-t border-border bg-background/95 px-4 py-3">
@@ -1110,6 +1185,55 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                   </button>
                 )
               })}
+
+              {/* "دیگر" free-text option (SMO-M31/10c) — same look as a real
+                  option, but its index (`q.options.length`) is synthetic:
+                  never sent as an answer index, only via `freeTexts`. The
+                  text `Input` is a SIBLING of the toggle `<button>`, never
+                  its descendant — a `<button>` may not contain interactive
+                  content (HTML content model), and an `<input>` inside one
+                  risks focus/click bugs across browsers. */}
+              <div
+                className={`flex w-full flex-col gap-2 rounded-lg border px-3 py-2.5 transition-colors
+                  ${otherChosen ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border bg-card'}`}
+              >
+                <button
+                  type="button"
+                  disabled={questionBusy}
+                  onClick={toggleOther}
+                  className={`flex w-full items-start gap-3 text-start
+                    ${questionBusy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                >
+                  <span
+                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-${isMulti ? 'sm' : 'full'} border-2 transition-colors
+                      ${otherChosen ? 'border-primary bg-primary' : 'border-muted-foreground/40'}`}
+                  >
+                    {otherChosen && (
+                      <span className={`${isMulti ? 'h-2.5 w-2.5' : 'h-2 w-2'} rounded-${isMulti ? 'xs' : 'full'} bg-white`} />
+                    )}
+                  </span>
+                  <span className="text-sm font-semibold text-foreground">{chatStrings.questionCardOtherOption}</span>
+                </button>
+                {otherChosen && (
+                  <Input
+                    dir="auto"
+                    variant="sm"
+                    autoFocus
+                    disabled={questionBusy}
+                    maxLength={500}
+                    value={otherText}
+                    placeholder={chatStrings.questionCardOtherPlaceholder}
+                    onChange={(e) => {
+                      const value = e.target.value
+                      setQuestionFreeTexts((prev) => {
+                        const next = new Map(prev)
+                        next.set(questionStep, value)
+                        return next
+                      })
+                    }}
+                  />
+                )}
+              </div>
             </div>
 
             {/* Step nav (multi-question) */}
@@ -1129,7 +1253,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={questionBusy || !sel.size}
+                    disabled={questionBusy || !isAnswered(questionStep)}
                     onClick={() => setQuestionStep((s) => s + 1)}
                     className="ms-auto"
                   >
