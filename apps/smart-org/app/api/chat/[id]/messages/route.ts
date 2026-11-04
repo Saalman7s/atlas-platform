@@ -13,7 +13,7 @@ import { sendChatMessage } from '@/lib/ai/hub-client'
 import { currentUser } from '@/lib/current-user'
 import { parseSseEvents, type AiHubEvent } from '@/lib/ai/sse'
 import { requireRouteOneAccess } from '@/lib/ai/staff-access'
-import { getConsoleGate, UNLOCK_COOKIE, assertInstanceInScope, defaultInstanceKey } from '@/lib/console/auth'
+import { getConsoleGate, assertInstanceInScope, defaultInstanceKey } from '@/lib/console/auth'
 import { getConsoleInstance } from '@/lib/console/instances'
 import { clientIp as consoleClientIp } from '@/app/api/console/actions/_lib'
 import { resolveConsoleSendTarget, buildConsoleBridgeStream } from '@/lib/ai/console-bridge'
@@ -278,14 +278,12 @@ async function handleConsoleBridgeSend(req: NextRequest, conversation: ChatConve
 
   const station = conversation.consoleStation as string
   const short = conversation.consoleShortId as string
-  const rawUnlock = req.cookies.get(UNLOCK_COOKIE)?.value ?? null
   const ip = consoleClientIp(req)
   const ua = req.headers.get('user-agent')
 
   const resolution = await resolveConsoleSendTarget({
     station,
     short,
-    rawUnlockToken: rawUnlock,
     userId: gate.user.id,
     audit: { actorUserId: gate.user.id, actorIp: ip, userAgent: ua },
     instance,

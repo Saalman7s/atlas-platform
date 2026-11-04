@@ -10,8 +10,7 @@ import {
   isAllowedOrigin,
   consumeConsoleNonce,
   CONSOLE_NONCE_HEADER,
-  verifyUnlockToken,
-  UNLOCK_COOKIE,
+  issueUnlockToken,
   assertInstanceInScope,
   defaultInstanceKey,
 } from '@/lib/console/auth'
@@ -65,24 +64,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'ورودی نامعتبر' }, { status: 400 })
   }
 
-  const unlockToken = req.cookies.get(UNLOCK_COOKIE)?.value ?? null
-  const unlock = verifyUnlockToken(unlockToken, gate.user.id, 'destructive')
-  if (!unlock) {
-    await logConsoleAudit({
-      actorUserId: gate.user.id,
-      actorIp: ip,
-      userAgent: ua,
-      station,
-      sessionShortId: short,
-      verb: 'STOP',
-      result: 'DENY',
-      argv: { reason: 'no_unlock' },
-    })
-    return NextResponse.json(
-      { success: false, error: 'نیاز به تایید دومرحله‌ای', requiresUnlock: true, verbClass: 'destructive' },
-      { status: 403 }
-    )
-  }
+  // SMO-M30/7: folded into the session condition - an authenticated
+  // gate with a registered device IS write/spawn/destructive authority
+  // now (no separate 15-minute OTP step-up). Still mints the same
+  // HMAC token `services/session-console` independently verifies -
+  // only the trigger for minting it changed, not the wire contract.
+  const unlockToken = issueUnlockToken(gate.user.id, 'destructive')
 
   const instanceKey = body?.instance?.trim() || defaultInstanceKey()
   if (!assertInstanceInScope(gate, instanceKey)) {
