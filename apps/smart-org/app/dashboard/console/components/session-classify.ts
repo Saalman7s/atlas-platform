@@ -35,18 +35,21 @@ const LIMIT_RE = /session limit|hit your limit|low memory/i
  *
  * 1. `state === 'failed'`                              → disconnected (red)
  * 2. `detail` matches /session limit|hit your limit|low memory/i → disconnected (red)
- * 3. `state === 'blocked'` (pid or not)                → question (yellow)
+ * 3. `state === 'blocked'` (fan-out wait, pid or not)  → question (yellow)
+ * 4. `status === 'waiting'` (AskUserQuestion pending)  → question (yellow)
+ *    Note: AskUserQuestion sets state='working', status='waiting' — NOT
+ *    state='blocked'. Both shapes must map to 'question' (SMO-M29/7 fix).
  * 5. `state === 'working'`                             → active (green)
  * 6. everything else (idle / done / stopped / unknown) → calm (grey)
  */
 export function classifySession(row: ConsoleSessionRow): SessionClass {
-  const { state, detail } = row
+  const { state, detail, status } = row
   if (state === 'failed') return 'disconnected'
   if (detail && LIMIT_RE.test(detail)) return 'disconnected'
-  // `blocked` = waiting for a human. Most such background sessions have NO pid
-  // (the process exited while waiting; `claude attach`/resume brings it back) —
-  // measured on `claude agents --json --all`, so pid must not decide the colour.
-  if (state === 'blocked') return 'question'
+  // `blocked` = waiting for children (fan-out). `status === 'waiting'` =
+  // AskUserQuestion pending — the CLI sets state='working' in that case,
+  // so it must be caught here before the working→active branch below.
+  if (state === 'blocked' || status === 'waiting') return 'question'
   if (state === 'working') return 'active'
   return 'calm'
 }
