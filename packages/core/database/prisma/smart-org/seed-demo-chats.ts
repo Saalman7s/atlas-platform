@@ -1,4 +1,4 @@
-// seed-demo-chats — گفتگوهای «مدیرهای هوشمند» برای سازمان دمو «گروه صنعتی آروَن پارس»
+// seed-demo-chats — گفتگوهای «مدیرهای هوشمند» برای سازمان دمو «گروه صنعتی نیلوفر پارس»
 // (SMO-M26 کارت ۲).
 //
 // شش گفتگو ساختگی می‌سازد، همه مال کاربر `09120007001` (مدیرعامل، OWNER).
@@ -24,7 +24,7 @@ const adapter = new PrismaPg({
 })
 const db = new PrismaClient({ adapter })
 
-const DEMO_SLUG = 'demo-arvan-pars'
+const DEMO_SLUG = 'demo-niloofar-pars'
 const DEMO_OWNER_MOBILE = '09120007001'
 
 // تاریخ با افست تهران — بدون این، رشته‌ی بدون TZ در UTC خوانده می‌شود و ساعت در UI
@@ -482,7 +482,7 @@ async function seedDemoChats() {
     throw new Error('seed-demo-chats روی production اجرا نمی‌شود.')
   }
 
-  console.log('🌱 Seeding گفتگوهای دمو «گروه صنعتی آروَن پارس»...')
+  console.log('🌱 Seeding گفتگوهای دمو «گروه صنعتی نیلوفر پارس»...')
 
   const workspace = await db.workspace.findUnique({ where: { slug: DEMO_SLUG } })
   if (!workspace) {
