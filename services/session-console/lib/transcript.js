@@ -253,4 +253,79 @@ function extractSendUserFilePaths(transcriptPath) {
   });
 }
 
-module.exports = { tailMessages, extractSendUserFilePaths, mimeFromExtension };
+// --- findPendingAskUserQuestion -----------------------------------------------
+
+/**
+ * SMO-M29 (6A). Finds the most recent `AskUserQuestion` tool_use in the
+ * transcript that has NO matching `tool_result` yet — the call currently
+ * blocking the session. Needed because the card's own spike measured that
+ * `state.json`'s `block` carries only `question`/`options` per question,
+ * never `header`/`multiSelect` — those two only ever appear in the
+ * transcript's own tool_use `input`.
+ *
+ * Streams the WHOLE transcript line-by-line (same shape as
+ * `extractSendUserFilePaths` above, for the same memory reason): "most
+ * recent" can only be known after the last line, so there is no tail-only
+ * shortcut here the way `tailMessages` has.
+ *
+ * Resolves to the pending call's `input.questions` array (each
+ * `{question, header, options, multiSelect}`, exactly as the real
+ * `AskUserQuestion` tool schema defines it) or `null` if there is no
+ * AskUserQuestion tool_use currently without a result — including: the
+ * transcript has none at all, or the last one was already answered.
+ */
+function findPendingAskUserQuestion(transcriptPath) {
+  return new Promise((resolve, reject) => {
+    let lastCall = null; // { id, questions }
+    const resultIds = new Set();
+    const stream = fs.createReadStream(transcriptPath, { encoding: 'utf8' });
+    const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
+
+    rl.on('line', (line) => {
+      const trimmedLine = line.trim();
+      if (!trimmedLine) return;
+      let obj;
+      try {
+        obj = JSON.parse(trimmedLine);
+      } catch {
+        return;
+      }
+
+      const content = obj.message && obj.message.content;
+      if (!Array.isArray(content)) return;
+
+      if (obj.type === 'assistant' && !obj.isSidechain) {
+        for (const part of content) {
+          if (
+            part &&
+            typeof part === 'object' &&
+            part.type === 'tool_use' &&
+            part.name === 'AskUserQuestion' &&
+            part.input &&
+            Array.isArray(part.input.questions)
+          ) {
+            lastCall = { id: part.id, questions: part.input.questions };
+          }
+        }
+      } else if (obj.type === 'user') {
+        for (const part of content) {
+          if (part && typeof part === 'object' && part.type === 'tool_result' && typeof part.tool_use_id === 'string') {
+            resultIds.add(part.tool_use_id);
+          }
+        }
+      }
+    });
+
+    rl.on('close', () => {
+      if (lastCall && !resultIds.has(lastCall.id)) {
+        resolve(lastCall.questions);
+      } else {
+        resolve(null);
+      }
+    });
+    rl.on('error', reject);
+    stream.on('error', reject);
+  });
+}
+
+module.exports = { tailMessages, extractSendUserFilePaths, mimeFromExtension, findPendingAskUserQuestion };

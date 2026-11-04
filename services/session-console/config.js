@@ -218,4 +218,16 @@ module.exports = {
   // `deliveryPollIntervalMs` — same polling cadence, different evidence.
   wakeEvidencePollTimeoutMs: 20_000,
   wakeEvidencePollIntervalMs: 1_000,
+
+  // --- Card SMO-M29/6A (question/answer verbs) ---------------------------
+
+  // Card: "قفل per-short ... و timeout ی ۲۰ ثانیه" — bound on
+  // `lib/attach_answer.py`'s own run (a stuck pty must not hold the
+  // per-short lock forever), independent of the poll window below.
+  answerSubprocessTimeoutMs: 20_000,
+
+  // Card: "بعد از ارسال تا ۸ ثانیه poll کن تا block حذف شود" — same
+  // polling cadence as the wake verb's own evidence poll above.
+  answerPollTimeoutMs: 8_000,
+  answerPollIntervalMs: 500,
 };
