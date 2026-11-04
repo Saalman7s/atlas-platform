@@ -4,7 +4,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+
 import type { LandingContent } from '@/config/landing'
 import { Menu, X as XIcon } from 'lucide-react'
 
@@ -21,7 +21,8 @@ export function LandingHeader({
         {/* لوگو */}
         <Link href="/" className="flex min-w-0 items-center gap-3">
           <span className="relative size-8 shrink-0 overflow-hidden rounded-lg bg-[var(--so-purple)]/20 p-1">
-            <Image src={nav.logo} alt={nav.logoAlt} width={32} height={32} className="object-contain" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={nav.logo} alt={nav.logoAlt} width={32} height={32} className="object-contain" />
           </span>
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-sm font-extrabold sm:text-base">{nav.name}</span>

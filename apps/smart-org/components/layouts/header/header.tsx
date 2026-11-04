@@ -34,7 +34,6 @@ import {
   SheetTrigger,
   useIsMobile,
 } from '@atlas/ui'
-import Image from 'next/image'
 import { SidebarMenu } from '../sidebar/sidebar-menu'
 import { SidebarChats } from '../sidebar/sidebar-chats'
 import { sidebarMenu, type MenuItem } from '@/config/menu'
@@ -103,8 +102,9 @@ export function Header() {
             این div زیر lg (< 1024px) نمایش دارد: هم موبایل هم تبلت. */}
         <div className="flex lg:hidden items-center gap-2.5 order-first">
           <Link href="/dashboard" className="flex shrink-0 items-center gap-2" aria-label={branding.name}>
-            <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 p-1">
-              <Image src={branding.logo} alt={branding.name} width={32} height={32} className="object-contain" />
+            <span className="flex size-8 items-center justify-center rounded-lg bg-white/90 p-1">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={branding.logo} alt={branding.name} width={24} height={24} className="object-contain" />
             </span>
             <span className="font-bold text-foreground">{branding.shortName}</span>
           </Link>
@@ -189,8 +189,9 @@ export function Header() {
 function SidebarMenuDrawerHeader() {
   return (
     <div className="flex items-center gap-2.5 border-b border-border px-5 py-4">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1">
-        <Image src={branding.logo} alt={branding.name} width={32} height={32} className="object-contain" />
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/90 p-1">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={branding.logo} alt={branding.name} width={24} height={24} className="object-contain" />
       </span>
       <span className="text-sm font-bold text-foreground">{branding.shortName}</span>
     </div>
