@@ -1,8 +1,8 @@
-// seed-demo-org — سازمان دمو «گروه صنعتی آروَن پارس» برای پرزنت مشتری (SMO-M26 کارت ۱).
+// seed-demo-org — سازمان دمو «گروه صنعتی نیلوفر پارس» برای پرزنت مشتری (SMO-M26 کارت ۱).
 //
 // چرا جدا از seed-demo.ts؟ seed-demo.ts داده‌ی عملیاتی (لید/سند/هزینه) روی workspace
 // واقعی «aatilis» می‌سازد و هر بار آن را پاک و از نو می‌سازد. این فایل برعکس: یک
-// workspace کاملاً جدا و ساختگی (`demo-arvan-pars`) می‌سازد، «aatilis» را فقط
+// workspace کاملاً جدا و ساختگی (`demo-niloofar-pars`) می‌سازد، «aatilis» را فقط
 // **می‌خواند** (برای کپی ردیف tenant هوش مصنوعی) و هیچ‌وقت چیزی در آن نمی‌نویسد
 // یا پاک نمی‌کند.
 //
@@ -33,7 +33,7 @@ const adapter = new PrismaPg({
 })
 const db = new PrismaClient({ adapter })
 
-const DEMO_SLUG = 'demo-arvan-pars'
+const DEMO_SLUG = 'demo-niloofar-pars'
 const RETIRED_SUFFIX = ' (RETIRED)'
 
 type MemberDef = {
@@ -51,22 +51,22 @@ type MemberDef = {
 // ۱۲ عضو ساختگی — نام‌ها، سمت‌ها و واحدها عیناً «../PACK.md § سازمان دمو — تصمیم‌های
 // تثبیت‌شده» و کارت ۱. هیچ نامی از همکار واقعی، «وارش» یا «شریف» نیست.
 const MEMBERS: MemberDef[] = [
-  { staffCode: 'ARV/01', mobile: '09120007001', email: 'arv01@arvanpars.demo', fullName: 'بهروز کیانی', jobTitle: 'مدیرعامل', unit: OrgUnit.MANAGEMENT, isLead: true, role: WorkspaceRole.OWNER, linuxUser: 'saeed' },
-  { staffCode: 'ARV/02', mobile: '09120007002', email: 'arv02@arvanpars.demo', fullName: 'نگار صادقی', jobTitle: 'مدیر حقوقی و قرارداد', unit: OrgUnit.LEGAL, isLead: true, role: WorkspaceRole.ADMIN, linuxUser: null },
-  { staffCode: 'ARV/03', mobile: '09120007003', email: 'arv03@arvanpars.demo', fullName: 'فرهاد رستمی', jobTitle: 'مدیر منابع انسانی', unit: OrgUnit.HR, isLead: true, role: WorkspaceRole.MANAGER, linuxUser: null },
-  { staffCode: 'ARV/04', mobile: '09120007004', email: 'arv04@arvanpars.demo', fullName: 'سارا امینی', jobTitle: 'دفتر مدیریت پروژه', unit: OrgUnit.MANAGEMENT, isLead: false, role: WorkspaceRole.MANAGER, linuxUser: null },
-  { staffCode: 'ARV/05', mobile: '09120007005', email: 'arv05@arvanpars.demo', fullName: 'کامران شفیعی', jobTitle: 'مدیر مالی', unit: OrgUnit.FINANCE, isLead: true, role: WorkspaceRole.MANAGER, linuxUser: null },
-  { staffCode: 'ARV/06', mobile: '09120007006', email: 'arv06@arvanpars.demo', fullName: 'مریم طاهری', jobTitle: 'مدیر برند و طراحی', unit: OrgUnit.MARKETING, isLead: true, role: WorkspaceRole.MANAGER, linuxUser: null },
-  { staffCode: 'ARV/07', mobile: '09120007007', email: 'arv07@arvanpars.demo', fullName: 'آرش نوروزی', jobTitle: 'مدیر وب‌سایت', unit: OrgUnit.TECH, isLead: true, role: WorkspaceRole.MEMBER, linuxUser: null },
-  { staffCode: 'ARV/08', mobile: '09120007008', email: 'arv08@arvanpars.demo', fullName: 'ملیکا حیدری', jobTitle: 'مدیر محتوا و سئو', unit: OrgUnit.CONTENT, isLead: true, role: WorkspaceRole.MEMBER, linuxUser: null },
-  { staffCode: 'ARV/09', mobile: '09120007009', email: 'arv09@arvanpars.demo', fullName: 'پویا اسدی', jobTitle: 'مدیر شبکه‌های اجتماعی', unit: OrgUnit.CONTENT, isLead: false, role: WorkspaceRole.MEMBER, linuxUser: null },
-  { staffCode: 'ARV/10', mobile: '09120007010', email: 'arv10@arvanpars.demo', fullName: 'شیرین قاسمی', jobTitle: 'مدیر فروش و CRM', unit: OrgUnit.SALES, isLead: true, role: WorkspaceRole.MANAGER, linuxUser: null },
-  { staffCode: 'ARV/11', mobile: '09120007011', email: 'arv11@arvanpars.demo', fullName: 'رامین یوسفی', jobTitle: 'کارشناس پشتیبانی', unit: OrgUnit.CUSTOMER, isLead: false, role: WorkspaceRole.MEMBER, linuxUser: null },
-  { staffCode: 'ARV/12', mobile: '09120007012', email: 'arv12@arvanpars.demo', fullName: 'دلارا محسنی', jobTitle: 'کارشناس خرید و تأمین', unit: OrgUnit.PROCUREMENT, isLead: false, role: WorkspaceRole.MEMBER, linuxUser: null },
+  { staffCode: 'NLF/01', mobile: '09120007001', email: 'nlf01@niloofarpars.demo', fullName: 'بهروز کیانی', jobTitle: 'مدیرعامل', unit: OrgUnit.MANAGEMENT, isLead: true, role: WorkspaceRole.OWNER, linuxUser: 'saeed' },
+  { staffCode: 'NLF/02', mobile: '09120007002', email: 'nlf02@niloofarpars.demo', fullName: 'نگار صادقی', jobTitle: 'مدیر حقوقی و قرارداد', unit: OrgUnit.LEGAL, isLead: true, role: WorkspaceRole.ADMIN, linuxUser: null },
+  { staffCode: 'NLF/03', mobile: '09120007003', email: 'nlf03@niloofarpars.demo', fullName: 'فرهاد رستمی', jobTitle: 'مدیر منابع انسانی', unit: OrgUnit.HR, isLead: true, role: WorkspaceRole.MANAGER, linuxUser: null },
+  { staffCode: 'NLF/04', mobile: '09120007004', email: 'nlf04@niloofarpars.demo', fullName: 'سارا امینی', jobTitle: 'دفتر مدیریت پروژه', unit: OrgUnit.MANAGEMENT, isLead: false, role: WorkspaceRole.MANAGER, linuxUser: null },
+  { staffCode: 'NLF/05', mobile: '09120007005', email: 'nlf05@niloofarpars.demo', fullName: 'کامران شفیعی', jobTitle: 'مدیر مالی', unit: OrgUnit.FINANCE, isLead: true, role: WorkspaceRole.MANAGER, linuxUser: null },
+  { staffCode: 'NLF/06', mobile: '09120007006', email: 'nlf06@niloofarpars.demo', fullName: 'مریم طاهری', jobTitle: 'مدیر برند و طراحی', unit: OrgUnit.MARKETING, isLead: true, role: WorkspaceRole.MANAGER, linuxUser: null },
+  { staffCode: 'NLF/07', mobile: '09120007007', email: 'nlf07@niloofarpars.demo', fullName: 'آرش نوروزی', jobTitle: 'مدیر وب‌سایت', unit: OrgUnit.TECH, isLead: true, role: WorkspaceRole.MEMBER, linuxUser: null },
+  { staffCode: 'NLF/08', mobile: '09120007008', email: 'nlf08@niloofarpars.demo', fullName: 'ملیکا حیدری', jobTitle: 'مدیر محتوا و سئو', unit: OrgUnit.CONTENT, isLead: true, role: WorkspaceRole.MEMBER, linuxUser: null },
+  { staffCode: 'NLF/09', mobile: '09120007009', email: 'nlf09@niloofarpars.demo', fullName: 'پویا اسدی', jobTitle: 'مدیر شبکه‌های اجتماعی', unit: OrgUnit.CONTENT, isLead: false, role: WorkspaceRole.MEMBER, linuxUser: null },
+  { staffCode: 'NLF/10', mobile: '09120007010', email: 'nlf10@niloofarpars.demo', fullName: 'شیرین قاسمی', jobTitle: 'مدیر فروش و CRM', unit: OrgUnit.SALES, isLead: true, role: WorkspaceRole.MANAGER, linuxUser: null },
+  { staffCode: 'NLF/11', mobile: '09120007011', email: 'nlf11@niloofarpars.demo', fullName: 'رامین یوسفی', jobTitle: 'کارشناس پشتیبانی', unit: OrgUnit.CUSTOMER, isLead: false, role: WorkspaceRole.MEMBER, linuxUser: null },
+  { staffCode: 'NLF/12', mobile: '09120007012', email: 'nlf12@niloofarpars.demo', fullName: 'دلارا محسنی', jobTitle: 'کارشناس خرید و تأمین', unit: OrgUnit.PROCUREMENT, isLead: false, role: WorkspaceRole.MEMBER, linuxUser: null },
 ]
 
 // اعضا ۰۲ تا ۰۶ — فقط همین‌ها StaffAiAccess می‌گیرند (ایستگاه zeynali، مسیر ۱).
-const AI_ACCESS_STAFF_CODES = ['ARV/02', 'ARV/03', 'ARV/04', 'ARV/05', 'ARV/06']
+const AI_ACCESS_STAFF_CODES = ['NLF/02', 'NLF/03', 'NLF/04', 'NLF/05', 'NLF/06']
 
 async function seedDemo() {
   const password = process.env.DEMO_ORG_PASSWORD
@@ -77,19 +77,19 @@ async function seedDemo() {
   }
   const passwordHash = await bcrypt.hash(password, 10)
 
-  console.log('🌱 Seeding سازمان دمو «گروه صنعتی آروَن پارس»...')
+  console.log('🌱 Seeding سازمان دمو «گروه صنعتی نیلوفر پارس»...')
 
   const workspace = await db.workspace.upsert({
     where: { slug: DEMO_SLUG },
     update: {
-      name: 'گروه صنعتی آروَن پارس',
+      name: 'گروه صنعتی نیلوفر پارس',
       kind: WorkspaceKind.ORGANIZATION,
       deploymentKind: DeploymentKind.SAAS,
       partnerNote: 'DEMO',
       isActive: true,
     },
     create: {
-      name: 'گروه صنعتی آروَن پارس',
+      name: 'گروه صنعتی نیلوفر پارس',
       slug: DEMO_SLUG,
       kind: WorkspaceKind.ORGANIZATION,
       deploymentKind: DeploymentKind.SAAS,
@@ -118,7 +118,7 @@ async function seedDemo() {
         linuxUser: m.linuxUser,
       },
     })
-    if (m.staffCode === 'ARV/01') ownerUserId = user.id
+    if (m.staffCode === 'NLF/01') ownerUserId = user.id
 
     const membership = await db.membership.upsert({
       where: { userId_workspaceId: { userId: user.id, workspaceId: workspace.id } },
@@ -146,8 +146,8 @@ async function seedDemo() {
   }
 
   if (!ownerUserId) {
-    // هیچ‌وقت نباید برسد — فقط محافظ است؛ ARV/01 همیشه در MEMBERS هست.
-    throw new Error('عضو ARV/01 (مدیرعامل) ساخته نشد — grantedByUserId برای StaffAiAccess لازم است.')
+    // هیچ‌وقت نباید برسد — فقط محافظ است؛ NLF/01 همیشه در MEMBERS هست.
+    throw new Error('عضو NLF/01 (مدیرعامل) ساخته نشد — grantedByUserId برای StaffAiAccess لازم است.')
   }
 
   console.log('🔐 StaffAiAccess برای اعضای ۰۲ تا ۰۶ (ایستگاه zeynali، مسیر ۱)...')
@@ -203,14 +203,14 @@ async function seedDemo() {
 
   console.log('')
   console.log(`   عضو: ${counts.memberships} — واحد: ${counts.units} — دسترسی AI فعال: ${counts.aiAccess}`)
-  console.log('✅ seed دمو «گروه صنعتی آروَن پارس» کامل شد.')
+  console.log('✅ seed دمو «گروه صنعتی نیلوفر پارس» کامل شد.')
 }
 
 async function disableDemo() {
   const workspace = await db.workspace.findUnique({ where: { slug: DEMO_SLUG } })
   if (!workspace) {
     console.log('ℹ️  workspace ی دمو وجود ندارد — کاری برای غیرفعال‌کردن نیست.')
-    console.log('✅ seed دمو «گروه صنعتی آروَن پارس» کامل شد.')
+    console.log('✅ seed دمو «گروه صنعتی نیلوفر پارس» کامل شد.')
     return
   }
 
@@ -222,14 +222,14 @@ async function disableDemo() {
   })
 
   console.log('🔌 سازمان دمو غیرفعال شد (داده‌ها دست‌نخورده ماندند).')
-  console.log('✅ seed دمو «گروه صنعتی آروَن پارس» کامل شد.')
+  console.log('✅ seed دمو «گروه صنعتی نیلوفر پارس» کامل شد.')
 }
 
 async function purgeDemo() {
   const workspace = await db.workspace.findUnique({ where: { slug: DEMO_SLUG } })
   if (!workspace) {
     console.log('ℹ️  workspace ی دمو وجود ندارد — کاری برای پاک‌سازی نیست.')
-    console.log('✅ seed دمو «گروه صنعتی آروَن پارس» کامل شد.')
+    console.log('✅ seed دمو «گروه صنعتی نیلوفر پارس» کامل شد.')
     return
   }
 
@@ -246,7 +246,7 @@ async function purgeDemo() {
   })
   const conversationIds = conversations.map((c) => c.id)
 
-  console.log('🧹 پاک‌سازی سازمان دمو «گروه صنعتی آروَن پارس»...')
+  console.log('🧹 پاک‌سازی سازمان دمو «گروه صنعتی نیلوفر پارس»...')
 
   if (conversationIds.length > 0) {
     await db.chatMessage.deleteMany({ where: { conversationId: { in: conversationIds } } })
@@ -287,7 +287,7 @@ async function purgeDemo() {
   }
 
   console.log('🗑️  سازمان دمو پاک شد.')
-  console.log('✅ seed دمو «گروه صنعتی آروَن پارس» کامل شد.')
+  console.log('✅ seed دمو «گروه صنعتی نیلوفر پارس» کامل شد.')
 }
 
 async function main() {
