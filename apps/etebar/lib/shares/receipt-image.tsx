@@ -284,17 +284,40 @@ const LOGO_HEIGHT = Math.round((LOGO_WIDTH * 117) / 350)
  * measured the real render by 117px and clipped the brand bar. Same class of problem as
  * `measureRightGap` above (satori's own layout math isn't introspectable), same fix:
  * render once, read the pixels back.
+ *
+ * Card 4e item 2: `ImageResponse`'s render cost scales with *canvas area*, not actual
+ * content — measured directly (same receipt, same machine): height 3000 → 3441ms, height
+ * 1444 (its real content height) → 630ms. The original fixed `overshoot = 3000` was by far
+ * the single biggest cost in rendering a receipt, dwarfing every `measureRightGap`/
+ * `measureLabelCorrection` probe combined. Starts from a much smaller, still-generous
+ * overshoot (comfortably above the current max — 10 rows, subline, longest fixture ≈
+ * 1650px) and only pays for a bigger canvas on the rare receipt that actually needs it,
+ * by doubling and retrying when the ink reaches the bottom of the current canvas (a sign
+ * of possible clipping, not a confirmed real content height).
  */
 async function measureContentHeight(node: SatoriNode, width: number, fonts: SatoriFont[]): Promise<number> {
-  const overshoot = 3000
-  const image = new ImageResponse(node as unknown as ConstructorParameters<typeof ImageResponse>[0], { width, height: overshoot, fonts })
-  const buf = Buffer.from(await image.arrayBuffer())
-  const { data, info } = await sharp(buf).raw().ensureAlpha().toBuffer({ resolveWithObject: true })
-  const { width: w, height: h, channels } = info
-  for (let y = h - 1; y >= 0; y--) {
-    for (let x = 0; x < w; x += 4) {
-      if (data[(y * w + x) * channels + 3] > 0) return y + 1
+  let overshoot = 2000
+  attempts: for (let attempt = 0; attempt < 5; attempt++) {
+    const image = new ImageResponse(node as unknown as ConstructorParameters<typeof ImageResponse>[0], { width, height: overshoot, fonts })
+    const buf = Buffer.from(await image.arrayBuffer())
+    const { data, info } = await sharp(buf).raw().ensureAlpha().toBuffer({ resolveWithObject: true })
+    const { width: w, height: h, channels } = info
+    for (let y = h - 1; y >= 0; y--) {
+      for (let x = 0; x < w; x += 4) {
+        if (data[(y * w + x) * channels + 3] > 0) {
+          const contentHeight = y + 1
+          // Ink within 5px of the canvas bottom could be real content clipped by this
+          // overshoot, not its true end — re-render taller instead of risking a cut-off
+          // brand bar (the exact bug this whole function exists to avoid).
+          if (contentHeight >= overshoot - 5) {
+            overshoot *= 2
+            continue attempts
+          }
+          return contentHeight
+        }
+      }
     }
+    return overshoot // fully blank render — nothing to measure
   }
   return overshoot
 }

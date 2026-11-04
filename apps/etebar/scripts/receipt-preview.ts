@@ -70,7 +70,14 @@ async function renderTimed(label: string, data: ReceiptData, publicDir: string):
 async function main() {
   const publicDir = join(process.cwd(), 'public')
 
-  const bufAwaiting = await renderTimed('AWAITING_APPROVAL', fixtureAwaiting, publicDir)
+  // card 4e item 2: measureRightGap/measureLabelCorrection are memoised in module-level
+  // Maps keyed by label/probe text — render the SAME receipt twice, first thing (before
+  // anything else has warmed the caches), to show genuine cold vs. warm cost. The 1st
+  // render's buffer is also what gets written out below, so this isn't throwaway work.
+  console.log('--- cache warm-up: same receipt rendered twice ---')
+  const bufAwaiting = await renderTimed('AWAITING_APPROVAL (1st, cold cache)', fixtureAwaiting, publicDir)
+  await renderTimed('AWAITING_APPROVAL (2nd, warm cache)', fixtureAwaiting, publicDir)
+
   await writeFile(outPath, bufAwaiting)
   console.log(`OK  ${outPath}`)
 
