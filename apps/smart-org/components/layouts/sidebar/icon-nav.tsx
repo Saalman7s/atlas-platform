@@ -30,8 +30,8 @@ interface NavItem {
 
 // آیتم‌های اصلی (بالای ستون)
 const TOP_ITEMS: NavItem[] = [
-  { label: 'مدیرها',      icon: 'technology-2',           href: '/dashboard/chat' },
   { label: 'پیشخوان',     icon: 'home-2',        href: '/dashboard/overview' },
+  { label: 'مدیرها',      icon: 'technology-2',           href: '/dashboard/chat' },
   { label: 'اسناد',       icon: 'document',      soon: true },
   { label: 'چت',          icon: 'message-text',  soon: true },
   { label: 'زمان‌بندی',   icon: 'timer',         soon: true },
