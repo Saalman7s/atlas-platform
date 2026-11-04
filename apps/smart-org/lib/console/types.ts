@@ -163,3 +163,43 @@ export interface ConsoleInstance {
   baseUrl: string
   token: string
 }
+
+// ── AskUserQuestion (SMO-M29/6B) ─────────────────────────────────────────────
+
+/** One selectable option inside a `ConsoleQuestion`. */
+export interface ConsoleQuestionOption {
+  label: string
+  description?: string
+}
+
+/**
+ * One question from `GET /sessions/:station/:short/question`.
+ * `multiSelect` being `true` or `null` both mean "allow multiple selections"
+ * (card spec: multiSelect true or null ⇒ checkboxes); `false` means radio.
+ */
+export interface ConsoleQuestion {
+  question: string
+  header?: string
+  multiSelect: boolean | null
+  options: ConsoleQuestionOption[]
+}
+
+/**
+ * Result from `GET /sessions/:station/:short/question`.
+ * When the response is 204 this interface is not returned — the caller
+ * treats 204 as "no question pending" without parsing a body.
+ */
+export interface ConsoleQuestionResult {
+  questions: ConsoleQuestion[]
+  snapshot: string
+}
+
+/**
+ * Result from `POST /sessions/:station/:short/answer`.
+ * A 409 is surfaced as `{ questionChanged: true }` by the route proxy so
+ * the caller re-polls without exposing the raw status code.
+ */
+export type ConsoleAnswerResult =
+  | { ok: true }
+  | { ok: false; reason: string }
+  | { questionChanged: true }

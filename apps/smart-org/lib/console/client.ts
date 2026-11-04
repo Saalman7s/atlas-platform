@@ -20,8 +20,11 @@
 // since TS forbids an optional parameter before required ones.
 import { listConsoleInstances } from './instances'
 import type {
+  ConsoleAnswerResult,
   ConsoleChainRow,
   ConsoleInstance,
+  ConsoleQuestion,
+  ConsoleQuestionResult,
   ConsoleRoleRow,
   ConsoleSessionRow,
   ConsoleTimelineLine,
@@ -250,4 +253,81 @@ export async function fetchConsoleFile(
     throw new ConsoleUpstreamError(400, 'ورودی نامعتبر')
   }
   return consoleFetch(instance, `/sessions/${station}/${shortId}/file?path=${encodeURIComponent(filePath)}`)
+}
+
+// ── AskUserQuestion (SMO-M29/6B) ─────────────────────────────────────────────
+
+/**
+ * `GET /sessions/:station/:short/question` — returns the current pending
+ * question set, or `null` when the upstream answered 204 (no question).
+ * A `ConsoleUpstreamError` is thrown for any unexpected non-2xx status.
+ */
+export async function getQuestion(
+  instance: ConsoleInstance | undefined,
+  station: string,
+  shortId: string,
+): Promise<ConsoleQuestionResult | null> {
+  if (!isValidStation(station) || !isValidShortId(shortId)) {
+    throw new ConsoleUpstreamError(400, 'ورودی نامعتبر')
+  }
+  const res = await consoleFetch(instance, `/sessions/${station}/${shortId}/question`)
+  if (res.status === 204) return null
+  if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
+  const data = (await res.json().catch(() => null)) as {
+    questions?: unknown
+    snapshot?: unknown
+  } | null
+  if (!Array.isArray(data?.questions) || typeof data?.snapshot !== 'string') {
+    throw new ConsoleUpstreamError(502, 'پاسخ نامعتبر از کنسول')
+  }
+  return {
+    questions: data.questions as ConsoleQuestion[],
+    snapshot: data.snapshot as string,
+  }
+}
+
+/**
+ * `POST /sessions/:station/:short/answer` — submit answers or cancel.
+ * `resignedToken` must already be re-signed for the target instance's own
+ * secret (the caller/route layer does this via `resignUnlockTokenFor`,
+ * same as `consoleWriteFetch` in `actions/_lib.ts`).
+ *
+ * Returns:
+ *  - `{ ok: true }` on success
+ *  - `{ ok: false, reason }` when the service rejected the answer
+ *  - `{ questionChanged: true }` when the upstream returned 409
+ */
+export async function postAnswer(
+  instance: ConsoleInstance | undefined,
+  station: string,
+  shortId: string,
+  resignedToken: string,
+  body: { answers: number[][]; snapshot: string } | { cancel: true; snapshot: string },
+): Promise<ConsoleAnswerResult> {
+  if (!isValidStation(station) || !isValidShortId(shortId)) {
+    throw new ConsoleUpstreamError(400, 'ورودی نامعتبر')
+  }
+  const resolved = resolveInstance(instance)
+  if (!resolved.token) throw new ConsoleNotConfiguredError()
+  let res: Response
+  try {
+    res = await fetch(`${resolved.baseUrl}/sessions/${station}/${shortId}/answer`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${resolved.token}`,
+        'x-console-unlock': resignedToken,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+    })
+  } catch (error) {
+    throw new ConsoleUpstreamError(null, error instanceof Error ? error.message : String(error))
+  }
+  if (res.status === 409) return { questionChanged: true }
+  const data = (await res.json().catch(() => null)) as { ok?: boolean; reason?: string } | null
+  if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
+  return data?.ok === true
+    ? { ok: true }
+    : { ok: false, reason: (data?.reason as string | undefined) ?? 'خطای کنسول' }
 }
