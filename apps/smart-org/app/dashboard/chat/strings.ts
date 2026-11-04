@@ -122,6 +122,10 @@ export const chatStrings = {
   questionCardUnlockRequired: 'برای ارسال پاسخ، تأیید دومرحله‌ای لازم است.',
   questionCardNoAnswer: 'لطفاً حداقل یک گزینه را انتخاب کنید.',
   questionStepOf: (current: number, total: number) => `پرسش ${toPersianDigits(current)} از ${toPersianDigits(total)}`,
+
+  // Card SMO-M31/10c — "دیگر" free-text option
+  questionCardOtherOption: 'دیگر…',
+  questionCardOtherPlaceholder: 'متن خود را بنویسید…',
 } as const
 
 /**
