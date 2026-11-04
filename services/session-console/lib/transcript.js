@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const path = require('node:path');
 const readline = require('node:readline');
 
 /**
@@ -27,9 +28,44 @@ const readline = require('node:readline');
  * panel's transcript endpoint (and the chat view that polls it) can show
  * the reply. Only assistant turns are affected; user turns are unchanged.
  *
- * Resolves to an array of `{ type, timestamp, text }`, oldest first,
- * length ≤ `tail`.
+ * SMO-M29 (3A): assistant turns that contain a `SendUserFile` tool_use get
+ * a `files: [{ path, name, size, mime }]` field attached. If the turn has
+ * no text, `text` is set to `input.caption` or '' — but the message is
+ * NOT dropped: a file attachment without text is a valid turn.
+ *
+ * Resolves to an array of `{ type, timestamp, text, files? }`, oldest
+ * first, length ≤ `tail`. `files` is present only when at least one
+ * SendUserFile was found.
  */
+
+// --- MIME detection ----------------------------------------------------------
+
+/** Map of lowercase extension → MIME type for known file categories. */
+const MIME_MAP = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  csv: 'text/csv',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
+/**
+ * Returns the MIME type for a file identified by name or path.
+ * Falls back to `application/octet-stream` for unknown extensions.
+ */
+function mimeFromExtension(filename) {
+  const ext = path.extname(filename).replace(/^\./, '').toLowerCase();
+  return MIME_MAP[ext] || 'application/octet-stream';
+}
+
+// --- Panel socket detection --------------------------------------------------
 
 /** Returns true if `to` names a tmp socket the panel created for one
  * message delivery: a UDS path starting with "uds:" or a bare from-name
@@ -40,6 +76,27 @@ function isPanelSocket(to) {
   // bare name used as from-name: "tmp-e4", "tmp-12", …
   return /(?:^|\/)tmp-[a-z0-9]+$/.test(to);
 }
+
+// --- File metadata helper ----------------------------------------------------
+
+/**
+ * Builds a file metadata object for one path from a SendUserFile input.
+ * `size` is null if the file does not exist or stat fails.
+ */
+function buildFileEntry(filePath) {
+  const name = path.basename(filePath);
+  const mime = mimeFromExtension(name);
+  let size = null;
+  try {
+    const st = fs.statSync(filePath);
+    if (st.isFile()) size = st.size;
+  } catch {
+    // file missing or inaccessible — size stays null
+  }
+  return { path: filePath, name, size, mime };
+}
+
+// --- tailMessages ------------------------------------------------------------
 
 function tailMessages(transcriptPath, tail) {
   return new Promise((resolve, reject) => {
@@ -61,6 +118,8 @@ function tailMessages(transcriptPath, tail) {
 
       const content = obj.message && obj.message.content;
       let text;
+      let files = [];
+
       if (typeof content === 'string') {
         text = content;
       } else if (Array.isArray(content)) {
@@ -68,29 +127,63 @@ function tailMessages(transcriptPath, tail) {
           .filter((part) => part && typeof part === 'object' && part.type === 'text')
           .map((part) => part.text || '')
           .join(' ');
-        // SMO-M29: if the assistant replied only via SendMessage (no text
-        // block), extract the message text from the tool_use input so the
-        // panel sees the reply.  Runs only when no text block was found to
-        // avoid duplicating messages that were delivered both ways.
-        if (!text.trim() && type === 'assistant') {
-          const panelReply = content.find(
+
+        if (type === 'assistant') {
+          // SMO-M29: surface SendMessage replies that have no text block.
+          if (!text.trim()) {
+            const panelReply = content.find(
+              (part) =>
+                part &&
+                typeof part === 'object' &&
+                part.type === 'tool_use' &&
+                part.name === 'SendMessage' &&
+                part.input &&
+                isPanelSocket(part.input.to),
+            );
+            if (panelReply) text = String(panelReply.input.message || '');
+          }
+
+          // SMO-M29 (3A): collect SendUserFile attachments.
+          const sendUserFileParts = content.filter(
             (part) =>
               part &&
               typeof part === 'object' &&
               part.type === 'tool_use' &&
-              part.name === 'SendMessage' &&
+              part.name === 'SendUserFile' &&
               part.input &&
-              isPanelSocket(part.input.to),
+              Array.isArray(part.input.files),
           );
-          if (panelReply) text = String(panelReply.input.message || '');
+          for (const part of sendUserFileParts) {
+            for (const filePath of part.input.files) {
+              if (typeof filePath === 'string' && filePath) {
+                files.push(buildFileEntry(filePath));
+              }
+            }
+          }
+
+          // If the turn has files but no text, use caption (or '') — do NOT drop.
+          if (!text.trim() && files.length > 0) {
+            // Try to find a caption from the first SendUserFile part.
+            const firstCaption = sendUserFileParts[0] && sendUserFileParts[0].input.caption;
+            text = typeof firstCaption === 'string' ? firstCaption : '';
+          }
         }
       } else {
         text = '';
       }
-      text = text.trim();
-      if (!text || text.startsWith('<system-reminder')) return;
 
-      kept.push({ type, timestamp: (obj.timestamp || '').slice(0, 16), text });
+      text = text.trim();
+
+      // Drop empty-text turns that have no file attachments and are not
+      // system-reminder lines. Turns with files are kept even with empty text.
+      if (!files.length && (!text || text.startsWith('<system-reminder'))) return;
+      // Also drop system-reminder lines even if they somehow had files (they
+      // won't in practice, but be explicit).
+      if (text.startsWith('<system-reminder')) return;
+
+      const entry = { type, timestamp: (obj.timestamp || '').slice(0, 16), text };
+      if (files.length > 0) entry.files = files;
+      kept.push(entry);
       if (kept.length > tail * 2) {
         kept = kept.slice(-tail);
       }
@@ -104,4 +197,59 @@ function tailMessages(transcriptPath, tail) {
   });
 }
 
-module.exports = { tailMessages };
+// --- extractSendUserFilePaths ------------------------------------------------
+
+/**
+ * Scans the ENTIRE transcript and returns every absolute path that appeared
+ * in a `SendUserFile` tool_use `input.files` array in any assistant turn.
+ * Used by the `/file` endpoint's security gate: a path is only served if it
+ * appears here. Streams line-by-line so it handles multi-megabyte transcripts
+ * without loading the whole file into memory.
+ *
+ * Resolves to `string[]` (may be empty).
+ */
+function extractSendUserFilePaths(transcriptPath) {
+  return new Promise((resolve, reject) => {
+    const paths = [];
+    const stream = fs.createReadStream(transcriptPath, { encoding: 'utf8' });
+    const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
+
+    rl.on('line', (line) => {
+      const trimmedLine = line.trim();
+      if (!trimmedLine) return;
+      let obj;
+      try {
+        obj = JSON.parse(trimmedLine);
+      } catch {
+        return;
+      }
+      if (obj.type !== 'assistant' || obj.isSidechain) return;
+
+      const content = obj.message && obj.message.content;
+      if (!Array.isArray(content)) return;
+
+      for (const part of content) {
+        if (
+          part &&
+          typeof part === 'object' &&
+          part.type === 'tool_use' &&
+          part.name === 'SendUserFile' &&
+          part.input &&
+          Array.isArray(part.input.files)
+        ) {
+          for (const filePath of part.input.files) {
+            if (typeof filePath === 'string' && filePath) {
+              paths.push(filePath);
+            }
+          }
+        }
+      }
+    });
+
+    rl.on('close', () => resolve(paths));
+    rl.on('error', reject);
+    stream.on('error', reject);
+  });
+}
+
+module.exports = { tailMessages, extractSendUserFilePaths, mimeFromExtension };
