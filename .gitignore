@@ -120,6 +120,9 @@ temporary/
 read-excel*.js
 .~lock.*
 
+# Browser automation test state (contains sensitive session cookies)
+docs/smart-org/testing/state/
+
 # ledger.sh leaves this behind after a completed claim/add; it is a lock, not data.
 # Untracked noise in a shared checkout where several sessions must tell their own
 # uncommitted files apart (BZR-M11, 1405/07/13).
