@@ -181,7 +181,8 @@ function tailMessages(transcriptPath, tail) {
       // won't in practice, but be explicit).
       if (text.startsWith('<system-reminder')) return;
 
-      const entry = { type, timestamp: (obj.timestamp || '').slice(0, 16), text };
+      const fullTimestamp = obj.timestamp || '';
+      const entry = { type, timestamp: fullTimestamp.slice(0, 16), text, at: fullTimestamp };
       if (files.length > 0) entry.files = files;
       kept.push(entry);
       if (kept.length > tail * 2) {
