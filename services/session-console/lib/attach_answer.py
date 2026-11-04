@@ -27,18 +27,20 @@ CLI's "Type something." inline editor. Any other unrecognised token is sent
 as a literal string (escape hatch; `lib/answer.js`'s `computeAnswerKeys`
 never emits one today).
 
-Free-text delivery, measured on a disposable session (SMO-M31/10b — see
-this card's own report for the session id): the "Type something." field is
-a single-line inline editor, NOT the main compose box's bracketed-paste
-input (`attach_send.py`'s own mechanism) — a literal `\n` there is either
-swallowed or ends the edit early, so any newline in the file's text is
-flattened to a single space before typing, same "چندخطی نمی‌پذیرد" posture
-the card asked for. The flattened text is written to the pty in ONE
-`os.write` call (not char-by-char): the field is a normal raw-mode
-keystroke reader, the same as every other `SEQ` token above already sent
-as one multi-byte write, and splitting it into one write per character
-measured no difference in what landed — only cost ~N×0.6s of extra wall
-time for no benefit.
+Free-text delivery — NOT YET MEASURED on a live session as of SMO-M31/10b
+(this card ran out of its tool-call budget before the HTTP acceptance
+step; see the card's own report). Implemented here on the working
+assumption, not yet verified: the "Type something." field is a
+single-line inline editor, NOT the main compose box's bracketed-paste
+input (`attach_send.py`'s own mechanism) — a literal `\n` there could be
+either swallowed or end the edit early, so any newline in the file's text
+is flattened to a single space before typing, same "چندخطی نمی‌پذیرد"
+posture the card asked for. The flattened text is written to the pty in
+ONE `os.write` call (not char-by-char), same shape as every other `SEQ`
+token above. **The next card must measure this on a disposable session
+and correct this docstring (and the char-by-char fallback below it, if
+the one-shot write does not register) with the actual finding** — do not
+trust this paragraph until that happens.
 
 Prints the captured, ANSI-stripped terminal output (last 2500 chars) to
 stdout for the caller's diagnostics, and exits 0 on a normal run. A
