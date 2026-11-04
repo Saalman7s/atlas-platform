@@ -124,6 +124,13 @@ module.exports = {
   messengerPermissionModeDefault: 'default',
   messengerMaxBudgetUsd: '0.10',
   messengerTimeoutMs: 30_000,
+  // SMO-M30/9 bullet 2: the messenger is now the FALLBACK path only
+  // (`SESSION_CONSOLE_MESSAGE_MODE=messenger`) — `attach` is the default.
+  // A one-shot `claude -p` call per message is no longer the common case,
+  // but when it IS used it should be the cheapest model available, not
+  // the target's own default (often `opus`/`sonnet`) — card's own words,
+  // "at least cheap".
+  messengerModel: 'haiku',
   messengerPromptTemplate(filePath, targetName) {
     return (
       `Read the file at the exact path ${filePath} (do not alter, summarize, ` +
@@ -246,4 +253,28 @@ module.exports = {
   // Any value other than the literal string 'on' is treated as 'off'.
   remoteControlMode:
     (process.env.SESSION_CONSOLE_REMOTE_CONTROL || '').trim().toLowerCase() === 'on' ? 'on' : 'off',
+
+  // --- Card SMO-M30/9 (deliver messages via attach, not the messenger) ----
+
+  // `attach` (default) — `POST .../message` types the text straight into
+  // the target's own `claude attach` pty (`lib/attach-send.js`), the same
+  // mechanism `lib/answer.js` already uses to answer a question — one
+  // plain user turn, no extra model call, no wrapper. `messenger` — the
+  // ORIGINAL one-shot `claude -p` + SendMessage path (`lib/messenger.js`),
+  // kept as an explicit fallback behind this switch rather than deleted,
+  // in case `attach` ever regresses on a station this card's own test
+  // session didn't cover. Any value other than the literal string
+  // `messenger` is treated as `attach`.
+  messageMode: (process.env.SESSION_CONSOLE_MESSAGE_MODE || '').trim().toLowerCase() === 'messenger'
+    ? 'messenger'
+    : 'attach',
+
+  // Bound on `lib/attach_send.py`'s own run — same role as
+  // `answerSubprocessTimeoutMs` above (a stuck pty must not hold the
+  // per-short lock, shared with `/answer`, forever). Delivery evidence
+  // after a clean exit reuses `lib/messenger.js`'s own
+  // `pollForDeliveryEvidence` (and its existing `deliveryPollTimeoutMs`/
+  // `deliveryPollIntervalMs` above) unchanged — same cadence for both
+  // modes, so client-visible timing doesn't shift with the mode switch.
+  messageAttachTimeoutMs: 20_000,
 };
