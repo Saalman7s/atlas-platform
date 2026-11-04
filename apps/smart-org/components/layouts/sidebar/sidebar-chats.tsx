@@ -7,7 +7,7 @@
 // - حالت جمع‌شده‌ی سایدبار: `forceShow=false` → پنهان.
 // - نام بخش: «مدیرهای هوشمند» (نه «سشن‌ها» — تصمیم سعید در همین کارت).
 // - کارت SMO-M27: ردیف‌های فشرده‌تر + Tooltip جزئیات + اسکرول طبیعی.
-import { Suspense } from 'react'
+import { Suspense, useMemo } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   Tooltip,
@@ -111,6 +111,17 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
 
   const { visibility, sessions, loading, instances, stationErrors, failedInstances } = useConsoleSessions()
 
+  const sortedSessions = useMemo(() => {
+    const activeStates = ['working', 'running', 'blocked']
+    const activeSessions = sessions.filter(s => activeStates.includes(s.state || ''))
+    const otherSessions = sessions.filter(s => !activeStates.includes(s.state || ''))
+
+    activeSessions.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
+    otherSessions.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
+
+    return [...activeSessions, ...otherSessions]
+  }, [sessions])
+
   if (isCollapsed && !forceShow) return null
   if (!showConsole) return null
   if (visibility === 'hidden') return null
@@ -148,7 +159,7 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
         )}
 
         <div className="space-y-0.5">
-          {sessions.map((row) => {
+          {sortedSessions.map((row) => {
             const tripleKey = `${row.instance ?? ''}:${row.station}:${row.id ?? ''}`
             return (
               <CompactRow
