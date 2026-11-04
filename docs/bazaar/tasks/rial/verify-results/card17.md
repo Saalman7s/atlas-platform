@@ -75,3 +75,10 @@ Org: fresh org (dd60...), `/expenses`, with toman display on («کل نرم‌ا
 - Then turned the toggle **off** (رial display) via `/settings` and confirmed the *first* row's on-screen label flipped to **`۵۰۰٬۰۰۰ ریال`** with no value change underneath (card 03b round-trip across the toggle itself, a bonus check).
 - With toggle off, created a second expense («تست ردیف ۵ب») typing **`500000`** directly (رial, no conversion expected). `psql` → stored **`500000`**, unchanged — confirms the off-state does not apply any ×10.
 
+
+## BZR-M30 (1405/08/13) — row ۶ + row ۲ recheck: NOT RUN, `:4108` down
+
+- 1405/08/12 10:42 card 20's `prisma migrate deploy` also applied `20261101000100_rial_convert_amounts` to `bazaar_rial_verify`. Its data was already rial, so every money value above is now ×10 (e.g. row ۴ invoice 2345000 → 23450000). Both orgs were flipped to `displayTomanInsteadOfRial=true`.
+- ۰۴'s decision: the data stays (test data). Display goes back off. The verifier ran `UPDATE "Organization" SET "displayTomanInsteadOfRial"=false` on both orgs. After: both `f` / `INVOICE_AND_PRINT`.
+- The fresh org (`dd60d47c…`) has an existing `ExpenseDoc` «تست ردیف ۶» (`767ea10c…`) with amount 123450. It is a multiple of 10, so it is not a valid row ۶ fixture. Left untouched.
+- Rows ۶ and ۲ (recheck) were not proven: nothing is listening on `:4108`. The server was not restarted.
