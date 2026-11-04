@@ -1,0 +1,124 @@
+"""lib/attach_answer.py — SMO-M29 (6A).
+
+Sends a key sequence into a running `claude attach <short>` session via a
+pty, so a blocked `AskUserQuestion` can be answered from the panel.
+
+Ported from the spike's own proof script
+(`/home/saeed/.claude-zeynali/jobs/b4b5e501/tmp/askq/attach_answer.py`),
+which measured that `claude attach` inside a pty is the ONLY way found that
+actually answers the prompt — `SendMessage` does not reach it at all.
+Generalised here to take the `claude` binary, the station's own
+`CLAUDE_CONFIG_DIR`, and the key sequence as arguments instead of hardcoding
+one station/account, since `lib/answer.js` (this script's only caller) spawns
+it once per station per request. `TERM`, `CLAUDE_CONFIG_DIR`, and the pty's
+50x180 `TIOCSWINSZ` sizing are all forced explicitly rather than inherited —
+the spike measured that the attach TUI needs a real pty size to render its
+tab bar/options correctly.
+
+Usage:
+    python3 attach_answer.py <short> <claudeBin> <claudeConfigDir> <keysCsv> [wait1Seconds]
+
+<keysCsv> is a comma-separated list of named keys: down, up, left, right,
+enter, tab, space, esc, ctrlz. Any other token is sent as a literal string
+(escape hatch; `lib/answer.js`'s `computeAnswerKeys` never emits one today).
+
+Prints the captured, ANSI-stripped terminal output (last 2500 chars) to
+stdout for the caller's diagnostics, and exits 0 on a normal run. A
+non-zero exit means the pty/exec itself failed — it does NOT mean the
+answer was accepted; `lib/answer.js` proves that separately by polling
+`state.json` for the `block` key to disappear, per the card's own "شاهد، نه
+ادعا" rule used everywhere else in this service.
+
+Killing the attach client here with SIGTERM/SIGKILL does not kill the
+underlying session — measured in the spike, and relied on here: this
+script always detaches after sending its keys, whether or not the question
+was actually answered.
+"""
+import os
+import re
+import select
+import signal
+import struct
+import sys
+import termios
+import time
+import fcntl
+import pty
+
+SEQ = {
+    "down": "\x1b[B",
+    "up": "\x1b[A",
+    "right": "\x1b[C",
+    "left": "\x1b[D",
+    "enter": "\r",
+    "tab": "\t",
+    "space": " ",
+    "esc": "\x1b",
+    "ctrlz": "\x1a",
+}
+
+
+def drain(fd, buf, seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        r, _, _ = select.select([fd], [], [], 0.3)
+        if r:
+            try:
+                buf.append(os.read(fd, 65536))
+            except OSError:
+                break
+    return buf
+
+
+def main():
+    if len(sys.argv) < 5:
+        print(
+            "usage: attach_answer.py <short> <claudeBin> <claudeConfigDir> <keysCsv> [wait1Seconds]",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
+    short = sys.argv[1]
+    claude_bin = sys.argv[2]
+    claude_config_dir = sys.argv[3]
+    keys_csv = sys.argv[4]
+    wait1 = float(sys.argv[5]) if len(sys.argv) > 5 else 6.0
+
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.environ["TERM"] = "xterm-256color"
+        os.environ["CLAUDE_CONFIG_DIR"] = claude_config_dir
+        os.execv(claude_bin, [claude_bin, "attach", short])
+
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 180, 0, 0))
+    buf = []
+
+    drain(fd, buf, wait1)
+    for token in keys_csv.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        s = SEQ.get(token, token)
+        os.write(fd, s.encode())
+        time.sleep(0.6)
+    drain(fd, buf, 5)
+
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    time.sleep(0.5)
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+    txt = b"".join(buf).decode("utf8", "replace")
+    txt = re.sub(r"\x1b\[[0-9;]*[A-Za-z]|\x1b[()][B0]|\x1b[78]", "", txt)
+    txt = re.sub(r"[─-╿▀-▟]+", "", txt)
+    txt = re.sub(r"\n{2,}", "\n", txt)
+    print(txt[-2500:])
+
+
+if __name__ == "__main__":
+    main()

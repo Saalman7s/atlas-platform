@@ -48,7 +48,14 @@ const { listAllSessions } = require('./lib/sessions');
 const { buildChains } = require('./lib/chains');
 const { readJobState, jobDir } = require('./lib/session-state');
 const { safeJoin, assertContains } = require('./lib/path-guard');
-const { tailMessages, extractSendUserFilePaths, mimeFromExtension } = require('./lib/transcript');
+const { tailMessages, extractSendUserFilePaths, mimeFromExtension, findPendingAskUserQuestion } = require('./lib/transcript');
+const {
+  computeAnswerKeys,
+  runAttachAnswer,
+  pollUntilBlockCleared,
+  tryAcquireAnswerLock,
+  releaseAnswerLock,
+} = require('./lib/answer');
 const { ReadRateLimiter, WriteRateLimiter } = require('./lib/rate-limit');
 const { isConsoleOff } = require('./lib/kill-switch');
 const { verifyUnlockToken } = require('./lib/unlock-token');
@@ -558,6 +565,85 @@ async function handleFile(req, res, station, short, query) {
     console.error(`[session-console] file read error for ${requestedReal}: ${err.message}`);
     if (!res.writableEnded) res.end();
   });
+}
+
+/**
+ * `GET /sessions/:station/:short/question` — SMO-M29 (6A).
+ *
+ * Auth/scope identical to `handleTranscript`/`handleFile` above: a read
+ * verb, no `verifyUnlock`, gated only by the shared Bearer token + the
+ * per-token read rate limiter at dispatch time (this route sits in the same
+ * `READ_ROUTES` set).
+ *
+ * `state.json`'s own `block` (per the card's spike) carries only
+ * `question`/`options` per question — `header`/`multiSelect` are read from
+ * the transcript's own pending `AskUserQuestion` tool_use via
+ * `findPendingAskUserQuestion`. If that lookup fails or finds nothing,
+ * `header`/`multiSelect` are reported `null` rather than guessed — the
+ * card's own "اگر پیدا نشد، multiSelect:null" rule.
+ *
+ * `snapshot` is `sha256(JSON.stringify(block))` — the exact value
+ * `POST .../answer` must echo back, so a block that changed between this
+ * read and that write is caught, never silently answered against stale
+ * options.
+ */
+async function handleQuestion(req, res, station, short) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    return;
+  }
+
+  const dir = STATIONS.get(station);
+  let state;
+  try {
+    state = readJobState(dir, short);
+  } catch (err) {
+    console.error(`[session-console] state.json read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'state_read_failed' });
+    return;
+  }
+  if (!state) {
+    sendJson(res, 404, { error: 'session_not_found' });
+    return;
+  }
+
+  const block = state.block;
+  if (!block || !Array.isArray(block.questions) || block.questions.length === 0) {
+    sendEmpty(res, 204);
+    return;
+  }
+
+  const snapshot = crypto.createHash('sha256').update(JSON.stringify(block)).digest('hex');
+
+  let pending = null;
+  const transcriptPath = state.linkScanPath;
+  if (transcriptPath && typeof transcriptPath === 'string') {
+    try {
+      const safeTranscriptPath = assertContains(dir, transcriptPath);
+      pending = await findPendingAskUserQuestion(safeTranscriptPath);
+    } catch (err) {
+      if (err.code !== 'ENOENT') {
+        console.error(`[session-console] question transcript lookup failed for ${station}/${short}: ${err.message}`);
+      }
+      // Missing/unreadable/outside-station transcript: fall through with
+      // header/multiSelect left null below, never guessed.
+    }
+  }
+
+  const questions = block.questions.map((q, i) => {
+    const t = pending && pending[i];
+    return {
+      question: q && q.question,
+      header: t && typeof t.header === 'string' ? t.header : null,
+      multiSelect: t && typeof t.multiSelect === 'boolean' ? t.multiSelect : null,
+      options: Array.isArray(q && q.options)
+        ? q.options.map((o) => ({ label: o && o.label, description: o && o.description }))
+        : [],
+    };
+  });
+
+  sendJson(res, 200, { questions, snapshot });
 }
 
 // --- Write verbs (card 30) ---------------------------------------------------
@@ -1093,6 +1179,162 @@ async function handleUpload(req, res, station, short) {
   }
 }
 
+// --- Answer verb (card SMO-M29/6A) -------------------------------------------
+//
+// `POST /sessions/:station/:short/answer` — answers (or cancels) the
+// session's current `AskUserQuestion` block via `claude attach` in a pty
+// (`lib/attach_answer.py`; `SendMessage` does not reach it — the spike's own
+// finding). Guards identical to `handleMessage`: `verifyUnlock(req,
+// 'write')`, `writeRateLimiter.tryWrite`, `validateStationAndShort`. Body is
+// `{answers: number[][], snapshot}` or `{cancel: true, snapshot}`.
+//
+// Order matters here: the per-short lock is acquired BEFORE the state is
+// re-read, so two concurrent POSTs can never both pass the snapshot check
+// and then race each other's keys into the same pty.
+
+async function handleAnswer(req, res, station, short) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    return;
+  }
+
+  const unlock = verifyUnlock(req, 'write');
+  if (!unlock) {
+    sendEmpty(res, 401);
+    return;
+  }
+
+  if (!writeRateLimiter.tryWrite(unlock.userId)) {
+    sendJson(res, 429, { error: 'write_rate_limited' });
+    return;
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req, config.maxWriteBodyBytes);
+  } catch {
+    sendJson(res, 400, { error: 'invalid_body' });
+    return;
+  }
+
+  const snapshotExpected = typeof body.snapshot === 'string' && body.snapshot ? body.snapshot : null;
+  if (!snapshotExpected) {
+    sendJson(res, 400, { error: 'missing_snapshot' });
+    return;
+  }
+
+  const cancel = body.cancel === true;
+  let rawAnswers = null;
+  if (!cancel) {
+    if (
+      !Array.isArray(body.answers) ||
+      !body.answers.every((row) => Array.isArray(row) && row.every((n) => Number.isInteger(n) && n >= 0))
+    ) {
+      sendJson(res, 400, { error: 'invalid_answers' });
+      return;
+    }
+    rawAnswers = body.answers;
+  }
+
+  const lockKey = `${station}/${short}`;
+  if (!tryAcquireAnswerLock(lockKey)) {
+    sendJson(res, 409, { error: 'answer_in_progress' });
+    return;
+  }
+
+  try {
+    const dir = STATIONS.get(station);
+
+    // 🔴 Card's own rule: re-read state RIGHT BEFORE sending keys. A block
+    // that changed (new question, different options) or vanished (already
+    // answered, or the session moved on) between the panel's GET and this
+    // POST must fail closed — never guess which question the stale UI was
+    // showing.
+    let state;
+    try {
+      state = readJobState(dir, short);
+    } catch (err) {
+      console.error(`[session-console] state.json read error for ${station}/${short}: ${err.message}`);
+      sendJson(res, 502, { error: 'state_read_failed' });
+      return;
+    }
+    const block = state && state.block;
+    if (!block || !Array.isArray(block.questions) || block.questions.length === 0) {
+      sendJson(res, 409, { error: 'question_changed' });
+      return;
+    }
+    const snapshotNow = crypto.createHash('sha256').update(JSON.stringify(block)).digest('hex');
+    if (snapshotNow !== snapshotExpected) {
+      sendJson(res, 409, { error: 'question_changed' });
+      return;
+    }
+
+    let keys;
+    if (cancel) {
+      keys = computeAnswerKeys({ cancel: true });
+    } else {
+      if (rawAnswers.length !== block.questions.length) {
+        sendJson(res, 400, { error: 'answers_length_mismatch' });
+        return;
+      }
+
+      // multiSelect per question, same transcript lookup as the GET
+      // endpoint. A missing/unreadable transcript defaults each question to
+      // `multiSelect: false` here (unlike GET's `null` reporting field) —
+      // this function needs a concrete boolean to branch the key sequence
+      // on, and `false` is the safer default: it sends ONE `enter` per
+      // question instead of risking a toggle sequence built for a
+      // single-select question that was actually multiSelect.
+      let pending = null;
+      const transcriptPath = state.linkScanPath;
+      if (transcriptPath && typeof transcriptPath === 'string') {
+        try {
+          const safeTranscriptPath = assertContains(dir, transcriptPath);
+          pending = await findPendingAskUserQuestion(safeTranscriptPath);
+        } catch {
+          // fall through — multiSelect defaults to false below
+        }
+      }
+      const questionsForKeys = block.questions.map((q, i) => ({
+        multiSelect: !!(pending && pending[i] && pending[i].multiSelect === true),
+      }));
+
+      try {
+        keys = computeAnswerKeys({ questions: questionsForKeys, answers: rawAnswers });
+      } catch (err) {
+        sendJson(res, 400, { error: 'invalid_answers', detail: err.message });
+        return;
+      }
+    }
+
+    const sendResult = await runAttachAnswer({
+      claudeBin: CLAUDE_RUNNER_BIN,
+      stationDir: dir,
+      short,
+      keys,
+      timeoutMs: config.answerSubprocessTimeoutMs,
+    });
+    if (!sendResult.ok) {
+      sendJson(res, 200, { ok: false, reason: sendResult.error });
+      return;
+    }
+
+    const cleared = await pollUntilBlockCleared({
+      stationDir: dir,
+      short,
+      timeoutMs: config.answerPollTimeoutMs,
+      intervalMs: config.answerPollIntervalMs,
+    });
+    sendJson(res, 200, cleared ? { ok: true } : { ok: false, reason: 'block_not_cleared' });
+  } catch (err) {
+    console.error(`[session-console] answer error for ${station}/${short}: ${err.stack || err.message}`);
+    if (!res.writableEnded) sendJson(res, 500, { error: 'internal_error' });
+  } finally {
+    releaseAnswerLock(lockKey);
+  }
+}
+
 // --- Request dispatch --------------------------------------------------------
 
 const server = http.createServer((req, res) => {
@@ -1131,10 +1373,11 @@ const server = http.createServer((req, res) => {
 
   // Resolve which route this is BEFORE auth, so an unknown path is a plain
   // 404 regardless of token — same ordering claude-runner uses. The closed
-  // vocabulary is now 11 routes total (5 GET from card 27, 1 GET `roles`
-  // from card 54, 3 POST from card 30, 1 POST `wake` from card 47, 1 POST
-  // `upload` from card SMO-M29/4) — no write verb for `roles` is ever
-  // matched here, by construction (card 54's own `pass:` check: `POST
+  // vocabulary is now 13 routes total (5 GET from card 27, 1 GET `roles`
+  // from card 54, 1 GET `question` from card SMO-M29/6A, 3 POST from card
+  // 30, 1 POST `wake` from card 47, 1 POST `upload` from card SMO-M29/4,
+  // 1 POST `answer` from card SMO-M29/6A) — no write verb for `roles` is
+  // ever matched here, by construction (card 54's own `pass:` check: `POST
   // /roles` must fall through to the same 404 every other unmatched path
   // gets).
   let route = null;
@@ -1153,6 +1396,8 @@ const server = http.createServer((req, res) => {
       route = { name: 'transcript', station: segments[1], short: segments[2] };
     } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'file') {
       route = { name: 'file', station: segments[1], short: segments[2] };
+    } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'question') {
+      route = { name: 'question', station: segments[1], short: segments[2] };
     }
   } else if (req.method === 'POST') {
     if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'message') {
@@ -1165,6 +1410,8 @@ const server = http.createServer((req, res) => {
       route = { name: 'wake', station: segments[1], short: segments[2] };
     } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'upload') {
       route = { name: 'upload', station: segments[1], short: segments[2] };
+    } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'answer') {
+      route = { name: 'answer', station: segments[1], short: segments[2] };
     }
   }
 
@@ -1180,7 +1427,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'roles', 'timeline', 'transcript', 'file']);
+  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'roles', 'timeline', 'transcript', 'file', 'question']);
   if (READ_ROUTES.has(route.name)) {
     // Unchanged from card 27: the 60/minute-per-token read bucket, and the
     // request carries no body worth reading.
@@ -1207,11 +1454,13 @@ const server = http.createServer((req, res) => {
     timeline: () => handleTimeline(req, res, route.station, route.short, url.searchParams),
     transcript: () => handleTranscript(req, res, route.station, route.short, url.searchParams),
     file: () => handleFile(req, res, route.station, route.short, url.searchParams),
+    question: () => handleQuestion(req, res, route.station, route.short),
     message: () => handleMessage(req, res, route.station, route.short),
     stop: () => handleStop(req, res, route.station, route.short),
     successor: () => handleSuccessor(req, res, route.code),
     wake: () => handleWake(req, res, route.station, route.short),
     upload: () => handleUpload(req, res, route.station, route.short),
+    answer: () => handleAnswer(req, res, route.station, route.short),
   };
 
   Promise.resolve()
