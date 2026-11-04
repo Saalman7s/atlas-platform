@@ -22,7 +22,7 @@ import {
   stateLabelFa,
   toPersianDigits,
 } from '../../console/strings'
-import { shortenCwd, type ConsoleSessionRow, type ConsoleTimelineLine } from '../../console/types'
+import { shortenCwd, type ConsoleSessionRow, type ConsoleTimelineLine, type ConsoleTranscriptMessage, type ConsoleTranscriptFile } from '../../console/types'
 import { classifySession } from '../../console/components/session-classify'
 import { TranscriptDialog } from '../../console/components/transcript-dialog'
 import { StopDialog } from '../../console/_actions/stop-dialog'
@@ -67,6 +67,10 @@ interface SentMessage {
 type MergedItem =
   | { kind: 'line'; line: ConsoleTimelineLine; index: number }
   | { kind: 'sent'; msg: SentMessage }
+  /** An assistant turn from transcript polling (SMO-M29) — may carry attached
+   * files from `SendUserFile`. Kept separate from `'line'` so we can render
+   * the `files` array without widening `ConsoleTimelineLine`. */
+  | { kind: 'transcript'; msg: ConsoleTranscriptMessage; index: number }
 
 export interface SessionChatProps {
   row: ConsoleSessionRow | null
@@ -88,9 +92,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const [stopOpen, setStopOpen] = useState(false)
   const [successorOpen, setSuccessorOpen] = useState(false)
   const [wakeOpen, setWakeOpen] = useState(false)
-  // SMO-M29: synthetic "in" bubbles from transcript polling — surfaces
-  // assistant replies that arrived via SendMessage (not in timeline.jsonl).
-  const [transcriptLines, setTranscriptLines] = useState<ConsoleTimelineLine[]>([])
+  // SMO-M29: messages from transcript polling — surfaces assistant replies that
+  // arrived via SendMessage (not in timeline.jsonl), and attached files from
+  // SendUserFile.  Stored as ConsoleTranscriptMessage so the files field survives.
+  const [transcriptMessages, setTranscriptMessages] = useState<ConsoleTranscriptMessage[]>([])
   const scrollRef = useRef<HTMLDivElement>(null)
   const atBottomRef = useRef(true)
   // ISO timestamp of the last successful send; transcript polling only surfaces
@@ -106,10 +111,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const shortId = row?.id
   const instance = row?.instance
 
-  // Merge timeline lines, transcript-only lines, and sent messages into a
+  // Merge timeline lines, transcript messages, and sent messages into a
   // single time-sorted list.  Dedupe: a sent bubble whose text already
-  // appears verbatim in a timeline line is dropped.  Transcript lines that
-  // duplicate a timeline line are also dropped — confirmedTexts covers both.
+  // appears verbatim in a timeline line is dropped.  Transcript messages
+  // that duplicate a timeline line are also dropped — confirmedTexts covers both.
   const mergedItems = useMemo<MergedItem[]>(() => {
     // Collect all timeline texts that could "confirm" a sent message.
     const confirmedTexts = new Set<string>()
@@ -122,13 +127,17 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     for (let i = 0; i < lines.length; i++) {
       result.push({ kind: 'line', line: lines[i], index: i })
     }
-    // SMO-M29: synthetic lines from transcript (SendMessage replies).
-    // `at` is the full ISO send timestamp so they sort after the user's turn.
-    for (let i = 0; i < transcriptLines.length; i++) {
-      const tl = transcriptLines[i]
-      const t = tl.text ?? ''
-      if (t && !confirmedTexts.has(t)) {
-        result.push({ kind: 'line', line: tl, index: lines.length + i })
+    // SMO-M29: messages from transcript polling (SendMessage replies + files).
+    // Kept as 'transcript' kind so the files array is accessible in the render.
+    for (let i = 0; i < transcriptMessages.length; i++) {
+      const m = transcriptMessages[i]
+      // Include if it has text that isn't already a confirmed timeline line,
+      // OR if it has files (even a silent tool_use turn without text that
+      // only produced a file attachment still deserves a card).
+      const hasNewText = m.text && !confirmedTexts.has(m.text)
+      const hasFiles = Array.isArray(m.files) && m.files.length > 0
+      if (hasNewText || hasFiles) {
+        result.push({ kind: 'transcript', msg: m, index: i })
       }
     }
     for (const msg of sentMessages) {
@@ -139,13 +148,23 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
 
     // Sort ascending by ISO timestamp (string comparison is correct for ISO-8601).
     result.sort((a, b) => {
-      const ta = a.kind === 'line' ? a.line.at : a.msg.at
-      const tb = b.kind === 'line' ? b.line.at : b.msg.at
+      let ta: string
+      let tb: string
+      if (a.kind === 'line') ta = a.line.at
+      else if (a.kind === 'transcript') {
+        // transcript timestamps are "YYYY-MM-DDTHH:mm" (16 chars); append seconds
+        // so they sort correctly among the full-ISO timeline lines.
+        ta = a.msg.timestamp.length >= 16 ? a.msg.timestamp + ':00.000Z' : a.msg.timestamp
+      } else ta = a.msg.at
+      if (b.kind === 'line') tb = b.line.at
+      else if (b.kind === 'transcript') {
+        tb = b.msg.timestamp.length >= 16 ? b.msg.timestamp + ':00.000Z' : b.msg.timestamp
+      } else tb = b.msg.at
       return ta < tb ? -1 : ta > tb ? 1 : 0
     })
 
     return result
-  }, [lines, sentMessages, transcriptLines])
+  }, [lines, sentMessages, transcriptMessages])
 
   // ---- SSE connection — same logic as session-detail.tsx ----
   useEffect(() => {
@@ -233,20 +252,43 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     }
   }, [station, shortId, instance])
 
-  // Clear transcript lines and pending poll timers when the session changes.
+  // Clear transcript messages and pending poll timers when the session changes.
   useEffect(() => {
     return () => {
       for (const t of pollTimersRef.current) clearTimeout(t)
       pollTimersRef.current = []
-      setTranscriptLines([])
+      setTranscriptMessages([])
       lastSendAtRef.current = null
     }
   }, [station, shortId, instance])
 
-  // SMO-M29: poll the transcript endpoint once and update transcriptLines with
-  // any new assistant messages that arrived after lastSendAt.  Used by doSend
-  // below on a staggered schedule (2 s, 5 s, 12 s, 25 s) so a reply that
-  // comes via SendMessage (not in timeline.jsonl) appears as an "in" bubble.
+  // SMO-M29: fetch the initial transcript when a session is selected so that
+  // files (and SendMessage replies) from before this page load are visible
+  // without the user having to send a message first.
+  useEffect(() => {
+    if (!station || !shortId) return
+    let cancelled = false
+    const instanceParam = instance ? `&instance=${encodeURIComponent(instance)}` : ''
+    void fetch(
+      `/api/console/sessions/${station}/${shortId}/transcript?tail=${TRANSCRIPT_TAIL}${instanceParam}`,
+      { cache: 'no-store' },
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { messages?: ConsoleTranscriptMessage[] } | null) => {
+        if (cancelled) return
+        if (Array.isArray(data?.messages)) setTranscriptMessages(data!.messages)
+      })
+      .catch(() => {
+        // Network error on initial load — silent; existing session experience unchanged.
+      })
+    return () => { cancelled = true }
+  }, [station, shortId, instance])
+
+  // SMO-M29: poll the transcript endpoint once and update transcriptMessages with
+  // any new assistant messages (and their attached files) that arrived after
+  // lastSendAt.  Used by doSend below on a staggered schedule (2 s, 5 s, 12 s,
+  // 25 s) so a reply that comes via SendMessage (not in timeline.jsonl), or a
+  // file sent via SendUserFile, appears as an "in" bubble / file card.
   const pollTranscriptOnce = useCallback(async () => {
     if (!station || !shortId || !lastSendAtRef.current) return
     const sinceMin = lastSendAtRef.current.slice(0, 16) // "2026-11-04T10:30"
@@ -257,18 +299,18 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         { cache: 'no-store' },
       )
       if (!res.ok) return
-      const data = (await res.json().catch(() => null)) as { messages?: { type: string; timestamp: string; text: string }[] } | null
+      const data = (await res.json().catch(() => null)) as { messages?: ConsoleTranscriptMessage[] } | null
       const messages = data?.messages
       if (!Array.isArray(messages)) return
-      const newLines: ConsoleTimelineLine[] = messages
-        .filter((m) => m.type === 'assistant' && m.text && m.timestamp >= sinceMin)
-        .map((m) => ({
-          // Use the transcript timestamp with appended seconds so the line
-          // sorts correctly among the SSE timeline lines.
-          at: m.timestamp.length >= 16 ? m.timestamp + ':00.000Z' : m.timestamp,
-          text: m.text,
-        }))
-      if (newLines.length > 0) setTranscriptLines(newLines)
+      // Surface assistant turns that have text or files and appeared at or
+      // after the last send minute.
+      const newMessages = messages.filter(
+        (m) =>
+          m.type === 'assistant' &&
+          m.timestamp >= sinceMin &&
+          (m.text || (Array.isArray(m.files) && m.files.length > 0)),
+      )
+      if (newMessages.length > 0) setTranscriptMessages(newMessages)
     } catch {
       // Network error — silent; the user can open the transcript dialog.
     }
@@ -303,7 +345,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             // Record send time and schedule transcript polls to surface any
             // SendMessage reply that is invisible in the SSE timeline.
             lastSendAtRef.current = new Date().toISOString()
-            setTranscriptLines([]) // reset stale lines from a previous send
+            setTranscriptMessages([]) // reset stale messages from a previous send
             for (const t of pollTimersRef.current) clearTimeout(t)
             pollTimersRef.current = [2_000, 5_000, 12_000, 25_000].map((delay) =>
               setTimeout(() => { void pollTranscriptOnce() }, delay),
@@ -460,6 +502,38 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               )
             }
 
+            // SMO-M29: transcript message — may carry files from SendUserFile.
+            if (item.kind === 'transcript') {
+              const { msg, index: tIdx } = item
+              const at = msg.timestamp.length >= 16 ? msg.timestamp + ':00.000Z' : msg.timestamp
+              const timeStr = toPersianDigits(new Date(at).toLocaleTimeString('fa-IR'))
+              return (
+                <div key={`transcript-${tIdx}`} className="flex items-end gap-3">
+                  <Avatar className="size-9 shrink-0">
+                    <AvatarFallback className="bg-primary/10 text-primary">
+                      <KeenIcon icon="technology-4" className="text-sm" />
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex max-w-[80%] flex-col gap-1">
+                    <div className="rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs">
+                      {msg.text && (
+                        <p dir="auto" className="whitespace-pre-wrap break-words">{msg.text}</p>
+                      )}
+                      {Array.isArray(msg.files) && msg.files.length > 0 && (
+                        <FileAttachments
+                          files={msg.files}
+                          station={station}
+                          shortId={shortId}
+                          instance={instance}
+                        />
+                      )}
+                    </div>
+                    <span className="text-xs text-muted-foreground">{timeStr}</span>
+                  </div>
+                </div>
+              )
+            }
+
             const { line, index } = item
             const hasContent = !!(line.text || line.detail)
             const timeStr = toPersianDigits(new Date(line.at).toLocaleTimeString('fa-IR'))
@@ -591,6 +665,87 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           if (text) doSend(text)
         }}
       />
+    </div>
+  )
+}
+
+// ---- File attachments (SMO-M29) ---- shown below the bubble text when a
+// transcript message carries SendUserFile attachments.
+function formatFileSize(bytes: number | null): string {
+  if (bytes === null || bytes < 0) return ''
+  if (bytes < 1024) return toPersianDigits(String(bytes)) + ' B'
+  if (bytes < 1024 * 1024) return toPersianDigits(String(Math.round(bytes / 1024))) + ' KB'
+  return toPersianDigits(((bytes / (1024 * 1024)).toFixed(1))) + ' MB'
+}
+
+function FileAttachments({
+  files,
+  station,
+  shortId,
+  instance,
+}: {
+  files: ConsoleTranscriptFile[]
+  station: string
+  shortId: string
+  instance: string | undefined
+}) {
+  const instanceParam = instance ? `&instance=${encodeURIComponent(instance)}` : ''
+  return (
+    <div className="mt-2 flex flex-col gap-1.5">
+      {files.map((file) => {
+        const url = `/api/console/sessions/${station}/${shortId}/file?path=${encodeURIComponent(file.path)}${instanceParam}`
+        const isImage = file.mime.startsWith('image/')
+        if (isImage) {
+          return (
+            <a
+              key={file.path}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block"
+              title={file.name}
+            >
+              {/* Plain <img>, not next/image — this is a proxied server path, not a
+                  public CDN asset, so Next.js image optimisation would add no value. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={url}
+                alt={file.name}
+                className="max-h-48 max-w-full rounded border border-border object-contain"
+              />
+              <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">{file.name}</span>
+            </a>
+          )
+        }
+        const sizeLabel = formatFileSize(file.size)
+        return (
+          <div
+            key={file.path}
+            className="flex items-center gap-2 rounded border border-border bg-background/50 px-2.5 py-1.5"
+          >
+            <KeenIcon icon="document" className="shrink-0 text-sm text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate text-xs" title={file.name}>{file.name}</span>
+            {sizeLabel && (
+              <span className="shrink-0 text-[0.6875rem] text-muted-foreground">{sizeLabel}</span>
+            )}
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 text-[0.6875rem] text-primary hover:underline"
+            >
+              مشاهده
+            </a>
+            <a
+              href={url}
+              download={file.name}
+              className="shrink-0 text-[0.6875rem] text-primary hover:underline"
+            >
+              دانلود
+            </a>
+          </div>
+        )
+      })}
     </div>
   )
 }

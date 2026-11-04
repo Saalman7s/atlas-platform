@@ -102,10 +102,25 @@ export interface ConsoleTimelineLine {
   text?: string
 }
 
+/** One attached file inside a transcript message — produced when a session
+ * calls `SendUserFile` (card SMO-M29). `path` is the absolute server-side
+ * path the console's `GET /sessions/:station/:short/file` endpoint serves;
+ * `size` is `null` when the upstream stat failed (file missing or unreadable
+ * but still referenced). */
+export interface ConsoleTranscriptFile {
+  path: string
+  name: string
+  size: number | null
+  mime: string
+}
+
 export interface ConsoleTranscriptMessage {
   type: 'user' | 'assistant'
   timestamp: string
   text: string
+  /** Files attached to this message via `SendUserFile` (SMO-M29). Present
+   * only on turns that actually produced at least one file. */
+  files?: ConsoleTranscriptFile[]
 }
 
 /**

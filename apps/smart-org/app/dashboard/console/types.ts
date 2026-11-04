@@ -8,6 +8,7 @@ export type {
   ConsoleSessionState,
   ConsoleTimelineLine,
   ConsoleTranscriptMessage,
+  ConsoleTranscriptFile,
   ConsoleTimelineSseEvent,
 } from '@/lib/console/types'
 
