@@ -218,3 +218,8 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
   4. تست impl-tester نیمه‌کاره ماند و قبل از رفع‌های زنده بود؛ یادداشت‌های کامیت‌نشده‌اش در `docs/smart-org/testing/BROWSER_NOTES*.md` و `testing/flows/demo-readiness.json`.
   5. سعید خواست ادامه روی **ایستگاه redman** باشد و در پنل زیر «مدیرهای هوشمند» دیده شود. تعارض: CLAUDE.md (redman مختص tech01) و حافظه (redman ۰۸/۰۶ برای Claude Code مسدود). پرسیده شد و سعید فقط «توقف کارگر» را انتخاب کرد ⇒ **جانشین ساخته نشد**. سازنده‌ی بعدی ایستگاه را از سعید بپرسد.
 - **تله‌ها:** کارگرها زود به سقف نوبت می‌خورند ⇒ یک کار در هر کارت، و کارهای مکانیکی با sed. با `TaskStop` کار کامیت‌نشده در worktree می‌ماند. `smart.aatilis.ir` از این ماشین (بیرون از وایرگارد) فقط ۴۰۳ می‌دهد ⇒ با `http://192.168.2.11:3019` بسنج.
+
+## SMO-M28 (1405/08/13) — رفع‌های زنده‌ی پنل، ادامه (ایستگاه redman به خواست صریح سعید)
+- شاخه‌ی `smo-m27-chat-sheet-wip` audit شد (diff ۴ فایل، ادغام main بی‌تعارض؛ tsc فقط خطای محیطی `@atlas/sms` در worktree) ⇒ ادغام در main (`46f57a56`) و deploy روی 3019 (تگ `smo-m28-rollback-1`، dump ی `~/backups/smart-org/smart_org_db-pre-smo-m28-deploy-*.sql`). worktree و شاخه حذف شد.
+- `deploy3019.sh` روی دیسک نیست ⇒ متن آن در بخش SMO-M26؛ کاربر pg_dump `atlas` است (`docker exec atlas-postgres-dev pg_dump -U atlas smart_org_db`).
+- مانده‌های SMO-M27 بندهای ۲ تا ۴ باز است.
