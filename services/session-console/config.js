@@ -124,6 +124,13 @@ module.exports = {
   messengerPermissionModeDefault: 'default',
   messengerMaxBudgetUsd: '0.10',
   messengerTimeoutMs: 30_000,
+  // SMO-M30/9 bullet 2: the messenger is now the FALLBACK path only
+  // (`SESSION_CONSOLE_MESSAGE_MODE=messenger`) — `attach` is the default.
+  // A one-shot `claude -p` call per message is no longer the common case,
+  // but when it IS used it should be the cheapest model available, not
+  // the target's own default (often `opus`/`sonnet`) — card's own words,
+  // "at least cheap".
+  messengerModel: 'haiku',
   messengerPromptTemplate(filePath, targetName) {
     return (
       `Read the file at the exact path ${filePath} (do not alter, summarize, ` +
@@ -138,6 +145,22 @@ module.exports = {
   // Message delivery evidence (card bullet 12): poll window and interval.
   deliveryPollTimeoutMs: 15_000,
   deliveryPollIntervalMs: 1_000,
+
+  // SMO-M31/9b: measured bug — a message that arrives while the target is
+  // ALREADY `working` gets typed into its queue (`inFlight.queued: 1` in
+  // the job's own state.json) but is only actually submitted once the
+  // CURRENT turn finishes, which can take far longer than
+  // `deliveryPollTimeoutMs`. A disposable test session (haiku, ~60s
+  // simulated turn) confirmed the queued message DOES eventually land as
+  // a real user turn with no extra action needed — `claude attach`'s own
+  // detach does not drop it — but confirming that takes longer than the
+  // normal 15s window. An HTTP request cannot honestly block for
+  // "however long the current turn takes" (unbounded), so this is a
+  // deliberately generous-but-bounded cap, used ONLY when the target was
+  // already working at send time; a turn still running past it gets the
+  // honest `{delivered: false, queued: true}` answer (see
+  // `lib/messenger.js`'s `decideDeliveryOutcome`), never a guess.
+  deliveryPollQueuedTimeoutMs: 30_000,
 
   // Successor (`POST /chains/:code/successor`): the fixed preamble DESIGN.md
   // §۴-۱ step ۵ requires, ported from AGENT_ORG §۴-۴'s own wording ("گزارش
@@ -246,4 +269,28 @@ module.exports = {
   // Any value other than the literal string 'on' is treated as 'off'.
   remoteControlMode:
     (process.env.SESSION_CONSOLE_REMOTE_CONTROL || '').trim().toLowerCase() === 'on' ? 'on' : 'off',
+
+  // --- Card SMO-M30/9 (deliver messages via attach, not the messenger) ----
+
+  // `attach` (default) — `POST .../message` types the text straight into
+  // the target's own `claude attach` pty (`lib/attach-send.js`), the same
+  // mechanism `lib/answer.js` already uses to answer a question — one
+  // plain user turn, no extra model call, no wrapper. `messenger` — the
+  // ORIGINAL one-shot `claude -p` + SendMessage path (`lib/messenger.js`),
+  // kept as an explicit fallback behind this switch rather than deleted,
+  // in case `attach` ever regresses on a station this card's own test
+  // session didn't cover. Any value other than the literal string
+  // `messenger` is treated as `attach`.
+  messageMode: (process.env.SESSION_CONSOLE_MESSAGE_MODE || '').trim().toLowerCase() === 'messenger'
+    ? 'messenger'
+    : 'attach',
+
+  // Bound on `lib/attach_send.py`'s own run — same role as
+  // `answerSubprocessTimeoutMs` above (a stuck pty must not hold the
+  // per-short lock, shared with `/answer`, forever). Delivery evidence
+  // after a clean exit reuses `lib/messenger.js`'s own
+  // `pollForDeliveryEvidence` (and its existing `deliveryPollTimeoutMs`/
+  // `deliveryPollIntervalMs` above) unchanged — same cadence for both
+  // modes, so client-visible timing doesn't shift with the mode switch.
+  messageAttachTimeoutMs: 20_000,
 };
