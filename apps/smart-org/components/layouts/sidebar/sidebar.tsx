@@ -6,13 +6,11 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { Sidebar as CoreSidebar } from '@atlas/ui'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { branding } from '@/config/branding'
 import { SidebarMenu } from './sidebar-menu'
-
-/** اولین حرف نام برند — نشان حالت جمع‌شده */
-const LOGO_INITIAL = branding.shortName.trim().charAt(0)
 
 export function Sidebar() {
   const { isCollapsed, toggleCollapse, toggle } = useSidebar()
@@ -29,8 +27,8 @@ export function Sidebar() {
           {/* حالت باز — ⚠️ روی خودِ `.default-logo` utility نمایشی نگذار (ر.ک. payroll) */}
           <span className="default-logo">
             <span className="flex items-center gap-2.5 py-5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-base font-bold text-primary-foreground">
-                {LOGO_INITIAL}
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1">
+                <Image src={branding.logo} alt={branding.name} width={36} height={36} className="object-contain" />
               </span>
               <span className="flex flex-col leading-tight">
                 <span className="text-sm font-bold text-mono">{branding.shortName}</span>
@@ -40,8 +38,8 @@ export function Sidebar() {
           </span>
 
           {/* حالت جمع‌شده — demo1.css این را `display:flex` می‌کند */}
-          <span className="small-logo size-7 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
-            {LOGO_INITIAL}
+          <span className="small-logo size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1">
+            <Image src={branding.logo} alt={branding.name} width={36} height={36} className="object-contain" />
           </span>
         </Link>
       }

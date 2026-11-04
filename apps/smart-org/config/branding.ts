@@ -13,8 +13,8 @@ export const branding = {
   description:
     process.env.NEXT_PUBLIC_BRAND_DESCRIPTION ||
     'مدیریت اسناد، طرف‌حساب‌ها، وظایف و امور مالی سازمان در یک محیط کاری یکپارچه',
-  logo: process.env.NEXT_PUBLIC_BRAND_LOGO || '/media/app/logo.svg',
-  logoDark: process.env.NEXT_PUBLIC_BRAND_LOGO_DARK || '/media/app/logo-dark.svg',
+  logo: process.env.NEXT_PUBLIC_BRAND_LOGO || '/media/brand/logo.png',
+  logoDark: process.env.NEXT_PUBLIC_BRAND_LOGO_DARK || '/media/brand/logo.png',
   domain: process.env.NEXT_PUBLIC_BRAND_DOMAIN || '',
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || '',
   supportPhone: process.env.NEXT_PUBLIC_BRAND_SUPPORT_PHONE || '',
