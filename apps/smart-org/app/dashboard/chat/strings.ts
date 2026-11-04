@@ -102,6 +102,14 @@ export const chatStrings = {
   /** Shown as a one-line hint on the file-input fallback button (insecure context). */
   voiceInsecureHint:
     'مرورگر در این آدرس به میکروفون دسترسی نمی‌دهد؛ یک فایل صوتی آپلود کنید.',
+
+  // Card SMO-M29/4 — file attachment in session chat composer
+  attachFiles: 'پیوست فایل',
+  removeAttachment: 'حذف پیوست',
+  uploading: 'در حال آپلود…',
+  uploadError: 'آپلود فایل با مشکل مواجه شد. لطفاً دوباره امتحان کنید.',
+  uploadFileTooLarge: 'حجم فایل از ۵۰ مگابایت بیشتر است.',
+  attachedFilesLabel: 'فایل‌های پیوست‌شده',
 } as const
 
 /**

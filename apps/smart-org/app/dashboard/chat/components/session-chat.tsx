@@ -35,9 +35,59 @@ import {
   ConsoleStepUpRequiredError,
   useSendConsoleMessageAction,
 } from '../../console/_actions/hooks'
-import { Composer } from './composer'
+import { Composer, type PendingAttachment } from './composer'
+import { chatStrings } from '../strings'
 
 type ConnStatus = 'connecting' | 'live' | 'disconnected' | 'closed-done' | 'closed-stopped' | 'error'
+
+// Not imported from '@/lib/console/auth' — that barrel pulls node crypto into
+// the client bundle. Keep in sync with csrf.ts's CONSOLE_NONCE_HEADER.
+const CONSOLE_NONCE_HEADER = 'x-console-nonce'
+
+async function fetchNonce(): Promise<string> {
+  const res = await fetch('/api/console/nonce', { method: 'GET' })
+  if (!res.ok) throw new Error('نانس دریافت نشد')
+  const data = (await res.json()) as { nonce: string }
+  return data.nonce
+}
+
+/** Upload one `File` to the session-console archive via the panel proxy.
+ * Returns `{ path, name, size }` on success, throws a user-facing Persian
+ * error string on failure. */
+async function uploadFile(
+  station: string,
+  short: string,
+  instance: string | undefined,
+  file: File,
+): Promise<{ path: string; name: string; size: number }> {
+  const nonce = await fetchNonce()
+  const instanceParam = instance ? `?instance=${encodeURIComponent(instance)}` : ''
+  const res = await fetch(
+    `/api/console/sessions/${station}/${short}/upload${instanceParam}`,
+    {
+      method: 'POST',
+      headers: {
+        [CONSOLE_NONCE_HEADER]: nonce,
+        'x-file-name': encodeURIComponent(file.name),
+        'content-type': file.type || 'application/octet-stream',
+        'content-length': String(file.size),
+      },
+      body: file,
+    },
+  )
+  const data = (await res.json().catch(() => null)) as {
+    success?: boolean
+    path?: string
+    name?: string
+    size?: number
+    error?: string
+  } | null
+  if (!res.ok || !data?.success) {
+    if (res.status === 413) throw new Error(chatStrings.uploadFileTooLarge)
+    throw new Error(data?.error ?? chatStrings.uploadError)
+  }
+  return { path: data.path!, name: data.name!, size: data.size ?? file.size }
+}
 
 const TRANSCRIPT_TAIL = 20
 // States where the composer must be locked (sending has no effect or would be
@@ -56,11 +106,14 @@ function lineKey(line: ConsoleTimelineLine, index: number): string {
   return `${line.at}-${index}`
 }
 
-/** Local record of a message the user sent — shown as an "out" bubble. */
+/** Local record of a message the user sent — shown as an "out" bubble.
+ * `files` holds the display-only info for the attachment chips (the actual
+ * paths were appended to `text` before the message was sent). */
 interface SentMessage {
   id: string
   text: string
   at: string
+  files?: { name: string; size: number }[]
 }
 
 /** One entry in the merged, time-sorted chat list. */
@@ -88,6 +141,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const [sendError, setSendError] = useState<string | null>(null)
   const [stepUp, setStepUp] = useState<ConsoleVerbClass | null>(null)
   const [pendingText, setPendingText] = useState<string | null>(null)
+  // SMO-M29/4: file attachment state
+  const [attachedFiles, setAttachedFiles] = useState<PendingAttachment[]>([])
+  const [uploadBusy, setUploadBusy] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
   const [transcriptOpen, setTranscriptOpen] = useState(false)
   const [stopOpen, setStopOpen] = useState(false)
   const [successorOpen, setSuccessorOpen] = useState(false)
