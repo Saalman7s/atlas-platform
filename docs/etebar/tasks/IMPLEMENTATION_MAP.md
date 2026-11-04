@@ -128,6 +128,12 @@
 - تنظیمات ثبت‌نام خارج از فهرست: `lib/settings/off-roster-registration.ts` · تب «ثبت‌نام» در `app/dashboard/settings/_components/` · کلیدهای `registration.*` در `lib/constants/settings.ts`
 - صف تأیید مدیر: `app/dashboard/personnel/registration-approvals/**` · `app/api/personnel/registration-approvals/**`
 
+### ✅ فیش پرداختی تصویری (payment-receipt، ۱۴۰۵/۰۸/۱۲)
+- **دانلود قبض:** `app/api/shares/purchases/[id]/receipt/route.ts` — داده‌لود `lib/shares/receipt.ts`، تصویرساز `lib/shares/receipt-image.tsx`
+- **موتور rendering:** `packages/core/og` — کتابخانهٔ `next/og` + `fa()` wrapper برای حل مسئلهٔ space satori (NBSP)
+- **Reconcile زیبال:** `lib/shares/zibal-reconcile.ts` — هر ۵ دقیقه استعلام درخواست‌های `PENDING`, finalize در `lib/shares/finalize-purchase.ts`
+- **داده و authorization:** `lib/shares/receipt.ts` — تابع `loadReceiptData()`, احراز ownership + `IDENTITY_ADMIN_ROLES`، ۴۰۴ برای دسترسی رد
+
 ## 🎯 فلوچارت فرآیندها
 
 ### فرآیند تخصیص اعتبار (مسیر الف)
