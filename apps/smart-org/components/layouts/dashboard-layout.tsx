@@ -36,6 +36,7 @@ import { Sidebar } from './sidebar/sidebar'
 import { Header } from './header/header'
 import { Footer } from './footer/footer'
 import { isWorkshopRoute } from './workshop-route'
+import { ChatTitleProvider } from './chat-title-context'
 
 // تابعِ تصمیم کنارِ این فایل زندگی می‌کند (`workshop-route.ts`) تا تستِ واحدش
 // درختِ React را بار نکند؛ اینجا دوباره export می‌شود تا مصرف‌کننده یک جا را
@@ -110,13 +111,15 @@ function Demo1Shell({ children }: { children: ReactNode }) {
       : undefined
 
   return (
-    <>
+    // SMO-M28: ChatTitleProvider دور کل پوسته می‌نشیند تا Header (که در درخت
+    // بالاتر از صفحه‌ی چت است) بتواند نام سشن انتخاب‌شده را از context بخواند.
+    <ChatTitleProvider>
       {showSidebar && <Sidebar />}
       <div className="wrapper flex grow flex-col" style={wrapperTabletStyle}>
         <Header />
         <main className="grow pt-5">{children}</main>
         <Footer />
       </div>
-    </>
+    </ChatTitleProvider>
   )
 }

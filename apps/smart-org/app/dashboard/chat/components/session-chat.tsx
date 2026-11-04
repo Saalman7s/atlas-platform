@@ -252,38 +252,23 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   return (
     <div className="flex h-full flex-col">
 
-      {/* ---- Header ---- */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <div className="flex items-center gap-2 overflow-hidden">
-          {onBack && (
-            <Button
-              variant="ghost"
-              mode="icon"
-              size="sm"
-              className="md:hidden"
-              onClick={onBack}
-              aria-label={consoleStrings.backToList}
-            >
-              <KeenIcon icon="arrow-right" />
-            </Button>
-          )}
-          <div className="overflow-hidden">
-            <p className="truncate text-sm font-medium text-foreground">{row.name ?? row.sessionId}</p>
-            <p dir="auto" className="text-[0.6875rem] text-muted-foreground">
-              {row.station} · {stateLabelFa(row.state)} · {relativeTimeFa(row.startedAt)}
-            </p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <ConnBadge status={status} />
-          <Button size="sm" variant="outline" onClick={() => setTranscriptOpen(true)}>
-            {consoleStrings.transcriptButton(TRANSCRIPT_TAIL)}
-          </Button>
-        </div>
-      </div>
-
-      {/* ---- Action toolbar (Stop / Wake / Successor — MessageDialog removed, composer is the send path) ---- */}
+      {/* ---- Action toolbar: دکمه‌ی برگشت موبایل + اقدام‌ها + وضعیت (SMO-M28) ----
+           سربرگِ جداگانه حذف شد؛ همه در یک ردیف: برگشت | Stop/Wake/Successor
+           ← ms-auto → اطلاعات station·state·time | ConnBadge | Transcript */}
       <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
+        {/* موبایل: دکمه‌ی برگشت به فهرست */}
+        {onBack && (
+          <Button
+            variant="ghost"
+            mode="icon"
+            size="sm"
+            className="md:hidden"
+            onClick={onBack}
+            aria-label={consoleStrings.backToList}
+          >
+            <KeenIcon icon="arrow-right" />
+          </Button>
+        )}
         <Button
           size="sm"
           variant="outline"
@@ -302,6 +287,16 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             {consoleActionStrings.actionWake}
           </Button>
         )}
+        {/* سمت چپ (end): اطلاعات خلاصه + نشان وضعیت + پیوند ریخته‌شده */}
+        <div className="ms-auto flex items-center gap-2">
+          <p dir="auto" className="hidden sm:block text-[0.6875rem] text-muted-foreground">
+            {row.station} · {stateLabelFa(row.state)} · {relativeTimeFa(row.startedAt)}
+          </p>
+          <ConnBadge status={status} />
+          <Button size="sm" variant="outline" onClick={() => setTranscriptOpen(true)}>
+            {consoleStrings.transcriptButton(TRANSCRIPT_TAIL)}
+          </Button>
+        </div>
       </div>
 
       {/* ---- Blocked banner ---- */}
