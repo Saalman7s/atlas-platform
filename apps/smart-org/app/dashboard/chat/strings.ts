@@ -110,6 +110,16 @@ export const chatStrings = {
   uploadError: 'آپلود فایل با مشکل مواجه شد. لطفاً دوباره امتحان کنید.',
   uploadFileTooLarge: 'حجم فایل از ۵۰ مگابایت بیشتر است.',
   attachedFilesLabel: 'فایل‌های پیوست‌شده',
+
+  // Card SMO-M29/6B — AskUserQuestion card
+  questionCardSubmit: 'ارسال پاسخ',
+  questionCardCancel: 'رد کردن',
+  questionCardSubmitting: 'در حال ارسال…',
+  questionCardChanged: 'پرسش تغییر کرد — لطفاً دوباره انتخاب کنید.',
+  questionCardError: 'ارسال پاسخ با مشکل مواجه شد. دوباره امتحان کنید.',
+  questionCardUnlockRequired: 'برای ارسال پاسخ، تأیید دومرحله‌ای لازم است.',
+  questionCardNoAnswer: 'لطفاً حداقل یک گزینه را انتخاب کنید.',
+  questionStepOf: (current: number, total: number) => `پرسش ${toPersianDigits(current)} از ${toPersianDigits(total)}`,
 } as const
 
 /**
