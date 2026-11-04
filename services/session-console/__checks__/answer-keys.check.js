@@ -114,5 +114,60 @@ throws('single-select question given 2 answer indices throws', () =>
 );
 throws('negative index throws', () => computeAnswerKeys({ questions: [{ multiSelect: false }], answers: [[-1]] }));
 
+// ── "دیگر" free-text option (SMO-M31/10b) ───────────────────────────────────
+// Card's own measured sequences, documented in computeAnswerKeys's own
+// docstring in lib/answer.js.
+
+check(
+  'single question (no tab bar), "دیگر" chosen → down×optionCount, __ft:0__, enter',
+  computeAnswerKeys({
+    questions: [{ multiSelect: false, optionCount: 3 }],
+    answers: [[]],
+    freeTexts: ['متن آزاد'],
+  }),
+  ['down', 'down', 'down', '__ft:0__', 'enter'],
+);
+
+check(
+  'two questions, tab bar: q0 single-select "دیگر" then q1 regular index 1 → one extra Enter (review screen)',
+  computeAnswerKeys({
+    questions: [{ multiSelect: false, optionCount: 2 }, { multiSelect: false }],
+    answers: [[], [1]],
+    freeTexts: ['x', null],
+  }),
+  ['down', 'down', '__ft:0__', 'tab', 'down', 'enter', 'tab', 'enter', 'enter'],
+);
+
+check(
+  'single multiSelect question: checkbox at idx 1 ticked, then "دیگر" from the cursor\'s own position',
+  computeAnswerKeys({
+    questions: [{ multiSelect: true, optionCount: 3 }],
+    answers: [[1]],
+    freeTexts: ['x'],
+  }),
+  ['down', 'enter', 'down', 'down', '__ft:0__', 'tab', 'enter', 'enter'],
+);
+
+check(
+  'multiSelect question with ONLY "دیگر" chosen (no checkboxes) → empty answers array is valid',
+  computeAnswerKeys({
+    questions: [{ multiSelect: true, optionCount: 2 }],
+    answers: [[]],
+    freeTexts: ['x'],
+  }),
+  ['down', 'down', '__ft:0__', 'tab', 'enter', 'enter'],
+);
+
+throws('"دیگر" without optionCount on the question throws (no tab bar)', () =>
+  computeAnswerKeys({ questions: [{ multiSelect: false }], answers: [[]], freeTexts: ['x'] }),
+);
+throws('"دیگر" without optionCount on a tab-bar question throws', () =>
+  computeAnswerKeys({
+    questions: [{ multiSelect: true }],
+    answers: [[]],
+    freeTexts: ['x'],
+  }),
+);
+
 console.log(`\n${passed + failed} checks: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

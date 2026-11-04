@@ -109,6 +109,12 @@ module.exports = {
   // near enough to be a resource-exhaustion vector.
   maxWriteBodyBytes: 20_000,
 
+  // SMO-M31/10b: card's own "حداکثر ۵۰۰ نویسه" for the "دیگر" free-text
+  // answer to one `AskUserQuestion` option — a free text ANSWER, not a
+  // composed message, so it gets its own (much smaller) ceiling rather
+  // than sharing `maxWriteBodyBytes`.
+  maxFreeTextChars: 500,
+
   // Messenger (`POST .../message`): the ONE fixed prompt template passed
   // as `claude -p`'s positional argv. `%FILE%` is substituted with the
   // temp file's path (see `lib/tempfile.js`) — never with the message
