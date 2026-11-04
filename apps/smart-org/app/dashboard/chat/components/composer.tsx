@@ -2,16 +2,25 @@
 
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/components/partials/topbar/chat-sheet.tsx
 // (`SheetFooter`'s input row). Differences: a `Textarea` that grows instead of
-// a single-line `Input` (Saeed writes multi-line Persian prompts), Enter to
-// send / Shift+Enter for a new line.
+// a single-line `Input` (Saeed writes multi-line Persian prompts).
 //
 // Card SMO-M29/4: attachment button (paper-clip) added; file chips appear
 // above the textarea; onAttach / onRemoveAttachment wired to parent.
-import { useEffect, useRef } from 'react'
+//
+// Card SMO-M31/12: keyboard behaviour rewritten.
+//   Desktop — Enter inserts a newline; Ctrl+Enter / Cmd+Enter sends.
+//   Mobile/touch (detected via matchMedia pointer:coarse) — Enter always
+//   inserts a newline; send is button-only.
+//   IME composition (isComposing) blocks all send shortcuts.
+//   Textarea auto-grows up to 45 vh of the viewport, then scrolls.
+//   A dim desktop-only hint "Ctrl+Enter برای ارسال" is shown below the row.
+//   Decision logic lives in composer-key.ts as a pure function (checkable).
+import { useEffect, useRef, useState } from 'react'
 import { Button, KeenIcon, Textarea } from '@atlas/ui'
 import { chatStrings } from '../strings'
 import { VoiceInput } from './voice-input'
 import { textDir } from '../text-dir'
+import { composerKeyAction } from './composer-key'
 
 /** A File that has been selected but not yet uploaded. */
 export interface PendingAttachment {
@@ -38,12 +47,30 @@ export interface ComposerProps {
   uploadBusy?: boolean
 }
 
-const MAX_HEIGHT_PX = 160
+/** Fraction of the viewport height used as the textarea's growth cap. */
+const MAX_HEIGHT_VH = 0.45
 
 function formatAttachmentSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/**
+ * Returns true when the primary pointing device is coarse (touch screen).
+ * Initialises to false on the server and updates after the first render so
+ * hydration is always consistent.
+ */
+function useIsTouchDevice(): boolean {
+  const [isTouch, setIsTouch] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(pointer: coarse)')
+    setIsTouch(mq.matches)
+    const handler = (e: MediaQueryListEvent) => setIsTouch(e.matches)
+    mq.addEventListener('change', handler)
+    return () => mq.removeEventListener('change', handler)
+  }, [])
+  return isTouch
 }
 
 export function Composer({
@@ -60,14 +87,16 @@ export function Composer({
 }: ComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const isTouchDevice = useIsTouchDevice()
 
-  // Grow with the text, up to a cap, then scroll — Desktop-like, and it
-  // keeps the thread visible on a 375 px screen.
+  // Grow with the text, up to 45% of the viewport height, then scroll.
+  // The cap is computed on each render to follow window resizes naturally.
   useEffect(() => {
     const node = textareaRef.current
     if (!node) return
+    const maxH = Math.round(window.innerHeight * MAX_HEIGHT_VH)
     node.style.height = 'auto'
-    node.style.height = `${Math.min(node.scrollHeight, MAX_HEIGHT_PX)}px`
+    node.style.height = `${Math.min(node.scrollHeight, maxH)}px`
   }, [value])
 
   const blocked = disabled || busy || uploadBusy
@@ -78,6 +107,20 @@ export function Composer({
     if (files.length > 0) onAttach?.(files)
     // Reset so the same file can be re-selected after removal.
     event.target.value = ''
+  }
+
+  function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    const action = composerKeyAction(event.key, {
+      ctrl: event.ctrlKey,
+      meta: event.metaKey,
+      isComposing: event.nativeEvent.isComposing,
+      isTouchDevice,
+    })
+    if (action === 'send') {
+      event.preventDefault()
+      if (canSend) onSend()
+    }
+    // 'none' → let the browser handle the key (Enter inserts a newline).
   }
 
   return (
@@ -117,6 +160,7 @@ export function Composer({
         </div>
       )}
 
+      {/* Input row — icons pin to the bottom; textarea grows upward */}
       <div className="flex items-end gap-2">
         {/* Hidden file input — triggered by the paper-clip button */}
         <input
@@ -150,6 +194,7 @@ export function Composer({
           textareaRef={textareaRef}
           disabled={blocked}
         />
+
         <Textarea
           ref={textareaRef}
           dir={value.trim() ? textDir(value) : 'rtl'}
@@ -157,20 +202,23 @@ export function Composer({
           value={value}
           disabled={blocked}
           onChange={(event) => onChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault()
-              if (canSend) onSend()
-            }
-          }}
+          onKeyDown={handleKeyDown}
           placeholder={chatStrings.composerPlaceholder}
-          className="max-h-40 min-h-9 resize-none leading-7"
+          className="min-h-9 resize-none overflow-y-auto leading-7"
         />
+
         <Button variant="mono" size="md" disabled={!canSend} onClick={onSend} className="shrink-0">
           <KeenIcon icon="paper-plane" />
           {uploadBusy ? chatStrings.uploading : busy ? chatStrings.sending : chatStrings.send}
         </Button>
       </div>
+
+      {/* Desktop-only keyboard hint — hidden on touch devices */}
+      {!isTouchDevice && (
+        <p className="mt-1.5 text-end text-[0.6875rem] text-muted-foreground/60 select-none" aria-hidden="true">
+          {chatStrings.composerHintDesktop}
+        </p>
+      )}
     </div>
   )
 }
