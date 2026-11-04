@@ -1,0 +1,515 @@
+'use client'
+
+// Chat-sheet-style session view for /dashboard/chat.
+// Bubble layout: vendor/metronic/metronic-tailwind-react-demos/app/components/partials/topbar/chat-sheet.tsx
+// SSE pattern: ../../console/components/session-detail.tsx (copied, not imported — different visual goal)
+// Send action: ../../console/_actions/hooks.ts → useSendConsoleMessageAction
+//
+// Differences from chat-sheet.tsx upstream:
+//  · timeline lines (ConsoleTimelineLine) are "in" bubbles (from Claude)
+//  · user-sent messages are "out" bubbles (optimistic local state)
+//  · state-only lines (no text/detail) are compact pill separators
+//  · no fabricated avatars — icon fallbacks only
+//  · Composer replaces the upstream's Input + inline send button
+//  · MessageDialog removed — composer is the send path
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Avatar, AvatarFallback, Badge, Button, KeenIcon } from '@atlas/ui'
+import { parseConsoleSse } from '@/lib/console/sse'
+import {
+  consoleStrings,
+  relativeTimeFa,
+  stateLabelFa,
+  toPersianDigits,
+} from '../../console/strings'
+import { shortenCwd, type ConsoleSessionRow, type ConsoleTimelineLine } from '../../console/types'
+import { classifySession } from '../../console/components/session-classify'
+import { TranscriptDialog } from '../../console/components/transcript-dialog'
+import { StopDialog } from '../../console/_actions/stop-dialog'
+import { SuccessorDialog } from '../../console/_actions/successor-dialog'
+import { WakeDialog } from '../../console/_actions/wake-dialog'
+import { consoleActionStrings } from '../../console/_actions/strings'
+import { StepUpDialog } from '../../console/_security/step-up-dialog'
+import type { ConsoleVerbClass } from '../../console/_security/hooks'
+import {
+  ConsoleStepUpRequiredError,
+  useSendConsoleMessageAction,
+} from '../../console/_actions/hooks'
+import { Composer } from './composer'
+
+type ConnStatus = 'connecting' | 'live' | 'disconnected' | 'closed-done' | 'closed-stopped' | 'error'
+
+const TRANSCRIPT_TAIL = 20
+const TERMINAL_STATES = new Set(['done', 'stopped', 'failed'])
+
+function extractChainCode(name: string | undefined): string {
+  if (!name) return ''
+  const match = /\(([A-Z][A-Z0-9_-]*)-M\d+\)\s*$/.exec(name)
+  return match?.[1] ?? ''
+}
+
+function lineKey(line: ConsoleTimelineLine, index: number): string {
+  return `${line.at}-${index}`
+}
+
+/** Local record of a message the user sent — shown as an "out" bubble. */
+interface SentMessage {
+  id: string
+  text: string
+  at: string
+}
+
+export interface SessionChatProps {
+  row: ConsoleSessionRow | null
+  onBack?: () => void
+  /** Called after a write-verb action succeeded so the parent can re-poll. */
+  onSessionMutated?: () => void
+}
+
+export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps) {
+  const [lines, setLines] = useState<ConsoleTimelineLine[]>([])
+  const [status, setStatus] = useState<ConnStatus>('connecting')
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [sentMessages, setSentMessages] = useState<SentMessage[]>([])
+  const [draft, setDraft] = useState('')
+  const [sendError, setSendError] = useState<string | null>(null)
+  const [stepUp, setStepUp] = useState<ConsoleVerbClass | null>(null)
+  const [pendingText, setPendingText] = useState<string | null>(null)
+  const [transcriptOpen, setTranscriptOpen] = useState(false)
+  const [stopOpen, setStopOpen] = useState(false)
+  const [successorOpen, setSuccessorOpen] = useState(false)
+  const [wakeOpen, setWakeOpen] = useState(false)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const atBottomRef = useRef(true)
+
+  const mutation = useSendConsoleMessageAction()
+
+  const station = row?.station
+  const shortId = row?.id
+  const instance = row?.instance
+
+  // ---- SSE connection — same logic as session-detail.tsx ----
+  useEffect(() => {
+    if (!station || !shortId) return
+    let cancelled = false
+    let offset = 0
+    let attempt = 0
+    let controller: AbortController | null = null
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+
+    setLines([])
+    setErrorMessage(null)
+    setStatus('connecting')
+
+    function scheduleReconnect() {
+      if (cancelled) return
+      setStatus('disconnected')
+      attempt += 1
+      const delay = Math.min(30_000, 1_000 * 2 ** attempt)
+      reconnectTimer = setTimeout(() => void connectOnce(), delay)
+    }
+
+    async function connectOnce() {
+      controller = new AbortController()
+      try {
+        const instanceParam = instance ? `&instance=${encodeURIComponent(instance)}` : ''
+        const res = await fetch(
+          `/api/console/sessions/${station}/${shortId}/timeline?offset=${offset}${instanceParam}`,
+          { signal: controller.signal, cache: 'no-store' },
+        )
+        const contentType = res.headers.get('content-type') ?? ''
+        if (!contentType.includes('text/event-stream')) {
+          const data = (await res.json().catch(() => null)) as { error?: string } | null
+          if (cancelled) return
+          setStatus('error')
+          setErrorMessage(data?.error ?? consoleStrings.genericError)
+          return
+        }
+        if (!res.body) {
+          setStatus('error')
+          setErrorMessage(consoleStrings.genericError)
+          return
+        }
+        setStatus('live')
+        attempt = 0
+        for await (const event of parseConsoleSse(res.body, controller.signal)) {
+          if (cancelled) return
+          if (event.type === 'line') {
+            setStatus('live')
+            setLines((prev) => [...prev, event.line])
+          } else if (event.type === 'offset') {
+            setStatus('live')
+            offset = event.offset
+          } else if (event.type === 'closed') {
+            setStatus(event.reason === 'stopped' ? 'closed-stopped' : 'closed-done')
+            return
+          } else if (event.type === 'retry') {
+            setStatus('disconnected')
+          } else if (event.type === 'error') {
+            throw new Error(event.message)
+          }
+        }
+        if (!cancelled) scheduleReconnect()
+      } catch {
+        if (!cancelled) scheduleReconnect()
+      }
+    }
+
+    void connectOnce()
+
+    return () => {
+      cancelled = true
+      controller?.abort()
+      if (reconnectTimer) clearTimeout(reconnectTimer)
+    }
+  }, [station, shortId, instance])
+
+  // Auto-scroll: keep the viewport at the bottom while new content arrives,
+  // but let the user scroll up without being yanked back (atBottomRef).
+  const onScroll = useCallback(() => {
+    const node = scrollRef.current
+    if (!node) return
+    const distance = node.scrollHeight - node.scrollTop - node.clientHeight
+    atBottomRef.current = distance <= 56
+  }, [])
+
+  useLayoutEffect(() => {
+    const node = scrollRef.current
+    if (!node) return
+    if (atBottomRef.current) node.scrollTop = node.scrollHeight
+  }, [lines.length, sentMessages.length])
+
+  // ---- Send ----
+  const doSend = useCallback(
+    (text: string) => {
+      if (!station || !shortId || !text.trim()) return
+      const id = `sent-${Date.now()}`
+      setSentMessages((prev) => [...prev, { id, text, at: new Date().toISOString() }])
+      setSendError(null)
+      mutation.mutate(
+        { station, short: shortId, text, instance },
+        {
+          onSuccess: () => {
+            // local bubble stays as confirmation the text was delivered
+          },
+          onError: (err) => {
+            if (err instanceof ConsoleStepUpRequiredError) {
+              setPendingText(text)
+              setStepUp(err.verbClass)
+              return
+            }
+            setSendError(err instanceof Error ? err.message : consoleStrings.genericError)
+          },
+        },
+      )
+    },
+    [station, shortId, instance, mutation],
+  )
+
+  const send = useCallback(() => {
+    const text = draft.trim()
+    if (!text) return
+    setDraft('')
+    doSend(text)
+  }, [draft, doSend])
+
+  if (!row || !station || !shortId) {
+    return (
+      <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
+        {consoleStrings.selectAny}
+      </div>
+    )
+  }
+
+  const isTerminal = TERMINAL_STATES.has(row.state ?? '')
+  const chainCode = extractChainCode(row.name)
+  const sessionClass = classifySession(row)
+  const isQuestion = sessionClass === 'question'
+  const canWake = sessionClass !== 'active' && !row.pid
+
+  return (
+    <div className="flex h-full flex-col">
+
+      {/* ---- Header ---- */}
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <div className="flex items-center gap-2 overflow-hidden">
+          {onBack && (
+            <Button
+              variant="ghost"
+              mode="icon"
+              size="sm"
+              className="md:hidden"
+              onClick={onBack}
+              aria-label={consoleStrings.backToList}
+            >
+              <KeenIcon icon="arrow-right" />
+            </Button>
+          )}
+          <div className="overflow-hidden">
+            <p className="truncate text-sm font-medium text-foreground">{row.name ?? row.sessionId}</p>
+            <p dir="auto" className="text-[0.6875rem] text-muted-foreground">
+              {row.station} · {stateLabelFa(row.state)} · {relativeTimeFa(row.startedAt)}
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <ConnBadge status={status} />
+          <Button size="sm" variant="outline" onClick={() => setTranscriptOpen(true)}>
+            {consoleStrings.transcriptButton(TRANSCRIPT_TAIL)}
+          </Button>
+        </div>
+      </div>
+
+      {/* ---- Action toolbar (Stop / Wake / Successor — MessageDialog removed, composer is the send path) ---- */}
+      <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={isTerminal}
+          onClick={() => setStopOpen(true)}
+        >
+          {consoleStrings.actionStop}
+        </Button>
+        {chainCode && (
+          <Button size="sm" variant="outline" onClick={() => setSuccessorOpen(true)}>
+            {consoleStrings.actionSuccessor}
+          </Button>
+        )}
+        {canWake && (
+          <Button size="sm" variant="outline" onClick={() => setWakeOpen(true)}>
+            {consoleActionStrings.actionWake}
+          </Button>
+        )}
+      </div>
+
+      {/* ---- Blocked banner ---- */}
+      {row.state === 'blocked' && (
+        <div
+          className={`shrink-0 border-b px-4 py-2 ${
+            isQuestion ? 'border-warning/30 bg-warning/5' : 'border-destructive/30 bg-destructive/5'
+          }`}
+        >
+          <p
+            dir="auto"
+            className={`text-xs font-medium ${isQuestion ? 'text-warning' : 'text-destructive'}`}
+          >
+            {consoleStrings.blockedBadge} — {consoleStrings.blockedHint}
+          </p>
+        </div>
+      )}
+
+      {/* ---- Timeline: chat-sheet bubbles ---- */}
+      {/* SheetBody pattern from chat-sheet.tsx: `scrollable-y-auto grow space-y-3.5` */}
+      <div
+        ref={scrollRef}
+        onScroll={onScroll}
+        className="kt-scrollable-y-auto min-h-0 grow overflow-y-auto px-5 py-4"
+      >
+        <div className="space-y-3.5">
+          {lines.length === 0 && status !== 'error' && status !== 'connecting' && (
+            <p className="py-8 text-center text-xs text-muted-foreground">
+              {consoleStrings.timelineEmpty}
+            </p>
+          )}
+          {status === 'error' && errorMessage && (
+            <p className="py-8 text-center text-xs text-destructive">{errorMessage}</p>
+          )}
+
+          {/* Timeline lines as "in" bubbles (from Claude) */}
+          {lines.map((line, index) => {
+            const hasContent = !!(line.text || line.detail)
+            const timeStr = toPersianDigits(new Date(line.at).toLocaleTimeString('fa-IR'))
+
+            if (!hasContent) {
+              // State-only line — compact pill separator
+              return (
+                <div key={lineKey(line, index)} className="flex justify-center">
+                  <span className="rounded-full bg-muted/50 px-3 py-0.5 text-[0.6875rem] text-muted-foreground">
+                    {line.state ? stateLabelFa(line.state) : '…'}
+                  </span>
+                </div>
+              )
+            }
+
+            // "in" bubble — same as chat-sheet.tsx's `message.in` branch
+            return (
+              <div key={lineKey(line, index)} className="flex items-end gap-3">
+                {/* Avatar — no fabricated face, icon fallback instead */}
+                <Avatar className="size-9 shrink-0">
+                  <AvatarFallback className="bg-primary/10 text-primary">
+                    <KeenIcon icon="technology-4" className="text-sm" />
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex max-w-[80%] flex-col gap-1">
+                  <div className="rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs">
+                    {line.state && (
+                      <p className="mb-0.5 text-[0.6875rem] text-muted-foreground">
+                        {stateLabelFa(line.state)}
+                      </p>
+                    )}
+                    <p dir="auto" className="whitespace-pre-wrap break-words">
+                      {line.text ?? line.detail ?? ''}
+                    </p>
+                  </div>
+                  <span className="text-xs text-muted-foreground">{timeStr}</span>
+                </div>
+              </div>
+            )
+          })}
+
+          {/* Sent messages as "out" bubbles (from user) */}
+          {sentMessages.map((msg) => (
+            <div key={msg.id} className="flex items-end justify-end gap-3">
+              <div className="flex max-w-[80%] flex-col items-end gap-1">
+                <div className="rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs">
+                  <p dir="auto" className="whitespace-pre-wrap">{msg.text}</p>
+                </div>
+                <span className="text-xs text-secondary-foreground">
+                  {toPersianDigits(new Date(msg.at).toLocaleTimeString('fa-IR'))}
+                </span>
+              </div>
+              <Avatar className="size-9 shrink-0">
+                <AvatarFallback>
+                  <KeenIcon icon="user" className="text-sm" />
+                </AvatarFallback>
+              </Avatar>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ---- Send error ---- */}
+      {sendError && (
+        <div className="shrink-0 px-4 pb-1">
+          <p dir="auto" className="text-xs text-destructive">{sendError}</p>
+        </div>
+      )}
+
+      {/* ---- Composer — always pinned at the bottom ---- */}
+      {/* Pattern: chat-sheet.tsx's SheetFooter input row; reuses this app's own Composer */}
+      <div className="shrink-0">
+        <Composer
+          value={draft}
+          onChange={setDraft}
+          onSend={send}
+          busy={mutation.isPending}
+          disabled={isTerminal}
+          disabledReason={isTerminal ? 'سشن پایان یافته — ارسال پیام ممکن نیست.' : null}
+        />
+      </div>
+
+      {/* ---- Dialogs ---- */}
+      <TranscriptDialog
+        open={transcriptOpen}
+        onOpenChange={setTranscriptOpen}
+        station={station}
+        shortId={shortId}
+        tail={TRANSCRIPT_TAIL}
+        instance={instance}
+      />
+
+      <StopDialog
+        open={stopOpen}
+        onOpenChange={(next) => {
+          setStopOpen(next)
+          if (!next) onSessionMutated?.()
+        }}
+        station={station}
+        short={shortId}
+        name={row.name ?? row.sessionId ?? shortId}
+        state={row.state ?? ''}
+        instance={instance}
+      />
+
+      {chainCode && (
+        <SuccessorDialog
+          open={successorOpen}
+          onOpenChange={(next) => {
+            setSuccessorOpen(next)
+            if (!next) onSessionMutated?.()
+          }}
+          defaultCode={chainCode}
+          instance={instance}
+        />
+      )}
+
+      {canWake && (
+        <WakeDialog
+          open={wakeOpen}
+          onOpenChange={(next) => {
+            setWakeOpen(next)
+            if (!next) onSessionMutated?.()
+          }}
+          station={station}
+          short={shortId}
+          name={row.name ?? row.sessionId ?? shortId}
+          state={stateLabelFa(row.state)}
+          cwd={shortenCwd(row.cwd)}
+          instance={instance}
+        />
+      )}
+
+      {/* Step-up for send: same pattern as MessageDialog */}
+      <StepUpDialog
+        open={stepUp !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setStepUp(null)
+            setPendingText(null)
+          }
+        }}
+        verbClass={stepUp ?? 'write'}
+        onUnlocked={() => {
+          const text = pendingText
+          setStepUp(null)
+          setPendingText(null)
+          if (text) doSend(text)
+        }}
+      />
+    </div>
+  )
+}
+
+// ---- Connection badge ---- (copy of ConnBadge from session-detail.tsx)
+function ConnBadge({ status }: { status: ConnStatus }) {
+  switch (status) {
+    case 'connecting':
+      return (
+        <Badge variant="secondary" appearance="light" size="sm">
+          {consoleStrings.timelineConnecting}
+        </Badge>
+      )
+    case 'live':
+      return (
+        <Badge variant="success" appearance="light" size="sm">
+          زنده
+        </Badge>
+      )
+    case 'disconnected':
+      return (
+        <Badge variant="destructive" appearance="light" size="sm">
+          {consoleStrings.timelineDisconnected}
+        </Badge>
+      )
+    case 'closed-done':
+      return (
+        <Badge variant="outline" appearance="light" size="sm">
+          {consoleStrings.timelineClosedDone}
+        </Badge>
+      )
+    case 'closed-stopped':
+      return (
+        <Badge variant="outline" appearance="light" size="sm">
+          {consoleStrings.timelineClosedStopped}
+        </Badge>
+      )
+    case 'error':
+      return (
+        <Badge variant="destructive" appearance="light" size="sm">
+          {consoleStrings.genericError}
+        </Badge>
+      )
+    default:
+      return null
+  }
+}

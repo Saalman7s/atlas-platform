@@ -11,6 +11,7 @@
 // تیترِ مرورگر همچنان از `metadata` می‌آید — پس چیزی گم نشده.
 // انتخابِ پوسته در `components/layouts/dashboard-layout.tsx` و تابعِ
 // `isWorkshopRoute` است، نه اینجا.
+import { Suspense } from 'react'
 import { requireAuth } from '@/lib/current-user'
 import { ChatWorkspace } from './components/chat-workspace'
 import { chatStrings } from './strings'
@@ -22,7 +23,12 @@ export const dynamic = 'force-dynamic'
 export default async function ChatPage() {
   await requireAuth()
 
+  // SMO-M27: Suspense required for useSearchParams() inside ChatWorkspace.
   // بی wrapper ی جبرانی: `app/dashboard/chat/layout.tsx` ستونِ تمام‌ارتفاع را
   // می‌دهد و `WorkspaceShell` خودش سه ستون را می‌چیند.
-  return <ChatWorkspace />
+  return (
+    <Suspense fallback={null}>
+      <ChatWorkspace />
+    </Suspense>
+  )
 }
