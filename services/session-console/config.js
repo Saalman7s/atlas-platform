@@ -146,6 +146,22 @@ module.exports = {
   deliveryPollTimeoutMs: 15_000,
   deliveryPollIntervalMs: 1_000,
 
+  // SMO-M31/9b: measured bug — a message that arrives while the target is
+  // ALREADY `working` gets typed into its queue (`inFlight.queued: 1` in
+  // the job's own state.json) but is only actually submitted once the
+  // CURRENT turn finishes, which can take far longer than
+  // `deliveryPollTimeoutMs`. A disposable test session (haiku, ~60s
+  // simulated turn) confirmed the queued message DOES eventually land as
+  // a real user turn with no extra action needed — `claude attach`'s own
+  // detach does not drop it — but confirming that takes longer than the
+  // normal 15s window. An HTTP request cannot honestly block for
+  // "however long the current turn takes" (unbounded), so this is a
+  // deliberately generous-but-bounded cap, used ONLY when the target was
+  // already working at send time; a turn still running past it gets the
+  // honest `{delivered: false, queued: true}` answer (see
+  // `lib/messenger.js`'s `decideDeliveryOutcome`), never a guess.
+  deliveryPollQueuedTimeoutMs: 30_000,
+
   // Successor (`POST /chains/:code/successor`): the fixed preamble DESIGN.md
   // §۴-۱ step ۵ requires, ported from AGENT_ORG §۴-۴'s own wording ("گزارش
   // تحویل سلف را اول و کامل بخوان"). The user's own first-turn text is
