@@ -31,6 +31,38 @@ export interface VerifiedUnlockToken {
   exp: number
 }
 
+/**
+ * توکنی که پنل با secret ی خودش صادر کرده را با `instanceSecret` دوباره امضا
+ * می‌کند تا کنسول instance ی هدف بتواند آن را verify کند.
+ *
+ * چرا لازم است: هر کنسول فقط توکن‌هایی را می‌پذیرد که با `SESSION_CONSOLE_TOKEN`
+ * ی خودش امضا شده‌اند. پنل، توکن را ابتدا با secret ی خودش verify می‌کند
+ * (`verifyUnlockToken` در route)؛ سپس پیش از ارسال به instance ی هدف این
+ * تابع آن را با `instanceSecret` (= `instance.token` که همان `SESSION_CONSOLE_TOKEN`
+ * آن instance است) دوباره امضا می‌کند. برای instance ی saeed (که secret یکی است)
+ * خروجی با ورودی bit-for-bit یکسان است.
+ *
+ * payload (userId|verbClass|exp) بدون تغییر می‌ماند — TTL تمدید نمی‌شود.
+ * هر مشکل در decode ⇒ `null` (caller باید پیش از این تابع verify کرده باشد).
+ */
+export function resignUnlockTokenFor(token: string, instanceSecret: string): string | null {
+  if (!token || !instanceSecret) return null
+  const dot = token.indexOf('.')
+  if (dot === -1) return null
+  const payloadB64 = token.slice(0, dot)
+  if (!payloadB64) return null
+
+  let payloadRaw: Buffer
+  try {
+    payloadRaw = Buffer.from(payloadB64, 'base64url')
+  } catch {
+    return null
+  }
+
+  const newSig = createHmac('sha256', instanceSecret).update(payloadRaw).digest('base64url')
+  return `${payloadB64}.${newSig}`
+}
+
 /** توکن یک کلاس را باز می‌کند، نه همه را — requiredClass باید دقیقاً برابر باشد */
 export function verifyUnlockToken(
   token: string | undefined | null,
