@@ -4,14 +4,13 @@
 //   یک ستون ثابت ۷۰px با آیکن‌های بزرگ و برچسب کوچک زیر هر آیکن.
 // تفاوت‌ها با demo4:
 //  ۱) KeenIcon به‌جای lucide (سازگار با بقیه‌ی اپ)
-//  ۲) آیتم‌های «به‌زودی» با toast از sonner
+//  ۲) آیتم‌های «به‌زودی» غیرفعال با برچسب (الگو: sidebar-menu.tsx)
 //  ۳) «بیشتر» با DropdownMenu از @atlas/ui (نه DropdownMenuPortal)
 //  ۴) دکمه‌ی collapse/expand در پایین ستون
 //  ۵) لوگو روی `sidebar-header` برای هم‌راستایی با هدر روی دسکتاپ
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ChevronFirst } from 'lucide-react'
-import { toast } from 'sonner'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -58,6 +57,25 @@ function NavButton({
   item: NavItem
   active: boolean
 }) {
+  if (item.soon) {
+    return (
+      <div className="flex w-full justify-center">
+        <span
+          className={cn(
+            'relative flex w-14 flex-col items-center gap-1 rounded-lg py-1.5 cursor-default text-muted-foreground/50'
+          )}
+          aria-disabled="true"
+        >
+          <KeenIcon icon={item.icon} className="text-xl leading-none" />
+          <span className="text-[9px] font-medium leading-tight">{item.label}</span>
+          <span className="absolute -right-1 -top-1 rounded-full bg-secondary text-[7px] font-semibold px-1.5 py-0.5 text-secondary-foreground">
+            به‌زودی
+          </span>
+        </span>
+      </div>
+    )
+  }
+
   const inner = (
     <span
       className={cn(
@@ -71,19 +89,6 @@ function NavButton({
       <span className="text-[9px] font-medium leading-tight">{item.label}</span>
     </span>
   )
-
-  if (item.soon) {
-    return (
-      <button
-        type="button"
-        className="flex w-full justify-center"
-        onClick={() => toast('به‌زودی')}
-        aria-label={item.label}
-      >
-        {inner}
-      </button>
-    )
-  }
 
   return (
     <Link href={item.href!} className="flex w-full justify-center" aria-label={item.label}>
