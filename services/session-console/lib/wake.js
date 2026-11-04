@@ -158,36 +158,38 @@ function spawnResumeFallback(claudeBin, stationDir, cwd, sessionId, respawnFlags
 
 /**
  * SMO-M30: pure helper used by `attemptWake` and exported for unit tests.
- * Decides, given the job's `respawnFlags` and the configured RC mode,
- * whether to skip `claude respawn` (mode 1) and what flags to pass to
- * `claude --bg --resume` (mode 2).
+ * Returns the flags to use for `claude --bg --resume` (mode 2):
+ * stripped of `--remote-control` when `rcMode === 'off'`, original when
+ * `rcMode === 'on'`.
  *
- * `claude respawn` replays state.json's flags verbatim — there is NO way
- * to strip `--remote-control` from that path (checked: `claude respawn
- * --help` offers no override flag). Therefore, when RC is off and the
- * stored flags contain `--remote-control`, we skip mode 1 entirely and
- * go straight to mode 2 with stripped flags. This is the decision the
- * card requires (SMO-M30 §3: "اگر نیست، وقتی RC خاموش است و respawnFlags
- * حاوی remote-control است، مستقیم mode 2 را با flags پاک‌شده بزن").
+ * Mode 1 (`claude respawn`) is ALWAYS tried first regardless of RC —
+ * per the CLAUDE.md machine rule: for a stopped session on the same account
+ * `claude respawn <id>` is required; `--bg --resume` on the same account
+ * creates an empty copy, not a continuation. Mode 1 replays state.json's
+ * flags verbatim (no way to strip RC there), but that is acceptable:
+ * the RC flag in the WOKEN session comes from its original spawn, not from
+ * this call — the NEXT successor spawned from that session will have RC
+ * stripped by `lib/successor.js`'s own `applyRcPolicy`.
  *
- * Returns `{ skipRespawn: bool, cleanFlags: Array }` where:
- *   skipRespawn — when true, the caller must NOT try mode 1.
- *   cleanFlags  — the flags to pass to mode 2 (stripped when RC is off,
- *                 original when RC is on).
+ * Mode 2 is only reached on a non-quota failure from mode 1; at that point
+ * we pass `cleanFlags` so the resume also starts without RC.
+ *
+ * Returns `{ cleanFlags: Array }`.
  */
 function computeWakeArgs(respawnFlags, rcMode) {
   if (rcMode === 'on') {
-    return { skipRespawn: false, cleanFlags: respawnFlags };
+    return { cleanFlags: respawnFlags };
   }
-  const cleanFlags = stripRemoteControl(respawnFlags || []);
-  const skipRespawn = hasRemoteControl(respawnFlags || []);
-  return { skipRespawn, cleanFlags };
+  return { cleanFlags: stripRemoteControl(respawnFlags || []) };
 }
 
 /**
- * Orchestrates the card's two-path command choice. Mode 1 first, unless
- * SMO-M30's RC policy forces a skip (see `computeWakeArgs`). Falls back to
- * mode 2 on a non-zero exit from mode 1 that is NOT a quota failure.
+ * Orchestrates the card's two-path command choice. Mode 1 (`claude respawn`)
+ * always first — required by the CLAUDE.md machine rule for stopped sessions on
+ * the same account; `--bg --resume` on the same account makes an empty copy.
+ * Falls back to mode 2 ONLY on a non-quota non-zero exit from mode 1.
+ *
+ * SMO-M30: mode 2 receives `cleanFlags` (RC stripped when policy is 'off').
  *
  * `cwd`/`sessionId` are only ever needed for the mode-2 fallback (mode 1
  * takes neither) and are validated lazily, right here, at the point they
@@ -199,16 +201,14 @@ function computeWakeArgs(respawnFlags, rcMode) {
  * build is incomplete"), never guessed.
  */
 async function attemptWake({ claudeBin, stationDir, short, cwd, sessionId, respawnFlags }) {
-  const { skipRespawn, cleanFlags } = computeWakeArgs(respawnFlags, remoteControlMode);
+  const { cleanFlags } = computeWakeArgs(respawnFlags, remoteControlMode);
 
-  if (!skipRespawn) {
-    const respawnResult = await spawnRespawn(claudeBin, stationDir, short);
-    if (respawnResult.ok) {
-      return { ok: true, path: 'respawn', stdout: respawnResult.stdout, stderr: respawnResult.stderr };
-    }
-    if (respawnResult.error === 'station_quota_exhausted') {
-      return respawnResult;
-    }
+  const respawnResult = await spawnRespawn(claudeBin, stationDir, short);
+  if (respawnResult.ok) {
+    return { ok: true, path: 'respawn', stdout: respawnResult.stdout, stderr: respawnResult.stderr };
+  }
+  if (respawnResult.error === 'station_quota_exhausted') {
+    return respawnResult;
   }
 
   if (!cwd || !sessionId) {
@@ -217,7 +217,7 @@ async function attemptWake({ claudeBin, stationDir, short, cwd, sessionId, respa
 
   const resumeResult = await spawnResumeFallback(claudeBin, stationDir, cwd, sessionId, cleanFlags);
   if (resumeResult.ok) {
-    return { ok: true, path: skipRespawn ? 'resume_rc_off' : 'resume', stdout: resumeResult.stdout, stderr: resumeResult.stderr };
+    return { ok: true, path: 'resume', stdout: resumeResult.stdout, stderr: resumeResult.stderr };
   }
   return resumeResult;
 }

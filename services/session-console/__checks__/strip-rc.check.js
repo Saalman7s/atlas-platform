@@ -170,52 +170,51 @@ check(
 );
 
 // ── 3. computeWakeArgs (wake.js) ──────────────────────────────────────────
+// Mode 1 (claude respawn) is ALWAYS tried first regardless of RC — the
+// CLAUDE.md rule requires it for stopped sessions. computeWakeArgs only
+// computes cleanFlags for mode 2 (the fallback when mode 1 fails).
 
-// rcMode='on' — never skip respawn, cleanFlags = original
+// rcMode='on' — cleanFlags = original (no stripping)
 check(
-  'computeWakeArgs rcMode=on: skipRespawn=false, cleanFlags=original',
+  'computeWakeArgs rcMode=on: cleanFlags=original (RC kept for mode 2)',
   computeWakeArgs(['--permission-mode', 'bypassPermissions', '-n', 'الف', '--remote-control', '--model', 'opus'], 'on'),
   {
-    skipRespawn: false,
     cleanFlags: ['--permission-mode', 'bypassPermissions', '-n', 'الف', '--remote-control', '--model', 'opus'],
   },
 );
 
-// rcMode='off', flags HAVE --remote-control → skip mode 1, strip flags
+// rcMode='off', flags have --remote-control → stripped for mode 2
 check(
-  'computeWakeArgs rcMode=off with --remote-control: skipRespawn=true, RC stripped',
+  'computeWakeArgs rcMode=off with --remote-control: RC stripped for mode 2',
   computeWakeArgs(['--permission-mode', 'bypassPermissions', '-n', 'الف', '--remote-control', '--model', 'opus'], 'off'),
   {
-    skipRespawn: true,
     cleanFlags: ['--permission-mode', 'bypassPermissions', '-n', 'الف', '--model', 'opus'],
   },
 );
 
-// rcMode='off', flags have NO --remote-control → do NOT skip mode 1
+// rcMode='off', flags have NO --remote-control → passthrough
 check(
-  'computeWakeArgs rcMode=off without --remote-control: skipRespawn=false',
+  'computeWakeArgs rcMode=off without --remote-control: cleanFlags unchanged',
   computeWakeArgs(['--permission-mode', 'bypassPermissions', '-n', 'الف', '--model', 'opus'], 'off'),
   {
-    skipRespawn: false,
     cleanFlags: ['--permission-mode', 'bypassPermissions', '-n', 'الف', '--model', 'opus'],
   },
 );
 
-// rcMode='off', embedded --remote-control=<value> → skip + strip
+// rcMode='off', embedded --remote-control=<value> → stripped
 check(
-  'computeWakeArgs rcMode=off with embedded --remote-control=x: skipRespawn=true, stripped',
+  'computeWakeArgs rcMode=off with embedded --remote-control=x: stripped',
   computeWakeArgs(['-n', 'ب', '--remote-control=ب', '--model', 'haiku'], 'off'),
   {
-    skipRespawn: true,
     cleanFlags: ['-n', 'ب', '--model', 'haiku'],
   },
 );
 
 // rcMode='off', empty array
 check(
-  'computeWakeArgs rcMode=off empty array: skipRespawn=false, cleanFlags=[]',
+  'computeWakeArgs rcMode=off empty array: cleanFlags=[]',
   computeWakeArgs([], 'off'),
-  { skipRespawn: false, cleanFlags: [] },
+  { cleanFlags: [] },
 );
 
 // ── summary ───────────────────────────────────────────────────────────────
