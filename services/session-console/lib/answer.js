@@ -7,9 +7,10 @@ const { readJobState } = require('./session-state');
 // --- computeAnswerKeys -------------------------------------------------------
 
 /**
- * SMO-M29 (6A). Pure, side-effect-free: turns the panel's answer selection
- * into the exact key-token sequence `lib/attach_answer.py` sends into the
- * pty, per the card's own spike findings:
+ * SMO-M29 (6A) · SMO-M31/10 (free-text "دیگر" option).
+ * Pure, side-effect-free: turns the panel's answer selection into the exact
+ * key-token sequence `lib/attach_answer.py` sends into the pty, per the
+ * cards' own spike findings:
  *
  *   - `cancel: true` always wins and returns `['esc']` alone, regardless of
  *     `questions`/`answers` — "لغو: Esc", no exceptions.
@@ -30,22 +31,42 @@ const { readJobState } = require('./session-state');
  *       - after the LAST question: emit `tab` (now lands on Submit) then
  *         `enter` to press it.
  *
- * Verified against the card's own measured example — multiSelect question
- * (3 options, select indices 0 and 2) followed by a single-select question
- * (index 0), which the card recorded as exactly:
+ * "دیگر" / free-text option (SMO-M31/10) — measured on live sessions
+ * (see HANDOFF for the exact session IDs):
+ *
+ *   The CLI appends a "Type something." option at index = optionCount (after
+ *   all the named options). When the cursor lands on it, typing characters
+ *   DIRECTLY (no Enter first) fills an inline editor. Single-select:
+ *   `down×N, text, enter`. Multi-select (tab bar): navigate to "Type
+ *   something.", type text, then Tab (NOT Enter) to advance within the tab
+ *   bar; the CLI shows a review screen after Submit that requires one extra
+ *   Enter to confirm.
+ *
+ *   `'__ft:N__'` markers are NOT sent verbatim — `runAttachAnswer` writes the
+ *   actual text to a 0600 temp file and passes its path to `attach_answer.py`,
+ *   which reads it and types character-by-character (handles multi-byte UTF-8
+ *   and Persian text correctly).
+ *
+ * Verified against the card's own measured example (SMO-M29/6A) — multiSelect
+ * question (3 options, select indices 0 and 2) followed by a single-select
+ * question (index 0), recorded as exactly:
  * `enter,down,down,enter,tab,enter,tab,enter`. This function reproduces
  * that sequence for that input (see `__checks__/answer-keys.check.js`).
  *
- * @param {{cancel: true} | {questions: {multiSelect: boolean}[], answers: number[][]}} input
- * @returns {string[]} tokens from the set `lib/attach_answer.py`'s `SEQ` understands
- *   (down, up, left, right, enter, tab, space, esc, ctrlz).
+ * @param {{cancel: true} | {
+ *   questions: {multiSelect: boolean, optionCount?: number}[],
+ *   answers: number[][],
+ *   freeTexts?: (string|null|undefined)[]
+ * }} input
+ * @returns {string[]} tokens — either named keys from `attach_answer.py`'s
+ *   `SEQ` dict, or `'__ft:N__'` free-text markers (resolved by runAttachAnswer).
  */
 function computeAnswerKeys(input) {
   if (input && input.cancel === true) {
     return ['esc'];
   }
 
-  const { questions, answers } = input || {};
+  const { questions, answers, freeTexts } = input || {};
   if (!Array.isArray(questions) || questions.length === 0) {
     throw new Error('computeAnswerKeys: questions must be a non-empty array');
   }
@@ -53,9 +74,25 @@ function computeAnswerKeys(input) {
     throw new Error('computeAnswerKeys: answers must be an array with one entry per question');
   }
 
+  // ft[qi] = non-null, non-undefined string ⇒ "دیگر" was selected for question qi.
+  const ft = Array.isArray(freeTexts) && freeTexts.length === questions.length ? freeTexts : null;
+  const anyFreeText = ft !== null && ft.some((t) => t !== null && t !== undefined);
+
   const hasTabBar = questions.length > 1 || questions.some((q) => q.multiSelect === true);
 
   if (!hasTabBar) {
+    // Single single-select question (no tab bar).
+    const freeText = ft?.[0];
+    if (freeText !== null && freeText !== undefined) {
+      // "دیگر" selected: navigate to "Type something." at index = optionCount,
+      // insert the free-text marker, then Enter to submit.
+      const N = questions[0].optionCount;
+      if (typeof N !== 'number' || N < 0) {
+        throw new Error('computeAnswerKeys: optionCount is required on questions when freeTexts is used');
+      }
+      return [...Array(N).fill('down'), '__ft:0__', 'enter'];
+    }
+    // Regular option selected.
     const indices = answers[0];
     if (!Array.isArray(indices) || indices.length !== 1 || !Number.isInteger(indices[0]) || indices[0] < 0) {
       throw new Error('computeAnswerKeys: a single non-multiSelect question needs exactly one non-negative answer index');
@@ -64,12 +101,26 @@ function computeAnswerKeys(input) {
     return [...Array(index).fill('down'), 'enter'];
   }
 
+  // Tab bar case.
   const keys = [];
   questions.forEach((q, qi) => {
+    const freeText = ft?.[qi];
+    const hasFreeText = freeText !== null && freeText !== undefined;
     const raw = answers[qi];
-    if (!Array.isArray(raw) || raw.length === 0 || !raw.every((n) => Number.isInteger(n) && n >= 0)) {
+
+    // Validation: for a question without free text, at least one answer
+    // index is required.  With free text, the indices array may be empty
+    // (only "دیگر" selected, no checkboxes ticked).
+    if (!Array.isArray(raw)) {
+      throw new Error(`computeAnswerKeys: question ${qi} answers must be an array`);
+    }
+    if (!hasFreeText && raw.length === 0) {
       throw new Error(`computeAnswerKeys: question ${qi} needs at least one non-negative answer index`);
     }
+    if (raw.length > 0 && !raw.every((n) => Number.isInteger(n) && n >= 0)) {
+      throw new Error(`computeAnswerKeys: question ${qi} answer indices must be non-negative integers`);
+    }
+
     const indices = [...raw].sort((a, b) => a - b);
 
     if (q.multiSelect) {
@@ -79,18 +130,46 @@ function computeAnswerKeys(input) {
         keys.push('enter');
         pos = idx;
       }
-    } else {
-      if (indices.length !== 1) {
-        throw new Error(`computeAnswerKeys: question ${qi} is not multiSelect but got ${indices.length} answers`);
+      if (hasFreeText) {
+        // Navigate from cursor position to "Type something." at index = optionCount.
+        const N = q.optionCount;
+        if (typeof N !== 'number' || N < 0) {
+          throw new Error('computeAnswerKeys: optionCount is required on questions when freeTexts is used');
+        }
+        for (let i = pos; i < N; i++) keys.push('down');
+        keys.push(`__ft:${qi}__`);
+        // No 'enter' here — Tab (emitted below at qi < last) or the Submit
+        // sequence advances within the tab bar.
       }
-      const idx = indices[0];
-      for (let i = 0; i < idx; i++) keys.push('down');
-      keys.push('enter');
+    } else {
+      if (hasFreeText) {
+        // Navigate to "Type something." at index = optionCount from pos 0.
+        // (Tab resets the cursor to the top of each question in the tab bar.)
+        const N = q.optionCount;
+        if (typeof N !== 'number' || N < 0) {
+          throw new Error('computeAnswerKeys: optionCount is required on questions when freeTexts is used');
+        }
+        for (let i = 0; i < N; i++) keys.push('down');
+        keys.push(`__ft:${qi}__`);
+        // No 'enter' here — Tab advances.
+      } else {
+        if (indices.length !== 1) {
+          throw new Error(`computeAnswerKeys: question ${qi} is not multiSelect but got ${indices.length} answers`);
+        }
+        const idx = indices[0];
+        for (let i = 0; i < idx; i++) keys.push('down');
+        keys.push('enter');
+      }
     }
 
     if (qi < questions.length - 1) keys.push('tab');
   });
+
   keys.push('tab', 'enter');
+  // SMO-M31/10: when any question used "Type something.", the CLI shows a
+  // review screen (measured on session 2ec29510) that requires one extra
+  // Enter to confirm "1. Submit answers".
+  if (anyFreeText) keys.push('enter');
   return keys;
 }
 
