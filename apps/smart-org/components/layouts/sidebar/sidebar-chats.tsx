@@ -76,18 +76,23 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
             </span>
           </button>
         </TooltipTrigger>
+        {/* SMO-M27 — Bug #2 fix: TooltipContent default variant is 'dark'
+            (bg-zinc-950 text-white). The page-scoped CSS variable
+            --muted-foreground is a dark gray that disappears on that
+            background. Use explicit white/opacity values so the text is
+            always readable regardless of theme. */}
         <TooltipContent side="right" className="max-w-xs space-y-1 text-xs">
           <p className="font-medium">{displayName}</p>
-          <p className="text-muted-foreground">{stationLabel}</p>
+          <p className="text-white/70">{stationLabel}</p>
           {row.cwd && (
-            <p dir="ltr" className="font-mono text-[0.6875rem] text-muted-foreground">
+            <p dir="ltr" className="font-mono text-[0.6875rem] text-white/60">
               {shortenCwd(row.cwd, 60)}
             </p>
           )}
           {row.detail && (
-            <p className="text-muted-foreground">{row.detail}</p>
+            <p className="text-white/70">{row.detail}</p>
           )}
-          <p className="text-muted-foreground/70">{relativeTimeFa(row.startedAt)}</p>
+          <p className="text-white/50">{relativeTimeFa(row.startedAt)}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

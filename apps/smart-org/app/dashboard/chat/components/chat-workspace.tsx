@@ -12,7 +12,7 @@
 // rendered as Persian sentences (`strings.ts`) — a status code never reaches
 // the screen.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import {
   Alert,
   AlertDescription,
@@ -37,9 +37,10 @@ import { parseSseEvents } from '@/lib/ai/sse'
 // تصمیم سعید ۱۴۰۵/۰۸/۱۴: SessionRail به سایدبار رفت (sidebar-chats.tsx).
 // داده‌ی سشن‌ها از همان hook مستقیم می‌آیند تا selectedSession بشود.
 import { useConsoleSessions } from '@/components/session-rail/use-console-sessions'
-// کارت ۴۶: سشن انتخاب‌شده ⇒ SessionDetail در ستون اصلی. یک poll (ریل) — نه دو تا.
-// 🔴 session-detail.tsx را ویرایش نکن — مال کارت ۴۸ است.
-import { SessionDetail } from '../../console/components/session-detail'
+// کارت ۴۶: سشن انتخاب‌شده ⇒ SessionChat (chat-sheet-style) در ستون اصلی.
+// SMO-M27: SessionDetail جای خود را به SessionChat داد — MessageDialog حذف شد،
+// composer در پایین ثابت است، timeline با chat-sheet bubbles نمایش داده می‌شود.
+import { SessionChat } from './session-chat'
 import type { ConsoleSessionRow } from '../../console/types'
 import { chatErrorMessage, chatStrings, consoleBridgeErrorMessage } from '../strings'
 import {
@@ -111,7 +112,10 @@ function titleFromFirstMessage(text: string): string {
 }
 
 export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatWorkspaceProps) {
-  const router = useRouter()
+  // SMO-M27: useSearchParams replaces window.location.search for reactive ?s= sync.
+  // This component must be wrapped in <Suspense> (done in page.tsx).
+  const searchParams = useSearchParams()
+  const sParam = searchParams.get('s')
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [loadingList, setLoadingList] = useState(true)
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -229,29 +233,19 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     }
   }, [])
 
-  // First paint: the list, the stations, and whatever `?c=<id>` or `?s=<station>:<short>` asked for.
-  // `window.location` rather than `useSearchParams()` on purpose — it needs no
-  // Suspense boundary and this page is `force-dynamic` anyway.
-  // کارت ۴۶: `?s=<station>:<short>` از redirect ی /dashboard/console
-  // (یا از URL ی ری‌لود) سشن را انتخاب می‌کند. دو پارامتر هرگز هم‌زمان ست نمی‌شوند.
+  // SMO-M27: ?s= is now handled reactively by useSearchParams (effect below).
+  // This initial effect only handles ?c= (conversation) and station enumeration.
   useEffect(() => {
     let alive = true
     const params = new URLSearchParams(window.location.search)
     const requestedConv = params.get('c')
-    const requestedSession = params.get('s')
+    const hasRequestedSession = !!params.get('s')
 
     void (async () => {
-      // سشن: URL دارد؟ ⇒ حالت 'session' و نگه داشتن key (ردیف وقتی ریل بار شود می‌آید)
-      // setState داخل async IIFE است (نه مستقیم در body ی effect) — از lint rule ایمن.
-      if (requestedSession) {
-        setActiveSessionKey(requestedSession)
-        setMobileView('session')
-        // گفتگوها را در پس‌زمینه بار کن تا اگر بعداً کاربر گفتگویی انتخاب کرد آماده باشند
-        await loadConversations()
-        return
-      }
       const list = await loadConversations()
       if (!alive) return
+      // Don't auto-select a conversation when a session is active via ?s=
+      if (hasRequestedSession) return
       const target = requestedConv ?? list[0]?.id ?? null
       if (target) {
         setActiveId(target)
@@ -287,6 +281,14 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
       alive = false
     }
   }, [loadConversations, stationsEndpoint])
+
+  // SMO-M27 — Bug #1 fix: sync activeSessionKey whenever ?s= changes.
+  // Fires on mount (initial URL) and on every client-side navigation to a new ?s=.
+  // `key={activeSessionKey}` on SessionChat closes the old SSE and starts a new one.
+  useEffect(() => {
+    setActiveSessionKey(sParam)
+    if (sParam) setMobileView('session')
+  }, [sParam])
 
   // Switching conversation: load it, and keep the URL in step so a reload (the
   // card's pass criterion) comes back to the same thread.
@@ -726,10 +728,12 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
       >
         {/* ─── حالت (ج): سشن انتخاب‌شده ⇒ SessionDetail ─── */}
         {activeSessionKey ? (
-          // 🔴 session-detail.tsx را ویرایش نکن (کارت ۴۸).
-          // فقط import و رندر با همان propهای امروزش.
-          // onBack: موبایل ← برو به ریل. دسکتاپ: دکمه پنهان است (lg:hidden در SessionDetail).
-          <SessionDetail
+          // SMO-M27: SessionChat (chat-sheet-style) replaces SessionDetail here.
+          // key={activeSessionKey} forces remount when the session changes —
+          // this closes the old SSE stream and starts a fresh one for the new session.
+          // onBack: موبایل ← برو به ریل. دسکتاپ: دکمه پنهان است (md:hidden در SessionChat).
+          <SessionChat
+            key={activeSessionKey}
             row={selectedSession}
             onBack={() => setMobileView('list')}
             onSessionMutated={() => {
