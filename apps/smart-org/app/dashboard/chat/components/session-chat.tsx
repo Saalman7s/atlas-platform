@@ -40,7 +40,11 @@ import { Composer } from './composer'
 type ConnStatus = 'connecting' | 'live' | 'disconnected' | 'closed-done' | 'closed-stopped' | 'error'
 
 const TRANSCRIPT_TAIL = 20
-const TERMINAL_STATES = new Set(['done', 'stopped', 'failed'])
+// States where the composer must be locked (sending has no effect or would be
+// rejected by the CLI). `done` is NOT here — a background session in `done`
+// is between turns and is actively waiting for a new message.
+// `failed` stays locked: the CLI may reject it and we cannot safely verify.
+const INPUT_LOCKED_STATES = new Set(['stopped', 'failed'])
 
 function extractChainCode(name: string | undefined): string {
   if (!name) return ''
@@ -141,7 +145,17 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             setStatus('live')
             offset = event.offset
           } else if (event.type === 'closed') {
-            setStatus(event.reason === 'stopped' ? 'closed-stopped' : 'closed-done')
+            if (event.reason === 'stopped') {
+              // Session was truly terminated — do not reconnect.
+              setStatus('closed-stopped')
+              return
+            }
+            // reason is 'done' or 'max-duration': the session is between
+            // turns (or the stream hit its time cap). The process is still
+            // alive and waiting for a new message, so reconnect to pick up
+            // any lines that arrive during the next turn.
+            setStatus('closed-done')
+            scheduleReconnect()
             return
           } else if (event.type === 'retry') {
             setStatus('disconnected')
@@ -194,6 +208,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           },
           onError: (err) => {
             if (err instanceof ConsoleStepUpRequiredError) {
+              // Remove the optimistic bubble we added above: once the
+              // step-up dialog is confirmed, doSend is called again and
+              // adds a fresh bubble. Without this removal the bubble
+              // would appear twice (once now, once after unlock).
+              setSentMessages((prev) => prev.filter((m) => m.id !== id))
               setPendingText(text)
               setStepUp(err.verbClass)
               return
@@ -221,7 +240,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     )
   }
 
-  const isTerminal = TERMINAL_STATES.has(row.state ?? '')
+  const isInputLocked = INPUT_LOCKED_STATES.has(row.state ?? '')
+  // Stop is not meaningful when the session is already stopped; for every
+  // other terminal-ish state (done, failed) stopping is still actionable.
+  const isStopDisabled = row.state === 'stopped'
   const chainCode = extractChainCode(row.name)
   const sessionClass = classifySession(row)
   const isQuestion = sessionClass === 'question'
@@ -265,7 +287,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         <Button
           size="sm"
           variant="outline"
-          disabled={isTerminal}
+          disabled={isStopDisabled}
           onClick={() => setStopOpen(true)}
         >
           {consoleStrings.actionStop}
@@ -393,8 +415,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           onChange={setDraft}
           onSend={send}
           busy={mutation.isPending}
-          disabled={isTerminal}
-          disabledReason={isTerminal ? 'سشن پایان یافته — ارسال پیام ممکن نیست.' : null}
+          disabled={isInputLocked}
+          disabledReason={isInputLocked ? 'سشن پایان یافته — ارسال پیام ممکن نیست.' : null}
         />
       </div>
 
