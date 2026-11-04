@@ -3,16 +3,18 @@
  *   /home/saeed/projects/atlas-platform/node_modules/.bin/tsx \
  *     apps/smart-org/app/dashboard/chat/__checks__/markdown.check.ts
  *
- * Verifies parseMarkdownBlocks, splitTableCells, parseCellAlign, and
- * isTableSeparator from markdown.tsx.
+ * Verifies the table-cell utilities (splitTableCells, parseCellAlign,
+ * isTableSeparator) still exported from markdown.tsx, and the textDir()
+ * direction rule that every block component uses.
+ *
+ * parseMarkdownBlocks was removed when the renderer was replaced by
+ * react-markdown (SMO-M30).  Table/task-list/nested-list/code parsing is
+ * now react-markdown's responsibility (tested in integration / impl-verify).
+ *
  * Exits 1 on any failure, 0 on all pass.
  */
-import {
-  parseMarkdownBlocks,
-  splitTableCells,
-  parseCellAlign,
-  isTableSeparator,
-} from '../markdown'
+import { splitTableCells, parseCellAlign, isTableSeparator } from '../markdown'
+import { textDir } from '../text-dir'
 
 let failures = 0
 
@@ -50,67 +52,51 @@ check('valid with alignment', isTableSeparator('| :--- | ---: | :---: |'), true)
 check('not separator (text)', isTableSeparator('| foo | bar |'), false)
 check('not separator (empty)', isTableSeparator(''), false)
 
-// ── parseMarkdownBlocks — table ────────────────────────────────────────────────
+// ── textDir — direction rule that every block component applies ───────────────
+// The rule (SMO-M30): if a string contains any Arabic/Persian character the
+// direction is 'rtl', otherwise 'ltr'.  This is what every p/li/h*/blockquote/
+// th/td component computes for its own dir= attribute.
 
-const tableSource = `
-| Name | Score |
-|------|-------|
-| Ali  | ۱۰۰   |
-| Bob  | 85    |
-`.trim()
+// A line with one Persian word is rtl even if the first word is English.
+check('mixed: English then Persian → rtl',
+  textDir('`git` را بزن'), 'rtl')
 
-const tableBlocks = parseMarkdownBlocks(tableSource)
-check('table: one block', tableBlocks.length, 1)
-check('table: kind', tableBlocks[0]?.kind, 'table')
-if (tableBlocks[0]?.kind === 'table') {
-  check('table: headers', tableBlocks[0].headers, ['Name', 'Score'])
-  check('table: aligns', tableBlocks[0].aligns, [null, null])
-  check('table: row count', tableBlocks[0].rows.length, 2)
-  check('table: row 0', tableBlocks[0].rows[0], ['Ali', '۱۰۰'])
-  check('table: row 1', tableBlocks[0].rows[1], ['Bob', '85'])
-}
+// Pure English/code is ltr.
+check('pure English → ltr',
+  textDir('const x = "hello"'), 'ltr')
 
-// Table with explicit alignment
-const alignedTable = `| A | B | C |\n|:--|:--:|--:|\n| 1 | 2 | 3 |`
-const alignedBlocks = parseMarkdownBlocks(alignedTable)
-check('aligned table: kind', alignedBlocks[0]?.kind, 'table')
-if (alignedBlocks[0]?.kind === 'table') {
-  check('aligned table: aligns', alignedBlocks[0].aligns, ['left', 'center', 'right'])
-}
+// A technical sentence starting with a path but containing Persian is rtl.
+check('path + Persian → rtl',
+  textDir('/home/user: فایل پیدا نشد'), 'rtl')
 
-// Table with escaped pipe in a cell
-const escapedTable = `| Path | Note |\n|------|------|\n| a\\|b | ok   |`
-const escapedBlocks = parseMarkdownBlocks(escapedTable)
-if (escapedBlocks[0]?.kind === 'table') {
-  check('escaped pipe in cell', escapedBlocks[0].rows[0]?.[0], 'a|b')
-}
+// A table header cell that is a Persian word is rtl.
+check('table header cell (Persian) → rtl',
+  textDir('نام'), 'rtl')
 
-// Table followed by a paragraph
-const mixedSource = `| H |\n|---|\n| v |\n\nHello`
-const mixedBlocks = parseMarkdownBlocks(mixedSource)
-check('table then paragraph: 2 blocks', mixedBlocks.length, 2)
-check('table then paragraph: kinds', mixedBlocks.map((b) => b.kind), ['table', 'paragraph'])
+// A table cell with an English value is ltr.
+check('table cell (English) → ltr',
+  textDir('Ali'), 'ltr')
 
-// ── parseMarkdownBlocks — task lists ─────────────────────────────────────────
+// A task-list item text with Persian is rtl.
+check('task item (Persian) → rtl',
+  textDir('بررسی کد'), 'rtl')
 
-const taskSource = `- [ ] pending\n- [x] done\n- [X] also done`
-const taskBlocks = parseMarkdownBlocks(taskSource)
-check('task list: one block', taskBlocks.length, 1)
-check('task list: kind', taskBlocks[0]?.kind, 'list')
-if (taskBlocks[0]?.kind === 'list') {
-  check('task list: ordered=false', taskBlocks[0].ordered, false)
-  check('task list: items', taskBlocks[0].items, ['[ ] pending', '[x] done', '[X] also done'])
-}
+// A code block label (language tag) is always treated as ltr externally,
+// but textDir('typescript') returns ltr regardless.
+check('code language tag → ltr',
+  textDir('typescript'), 'ltr')
 
-// Mixed list (task + regular items) — the renderer handles display, parser stores raw text
-const mixedListSource = `- [ ] todo\n- regular item\n- [x] done`
-const mixedListBlocks = parseMarkdownBlocks(mixedListSource)
-check('mixed list: one block', mixedListBlocks.length, 1)
-if (mixedListBlocks[0]?.kind === 'list') {
-  check('mixed list: items[0]', mixedListBlocks[0].items[0], '[ ] todo')
-  check('mixed list: items[1]', mixedListBlocks[0].items[1], 'regular item')
-  check('mixed list: items[2]', mixedListBlocks[0].items[2], '[x] done')
-}
+// A heading whose text mixes English tech terms + Persian explanation is rtl.
+check('heading: English + Persian → rtl',
+  textDir('API مدیریت کاربران'), 'rtl')
+
+// A nested list item that starts with an English bullet but contains Persian is rtl.
+check('nested list Persian item → rtl',
+  textDir('  - گزینه دوم'), 'rtl')
+
+// Empty string: no Persian chars → ltr.
+check('empty string → ltr',
+  textDir(''), 'ltr')
 
 // ── summary ───────────────────────────────────────────────────────────────────
 
