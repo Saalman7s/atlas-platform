@@ -6,14 +6,95 @@
 // - گیت دسترسی: `useConsoleAccess` — کسی که امروز سشنی نمی‌دید، باز هم نبیند.
 // - حالت جمع‌شده‌ی سایدبار: `forceShow=false` → پنهان.
 // - نام بخش: «مدیرهای هوشمند» (نه «سشن‌ها» — تصمیم سعید در همین کارت).
+// - کارت SMO-M27: ردیف‌های فشرده‌تر + Tooltip جزئیات + اسکرول طبیعی.
 import { Suspense } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ScrollArea } from '@atlas/ui'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@atlas/ui'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { useConsoleAccess } from '@/components/layouts/console-access-context'
 import { useConsoleSessions } from '@/components/session-rail/use-console-sessions'
-import { SessionRow } from '@/components/session-rail/rail-rows'
+import { classifySession, SESSION_CLASS_BADGE } from '@/app/dashboard/console/components/session-classify'
+import { relativeTimeFa, stateLabelFa } from '@/app/dashboard/console/strings'
+import { shortenCwd, type ConsoleSessionRow } from '@/app/dashboard/console/types'
+import { cn } from '@/lib/utils'
 
+// ---- ردیف فشرده -------------------------------------------------------
+// یک خط، حداکثر ۳۶px ارتفاع. نقطه‌ی وضعیت رنگی + نام truncate + Tooltip.
+const STATUS_DOT: Record<
+  'question' | 'disconnected' | 'active' | 'calm',
+  string
+> = {
+  active:       'bg-success',
+  question:     'bg-warning',
+  disconnected: 'bg-destructive',
+  calm:         'bg-secondary-foreground/40',
+}
+
+interface CompactRowProps {
+  row: ConsoleSessionRow
+  active: boolean
+  onSelect: () => void
+  showInstance: boolean
+}
+
+function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
+  const cls = classifySession(row)
+  const dotColor = STATUS_DOT[cls]
+  const displayName = row.name ?? row.sessionId ?? row.id ?? '—'
+  const stationLabel = showInstance && row.instance
+    ? `${row.station} · ${row.instance}`
+    : row.station
+
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            dir="auto"
+            onClick={onSelect}
+            className={cn(
+              'flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-start transition-colors',
+              active
+                ? 'bg-primary/10 text-primary'
+                : 'text-foreground hover:bg-accent/60',
+            )}
+          >
+            {/* نقطه‌ی وضعیت */}
+            <span
+              className={cn('size-1.5 shrink-0 rounded-full', dotColor)}
+              aria-label={stateLabelFa(row.state)}
+            />
+            {/* نام/عنوان */}
+            <span className="min-w-0 flex-1 truncate text-xs font-medium">
+              {displayName}
+            </span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="right" className="max-w-xs space-y-1 text-xs">
+          <p className="font-medium">{displayName}</p>
+          <p className="text-muted-foreground">{stationLabel}</p>
+          {row.cwd && (
+            <p dir="ltr" className="font-mono text-[0.6875rem] text-muted-foreground">
+              {shortenCwd(row.cwd, 60)}
+            </p>
+          )}
+          {row.detail && (
+            <p className="text-muted-foreground">{row.detail}</p>
+          )}
+          <p className="text-muted-foreground/70">{relativeTimeFa(row.startedAt)}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
+}
+
+// ---- کامپوننت اصلی ----------------------------------------------------
 function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
   const { isCollapsed } = useSidebar()
   const showConsole = useConsoleAccess()
@@ -32,14 +113,15 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
   const showInstanceBadge = instances.length > 1
 
   return (
-    <div className="border-t border-border pb-2">
-      <div className="flex items-center justify-between gap-1 px-5 py-2.5">
+    <div className="flex min-h-0 flex-1 flex-col border-t border-border pb-2">
+      <div className="flex shrink-0 items-center justify-between gap-1 px-5 py-2.5">
         <p className="text-[0.6875rem] font-medium uppercase text-muted-foreground/70">
           مدیرهای هوشمند
         </p>
       </div>
 
-      <ScrollArea className="max-h-72" viewportClassName="px-3">
+      {/* ناحیه‌ی اسکرول‌پذیر — min-h-0 flex-1 تا والد ارتفاع بدهد */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-2">
         {/* هشدار نمونه‌های بی‌دسترس */}
         {failedInstances.map((fi) => (
           <p key={`fi:${fi.instance}`} dir="auto" className="px-2 py-0.5 text-[0.6875rem] text-destructive">
@@ -64,7 +146,7 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
           {sessions.map((row) => {
             const tripleKey = `${row.instance ?? ''}:${row.station}:${row.id ?? ''}`
             return (
-              <SessionRow
+              <CompactRow
                 key={tripleKey}
                 row={row}
                 active={activeSKey === tripleKey}
@@ -74,7 +156,7 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
             )
           })}
         </div>
-      </ScrollArea>
+      </div>
     </div>
   )
 }
