@@ -11,7 +11,7 @@ import { useSidebar } from '@/hooks/use-sidebar'
 import { cn } from '@/lib/utils'
 import type { ConversationSummary } from '@/app/dashboard/chat/types'
 
-export function SidebarChats() {
+export function SidebarChats({ forceShow = false }: { forceShow?: boolean }) {
   const { isCollapsed } = useSidebar()
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const router = useRouter()
@@ -29,8 +29,8 @@ export function SidebarChats() {
       .catch(() => {/* بی‌صدا */})
   }, [pathname])
 
-  // حالت جمع‌شده: فقط پنهان
-  if (isCollapsed) return null
+  // حالت جمع‌شده: پنهان (در کشوی موبایل با forceShow=true نادیده گرفته می‌شود)
+  if (isCollapsed && !forceShow) return null
 
   return (
     <div className="border-t border-border pb-2">

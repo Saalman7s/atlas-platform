@@ -36,6 +36,7 @@ import {
 } from '@atlas/ui'
 import Image from 'next/image'
 import { SidebarMenu } from '../sidebar/sidebar-menu'
+import { SidebarChats } from '../sidebar/sidebar-chats'
 import { sidebarMenu, type MenuItem } from '@/config/menu'
 import { branding } from '@/config/branding'
 import { useCurrentUser } from '@/hooks/use-current-user'
@@ -128,6 +129,7 @@ export function Header() {
                 <SheetBody className="p-0 overflow-y-auto">
                   <SidebarMenuDrawerHeader />
                   <SidebarMenu />
+                  <SidebarChatsDrawer />
                 </SheetBody>
               </SheetContent>
             </Sheet>
@@ -183,14 +185,19 @@ export function Header() {
   )
 }
 
-/** سرِ کشوی موبایل — همان نام برندی که روی دسکتاپ در سایدبار است. */
+/** سرِ کشوی موبایل — لوگوی تصویری + نام برند. */
 function SidebarMenuDrawerHeader() {
   return (
     <div className="flex items-center gap-2.5 border-b border-border px-5 py-4">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-        {branding.shortName.trim().charAt(0)}
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 p-1">
+        <Image src={branding.logo} alt={branding.name} width={32} height={32} className="object-contain" />
       </span>
       <span className="text-sm font-bold text-foreground">{branding.shortName}</span>
     </div>
   )
+}
+
+/** فهرست گفتگوها در کشوی موبایل — بدون بررسی isCollapsed. */
+function SidebarChatsDrawer() {
+  return <SidebarChats forceShow />
 }
