@@ -6,9 +6,11 @@
 // output is untrusted text, so it is parsed into React elements and React
 // escapes it.
 //
-// Covered: paragraphs, ATX headings, ordered/unordered lists, blockquotes,
-// thematic breaks, fenced code blocks, `inline code`, **bold**, *italic*,
-// and [links](https://…) with an http/https/mailto allow-list.
+// Covered: paragraphs, ATX headings, ordered/unordered lists (with task-list
+// checkboxes), GFM tables, blockquotes, thematic breaks, fenced code blocks,
+// `inline code`, **bold**, *italic*, and [links](https://…) with an
+// http/https/mailto allow-list.
+// Not covered: nested lists (requires recursive parser — deferred SMO-M30).
 //
 // Direction rules (SMO-M10 → refined in SMO-M30):
 //  · every block gets dir computed by textDir() — if the block contains any
@@ -99,6 +101,9 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 
 /* ──────────────────────────── blocks ──────────────────────────── */
 
+/** Column alignment in a GFM table. `null` means default (direction-aware). */
+type TableAlign = 'left' | 'right' | 'center' | null
+
 type Block =
   | { kind: 'paragraph'; text: string }
   | { kind: 'heading'; level: number; text: string }
@@ -106,6 +111,7 @@ type Block =
   | { kind: 'quote'; text: string }
   | { kind: 'rule' }
   | { kind: 'code'; language: string | null; code: string; closed: boolean }
+  | { kind: 'table'; headers: string[]; aligns: TableAlign[]; rows: string[][] }
 
 const HEADING = /^(#{1,6})\s+(.*)$/
 const UNORDERED = /^\s{0,3}[-*+]\s+(.*)$/
@@ -113,6 +119,53 @@ const ORDERED = /^\s{0,3}([۰-۹٠-٩0-9]{1,9})[.)\-٫]\s+(.*)$/
 const FENCE = /^\s{0,3}(?:```|~~~)\s*([\w+-]*)\s*$/
 const QUOTE = /^\s{0,3}>\s?(.*)$/
 const RULE = /^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/
+
+// ── GFM table helpers ────────────────────────────────────────────────────────
+
+/**
+ * Split a GFM table row into cell strings.  Handles escaped pipes (`\|`)
+ * inside cells and strips leading/trailing pipe characters from the row.
+ */
+export function splitTableCells(row: string): string[] {
+  const inner = row.trim().replace(/^\||\|$/g, '')
+  const cells: string[] = []
+  let current = ''
+  for (let i = 0; i < inner.length; i++) {
+    if (inner[i] === '\\' && inner[i + 1] === '|') {
+      current += '|'
+      i++
+    } else if (inner[i] === '|') {
+      cells.push(current.trim())
+      current = ''
+    } else {
+      current += inner[i]
+    }
+  }
+  cells.push(current.trim())
+  return cells
+}
+
+/**
+ * Parse a separator cell (e.g. `---`, `:---`, `---:`, `:---:`) into an
+ * alignment value.  Returns `null` for default (direction-aware) alignment.
+ */
+export function parseCellAlign(cell: string): TableAlign {
+  const c = cell.trim()
+  if (/^:-+:$/.test(c)) return 'center'
+  if (/^:-+$/.test(c)) return 'left'
+  if (/^-+:$/.test(c)) return 'right'
+  return null
+}
+
+/**
+ * Returns true if `line` looks like a GFM table separator row
+ * (every cell matches `/^\s*:?-+:?\s*$/`).
+ */
+export function isTableSeparator(line: string): boolean {
+  const inner = line.trim().replace(/^\||\|$/g, '')
+  if (!inner.trim()) return false
+  return inner.split('|').every((c) => /^\s*:?-+:?\s*$/.test(c))
+}
 
 // Convert Persian (۰-۹) and Arabic-Indic (٠-٩) digits to ASCII (0-9)
 function normalizeDigits(text: string): string {
@@ -227,6 +280,27 @@ export function parseMarkdownBlocks(source: string): Block[] {
       continue
     }
 
+    // GFM table: current line has a pipe AND next line is a separator row.
+    // The separator row is consumed here; data rows are collected below.
+    if (line.includes('|') && index + 1 < lines.length && isTableSeparator(lines[index + 1]!)) {
+      flushAll()
+      const headers = splitTableCells(line)
+      const aligns = splitTableCells(lines[index + 1]!).map(parseCellAlign)
+      index += 2 // skip header + separator; index now on first data row
+      const rows: string[][] = []
+      for (; index < lines.length; index++) {
+        const rowLine = lines[index]!
+        if (!rowLine.trim() || !rowLine.includes('|')) {
+          // Past the table — step back so the outer for loop lands here.
+          index--
+          break
+        }
+        rows.push(splitTableCells(rowLine))
+      }
+      blocks.push({ kind: 'table', headers, aligns, rows })
+      continue
+    }
+
     // A plain line that continues the current list item (lazy continuation)
     // reads better appended to it than as a new paragraph.
     if (list && list.items.length) {
@@ -243,6 +317,16 @@ export function parseMarkdownBlocks(source: string): Block[] {
   flushAll()
   return blocks
 }
+
+/** CSS text-alignment class for each explicit GFM column alignment. */
+const TABLE_ALIGN_CLASS: Record<NonNullable<TableAlign>, string> = {
+  left: 'text-left',
+  right: 'text-right',
+  center: 'text-center',
+}
+
+/** Matches a task-list checkbox at the start of an unordered list item. */
+const TASK_ITEM_RE = /^\[([ xX])\]\s+([\s\S]*)$/
 
 const HEADING_CLASS: Record<number, string> = {
   1: 'text-lg font-semibold',
@@ -301,26 +385,52 @@ export function Markdown({ text, className }: { text: string; className?: string
               </Tag>
             )
           }
-          case 'list':
+          case 'list': {
             // Direction per list item so a mixed-language list renders each
             // item in its natural direction.
+            // Task-list detection: an unordered item whose text starts with
+            // `[ ]` or `[x]` / `[X]` renders a checkbox instead of a bullet.
+            const renderLi = (item: string, itemKey: string) => {
+              const task = !block.ordered ? TASK_ITEM_RE.exec(item) : null
+              if (task) {
+                const checked = task[1] !== ' '
+                const text = task[2]!
+                return (
+                  <li key={itemKey} dir={textDir(text)} className="list-none flex items-start gap-2 leading-7">
+                    <span
+                      aria-hidden="true"
+                      className={`mt-[0.2rem] inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border ${
+                        checked
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-muted-foreground/40'
+                      }`}
+                    >
+                      {checked && (
+                        <svg viewBox="0 0 10 8" className="h-2.5 w-2.5" aria-hidden="true">
+                          <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      )}
+                    </span>
+                    <span className="whitespace-pre-wrap">{renderInline(text, itemKey)}</span>
+                  </li>
+                )
+              }
+              return (
+                <li key={itemKey} dir={textDir(item)} className="whitespace-pre-wrap leading-7">
+                  {renderInline(item, itemKey)}
+                </li>
+              )
+            }
             return block.ordered ? (
               <ol key={key} className="my-2 list-decimal space-y-1 ps-5 marker:text-muted-foreground" start={block.start}>
-                {block.items.map((item, itemIndex) => (
-                  <li key={`${key}-${itemIndex}`} dir={textDir(item)} className="whitespace-pre-wrap leading-7">
-                    {renderInline(item, `${key}-${itemIndex}`)}
-                  </li>
-                ))}
+                {block.items.map((item, itemIndex) => renderLi(item, `${key}-${itemIndex}`))}
               </ol>
             ) : (
               <ul key={key} className="my-2 list-disc space-y-1 ps-5 marker:text-muted-foreground">
-                {block.items.map((item, itemIndex) => (
-                  <li key={`${key}-${itemIndex}`} dir={textDir(item)} className="whitespace-pre-wrap leading-7">
-                    {renderInline(item, `${key}-${itemIndex}`)}
-                  </li>
-                ))}
+                {block.items.map((item, itemIndex) => renderLi(item, `${key}-${itemIndex}`))}
               </ul>
             )
+          }
           case 'quote':
             return (
               <blockquote
@@ -335,6 +445,51 @@ export function Markdown({ text, className }: { text: string; className?: string
             return <hr key={key} className="my-3 border-border" />
           case 'code':
             return <CodeBlock key={key} language={block.language} code={block.code} />
+          case 'table': {
+            // The wrapper is `overflow-x-auto` so a wide table scrolls
+            // horizontally inside the bubble without pushing the page layout.
+            return (
+              <div key={key} className="my-2 overflow-x-auto rounded-md border border-border">
+                <table className="w-max min-w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/60">
+                      {block.headers.map((h, ci) => (
+                        <th
+                          key={ci}
+                          dir={textDir(h)}
+                          className={`px-3 py-2 font-medium text-foreground ${
+                            block.aligns[ci] ? TABLE_ALIGN_CLASS[block.aligns[ci]!] : 'text-start'
+                          }`}
+                        >
+                          {renderInline(h, `${key}-th${ci}`)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {block.rows.map((row, ri) => (
+                      <tr
+                        key={ri}
+                        className="border-b border-border last:border-0 odd:bg-transparent even:bg-muted/20 hover:bg-muted/30 transition-colors"
+                      >
+                        {row.map((cell, ci) => (
+                          <td
+                            key={ci}
+                            dir={textDir(cell)}
+                            className={`px-3 py-2 text-foreground/90 ${
+                              block.aligns[ci] ? TABLE_ALIGN_CLASS[block.aligns[ci]!] : 'text-start'
+                            }`}
+                          >
+                            {renderInline(cell, `${key}-td${ri}-${ci}`)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          }
           case 'paragraph':
           default:
             return (
