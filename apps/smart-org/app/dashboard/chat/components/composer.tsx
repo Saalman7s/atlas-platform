@@ -11,6 +11,7 @@ import { useEffect, useRef } from 'react'
 import { Button, KeenIcon, Textarea } from '@atlas/ui'
 import { chatStrings } from '../strings'
 import { VoiceInput } from './voice-input'
+import { textDir } from '../text-dir'
 
 /** A File that has been selected but not yet uploaded. */
 export interface PendingAttachment {
@@ -151,7 +152,7 @@ export function Composer({
         />
         <Textarea
           ref={textareaRef}
-          dir="auto"
+          dir={value.trim() ? textDir(value) : 'rtl'}
           rows={1}
           value={value}
           disabled={blocked}
