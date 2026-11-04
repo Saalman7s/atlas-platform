@@ -49,7 +49,12 @@ check('hit your limit detail → disconnected',
 check('low memory detail → disconnected',
   classifySession(base({ state: 'idle', detail: 'retired due to low memory' })), 'disconnected')
 
-// GREEN: working
+// YELLOW: AskUserQuestion pending — CLI sets state='working', status='waiting'
+// (SMO-M29/7 fix: before this fix 'working' + 'waiting' mapped to 'active')
+check('working + status waiting → question',
+  classifySession(base({ state: 'working', status: 'waiting' })), 'question')
+
+// GREEN: working without a pending question
 check('working        → active',
   classifySession(base({ state: 'working' })), 'active')
 
