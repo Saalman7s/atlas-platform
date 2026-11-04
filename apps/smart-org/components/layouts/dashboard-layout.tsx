@@ -28,7 +28,6 @@
 'use client'
 
 import { ReactNode, useEffect } from 'react'
-import { usePathname } from 'next/navigation'
 import { useIsMobile } from '@atlas/ui'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { useBodyClass } from '@/hooks/use-body-class'
@@ -44,10 +43,8 @@ import { isWorkshopRoute } from './workshop-route'
 export { isWorkshopRoute, WORKSHOP_ROOT } from './workshop-route'
 
 export function DashboardLayout({ children }: { children: ReactNode }) {
-  const pathname = usePathname()
-  if (isWorkshopRoute(pathname ?? '')) {
-    return <WorkshopShell>{children}</WorkshopShell>
-  }
+  // تصمیم سعید ۱۴۰۵/۰۸/۱۴: پوسته‌ی اصلی همه‌جا.
+  // `WorkshopShell` و `isWorkshopRoute` حذف نشده‌اند؛ در آینده بازمی‌گردند.
   return <Demo1Shell>{children}</Demo1Shell>
 }
 
