@@ -10,9 +10,11 @@
 // thematic breaks, fenced code blocks, `inline code`, **bold**, *italic*,
 // and [links](https://…) with an http/https/mailto allow-list.
 //
-// Direction rules (SMO-M10):
-//  · every block gets dir="auto" — a Persian paragraph lands right-aligned,
-//    an English one left-aligned, inside the same RTL page;
+// Direction rules (SMO-M10 → refined in SMO-M30):
+//  · every block gets dir computed by textDir() — if the block contains any
+//    Persian/Arabic character the direction is 'rtl', otherwise 'ltr'; this
+//    fixes the common case of a Persian paragraph that starts with an English
+//    word or a file path (dir="auto" would make the whole paragraph LTR);
 //  · code, inline and fenced, is always dir="ltr" and monospace;
 //  · a fenced block scrolls horizontally instead of widening the layout;
 //  · a PARTIAL message mid-stream must render sanely: an unclosed fence is
@@ -20,6 +22,7 @@
 //    garbage), and an unterminated `**`/`` ` `` is left as literal text.
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { chatStrings } from './strings'
+import { textDir } from './text-dir'
 
 /* ──────────────────────────── inline ──────────────────────────── */
 
@@ -293,24 +296,26 @@ export function Markdown({ text, className }: { text: string; className?: string
           case 'heading': {
             const Tag = `h${Math.min(block.level + 2, 6)}` as 'h3'
             return (
-              <Tag key={key} dir="auto" className={`mt-3 mb-1.5 first:mt-0 ${HEADING_CLASS[block.level]}`}>
+              <Tag key={key} dir={textDir(block.text)} className={`mt-3 mb-1.5 first:mt-0 ${HEADING_CLASS[block.level]}`}>
                 {renderInline(block.text, key)}
               </Tag>
             )
           }
           case 'list':
+            // Direction per list item so a mixed-language list renders each
+            // item in its natural direction.
             return block.ordered ? (
-              <ol key={key} dir="auto" className="my-2 list-decimal space-y-1 ps-5 marker:text-muted-foreground" start={block.start}>
+              <ol key={key} className="my-2 list-decimal space-y-1 ps-5 marker:text-muted-foreground" start={block.start}>
                 {block.items.map((item, itemIndex) => (
-                  <li key={`${key}-${itemIndex}`} className="whitespace-pre-wrap leading-7">
+                  <li key={`${key}-${itemIndex}`} dir={textDir(item)} className="whitespace-pre-wrap leading-7">
                     {renderInline(item, `${key}-${itemIndex}`)}
                   </li>
                 ))}
               </ol>
             ) : (
-              <ul key={key} dir="auto" className="my-2 list-disc space-y-1 ps-5 marker:text-muted-foreground">
+              <ul key={key} className="my-2 list-disc space-y-1 ps-5 marker:text-muted-foreground">
                 {block.items.map((item, itemIndex) => (
-                  <li key={`${key}-${itemIndex}`} className="whitespace-pre-wrap leading-7">
+                  <li key={`${key}-${itemIndex}`} dir={textDir(item)} className="whitespace-pre-wrap leading-7">
                     {renderInline(item, `${key}-${itemIndex}`)}
                   </li>
                 ))}
@@ -320,7 +325,7 @@ export function Markdown({ text, className }: { text: string; className?: string
             return (
               <blockquote
                 key={key}
-                dir="auto"
+                dir={textDir(block.text)}
                 className="my-2 whitespace-pre-wrap border-s-2 border-border ps-3 leading-7 text-muted-foreground"
               >
                 {renderInline(block.text, key)}
@@ -333,7 +338,7 @@ export function Markdown({ text, className }: { text: string; className?: string
           case 'paragraph':
           default:
             return (
-              <p key={key} dir="auto" className="my-1.5 whitespace-pre-wrap leading-7 first:mt-0 last:mb-0">
+              <p key={key} dir={textDir(block.text)} className="my-1.5 whitespace-pre-wrap leading-7 first:mt-0 last:mb-0">
                 {renderInline(block.text, key)}
               </p>
             )

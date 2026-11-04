@@ -38,6 +38,8 @@ import {
 } from '../../console/_actions/hooks'
 import { Composer, type PendingAttachment } from './composer'
 import { chatStrings } from '../strings'
+import { textDir, splitParagraphs } from '../text-dir'
+import { Markdown } from '../markdown'
 
 type ConnStatus = 'connecting' | 'live' | 'disconnected' | 'closed-done' | 'closed-stopped' | 'error'
 
@@ -736,7 +738,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         )}
         {/* سمت چپ (end): اطلاعات خلاصه + نشان وضعیت + پیوند ریخته‌شده */}
         <div className="ms-auto flex items-center gap-2">
-          <p dir="auto" className="hidden sm:block text-[0.6875rem] text-muted-foreground">
+          <p dir="rtl" className="hidden sm:block text-[0.6875rem] text-muted-foreground">
             {row.station} · {stateLabelFa(row.state)} · {relativeTimeFa(row.startedAt)}
           </p>
           <ConnBadge status={status} />
@@ -754,7 +756,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           }`}
         >
           <p
-            dir="auto"
+            dir="rtl"
             className={`text-xs font-medium ${isQuestion ? 'text-warning' : 'text-destructive'}`}
           >
             {consoleStrings.blockedBadge} — {consoleStrings.blockedHint}
@@ -790,7 +792,16 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                   <div className="flex max-w-[80%] flex-col items-end gap-1">
                     <div className="rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs">
                       {msg.text && (
-                        <p dir="auto" className="whitespace-pre-wrap">{msg.text}</p>
+                        // User-sent text: plain text, paragraph-by-paragraph direction.
+                        splitParagraphs(msg.text).length > 1 ? (
+                          <div className="space-y-2">
+                            {splitParagraphs(msg.text).map((para, pIdx) => (
+                              <p key={pIdx} dir={textDir(para)} className="whitespace-pre-wrap">{para}</p>
+                            ))}
+                          </div>
+                        ) : (
+                          <p dir={textDir(msg.text)} className="whitespace-pre-wrap">{msg.text}</p>
+                        )
                       )}
                       {Array.isArray(msg.files) && msg.files.length > 0 && (
                         <div className={`flex flex-wrap gap-1.5${msg.text ? ' mt-2' : ''}`}>
@@ -841,7 +852,12 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                   <div className="flex max-w-[80%] flex-col gap-1">
                     <div className="rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs">
                       {msg.text && (
-                        <p dir="auto" className="whitespace-pre-wrap break-words">{msg.text}</p>
+                        // SMO-M30/3b: transcript messages from Claude are
+                        // Markdown — render them the same way as assistant
+                        // messages in the chat panel (message-bubble.tsx).
+                        // Direction is applied per-block by the Markdown
+                        // component (textDir per paragraph/heading/list item).
+                        <Markdown text={msg.text} />
                       )}
                       {Array.isArray(msg.files) && msg.files.length > 0 && (
                         <FileAttachments
@@ -889,9 +905,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                         {stateLabelFa(line.state)}
                       </p>
                     )}
-                    <p dir="auto" className="whitespace-pre-wrap break-words">
-                      {line.text ?? line.detail ?? ''}
-                    </p>
+                    {/* SMO-M30/3b: session console lines can contain markdown */}
+                    <Markdown text={line.text ?? line.detail ?? ''} />
                   </div>
                   <span className="text-xs text-muted-foreground">{timeStr}</span>
                 </div>
@@ -904,7 +919,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       {/* ---- Send error ---- */}
       {sendError && (
         <div className="shrink-0 px-4 pb-1">
-          <p dir="auto" className="text-xs text-destructive">{sendError}</p>
+          <p dir={textDir(sendError ?? '')} className="text-xs text-destructive">{sendError}</p>
         </div>
       )}
 
@@ -957,7 +972,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             </div>
 
             {/* Question text */}
-            <p dir="auto" className="mb-3 text-sm font-medium text-foreground">
+            <p dir={textDir(q.question)} className="mb-3 text-sm font-medium text-foreground">
               {q.question}
             </p>
 
@@ -1027,7 +1042,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
 
             {/* Error */}
             {questionError && (
-              <p dir="auto" className="mb-2 text-xs text-destructive">{questionError}</p>
+              <p dir={textDir(questionError ?? '')} className="mb-2 text-xs text-destructive">{questionError}</p>
             )}
 
             {/* Action buttons */}

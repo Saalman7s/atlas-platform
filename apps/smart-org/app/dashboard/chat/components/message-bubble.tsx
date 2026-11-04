@@ -19,6 +19,7 @@ import { toJalaliDateTime } from '@atlas/persian-date'
 import { cn } from '@/lib/utils'
 import { Markdown } from '../markdown'
 import { chatStrings, chatErrorMessage, toPersianDigits } from '../strings'
+import { textDir, splitParagraphs } from '../text-dir'
 import { stateLabelFa } from '@/app/dashboard/console/strings'
 import { parseMessageEvents, type ChatMessageRow } from '../types'
 
@@ -120,15 +121,28 @@ export function MessageBubble({ message, isStreaming = false }: MessageBubblePro
 
           {isUser ? (
             // The user's own text is not Markdown — plain text, soft breaks kept.
-            <p dir="auto" className="whitespace-pre-wrap leading-7">
-              {message.content}
-            </p>
+            // SMO-M30: render paragraph-by-paragraph so each paragraph gets its
+            // own direction.  Single-paragraph messages (the common case) render
+            // as before but with a computed dir instead of dir="auto".
+            splitParagraphs(message.content).length > 1 ? (
+              <div className="space-y-2">
+                {splitParagraphs(message.content).map((para, i) => (
+                  <p key={i} dir={textDir(para)} className="whitespace-pre-wrap leading-7">
+                    {para}
+                  </p>
+                ))}
+              </div>
+            ) : (
+              <p dir={textDir(message.content)} className="whitespace-pre-wrap leading-7">
+                {message.content}
+              </p>
+            )
           ) : hasText ? (
             <Markdown text={message.content} />
           ) : null}
 
           {!hasText && (failed || stale) && (
-            <p dir="auto" className="text-xs leading-6">
+            <p dir="rtl" className="text-xs leading-6">
               {failed ? chatStrings.failedMessage : chatStrings.unfinishedMessage}
             </p>
           )}
@@ -141,13 +155,13 @@ export function MessageBubble({ message, isStreaming = false }: MessageBubblePro
           )}
 
           {(failed || stale) && hasText && (
-            <p dir="auto" className="mt-1.5 text-xs text-destructive">
+            <p dir="rtl" className="mt-1.5 text-xs text-destructive">
               {failed ? chatStrings.failedMessage : chatStrings.unfinishedMessage}
             </p>
           )}
 
           {error?.message && (
-            <p dir="auto" className="mt-1.5 text-xs text-destructive">
+            <p dir={textDir(chatErrorMessage(error.code, error.message))} className="mt-1.5 text-xs text-destructive">
               {chatErrorMessage(error.code, error.message)}
             </p>
           )}
