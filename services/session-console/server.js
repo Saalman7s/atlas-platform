@@ -38,6 +38,7 @@
 
 const http = require('node:http');
 const fs = require('node:fs');
+const os = require('node:os');
 const crypto = require('node:crypto');
 
 const { loadEnvironmentVariables } = require('./env-loader');
@@ -65,6 +66,7 @@ const { claimLedgerCode } = require('./lib/ledger-claim');
 const { hasValidRespawnFlags, attemptWake, pollForWakeEvidence } = require('./lib/wake');
 const { memAvailableMb } = require('./lib/mem-gate');
 const { listRoles } = require('./lib/roles');
+const { saveRawUpload, UPLOAD_MAX_BYTES } = require('./lib/uploads');
 
 loadEnvironmentVariables();
 
@@ -1026,6 +1028,71 @@ async function handleWake(req, res, station, short) {
   }
 }
 
+// --- Upload verb (card SMO-M29/4) --------------------------------------------
+//
+// `POST /sessions/:station/:short/upload` — receives a single binary file per
+// request (panel sends multiple requests in sequence, one per file).  Auth is
+// identical to handleMessage: `verifyUnlock(req, 'write')` + per-minute write
+// rate limit.  The filename comes from the `X-File-Name` header (URL-decoded
+// by the HTTP parser; the panel sets it to encodeURIComponent(file.name)).
+// Body is streamed directly to disk — never buffered — via `lib/uploads.js`.
+// Returns `{ path, name, size }` on success.
+
+async function handleUpload(req, res, station, short) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    req.resume();
+    return;
+  }
+
+  const unlock = verifyUnlock(req, 'write');
+  if (!unlock) {
+    sendEmpty(res, 401);
+    req.resume();
+    return;
+  }
+
+  if (!writeRateLimiter.tryWrite(unlock.userId)) {
+    sendJson(res, 429, { error: 'write_rate_limited' });
+    req.resume();
+    return;
+  }
+
+  // First-pass size guard from Content-Length — saves disk I/O for obviously
+  // oversized requests.  Never trusted alone: `saveRawUpload` enforces the cap
+  // by counting actual bytes during streaming.
+  const declaredLength = Number(req.headers['content-length'] || 0);
+  if (declaredLength > UPLOAD_MAX_BYTES) {
+    sendJson(res, 413, { error: 'file_too_large' });
+    req.resume();
+    return;
+  }
+
+  // X-File-Name is set by the panel to encodeURIComponent(file.name); decode it
+  // so sanitizeFilename sees the original Unicode name.
+  const rawHeaderName = req.headers['x-file-name'] || 'file';
+  let rawName;
+  try {
+    rawName = decodeURIComponent(rawHeaderName);
+  } catch {
+    rawName = rawHeaderName;
+  }
+
+  const homeDir = os.homedir();
+  try {
+    const result = await saveRawUpload(homeDir, short, rawName, req, UPLOAD_MAX_BYTES);
+    sendJson(res, 200, result);
+  } catch (err) {
+    if (err.code === 'FILE_TOO_LARGE') {
+      sendJson(res, 413, { error: 'file_too_large' });
+      return;
+    }
+    console.error(`[session-console] upload error for ${station}/${short}: ${err.stack || err.message}`);
+    sendJson(res, 500, { error: 'internal_error' });
+  }
+}
+
 // --- Request dispatch --------------------------------------------------------
 
 const server = http.createServer((req, res) => {
@@ -1064,11 +1131,12 @@ const server = http.createServer((req, res) => {
 
   // Resolve which route this is BEFORE auth, so an unknown path is a plain
   // 404 regardless of token — same ordering claude-runner uses. The closed
-  // vocabulary is now 10 routes total (5 GET from card 27, 1 GET `roles`
-  // from card 54, 3 POST from card 30, 1 POST `wake` from card 47) — no
-  // write verb for `roles` is ever matched here, by construction (card
-  // 54's own `pass:` check: `POST /roles` must fall through to the same
-  // 404 every other unmatched path gets).
+  // vocabulary is now 11 routes total (5 GET from card 27, 1 GET `roles`
+  // from card 54, 3 POST from card 30, 1 POST `wake` from card 47, 1 POST
+  // `upload` from card SMO-M29/4) — no write verb for `roles` is ever
+  // matched here, by construction (card 54's own `pass:` check: `POST
+  // /roles` must fall through to the same 404 every other unmatched path
+  // gets).
   let route = null;
   if (req.method === 'GET') {
     if (segments.length === 1 && segments[0] === 'stations') {
@@ -1095,6 +1163,8 @@ const server = http.createServer((req, res) => {
       route = { name: 'successor', code: segments[1] };
     } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'wake') {
       route = { name: 'wake', station: segments[1], short: segments[2] };
+    } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'upload') {
+      route = { name: 'upload', station: segments[1], short: segments[2] };
     }
   }
 
@@ -1141,6 +1211,7 @@ const server = http.createServer((req, res) => {
     stop: () => handleStop(req, res, route.station, route.short),
     successor: () => handleSuccessor(req, res, route.code),
     wake: () => handleWake(req, res, route.station, route.short),
+    upload: () => handleUpload(req, res, route.station, route.short),
   };
 
   Promise.resolve()
