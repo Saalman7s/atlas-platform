@@ -57,8 +57,8 @@ export interface NewSessionInput {
 }
 
 export type NewSessionResult =
-  | { mode: 'wake'; station: string; short: string; woken: boolean }
-  | { mode: 'successor'; name: string | null; shortId: string | null; station: string | null }
+  | { mode: 'wake'; station: string; short: string; woken: boolean; instance?: string }
+  | { mode: 'successor'; name: string | null; shortId: string | null; station: string | null; instance?: string }
 
 export function useNewSessionAction() {
   return useMutation({
@@ -74,13 +74,14 @@ export function useNewSessionAction() {
         throw new Error(newSessionErrorMessage(data?.code ?? 'unknown', data))
       }
       if (data.mode === 'wake') {
-        return { mode: 'wake', station: data.station, short: data.short, woken: data.woken === true }
+        return { mode: 'wake', station: data.station, short: data.short, woken: data.woken === true, instance: input.instance }
       }
       return {
         mode: 'successor',
         name: data.name ?? null,
         shortId: data.shortId ?? null,
         station: data.station ?? null,
+        instance: input.instance,
       }
     },
   })

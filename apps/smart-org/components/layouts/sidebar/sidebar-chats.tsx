@@ -7,7 +7,7 @@
 // - حالت جمع‌شده‌ی سایدبار: `forceShow=false` → پنهان.
 // - نام بخش: «مدیرهای هوشمند» (نه «سشن‌ها» — تصمیم سعید در همین کارت).
 // - کارت SMO-M27: ردیف‌های فشرده‌تر + Tooltip جزئیات + اسکرول طبیعی.
-import { Suspense, useMemo } from 'react'
+import { Suspense, useCallback, useMemo } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   Tooltip,
@@ -22,6 +22,8 @@ import { classifySession, SESSION_CLASS_BADGE } from '@/app/dashboard/console/co
 import { relativeTimeFa, stateLabelFa } from '@/app/dashboard/console/strings'
 import { shortenCwd, type ConsoleSessionRow } from '@/app/dashboard/console/types'
 import { cn } from '@/lib/utils'
+import { NewSessionButton } from '@/app/dashboard/chat/components/new-session/new-session-button'
+import type { NewSessionResult } from '@/app/dashboard/chat/components/new-session/hooks'
 
 // ---- ردیف فشرده -------------------------------------------------------
 // یک خط، حداکثر ۳۶px ارتفاع. نقطه‌ی وضعیت رنگی + نام truncate + Tooltip.
@@ -122,6 +124,18 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
     return [...activeSessions, ...otherSessions]
   }, [sessions])
 
+  const handleCreated = useCallback((result: NewSessionResult) => {
+    // ناوبری به سشن تازه‌ساخته‌شده — الگوی کلید: instance:station:short
+    const short = result.mode === 'wake' ? result.short : result.shortId
+    const station = result.station
+    if (station && short) {
+      // instance در نتیجه اگر موجود نبود (قدیمی‌ترها)، اولین نمونه را می‌گیریم
+      const inst = result.instance ?? instances[0] ?? ''
+      const tripleKey = `${inst}:${station}:${short}`
+      router.push(`/dashboard/chat?s=${encodeURIComponent(tripleKey)}`)
+    }
+  }, [router, instances])
+
   if (isCollapsed && !forceShow) return null
   if (!showConsole) return null
   if (visibility === 'hidden') return null
@@ -134,6 +148,7 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
         <p className="text-[0.6875rem] font-medium uppercase text-muted-foreground/70">
           مدیرهای هوشمند
         </p>
+        <NewSessionButton compact onCreated={handleCreated} instances={instances} />
       </div>
 
       {/* ناحیه‌ی اسکرول‌پذیر — min-h-0 flex-1 تا والد ارتفاع بدهد */}
@@ -155,7 +170,7 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
         )}
 
         {!loading && sessions.length === 0 && (
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">سشنی وجود ندارد</p>
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">سشنی وجود ندارد — با + یک سشن تازه بسازید</p>
         )}
 
         <div className="space-y-0.5">
