@@ -60,7 +60,8 @@ const { ReadRateLimiter, WriteRateLimiter } = require('./lib/rate-limit');
 const { isConsoleOff } = require('./lib/kill-switch');
 const { verifyUnlockToken } = require('./lib/unlock-token');
 const { writeSecretTempFile, removeTempFile } = require('./lib/tempfile');
-const { sendMessage } = require('./lib/messenger');
+const { sendMessage, pollForDeliveryEvidence, timelineBaselineBytes } = require('./lib/messenger');
+const { runAttachSend } = require('./lib/attach-send');
 const { stopSession } = require('./lib/stop');
 const {
   planSuccessor,
@@ -705,18 +706,162 @@ async function handleMessage(req, res, station, short) {
   }
 
   const dir = STATIONS.get(station);
+
+  // SMO-M30/9: `messenger` (the original one-shot `claude -p` + SendMessage
+  // path) is now the FALLBACK ONLY, behind `SESSION_CONSOLE_MESSAGE_MODE`.
+  // Default/`attach` types the text straight into the target's own
+  // `claude attach` pty — see `handleMessageViaAttach` below for why.
+  if (config.messageMode === 'messenger') {
+    try {
+      const result = await sendMessage({
+        claudeBin: CLAUDE_RUNNER_BIN,
+        stationDir: dir,
+        short,
+        targetName: target.name,
+        text,
+      });
+      sendJson(res, 200, result);
+    } catch (err) {
+      console.error(`[session-console] message error for ${station}/${short}: ${err.stack || err.message}`);
+      sendJson(res, 500, { error: 'internal_error' });
+    }
+    return;
+  }
+
+  await handleMessageViaAttach(res, station, short, dir, target, text);
+}
+
+/**
+ * SMO-M30/9: delivers `text` as a REAL user turn in the target's own
+ * session — typed into `claude attach <short>`'s pty, exactly like
+ * `lib/answer.js` already does to answer a question, generalised by
+ * `lib/attach-send.js`/`lib/attach_send.py` to type free text instead of a
+ * fixed key sequence. Replaces the one-shot `claude -p` + SendMessage
+ * round trip (now the `messenger` fallback above): no extra model call,
+ * no `<cross-session-message>` wrapper, no reply routed back to a socket
+ * that may no longer exist.
+ *
+ * Shares `lib/answer.js`'s per-`${station}/${short}` lock with
+ * `POST .../answer` — both now drive the SAME pty mechanism on the same
+ * session, and a concurrent answer + message would otherwise race two
+ * `claude attach` clients' keystrokes into one input box.
+ */
+async function handleMessageViaAttach(res, station, short, dir, target, text) {
+  // 🔴 Re-read state fresh, never trust the `listAllSessions` enrichment
+  // for this: an open `AskUserQuestion` (`state.block`) must block typing
+  // regardless of how recently the panel's own GET ran — same "never
+  // guess" posture `handleAnswer`'s own snapshot re-check uses.
+  let state;
   try {
-    const result = await sendMessage({
+    state = readJobState(dir, short);
+  } catch (err) {
+    console.error(`[session-console] state.json read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'state_read_failed' });
+    return;
+  }
+  if (!state) {
+    sendJson(res, 404, { error: 'session_not_found' });
+    return;
+  }
+  if (state.block && Array.isArray(state.block.questions) && state.block.questions.length > 0) {
+    // Card bullet 1: "blocked + status=waiting (an open AskUserQuestion):
+    // don't type." Typing free text into an open question's option list
+    // would corrupt it instead of delivering a message — the panel's job
+    // here is to show the question card (`GET .../question`), not retry.
+    sendJson(res, 409, { error: 'question_open' });
+    return;
+  }
+
+  const running = typeof target.pid === 'number';
+  if (!running) {
+    // Card bullet 1: "not running (no pid): either the existing wake path
+    // first, or a clear error." Only the UNAMBIGUOUS no-process states
+    // (`stopped`/`done`/`failed`) are auto-woken here — `blocked` with no
+    // live pid is the SAME ambiguity `handleWake`'s own rule 7 guards
+    // ("stuck on a prompt" vs "genuinely idle, no process"), and this
+    // route's body carries no `confirmNoProcess` the way `/wake` does, so
+    // it fails closed with a clear error instead of guessing.
+    if (target.state === 'blocked') {
+      sendJson(res, 409, { error: 'session_blocked_needs_wake' });
+      return;
+    }
+    if (!config.wakeableStates.has(target.state)) {
+      sendJson(res, 409, { error: 'not_wakeable', state: target.state });
+      return;
+    }
+
+    const availableMb = memAvailableMb();
+    if (availableMb === null || availableMb < config.wakeMinAvailableMb) {
+      sendJson(res, 503, {
+        error: 'insufficient_memory',
+        availableMb,
+        requiredMb: config.wakeMinAvailableMb,
+      });
+      return;
+    }
+
+    if (!hasValidRespawnFlags(state.respawnFlags)) {
+      sendJson(res, 409, { error: 'missing_respawn_flags' });
+      return;
+    }
+
+    const originalState = target.state;
+    const wakeResult = await attemptWake({
       claudeBin: CLAUDE_RUNNER_BIN,
       stationDir: dir,
       short,
-      targetName: target.name,
-      text,
+      cwd: state.cwd,
+      sessionId: target.sessionId,
+      respawnFlags: state.respawnFlags,
     });
-    sendJson(res, 200, result);
+    if (!wakeResult.ok) {
+      if (wakeResult.error === 'missing_respawn_flags') {
+        sendJson(res, 409, { error: 'missing_respawn_flags' });
+        return;
+      }
+      const errorBody = { error: wakeResult.error };
+      if (wakeResult.quota) errorBody.quota = wakeResult.quota;
+      sendJson(res, 502, errorBody);
+      return;
+    }
+    const evidence = await pollForWakeEvidence(CLAUDE_RUNNER_BIN, STATIONS, station, short, originalState);
+    if (!evidence.woken) {
+      sendJson(res, 502, { error: 'wake_failed_before_message', reason: evidence.reason });
+      return;
+    }
+  }
+
+  const lockKey = `${station}/${short}`;
+  if (!tryAcquireAnswerLock(lockKey)) {
+    sendJson(res, 409, { error: 'attach_in_progress' });
+    return;
+  }
+
+  try {
+    const baselineBytes = timelineBaselineBytes(dir, short);
+    const filePath = writeSecretTempFile('session-console-message', text);
+    try {
+      const sendResult = await runAttachSend({
+        claudeBin: CLAUDE_RUNNER_BIN,
+        stationDir: dir,
+        short,
+        textFilePath: filePath,
+        timeoutMs: config.messageAttachTimeoutMs,
+      });
+      if (!sendResult.ok) {
+        sendJson(res, 200, { delivered: false, reason: sendResult.error });
+        return;
+      }
+      const delivery = await pollForDeliveryEvidence(dir, short, baselineBytes);
+      sendJson(res, 200, { delivered: delivery.delivered, evidence: delivery.evidence });
+    } finally {
+      removeTempFile(filePath);
+    }
   } catch (err) {
-    console.error(`[session-console] message error for ${station}/${short}: ${err.stack || err.message}`);
-    sendJson(res, 500, { error: 'internal_error' });
+    console.error(`[session-console] message (attach) error for ${station}/${short}: ${err.stack || err.message}`);
+    if (!res.writableEnded) sendJson(res, 500, { error: 'internal_error' });
+  } finally {
+    releaseAnswerLock(lockKey);
   }
 }
 

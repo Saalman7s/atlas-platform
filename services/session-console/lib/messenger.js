@@ -44,6 +44,13 @@ function runMessenger(claudeBin, stationDir, prompt, permissionMode) {
       config.messengerTools,
       '--permission-mode',
       permissionMode,
+      '--model',
+      // SMO-M30/9: this module is now the FALLBACK path only
+      // (`SESSION_CONSOLE_MESSAGE_MODE=messenger`) — a one-shot `claude -p`
+      // call per message should run the cheapest model, not whatever the
+      // target's own default happens to be. The messenger's job (read one
+      // temp file, call SendMessage once) needs no reasoning capability.
+      config.messengerModel,
       '--max-budget-usd',
       config.messengerMaxBudgetUsd,
       '--output-format',
@@ -117,6 +124,22 @@ function sleep(ms) {
 }
 
 /**
+ * SMO-M30/9: extracted out of this module's own `sendMessage` so
+ * `server.js`'s attach-mode message path (`lib/attach-send.js`) can take
+ * the SAME "before" snapshot for `pollForDeliveryEvidence` below, without
+ * either duplicating the `fs.statSync` call or importing `path`/`jobDir`
+ * into server.js just for this one line. Missing file (no timeline yet) is
+ * baseline 0, same as every other caller of a fresh `timeline.jsonl`.
+ */
+function timelineBaselineBytes(stationDir, short) {
+  try {
+    return fs.statSync(path.join(jobDir(stationDir, short), 'timeline.jsonl')).size;
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * Card bullet 12: "تا ۱۵ ثانیه `jobs/<short>/state.json` و `timeline.jsonl`
  * poll شوند؛ `delivered: true` فقط با شاهد (`state → working` یا سطر
  * تازه)." Two independent signals, either one is sufficient evidence —
@@ -170,12 +193,7 @@ async function sendMessage({ claudeBin, stationDir, short, targetName, text }) {
 
   const permissionMode = extractPermissionMode(targetState && targetState.respawnFlags);
 
-  let timelineBaselineBytes = 0;
-  try {
-    timelineBaselineBytes = fs.statSync(path.join(jobDir(stationDir, short), 'timeline.jsonl')).size;
-  } catch {
-    timelineBaselineBytes = 0;
-  }
+  const baselineBytes = timelineBaselineBytes(stationDir, short);
 
   const filePath = writeSecretTempFile('session-console-message', text);
   try {
@@ -185,7 +203,7 @@ async function sendMessage({ claudeBin, stationDir, short, targetName, text }) {
       return { delivered: false, reason: result.error, quota: result.quota || null };
     }
 
-    const delivery = await pollForDeliveryEvidence(stationDir, short, timelineBaselineBytes);
+    const delivery = await pollForDeliveryEvidence(stationDir, short, baselineBytes);
     return {
       delivered: delivery.delivered,
       evidence: delivery.evidence,
@@ -196,4 +214,4 @@ async function sendMessage({ claudeBin, stationDir, short, targetName, text }) {
   }
 }
 
-module.exports = { sendMessage, extractPermissionMode, pollForDeliveryEvidence };
+module.exports = { sendMessage, extractPermissionMode, pollForDeliveryEvidence, timelineBaselineBytes };
