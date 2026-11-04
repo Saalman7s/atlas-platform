@@ -209,13 +209,15 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       let tb: string
       if (a.kind === 'line') ta = a.line.at
       else if (a.kind === 'transcript') {
-        // transcript timestamps are "YYYY-MM-DDTHH:mm" (16 chars); append seconds
-        // so they sort correctly among the full-ISO timeline lines.
-        ta = a.msg.timestamp.length >= 16 ? a.msg.timestamp + ':00.000Z' : a.msg.timestamp
+        // Use full timestamp from `at` if available; otherwise fall back to
+        // truncated `timestamp` with appended seconds for backward compatibility.
+        if (a.msg.at) ta = a.msg.at
+        else ta = a.msg.timestamp.length >= 16 ? a.msg.timestamp + ':00.000Z' : a.msg.timestamp
       } else ta = a.msg.at
       if (b.kind === 'line') tb = b.line.at
       else if (b.kind === 'transcript') {
-        tb = b.msg.timestamp.length >= 16 ? b.msg.timestamp + ':00.000Z' : b.msg.timestamp
+        if (b.msg.at) tb = b.msg.at
+        else tb = b.msg.timestamp.length >= 16 ? b.msg.timestamp + ':00.000Z' : b.msg.timestamp
       } else tb = b.msg.at
       return ta < tb ? -1 : ta > tb ? 1 : 0
     })
