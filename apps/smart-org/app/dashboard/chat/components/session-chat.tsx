@@ -40,6 +40,7 @@ import { Composer, type PendingAttachment } from './composer'
 import { chatStrings } from '../strings'
 import { textDir, splitParagraphs } from '../text-dir'
 import { Markdown } from '../markdown'
+import { SystemTagsView } from './system-tag-card'
 
 type ConnStatus = 'connecting' | 'live' | 'disconnected' | 'closed-done' | 'closed-stopped' | 'error'
 
@@ -852,12 +853,12 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                   <div className="flex max-w-[80%] flex-col gap-1">
                     <div className="rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs">
                       {msg.text && (
-                        // SMO-M30/3b: transcript messages from Claude are
-                        // Markdown — render them the same way as assistant
-                        // messages in the chat panel (message-bubble.tsx).
-                        // Direction is applied per-block by the Markdown
-                        // component (textDir per paragraph/heading/list item).
-                        <Markdown text={msg.text} />
+                        // SMO-M30/5: transcript messages go through
+                        // SystemTagsView, which renders recognised system tags
+                        // (task-notification, cross-session-message, etc.) as
+                        // compact Persian cards and falls through to <Markdown>
+                        // for everything else.
+                        <SystemTagsView text={msg.text} />
                       )}
                       {Array.isArray(msg.files) && msg.files.length > 0 && (
                         <FileAttachments
