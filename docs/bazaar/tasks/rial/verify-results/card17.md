@@ -82,3 +82,12 @@ Org: fresh org (dd60...), `/expenses`, with toman display on («کل نرم‌ا
 - ۰۴'s decision: the data stays (test data). Display goes back off. The verifier ran `UPDATE "Organization" SET "displayTomanInsteadOfRial"=false` on both orgs. After: both `f` / `INVOICE_AND_PRINT`.
 - The fresh org (`dd60d47c…`) has an existing `ExpenseDoc` «تست ردیف ۶» (`767ea10c…`) with amount 123450. It is a multiple of 10, so it is not a valid row ۶ fixture. Left untouched.
 - Rows ۶ and ۲ (recheck) were not proven: nothing is listening on `:4108`. The server was not restarted.
+
+## BZR-M30 (1405/08/13, later) — `:4108` restarted with ۰۴'s OK, rows ۶ and ۲ run
+
+`:4108` is now systemd user unit `bazaar-rial-4108` (same worktree and DB, `NEXTAUTH_SECRET` passed on the command line and not stored in the repo).
+
+- **Row ۶: PASS.** On the fresh org with display off, typed 12345 into a new expense «تست ردیف ۶ رایال» through the UI; psql shows `12345`. Display on with scope `WHOLE_APP`: the row reads «۱٬۲۳۴٫۵ تومان», exact, no rounding. `/expenses` uses the `SCREEN` surface, so `INVOICE_AND_PRINT` does not convert it. Typing «۱۲۳۴٫۵» with `fill()` into a new expense stored `12345`, not `123450`.
+  - Note, not a confirmed bug: a keystroke-by-keystroke test (`pressSequentially`) into a field that still held «0» produced `102345`. It did not reproduce with `fill()`. Worth trying by hand in a browser.
+- **Row ۲ recheck: PASS** after card 20 (`08d95712`). Under rial: «آستانه (ریال)» shows 1000000 (matches DB). Under toman: «آستانه (تومان)» shows 100000, hint «معادل ۱٬۰۰۰٬۰۰۰ ریال».
+- Cleanup: display is back to `false` on the fresh org. Its `tomanDisplayScope` was left at `WHOLE_APP` (it was `INVOICE_AND_PRINT` before). This has no effect while display is off.
