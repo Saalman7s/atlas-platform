@@ -4,7 +4,7 @@
     --sidebar-transition-duration: 0.3s;
     --sidebar-transition-timing: ease;
     --sidebar-width: 280px;
-    --sidebar-width-collapse: 80px;
+    --sidebar-width-collapse: 70px;
     --sidebar-default-width: 280px;
     --header-height: 70px;
   }
@@ -75,7 +75,9 @@
     }
 
     .demo1.sidebar-collapse .sidebar:hover {
-      width: var(--sidebar-default-width);
+      /* SMO-M27: طرح دو‌ستونه — در حالت collapse، hover فقط ستون آیکن نمایش
+         می‌دهد (secondary panel با React پنهان شده)؛ width باید ثابت بماند. */
+      width: var(--sidebar-width-collapse);
     }
 
     .demo1.sidebar-collapse .sidebar:not(:hover) .default-logo {

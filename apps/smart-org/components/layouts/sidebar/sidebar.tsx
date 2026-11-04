@@ -1,57 +1,36 @@
-// Source: apps/payroll/components/layouts/sidebar/sidebar.tsx (thin CoreSidebar wrapper)
-// — با `breakpoint="md"` تا سایدبار از ۷۶۸px (تبلت) نمایش یابد.
-// onTabletToggle={toggle}: روی تبلت دکمه‌ی sidebar-header سایدبار را کاملاً پنهان
-// می‌کند (toggle) نه collapse به ۸۰px.  روی دسکتاپ (≥ 1024px) همان toggleCollapse.
-// منطق تبلت (dashboard-layout.tsx / header.tsx) دست‌نخورده است.
 'use client'
-
-import Link from 'next/link'
-import { Sidebar as CoreSidebar } from '@atlas/ui'
+// طرح دو‌ستونه‌ی ClickUp (SMO-M27) — الگو از demo4/components/sidebar.tsx.
+// تفاوت با الگو:
+//  ۱) کلاس `sidebar` حفظ شده تا demo1.css (width/collapse) همچنان کار کند.
+//  ۲) `breakpoint="md"`: موضع‌دهی از md+ (نه lg+) — مثل بقیه‌ی اپ.
+//  ۳) `dark`: پوسته‌ی تیره روی سایدبار (مثل CoreSidebar).
+//  ۴) CoreSidebar/SidebarMenu دیگر نیست — لوگو و آیتم‌ها در IconNav هستند.
+//  ۵) SidebarChats با forceShow={true}: کنترل نمایش/پنهان توسط والد است.
+//  ۶) روی موبایل (<768px): سایدبار مخفی است — header.tsx کشوی Sheet را مدیریت
+//     می‌کند (SidebarMenu + SidebarChats درون Sheet، دست‌نخورده).
 import { useSidebar } from '@/hooks/use-sidebar'
-import { branding } from '@/config/branding'
-import { SidebarMenu } from './sidebar-menu'
+import { IconNav } from './icon-nav'
 import { SidebarChats } from './sidebar-chats'
 
 export function Sidebar() {
-  const { isCollapsed, toggleCollapse, toggle } = useSidebar()
+  const { isCollapsed } = useSidebar()
 
   return (
-    <CoreSidebar
-      breakpoint="md"
-      logo={
-        <Link
-          href="/dashboard"
-          className="flex items-center"
-          aria-label={`${branding.name} — ${branding.tagline}`}
-        >
-          {/* حالت باز — ⚠️ روی خودِ `.default-logo` utility نمایشی نگذار (ر.ک. payroll) */}
-          {/* لوگو با <img> ساده (نه next/image) تا size-9/p-1 مشکل نسازد */}
-          <span className="default-logo">
-            <span className="flex items-center gap-2.5 py-5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/90 p-1">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={branding.logo} alt={branding.name} width={28} height={28} className="object-contain" />
-              </span>
-              <span className="flex flex-col leading-tight">
-                <span className="text-sm font-bold text-mono">{branding.shortName}</span>
-                <span className="text-[11px] text-muted-foreground">{branding.tagline}</span>
-              </span>
-            </span>
-          </span>
+    // کلاس `sidebar`: قلاب demo1.css برای width/collapse
+    // md:fixed … lg:top-0: موضع‌دهی تبلت (زیر هدر) و دسکتاپ (بالای صفحه)
+    // dark: پوسته‌ی تیره یکپارچه با بقیه‌ی سایدبارهای اپ
+    <div className="sidebar bg-background dark md:fixed md:bottom-0 md:z-20 md:flex md:top-[var(--header-height)] lg:top-0 items-stretch shrink-0">
+      {/* ستون باریک آیکن‌ها — RTL: اولین فرزند = راست‌ترین */}
+      <IconNav />
 
-          {/* حالت جمع‌شده — demo1.css این را `display:flex` می‌کند */}
-          <span className="small-logo size-9 shrink-0 items-center justify-center rounded-lg bg-white/90 p-1">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={branding.logo} alt={branding.name} width={28} height={28} className="object-contain" />
-          </span>
-        </Link>
-      }
-      isCollapsed={isCollapsed}
-      onToggleCollapse={toggleCollapse}
-      onTabletToggle={toggle}
-    >
-      <SidebarMenu />
-      <SidebarChats />
-    </CoreSidebar>
+      {/* ستون ثانویه: فهرست مدیرهای هوشمند
+          در حالت collapse پنهان می‌شود (فقط ستون آیکن باقی می‌ماند).
+          border-e = border-inline-end: در RTL این خط در سمت چپ ستون است. */}
+      {!isCollapsed && (
+        <div className="flex min-h-0 flex-1 flex-col border-e border-border overflow-hidden">
+          <SidebarChats forceShow />
+        </div>
+      )}
+    </div>
   )
 }
