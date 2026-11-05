@@ -1,14 +1,18 @@
 #!/usr/bin/env node
 'use strict';
 
-// __checks__/tasks.check.js — SMO-M31/11b
+// __checks__/tasks.check.js — SMO-M31/11b, updated in 11c against a real
+// transcript (017ae54f-2bf7-4bcd-9e1c-1fd72cea6a1e.jsonl).
 //
 // Proves `deriveTasks` (pure) derives the right final task state from
 // both supported tool-call shapes — `TaskCreate`/`TaskUpdate` (incremental,
 // by id) and `TodoWrite` (each call a full-list snapshot) — and that
-// `extractTaskToolUses` (the only I/O) pulls exactly those tool_use blocks
-// out of a real-shaped transcript file, skipping sidechains and unrelated
-// tools.
+// `extractTaskToolUses` (the only I/O) pairs each tool_use with its later
+// tool_result out of a real-shaped transcript file (same pairing
+// `findPendingAskUserQuestion` uses), skipping sidechains and unrelated
+// tools, and that the REAL `TaskCreate`/`TaskUpdate` shapes measured from
+// that transcript — id only in the result, `taskId` not `id`, an errored
+// call creating nothing — derive correctly.
 //
 //   node services/session-console/__checks__/tasks.check.js
 
@@ -36,8 +40,19 @@ function tmpNdjson(rows) {
   return p;
 }
 
-function assistantToolUse(name, input, isSidechain) {
-  const row = { type: 'assistant', timestamp: '2026-11-05T10:00:00.000Z', message: { content: [{ type: 'tool_use', name, input }] } };
+function assistantToolUse(name, input, id, isSidechain) {
+  const part = { type: 'tool_use', name, input };
+  if (id) part.id = id;
+  const row = { type: 'assistant', timestamp: '2026-11-05T10:00:00.000Z', message: { content: [part] } };
+  if (isSidechain) row.isSidechain = true;
+  return row;
+}
+
+function userToolResult(toolUseId, content, isError, toolUseResult, isSidechain) {
+  const part = { type: 'tool_result', tool_use_id: toolUseId, content };
+  if (isError) part.is_error = true;
+  const row = { type: 'user', timestamp: '2026-11-05T10:00:01.000Z', message: { content: [part] } };
+  if (toolUseResult !== undefined) row.toolUseResult = toolUseResult;
   if (isSidechain) row.isSidechain = true;
   return row;
 }
@@ -118,21 +133,102 @@ async function main() {
 
   check('deriveTasks(non-array) ⇒ []', Array.isArray(deriveTasks(null)) && deriveTasks(null).length === 0);
 
-  // ── extractTaskToolUses: real transcript shape, mixed tools, sidechain ──
+  // ── deriveTasks: REAL TaskCreate shape — input has no id, id comes from
+  // the result (structured toolUseResult.task.id), {subject,description} ──
+  {
+    const entries = [
+      {
+        name: 'TaskCreate',
+        input: { subject: 'Provenance table for product source data', description: 'Add DB table…' },
+        resultText: 'Task #1 created successfully: Provenance table for product source data',
+        resultIsError: false,
+        result: { task: { id: '1', subject: 'Provenance table for product source data' } },
+      },
+      {
+        name: 'TaskUpdate',
+        input: { taskId: '1', status: 'in_progress' },
+        resultText: 'Updated task #1 status',
+        resultIsError: false,
+        result: { success: true, taskId: '1', statusChange: { from: 'pending', to: 'in_progress' } },
+      },
+    ];
+    const tasks = deriveTasks(entries);
+    check('real TaskCreate+TaskUpdate: 1 task, id from result', tasks.length === 1 && tasks[0].id === '1', JSON.stringify(tasks));
+    check('real TaskCreate: text is subject', tasks[0].text === 'Provenance table for product source data', tasks[0].text);
+    check('real TaskUpdate (taskId field): status applied', tasks[0].status === 'in_progress', tasks[0].status);
+  }
+
+  // ── deriveTasks: TaskCreate result-text-only id (no structured task obj) ──
+  {
+    const tasks = deriveTasks([
+      {
+        name: 'TaskCreate',
+        input: { subject: 'بررسی کد', description: '…' },
+        resultText: 'Task #7 created successfully: بررسی کد',
+        resultIsError: false,
+      },
+    ]);
+    check('TaskCreate id parsed from result text', tasks.length === 1 && tasks[0].id === '7', JSON.stringify(tasks));
+  }
+
+  // ── deriveTasks: an errored TaskCreate creates NOTHING — real example is
+  // the invalid `{ tasks: "[...]" }` shape the tool schema rejects ────────
+  {
+    const tasks = deriveTasks([
+      {
+        name: 'TaskCreate',
+        input: { tasks: '[{"content":"الف","status":"pending"},{"content":"ب","status":"pending"}]' },
+        resultText: '<tool_use_error>InputValidationError: TaskCreate failed…</tool_use_error>',
+        resultIsError: true,
+      },
+    ]);
+    check('errored TaskCreate ({tasks:…} shape): yields zero tasks', tasks.length === 0, JSON.stringify(tasks));
+  }
+
+  // ── deriveTasks: the {tasks:"[...]"} shape IS still supported if a call
+  // in that shape ever succeeds (defensive — not observed in the sample,
+  // but never silently dropping tasks is the whole point) ────────────────
+  {
+    const tasks = deriveTasks([
+      {
+        name: 'TaskCreate',
+        input: { tasks: '[{"content":"الف","status":"pending"},{"content":"ب","status":"completed"}]' },
+        resultIsError: false,
+      },
+    ]);
+    check('{tasks:"[...]"} shape (success case): both tasks created', tasks.length === 2, JSON.stringify(tasks));
+    check('{tasks:"[...]"} shape: statuses kept', tasks[0].status === 'pending' && tasks[1].status === 'completed', JSON.stringify(tasks));
+  }
+
+  // ── deriveTasks: a failed TaskUpdate (is_error) never applies ──────────
+  {
+    const tasks = deriveTasks([
+      { name: 'TaskCreate', input: { subject: 'الف' }, resultText: 'Task #1 created successfully: الف', resultIsError: false },
+      { name: 'TaskUpdate', input: { taskId: '1', status: 'completed' }, resultIsError: true },
+    ]);
+    check('failed TaskUpdate: status untouched (still pending)', tasks.length === 1 && tasks[0].status === 'pending', JSON.stringify(tasks));
+  }
+
+  // ── extractTaskToolUses: real transcript shape, mixed tools, sidechain,
+  // AND tool_use/tool_result pairing (id only ever arrives in the result) ──
   {
     const f = tmpNdjson([
       { type: 'user', timestamp: '2026-11-05T10:00:00.000Z', message: { content: 'شروع کن' } },
-      assistantToolUse('TaskCreate', { id: 't1', content: 'بررسی کد' }),
+      assistantToolUse('TaskCreate', { subject: 'بررسی کد', description: '…' }, 'tu_1'),
+      userToolResult('tu_1', 'Task #1 created successfully: بررسی کد', false, { task: { id: '1', subject: 'بررسی کد' } }),
       assistantToolUse('Bash', { command: 'ls' }), // unrelated tool — must be ignored
-      assistantToolUse('TaskUpdate', { id: 't1', status: 'completed' }),
-      assistantToolUse('TodoWrite', { todos: [{ content: 'از ساب‌ایجنت', status: 'pending' }] }, /* isSidechain */ true),
+      assistantToolUse('TaskUpdate', { taskId: '1', status: 'completed' }, 'tu_2'),
+      userToolResult('tu_2', 'Updated task #1 status', false, { success: true, taskId: '1' }),
+      assistantToolUse('TodoWrite', { todos: [{ content: 'از ساب‌ایجنت', status: 'pending' }] }, 'tu_3', /* isSidechain */ true),
+      userToolResult('tu_3', 'ok', false, undefined, /* isSidechain */ true),
     ]);
     try {
       const entries = await extractTaskToolUses(f);
       check('extractTaskToolUses: picks exactly 2 (ignores Bash + sidechain)', entries.length === 2, entries.length);
       check('extractTaskToolUses: order preserved (Create then Update)', entries[0].name === 'TaskCreate' && entries[1].name === 'TaskUpdate');
+      check('extractTaskToolUses: result paired onto the TaskCreate entry', entries[0].result && entries[0].result.task && entries[0].result.task.id === '1', JSON.stringify(entries[0]));
       const tasks = deriveTasks(entries);
-      check('end-to-end: 1 task, completed', tasks.length === 1 && tasks[0].status === 'completed', JSON.stringify(tasks));
+      check('end-to-end: 1 task, completed, real id', tasks.length === 1 && tasks[0].status === 'completed' && tasks[0].id === '1', JSON.stringify(tasks));
     } finally {
       fs.rmSync(f, { force: true });
     }
