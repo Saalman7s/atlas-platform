@@ -51,6 +51,7 @@ const { safeJoin, assertContains } = require('./lib/path-guard');
 const { tailMessages, extractSendUserFilePaths, mimeFromExtension, findPendingAskUserQuestion } = require('./lib/transcript');
 const { extractTasks } = require('./lib/tasks');
 const {
+  hashBlock,
   computeAnswerKeys,
   resolveQuestionShapes,
   parseQuestionShapeFromScreen,
@@ -620,7 +621,7 @@ async function handleQuestion(req, res, station, short) {
     return;
   }
 
-  const snapshot = crypto.createHash('sha256').update(JSON.stringify(block)).digest('hex');
+  const snapshot = hashBlock(block);
 
   let pending = null;
   const transcriptPath = state.linkScanPath;
@@ -1537,7 +1538,7 @@ async function handleAnswer(req, res, station, short) {
       sendJson(res, 409, { error: 'question_changed' });
       return;
     }
-    const snapshotNow = crypto.createHash('sha256').update(JSON.stringify(block)).digest('hex');
+    const snapshotNow = hashBlock(block);
     if (snapshotNow !== snapshotExpected) {
       sendJson(res, 409, { error: 'question_changed' });
       return;
@@ -1621,7 +1622,7 @@ async function handleAnswer(req, res, station, short) {
             }
             const blockAfterPeek = stateAfterPeek && stateAfterPeek.block;
             const snapshotAfterPeek = blockAfterPeek
-              ? crypto.createHash('sha256').update(JSON.stringify(blockAfterPeek)).digest('hex')
+              ? hashBlock(blockAfterPeek)
               : null;
             if (snapshotAfterPeek !== snapshotExpected) {
               sendJson(res, 409, { error: 'question_changed' });
