@@ -17,7 +17,7 @@ import { toJalaliDateTime } from '@atlas/persian-date'
 import { cn } from '@/lib/utils'
 import { classifySession, SESSION_CLASS_BADGE } from '@/app/dashboard/console/components/session-classify'
 import { consoleStrings, relativeTimeFa, stateLabelFa } from '@/app/dashboard/console/strings'
-import { shortenCwd, type ConsoleSessionRow } from '@/app/dashboard/console/types'
+import { compactSessionTitle, shortenCwd, type ConsoleSessionRow } from '@/app/dashboard/console/types'
 import type { ConversationSummary } from '@/app/dashboard/chat/types'
 import { chatStrings } from '@/app/dashboard/chat/strings'
 import { railStrings } from './strings'
@@ -88,6 +88,8 @@ export function SessionRow({ row, active, onSelect, isAttached = false, showInst
   // (the CLI's own AskUserQuestion-pending flag) is the best real signal for
   // the hint line below.
   const hasOpenQuestion = row.status === 'waiting'
+  const displayName = row.name ?? row.sessionId ?? ''
+  const parsed = compactSessionTitle(displayName)
   return (
     <button
       type="button"
@@ -101,7 +103,12 @@ export function SessionRow({ row, active, onSelect, isAttached = false, showInst
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-sm font-medium text-foreground">{row.name ?? row.sessionId}</span>
+        {parsed.code && (
+          <span dir="ltr" className="shrink-0 font-mono text-xs font-semibold text-muted-foreground/70">
+            {parsed.code}
+          </span>
+        )}
+        <span className="truncate text-sm font-medium text-foreground">{parsed.title}</span>
         <div className="flex shrink-0 items-center gap-1">
           {/* کارت ۵۰ (افزایشی): نشان «متصل به گفتگو» */}
           {isAttached && (

@@ -21,7 +21,7 @@ import { KeenIcon } from '@atlas/ui'
 import { useConsoleSessions } from '@/components/session-rail/use-console-sessions'
 import { classifySession, SESSION_CLASS_BADGE } from '@/app/dashboard/console/components/session-classify'
 import { relativeTimeFa, stateLabelFa } from '@/app/dashboard/console/strings'
-import { shortenCwd, type ConsoleSessionRow } from '@/app/dashboard/console/types'
+import { compactSessionTitle, shortenCwd, type ConsoleSessionRow } from '@/app/dashboard/console/types'
 import { cn } from '@/lib/utils'
 import { NewSessionButton } from '@/app/dashboard/chat/components/new-session/new-session-button'
 import type { NewSessionResult } from '@/app/dashboard/chat/components/new-session/hooks'
@@ -49,6 +49,7 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
   const cls = classifySession(row)
   const dotColor = STATUS_DOT[cls]
   const displayName = row.name ?? row.sessionId ?? row.id ?? '—'
+  const parsed = compactSessionTitle(displayName)
   const stationLabel = showInstance && row.instance
     ? `${row.station} · ${row.instance}`
     : row.station
@@ -73,9 +74,18 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
               className={cn('size-1.5 shrink-0 rounded-full', dotColor)}
               aria-label={stateLabelFa(row.state)}
             />
+            {/* کد سشن — همیشه دیده می‌شود؛ تیتر truncate می‌شود */}
+            {parsed.code && (
+              <span
+                dir="ltr"
+                className="shrink-0 font-mono text-[0.6875rem] font-semibold text-muted-foreground/70"
+              >
+                {parsed.code}
+              </span>
+            )}
             {/* نام/عنوان */}
             <span className="min-w-0 flex-1 truncate text-xs font-medium">
-              {displayName}
+              {parsed.title}
             </span>
             {/* SMO-M32/4 (سعید ۰۸/۱۴): done ⇒ فقط یک تیک در دایره کنار نام */}
             {row.state === 'done' && (
