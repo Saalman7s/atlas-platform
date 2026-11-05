@@ -30,3 +30,8 @@
 
 ## خارج از دامنه (سعید ۱۴۰۵/۰۸/۱۴): BRD-M9 ی sec01
 سعید خواست BRD-M9 از zeynali به redman برود. سنجش: ایستگاه پیش‌فرض sec01 (`/home/sec01/.claude`) **همان حساب redman است** ⇒ BRD-M9 `222116b6` از قبل روی redman (blocked)، کپی zeynali stopped. کار ۳۳333.jpg (صفحه ۲) را انجام داد و ساعت ۱۰:۱۷ UTC به سقف ۵ ساعته‌ی redman خورد (ری‌ست ۱۴:۲۰ تهران) ⇒ بعد از آن یک «ادامه بده» لازم دارد. جابه‌جایی لازم نشد.
+
+### اصلاح (سعید: «M9 روی zeynali است، نه redman»)
+کنسول sec01 (`/etc/atlas/smart-org-session-console-sec01.env`، پورت 4047) دو ایستگاه دارد: `SESSION_CONSOLE_STATIONS=sec01=/home/sec01/.claude-zeynali,sec01-redman=/home/sec01/.claude`.
+پنل BRD-M9 را زیر ایستگاه `sec01` (= zeynali، کپی **stopped**) نشان می‌دهد؛ کپی زنده و به‌روز (کار ۳۳333.jpg، سقف ۵ساعته‌ی redman ۱۰:۱۷ UTC) زیر `sec01-redman` (`~/.claude`، redman) است.
+**کار مانده (SMO/PMO):** نگاشت سشن `222116b6` در پنل/state ی کنسول (`/var/lib/smart-org-console/state` یا DB ی پنل) به `sec01-redman`، یا ترتیب ایستگاه‌ها (redman اول) اگر سعید redman را پیش‌فرض sec01 می‌خواهد. بعد از ری‌ست ۱۴:۲۰ تهران یک «ادامه بده» به همان سشن روی redman. کپی zeynali را resume نکن (تاریخچه دوشاخه می‌شود).
