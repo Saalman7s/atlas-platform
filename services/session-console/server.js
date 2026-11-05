@@ -53,6 +53,7 @@ const { extractTasks } = require('./lib/tasks');
 const {
   computeAnswerKeys,
   resolveQuestionShapes,
+  parseQuestionShapeFromScreen,
   runAttachAnswer,
   pollUntilBlockCleared,
   tryAcquireAnswerLock,
@@ -1561,15 +1562,76 @@ async function handleAnswer(req, res, station, short) {
       // right after the last REAL option at this same index, never reported
       // in `block` itself (card's own measured finding, see `computeAnswerKeys`'s
       // docstring in lib/answer.js).
-      const shapes = resolveQuestionShapes({ blockQuestions: block.questions, pending });
+      let shapes = resolveQuestionShapes({ blockQuestions: block.questions, pending });
+
+      // SMO-M31/10f: 10e's fix above fails EVERY answer closed the moment
+      // the transcript lags, including a plain single-select question that
+      // used to just work on the old (unsafe) `multiSelect: false` guess —
+      // a measured regression. Before giving up, make ONE read-only "peek"
+      // attach (no keys sent) and read `multiSelect` off the live screen
+      // itself instead of the transcript — ground truth, not a guess, and
+      // available the instant the question is already blocking in
+      // `state.json` (this is exactly what a human doing `claude attach`
+      // right now would see). Scoped to exactly one question — more than
+      // one needs per-tab navigation `parseQuestionShapeFromScreen` does
+      // not attempt; those keep failing closed exactly as before this card.
+      if (!shapes.ok && block.questions.length === 1) {
+        const peek = await runAttachAnswer({
+          claudeBin: CLAUDE_RUNNER_BIN,
+          stationDir: dir,
+          short,
+          keys: [],
+          freeTexts: null,
+          timeoutMs: config.answerPeekTimeoutMs,
+          wait1Seconds: config.answerPeekWait1Seconds,
+        });
+        if (peek.ok) {
+          const screenShape = parseQuestionShapeFromScreen(peek.stdout, block.questions.length);
+          if (screenShape.ok) {
+            // The peek attach took a few real seconds — re-read state and
+            // re-check the snapshot hash before trusting what it saw,
+            // same "re-verify right before acting" rule the pre-POST
+            // snapshot check above already applies; a question that
+            // changed underneath the peek must not be answered on a stale
+            // shape.
+            let stateAfterPeek;
+            try {
+              stateAfterPeek = readJobState(dir, short);
+            } catch (err) {
+              console.error(`[session-console] state.json re-read after peek failed for ${station}/${short}: ${err.message}`);
+              sendJson(res, 502, { error: 'state_read_failed' });
+              return;
+            }
+            const blockAfterPeek = stateAfterPeek && stateAfterPeek.block;
+            const snapshotAfterPeek = blockAfterPeek
+              ? crypto.createHash('sha256').update(JSON.stringify(blockAfterPeek)).digest('hex')
+              : null;
+            if (snapshotAfterPeek !== snapshotExpected) {
+              sendJson(res, 409, { error: 'question_changed' });
+              return;
+            }
+            shapes = {
+              ok: true,
+              questions: [
+                {
+                  multiSelect: screenShape.questions[0].multiSelect,
+                  optionCount: Array.isArray(block.questions[0].options) ? block.questions[0].options.length : 0,
+                },
+              ],
+            };
+          }
+        }
+      }
+
       if (!shapes.ok) {
         // 409, not 500/400: the question itself is fine (`block` is valid
         // and unchanged — `snapshotNow` matched above), it is only this
-        // service's OWN view of it that is momentarily incomplete. The
-        // panel already treats 409 as "re-fetch and retry" for
-        // `question_changed` (`client.ts`'s `postAnswer`); reusing that
-        // path here needs no panel change, and `question_shape_unknown`
-        // in the body still tells the difference apart in logs/metrics.
+        // service's OWN view of it that is momentarily incomplete, even
+        // after the screen peek above. The panel already treats 409 as
+        // "re-fetch and retry" for `question_changed` (`client.ts`'s
+        // `postAnswer`); reusing that path here needs no panel change, and
+        // `question_shape_unknown` in the body still tells the difference
+        // apart in logs/metrics.
         sendJson(res, 409, { error: 'question_shape_unknown' });
         return;
       }

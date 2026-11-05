@@ -262,6 +262,16 @@ module.exports = {
   answerPollTimeoutMs: 8_000,
   answerPollIntervalMs: 500,
 
+  // SMO-M31/10f: bound on the READ-ONLY "peek" attach `handleAnswer` makes
+  // when `resolveQuestionShapes` cannot resolve `multiSelect` from the
+  // transcript (10e's own measured race) — attaches, drains, sends NO
+  // keys, detaches; `lib/answer.js`'s `parseQuestionShapeFromScreen` reads
+  // the drained screen afterward. Shorter than `answerSubprocessTimeoutMs`
+  // on purpose: no keys are typed, so there is nothing to wait out beyond
+  // the drain itself.
+  answerPeekTimeoutMs: 12_000,
+  answerPeekWait1Seconds: 4,
+
   // --- Card SMO-M30 (remote-control policy) --------------------------------
 
   // 'off' (default) — sessions spawned by this service (successor and
