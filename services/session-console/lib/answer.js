@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { readJobState } = require('./session-state');
 const { writeSecretTempFile, removeTempFile } = require('./tempfile');
@@ -436,6 +437,91 @@ async function pollUntilBlockCleared({ stationDir, short, timeoutMs, intervalMs 
   return false;
 }
 
+// --- submitAnswerWithRetry ----------------------------------------------------
+
+/**
+ * SMO-M31/10g. Wraps ONE submit-then-poll cycle (what `handleAnswer`
+ * previously did inline, straight to `sendJson`) with a SINGLE bounded
+ * retry for the one failure shape this card set out to reproduce: the
+ * `attach_answer.py` child exits 0 (`sendResult.ok: true` — the pty attach
+ * itself worked) but `pollUntilBlockCleared` times out anyway, i.e. a
+ * clean exit that is NOT proof the keys actually registered (this
+ * module's own "شاهد، نه ادعا" rule, taken one step further: a single
+ * missed confirmation is not proof the question is unanswerable either).
+ * Card's own live reproduction (12 runs, station zeynali, haiku, the
+ * SMO-M31/10f screen-peek path under the exact transcript-lag race) never
+ * reproduced a deterministic logic error in the key sequence itself —
+ * every run cleared on the FIRST attempt. This retry exists for whatever
+ * residual flake a shared, loaded machine can still produce (a slow
+ * render, a missed byte), without resurrecting the "guess and hope"
+ * posture the rest of this file refuses elsewhere.
+ *
+ * Resending the exact same `keys` into a brand-new attach is only SAFE
+ * when the question is still provably the SAME one the caller computed
+ * `keys` for — a fresh attach always starts its cursor at option 0 (never
+ * carries over position from a previous attach), so the identical
+ * sequence is correct again for the identical question, but would be
+ * actively dangerous (typing/enter-ing into whatever the session moved on
+ * to) if the question already changed or cleared. Before every retry this
+ * re-reads `state.json` and re-hashes `block` against `snapshotExpected`
+ * — if the block is gone, the first attempt actually worked (the earlier
+ * poll's own window just missed it) and this reports `ok: true` without
+ * sending anything again; if the block changed, this refuses with
+ * `question_changed` rather than guessing.
+ *
+ * Not retried: a `sendResult.ok: false` (the attach/pty itself failed —
+ * retrying a broken mechanism is not this function's job) short-circuits
+ * immediately, same as before this card.
+ */
+async function submitAnswerWithRetry({
+  runAttachAnswer: runAttach,
+  pollUntilBlockCleared: poll,
+  readJobState: readState,
+  claudeBin,
+  stationDir,
+  short,
+  keys,
+  freeTexts,
+  snapshotExpected,
+  submitTimeoutMs,
+  pollTimeoutMs,
+  pollIntervalMs,
+  maxAttempts = 2,
+}) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const sendResult = await runAttach({
+      claudeBin,
+      stationDir,
+      short,
+      keys,
+      freeTexts,
+      timeoutMs: submitTimeoutMs,
+    });
+    if (!sendResult.ok) {
+      return { ok: false, reason: sendResult.error };
+    }
+
+    const cleared = await poll({ stationDir, short, timeoutMs: pollTimeoutMs, intervalMs: pollIntervalMs });
+    if (cleared) return { ok: true, attempts: attempt };
+    if (attempt === maxAttempts) return { ok: false, reason: 'block_not_cleared' };
+
+    let state;
+    try {
+      state = readState(stationDir, short);
+    } catch {
+      // Transient read error right at the retry decision point — fail
+      // the same way the un-retried path always did, never guess.
+      return { ok: false, reason: 'block_not_cleared' };
+    }
+    const block = state && state.block;
+    if (!block) return { ok: true, attempts: attempt }; // cleared after all; the poll's own window just missed it.
+    const snapshotNow = crypto.createHash('sha256').update(JSON.stringify(block)).digest('hex');
+    if (snapshotNow !== snapshotExpected) return { ok: false, reason: 'question_changed' };
+    // Same question, still open — safe to resend the identical keys into a fresh attach.
+  }
+  return { ok: false, reason: 'block_not_cleared' };
+}
+
 // --- per-short lock ------------------------------------------------------
 
 /**
@@ -463,6 +549,7 @@ module.exports = {
   parseQuestionShapeFromScreen,
   runAttachAnswer,
   pollUntilBlockCleared,
+  submitAnswerWithRetry,
   tryAcquireAnswerLock,
   releaseAnswerLock,
 };
