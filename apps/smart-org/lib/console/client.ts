@@ -369,7 +369,18 @@ export async function postAnswer(
   } catch (error) {
     throw new ConsoleUpstreamError(null, error instanceof Error ? error.message : String(error))
   }
-  if (res.status === 409) return { questionChanged: true }
+  if (res.status === 409) {
+    // SMO-M33/8 item 2: parse the upstream's own `error` field instead of
+    // discarding it. The three known codes are `question_changed`,
+    // `question_shape_unknown`, `answer_in_progress`; any future code passes
+    // through verbatim and `questionAnswerErrorFor` maps it to Persian.
+    const body409 = (await res.json().catch(() => null)) as { error?: string } | null
+    const code =
+      typeof body409?.error === 'string' && body409.error !== ''
+        ? body409.error
+        : 'question_changed'
+    return { questionChanged: true as const, code }
+  }
   const data = (await res.json().catch(() => null)) as { ok?: boolean; reason?: string } | null
   if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
   return data?.ok === true
