@@ -17,7 +17,7 @@ import {
 } from '@atlas/ui'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { useConsoleAccess } from '@/components/layouts/console-access-context'
-import { KeenIcon } from '@/components/keenicons'
+import { KeenIcon } from '@atlas/ui'
 import { useConsoleSessions } from '@/components/session-rail/use-console-sessions'
 import { classifySession, SESSION_CLASS_BADGE } from '@/app/dashboard/console/components/session-classify'
 import { relativeTimeFa, stateLabelFa } from '@/app/dashboard/console/strings'
