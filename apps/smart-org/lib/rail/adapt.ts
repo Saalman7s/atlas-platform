@@ -34,7 +34,9 @@ export function conversationToRailItem(
 }
 
 /** سشن‌های `done`/`stopped` — همان دو حالتی که فیلترِ «پایان‌یافته» می‌پوشاند. */
-const FINISHED_STATES = new Set(['done', 'stopped'])
+// SMO-M32/4 (سعید ۰۸/۱۴): `done` فقط یعنی نوبت تمام شده و سشن قابل ادامه است (مثلاً
+// بعد از resume روی ایستگاه دیگر) ⇒ پنهانش نکن؛ سایدبار اصلی دکمه‌ی فیلتر ندارد.
+const FINISHED_STATES = new Set(['stopped'])
 
 export function sessionToRailItem(row: ConsoleSessionRow): RailItem {
   return {
