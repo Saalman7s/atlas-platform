@@ -14,36 +14,32 @@
 //  · MessageDialog removed — composer is the send path
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Avatar, AvatarFallback, Badge, Button, KeenIcon } from '@atlas/ui'
+import { Avatar, AvatarFallback, Badge, Button, KeenIcon, useIsMobile } from '@atlas/ui'
 import { parseConsoleSse } from '@/lib/console/sse'
 import {
   consoleStrings,
-  relativeTimeFa,
   stateLabelFa,
   toPersianDigits,
 } from '../../console/strings'
-import { shortenCwd, type ConsoleSessionRow, type ConsoleTimelineLine, type ConsoleTranscriptMessage, type ConsoleTranscriptFile } from '../../console/types'
+import { type ConsoleSessionRow, type ConsoleTimelineLine, type ConsoleTranscriptMessage, type ConsoleTranscriptFile } from '../../console/types'
 import type { ConsoleQuestion, ConsoleQuestionResult } from '@/lib/console/types'
 import { classifySession } from '../../console/components/session-classify'
-import { TranscriptDialog } from '../../console/components/transcript-dialog'
-import { StopDialog } from '../../console/_actions/stop-dialog'
-import { SuccessorDialog } from '../../console/_actions/successor-dialog'
-import { WakeDialog } from '../../console/_actions/wake-dialog'
-import { consoleActionStrings } from '../../console/_actions/strings'
 import { StepUpDialog } from '../../console/_security/step-up-dialog'
 import type { ConsoleVerbClass } from '../../console/_security/hooks'
 import {
   ConsoleStepUpRequiredError,
   useSendConsoleMessageAction,
 } from '../../console/_actions/hooks'
+import { useConsoleTasks } from '@/lib/console/use-console-tasks'
 import { Composer, type PendingAttachment } from './composer'
 import { chatStrings } from '../strings'
 import { textDir, splitParagraphs } from '../text-dir'
 import { isWorkingStatusLine, formatElapsedTimeFa } from '../working-status'
 import { Markdown } from '../markdown'
 import { SystemTagsView } from './system-tag-card'
-
-type ConnStatus = 'connecting' | 'live' | 'disconnected' | 'closed-done' | 'closed-stopped' | 'error'
+import { TaskListCard } from './task-list-card'
+import { SessionActions, type ConnStatus } from './session-actions'
+import { useSidePanelOpen } from './side-panel'
 
 // Not imported from '@/lib/console/auth' — that barrel pulls node crypto into
 // the client bundle. Keep in sync with csrf.ts's CONSOLE_NONCE_HEADER.
@@ -168,12 +164,6 @@ async function submitAnswer(
   return 'ok'
 }
 
-function extractChainCode(name: string | undefined): string {
-  if (!name) return ''
-  const match = /\(([A-Z][A-Z0-9_-]*)-M\d+\)\s*$/.exec(name)
-  return match?.[1] ?? ''
-}
-
 function lineKey(line: ConsoleTimelineLine, index: number): string {
   return `${line.at}-${index}`
 }
@@ -222,10 +212,6 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const [attachedFiles, setAttachedFiles] = useState<PendingAttachment[]>([])
   const [uploadBusy, setUploadBusy] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
-  const [transcriptOpen, setTranscriptOpen] = useState(false)
-  const [stopOpen, setStopOpen] = useState(false)
-  const [successorOpen, setSuccessorOpen] = useState(false)
-  const [wakeOpen, setWakeOpen] = useState(false)
   // SMO-M29/6B: AskUserQuestion poll state
   const [questionResult, setQuestionResult] = useState<ConsoleQuestionResult | null>(null)
   const [questionStep, setQuestionStep] = useState(0)
@@ -256,6 +242,22 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const station = row?.station
   const shortId = row?.id
   const instance = row?.instance
+
+  // SMO-M31/11d: نمایش اقدام‌ها — در موبایل در همین ستون (compact)؛ در دسکتاپ فقط
+  // وقتی side panel بسته است (وگرنه اقدام‌ها در ستون کناری هستند).
+  const isMobile = useIsMobile(768)
+  const [sidePanelOpen] = useSidePanelOpen()
+  // وقتی دسکتاپ/تبلت و side panel باز: اقدام‌ها در ستون کناری هستند، اینجا نیست.
+  const showActionsInChat = isMobile || !sidePanelOpen
+
+  // SMO-M31/11d: فهرست تسک‌ها برای موبایل — فقط در موبایل poll می‌کند.
+  const sessionActive = !!(row && row.state !== 'done' && row.state !== 'stopped')
+  const { tasks: mobileTasks } = useConsoleTasks(
+    station,
+    shortId,
+    instance,
+    sessionActive && isMobile,
+  )
 
   // Merge timeline lines, transcript messages, and sent messages into a
   // single time-sorted list.  Dedupe: a sent bubble whose text already
@@ -762,13 +764,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   }
 
   const isInputLocked = INPUT_LOCKED_STATES.has(row.state ?? '')
-  // Stop is not meaningful when the session is already stopped; for every
-  // other terminal-ish state (done, failed) stopping is still actionable.
-  const isStopDisabled = row.state === 'stopped'
-  const chainCode = extractChainCode(row.name)
   const sessionClass = classifySession(row)
   const isQuestion = sessionClass === 'question'
-  const canWake = sessionClass !== 'active' && !row.pid
   // SMO-M31/9c: `isQuestion` (`classifySession`) maps EVERY `state === 'blocked'`
   // row to 'question' — correct for badge colour (both shapes need human
   // attention), but not for the banner TEXT below: a `blocked` row with no
@@ -785,52 +782,17 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   return (
     <div className="flex h-full flex-col">
 
-      {/* ---- Action toolbar: دکمه‌ی برگشت موبایل + اقدام‌ها + وضعیت (SMO-M28) ----
-           سربرگِ جداگانه حذف شد؛ همه در یک ردیف: برگشت | Stop/Wake/Successor
-           ← ms-auto → اطلاعات station·state·time | ConnBadge | Transcript */}
-      <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
-        {/* موبایل: دکمه‌ی برگشت به فهرست */}
-        {onBack && (
-          <Button
-            variant="ghost"
-            mode="icon"
-            size="sm"
-            className="md:hidden"
-            onClick={onBack}
-            aria-label={consoleStrings.backToList}
-          >
-            <KeenIcon icon="arrow-right" />
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={isStopDisabled}
-          onClick={() => setStopOpen(true)}
-        >
-          {consoleStrings.actionStop}
-        </Button>
-        {chainCode && (
-          <Button size="sm" variant="outline" onClick={() => setSuccessorOpen(true)}>
-            {consoleStrings.actionSuccessor}
-          </Button>
-        )}
-        {canWake && (
-          <Button size="sm" variant="outline" onClick={() => setWakeOpen(true)}>
-            {consoleActionStrings.actionWake}
-          </Button>
-        )}
-        {/* سمت چپ (end): اطلاعات خلاصه + نشان وضعیت + پیوند ریخته‌شده */}
-        <div className="ms-auto flex items-center gap-2">
-          <p dir="rtl" className="hidden sm:block text-[0.6875rem] text-muted-foreground">
-            {row.station} · {stateLabelFa(row.state)} · {relativeTimeFa(row.startedAt)}
-          </p>
-          <ConnBadge status={status} />
-          <Button size="sm" variant="outline" onClick={() => setTranscriptOpen(true)}>
-            {consoleStrings.transcriptButton(TRANSCRIPT_TAIL)}
-          </Button>
-        </div>
-      </div>
+      {/* ---- SMO-M31/11d: نوار اقدام‌ها — در موبایل compact (منوی …)، در دسکتاپ با
+           side panel بسته full، با side panel باز نمایش نمی‌شود (در ستون کناری است). */}
+      {showActionsInChat && (
+        <SessionActions
+          row={row}
+          onBack={onBack}
+          onSessionMutated={onSessionMutated}
+          connStatus={status}
+          variant={isMobile ? 'compact' : 'full'}
+        />
+      )}
 
       {/* ---- Blocked banner — always rendered; height/opacity transition on state change ---- */}
       <div
@@ -1182,6 +1144,13 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         )
       })()}
 
+      {/* ---- SMO-M31/11d: فهرست تسک‌ها در موبایل — تاشو، بالای composer، فقط وقتی تسکی هست ---- */}
+      {isMobile && mobileTasks.length > 0 && (
+        <div className="shrink-0 border-t border-border px-4 py-2">
+          <TaskListCard tasks={mobileTasks} collapsible defaultCollapsed={false} />
+        </div>
+      )}
+
       {/* ---- Composer — always pinned at the bottom ---- */}
       {/* Pattern: chat-sheet.tsx's SheetFooter input row; reuses this app's own Composer */}
       <div className="shrink-0">
@@ -1216,56 +1185,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         )}
       </div>
 
-      {/* ---- Dialogs ---- */}
-      <TranscriptDialog
-        open={transcriptOpen}
-        onOpenChange={setTranscriptOpen}
-        station={station}
-        shortId={shortId}
-        tail={TRANSCRIPT_TAIL}
-        instance={instance}
-      />
-
-      <StopDialog
-        open={stopOpen}
-        onOpenChange={(next) => {
-          setStopOpen(next)
-          if (!next) onSessionMutated?.()
-        }}
-        station={station}
-        short={shortId}
-        name={row.name ?? row.sessionId ?? shortId}
-        state={row.state ?? ''}
-        instance={instance}
-      />
-
-      {chainCode && (
-        <SuccessorDialog
-          open={successorOpen}
-          onOpenChange={(next) => {
-            setSuccessorOpen(next)
-            if (!next) onSessionMutated?.()
-          }}
-          defaultCode={chainCode}
-          instance={instance}
-        />
-      )}
-
-      {canWake && (
-        <WakeDialog
-          open={wakeOpen}
-          onOpenChange={(next) => {
-            setWakeOpen(next)
-            if (!next) onSessionMutated?.()
-          }}
-          station={station}
-          short={shortId}
-          name={row.name ?? row.sessionId ?? shortId}
-          state={stateLabelFa(row.state)}
-          cwd={shortenCwd(row.cwd)}
-          instance={instance}
-        />
-      )}
+      {/* دیالوگ‌های Stop/Successor/Wake/Transcript داخل SessionActions هستند (SMO-M31/11d). */}
 
       {/* Step-up for send: same pattern as MessageDialog */}
       <StepUpDialog
@@ -1478,46 +1398,4 @@ function FadeInMessage({ children, animate }: { children: ReactNode; animate: bo
   )
 }
 
-// ---- Connection badge ---- (copy of ConnBadge from session-detail.tsx)
-function ConnBadge({ status }: { status: ConnStatus }) {
-  switch (status) {
-    case 'connecting':
-      return (
-        <Badge variant="secondary" appearance="light" size="sm">
-          {consoleStrings.timelineConnecting}
-        </Badge>
-      )
-    case 'live':
-      return (
-        <Badge variant="success" appearance="light" size="sm">
-          زنده
-        </Badge>
-      )
-    case 'disconnected':
-      return (
-        <Badge variant="destructive" appearance="light" size="sm">
-          {consoleStrings.timelineDisconnected}
-        </Badge>
-      )
-    case 'closed-done':
-      return (
-        <Badge variant="outline" appearance="light" size="sm">
-          {consoleStrings.timelineClosedDone}
-        </Badge>
-      )
-    case 'closed-stopped':
-      return (
-        <Badge variant="outline" appearance="light" size="sm">
-          {consoleStrings.timelineClosedStopped}
-        </Badge>
-      )
-    case 'error':
-      return (
-        <Badge variant="destructive" appearance="light" size="sm">
-          {consoleStrings.genericError}
-        </Badge>
-      )
-    default:
-      return null
-  }
-}
+// ConnBadge به session-actions.tsx منتقل شد (SMO-M31/11d).

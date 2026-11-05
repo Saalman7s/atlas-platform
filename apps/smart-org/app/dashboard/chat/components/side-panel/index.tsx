@@ -27,6 +27,7 @@ import { useConsoleTimeline, type TimelineStatus } from '@/lib/console/use-conso
 import { useConsoleTasks } from '@/lib/console/use-console-tasks'
 import type { ConsoleSessionRow } from '@/app/dashboard/console/types'
 import { TaskListCard } from '../task-list-card'
+import { SessionActions, type ConnStatus } from '../session-actions'
 import { sidePanelStrings } from './strings'
 import { buildEnvironmentRows, orderTimeline } from './utils'
 
@@ -137,11 +138,16 @@ export interface WorkspaceSidePanelProps {
   row: ConsoleSessionRow
   /** دکمه‌ی بستن پنل — `chat-workspace.tsx` حالت را نگه می‌دارد. */
   onClose: () => void
+  /**
+   * SMO-M31/11d: بعد از موفقیت عملیات‌های write در SessionActions، به والد
+   * خبر می‌دهد تا ریل را re-poll کند.
+   */
+  onSessionMutated?: () => void
 }
 
 // ─── کامپوننت اصلی ───────────────────────────────────────────────────────────
 
-export function WorkspaceSidePanel({ row, onClose }: WorkspaceSidePanelProps) {
+export function WorkspaceSidePanel({ row, onClose, onSessionMutated }: WorkspaceSidePanelProps) {
   // کارت ۶۶: instance اختیاری — ردیف بی instance سرور defaultInstanceKey() می‌گذارد.
   const { lines, status } = useConsoleTimeline(row.station, row.id, row.instance)
   const sessionActive = row.state !== 'done' && row.state !== 'stopped'
@@ -156,6 +162,9 @@ export function WorkspaceSidePanel({ row, onClose }: WorkspaceSidePanelProps) {
 
   const sessionClass = classifySession(row)
   const badgeVariant = SESSION_CLASS_BADGE[sessionClass]
+
+  // SMO-M31/11d: TimelineStatus → ConnStatus (idle نشان داده نمی‌شود)
+  const connStatus: ConnStatus | undefined = status === 'idle' ? undefined : (status as ConnStatus)
 
   return (
     <div
@@ -212,6 +221,19 @@ export function WorkspaceSidePanel({ row, onClose }: WorkspaceSidePanelProps) {
                   </div>
                 ))}
               </dl>
+            </CardContent>
+          </Card>
+
+          {/* ─── SMO-M31/11d: نوار اقدام‌ها — بالای تسک‌ها ──── */}
+          <Card>
+            <CardContent className="pt-4 pb-4">
+              <SessionActions
+                row={row}
+                onSessionMutated={onSessionMutated}
+                connStatus={connStatus}
+                variant="panel"
+                showInfo={false}
+              />
             </CardContent>
           </Card>
 
