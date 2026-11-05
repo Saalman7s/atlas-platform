@@ -129,6 +129,9 @@ export const chatStrings = {
   questionCardUnlockRequired: 'برای ارسال پاسخ، تأیید دومرحله‌ای لازم است.',
   questionCardNoAnswer: 'لطفاً حداقل یک گزینه را انتخاب کنید.',
   questionStepOf: (current: number, total: number) => `پرسش ${toPersianDigits(current)} از ${toPersianDigits(total)}`,
+  // SMO-M33/11 — step navigation button labels
+  questionCardNext: 'بعدی',
+  questionCardPrev: 'قبلی',
 
   // SMO-M33/3 item 3 — distinct Persian text per upstream 409 reason
   // (`services/session-console/server.js`'s own `error` codes), instead of
