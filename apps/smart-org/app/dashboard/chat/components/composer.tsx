@@ -15,7 +15,18 @@
 //   Textarea auto-grows up to 45 vh of the viewport, then scrolls.
 //   A dim desktop-only hint "Ctrl+Enter برای ارسال" is shown below the row.
 //   Decision logic lives in composer-key.ts as a pure function (checkable).
+//
+// Card SMO-M31/12b: layout brought back to the upstream shape.
+//   chat-sheet.tsx:299-320 puts the controls *inside* the input box
+//   (`absolute` over a full-width `ps-12 pe-24 py-4` Input); layout-37's
+//   zero-chat.tsx:183-205 wraps Input + Mic + Send in one bordered box.
+//   Because our input is a multi-line Textarea that grows, `absolute`
+//   overlays would collide with the text, so the controls sit in a bottom
+//   row inside the same bordered box (the Claude composer shape):
+//   "+" at the start, mic + send at the end, logical start/end for RTL.
+//   The Textarea itself is borderless/transparent inside that box.
 import { useEffect, useRef, useState } from 'react'
+import { LoaderCircle, Plus } from 'lucide-react'
 import { Button, KeenIcon, Textarea } from '@atlas/ui'
 import { chatStrings } from '../strings'
 import { VoiceInput } from './voice-input'
@@ -124,7 +135,7 @@ export function Composer({
   }
 
   return (
-    <div className="border-t border-border bg-accent/30 p-3">
+    <div className="border-t border-border bg-accent/30 p-2">
       {disabledReason && (
         <p dir="auto" className="mb-2 text-xs leading-6 text-muted-foreground">
           {disabledReason}
@@ -160,9 +171,11 @@ export function Composer({
         </div>
       )}
 
-      {/* Input row — icons pin to the bottom; textarea grows upward */}
-      <div className="flex items-end gap-2">
-        {/* Hidden file input — triggered by the paper-clip button */}
+      {/* Input box — one bordered container (upstream: zero-chat.tsx:184).
+          The Textarea grows on top; the controls sit in a row underneath,
+          inside the same box. */}
+      <div className="rounded-lg border border-input bg-background px-2 py-1.5 shadow-xs shadow-black/5 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30 has-[textarea:disabled]:opacity-70">
+        {/* Hidden file input — triggered by the "+" button */}
         <input
           ref={fileInputRef}
           type="file"
@@ -170,29 +183,6 @@ export function Composer({
           className="hidden"
           aria-hidden="true"
           onChange={handleFileChange}
-        />
-
-        {/* Card SMO-M29/4 — attachment button (paper-clip) */}
-        <Button
-          type="button"
-          variant="ghost"
-          mode="icon"
-          size="sm"
-          disabled={blocked}
-          onClick={() => fileInputRef.current?.click()}
-          aria-label={chatStrings.attachFiles}
-          title={chatStrings.attachFiles}
-          className="shrink-0"
-        >
-          <KeenIcon icon="paper-clip" />
-        </Button>
-
-        {/* Card ۲۰ — mic button */}
-        <VoiceInput
-          draft={value}
-          onChange={onChange}
-          textareaRef={textareaRef}
-          disabled={blocked}
         />
 
         <Textarea
@@ -204,21 +194,69 @@ export function Composer({
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={chatStrings.composerPlaceholder}
-          className="min-h-9 resize-none overflow-y-auto leading-7"
+          className="min-h-7 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-1 py-0.5 leading-7 shadow-none focus-visible:border-0 focus-visible:ring-0 disabled:opacity-100"
         />
 
-        <Button variant="mono" size="md" disabled={!canSend} onClick={onSend} className="shrink-0">
-          <KeenIcon icon="paper-plane" />
-          {uploadBusy ? chatStrings.uploading : busy ? chatStrings.sending : chatStrings.send}
-        </Button>
-      </div>
+        {/* Control row inside the box — "+" at the start, mic + send at the end */}
+        <div className="mt-1 flex items-center gap-1">
+          {/* Card SMO-M29/4 — attachment button; card 12b: "+" instead of a paper-clip */}
+          <Button
+            type="button"
+            variant="ghost"
+            mode="icon"
+            size="sm"
+            disabled={blocked}
+            onClick={() => fileInputRef.current?.click()}
+            aria-label={chatStrings.attachFiles}
+            title={chatStrings.attachFiles}
+            className="shrink-0"
+          >
+            <Plus className="size-4!" />
+          </Button>
 
-      {/* Desktop-only keyboard hint — hidden on touch devices */}
-      {!isTouchDevice && (
-        <p className="mt-1.5 text-end text-[0.6875rem] text-muted-foreground/60 select-none" aria-hidden="true">
-          {chatStrings.composerHintDesktop}
-        </p>
-      )}
+          {/* Desktop-only keyboard hint — hidden on touch devices */}
+          {!isTouchDevice && (
+            <span
+              className="truncate text-[0.6875rem] text-muted-foreground/60 select-none"
+              aria-hidden="true"
+            >
+              {chatStrings.composerHintDesktop}
+            </span>
+          )}
+
+          <div className="ms-auto flex shrink-0 items-center gap-1">
+            {/* Card ۲۰ — mic button */}
+            <VoiceInput
+              draft={value}
+              onChange={onChange}
+              textareaRef={textareaRef}
+              disabled={blocked}
+            />
+
+            <Button
+              type="button"
+              variant="mono"
+              mode="icon"
+              size="sm"
+              disabled={!canSend}
+              onClick={onSend}
+              aria-label={
+                uploadBusy ? chatStrings.uploading : busy ? chatStrings.sending : chatStrings.send
+              }
+              title={
+                uploadBusy ? chatStrings.uploading : busy ? chatStrings.sending : chatStrings.send
+              }
+              className="shrink-0"
+            >
+              {busy || uploadBusy ? (
+                <LoaderCircle className="size-4! animate-spin" />
+              ) : (
+                <KeenIcon icon="paper-plane" />
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

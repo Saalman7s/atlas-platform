@@ -194,6 +194,17 @@ export interface ConsoleQuestionResult {
   snapshot: string
 }
 
+// ── Task list (SMO-M31/11b) ──────────────────────────────────────────────
+
+/** One task on the session's own task-list card, derived server-side
+ * (`services/session-console/lib/tasks.js`) from the transcript's
+ * `TaskCreate`/`TaskUpdate`/`TodoWrite` tool_use calls. */
+export interface ConsoleSessionTask {
+  id: string
+  text: string
+  status: 'pending' | 'in_progress' | 'completed'
+}
+
 /**
  * Result from `POST /sessions/:station/:short/answer`.
  * A 409 is surfaced as `{ questionChanged: true }` by the route proxy so

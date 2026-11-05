@@ -45,7 +45,9 @@ module.exports = {
   defaultTranscriptTail: 20,
 
   // Card: "سطل توکن: ۶۰ خواندن/دقیقه به‌ازای توکن".
-  rateLimitPerMinute: 60,
+  // CORE-M59 (۱۴۰۵/۰۸/۱۴): prod (3029) و dev (3019) یک توکن را شریک‌اند ⇒ ۶۰ کم بود (429 ⇒ «کنسول در دسترس نیست»)
+  // SMO-M31: پیش‌فرض هم ۲۴۰ شد تا کنسول‌های sec01 و tech01 (که env ی READ_LIMIT ندارند) همان سقف را بگیرند؛ 429 ی آن‌ها خطای QUESTION_GET/TRANSCRIPT_TAIL ی منشی در prod بود.
+  rateLimitPerMinute: Number(process.env.SESSION_CONSOLE_READ_LIMIT_PER_MIN) || 240,
   rateLimitWindowMs: 60_000,
 
   // `claude agents --json --all` / `claude --version` must not hang the

@@ -27,6 +27,13 @@ export const chatStrings = {
   loadingConversations: 'در حال خواندن گفتگوها…',
   backToList: 'بازگشت به فهرست',
 
+  // کارت SMO-M31/11c — کارت فهرست تسک‌ها (`task-list-card.tsx`)
+  taskListTitle: 'تسک‌ها',
+  taskListEmpty: 'هنوز تسکی ثبت نشده.',
+  taskListLoading: 'در حال خواندن تسک‌ها…',
+  taskListDoneSuffix: 'انجام‌شده',
+  taskListUntitled: 'بی‌عنوان',
+
   chooseStation: 'گفتگو با کدام ایستگاه؟',
   chooseStationHint: 'ایستگاه پس از ساختِ گفتگو قابل تغییر نیست.',
   // Card ۲۶ — the Ollama group inside the same picker. Same "locked after

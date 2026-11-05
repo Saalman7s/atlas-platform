@@ -38,7 +38,7 @@ export const consoleStrings = {
   station: 'ایستگاه',
   cwd: 'مسیر',
   blockedBadge: 'منتظر پاسخ',
-  blockedHint: 'برای جواب‌دادن فعلاً claude attach روی ترمینال لازم است.',
+  blockedHint: 'جواب را در کارت پرسش پایین گفتگو بدهید.',
   stationErrorPrefix: 'ایستگاه',
   stationErrorSuffix: 'در دسترس نیست',
   selectAny: 'یک سشن را از فهرست انتخاب کنید.',

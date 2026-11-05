@@ -299,7 +299,10 @@ export function VoiceInput({ draft, onChange, textareaRef, disabled }: VoiceInpu
       {isRecording && (
         <span
           aria-live="polite"
-          className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs text-muted-foreground"
+          // Card SMO-M31/12b: the mic now lives inside the input box, so this
+          // note floats over the textarea text — give it a solid chip
+          // background so it stays readable.
+          className="absolute -top-7 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-background px-1.5 py-0.5 text-xs text-muted-foreground shadow-sm"
         >
           {retentionNote}
         </span>
