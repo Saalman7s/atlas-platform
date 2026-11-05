@@ -11,8 +11,13 @@
 //   • audit log on every request (OK / DENY / ERROR)
 //
 // Body shapes (from card spec):
-//   { answers: number[][], snapshot: string }   — normal answer
+//   { answers: number[][], freeTexts?: (string|null)[], snapshot: string } — normal answer
 //   { cancel: true, snapshot: string }           — user cancelled the dialog
+//
+// `freeTexts[i]` (SMO-M31/10c) is the "دیگر" option's typed text for question
+// i — non-empty, ≤500 chars, or null/absent when that question didn't use it.
+// Validated here (mirrors session-console's own `handleAnswer` check) so a
+// malformed body never even reaches the upstream pty attach.
 //
 // Response shapes:
 //   { ok: true }                        — delivered
@@ -41,8 +46,12 @@ function clientIp(req: NextRequest): string | null {
   return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null
 }
 
+/** Same ceiling as session-console's own `config.maxFreeTextChars`. */
+const MAX_FREE_TEXT_CHARS = 500
+
 interface AnswerBody {
   answers?: number[][]
+  freeTexts?: (string | null)[]
   cancel?: boolean
   snapshot?: string
   instance?: string
@@ -101,6 +110,24 @@ export async function POST(
     return NextResponse.json({ success: false, error: 'ورودی نامعتبر: answers لازم است' }, { status: 400 })
   }
 
+  // SMO-M31/10c: `freeTexts`, when present, must line up 1:1 with `answers`
+  // and every present entry non-empty and within the shared ceiling — same
+  // check session-console's `handleAnswer` repeats on its own side, caught
+  // earlier here so a bad body never reaches the pty attach at all.
+  if (!isCancel && body.freeTexts !== undefined) {
+    const freeTexts = body.freeTexts
+    const valid =
+      Array.isArray(freeTexts) &&
+      freeTexts.length === body.answers!.length &&
+      freeTexts.every(
+        (t) => t === null || t === undefined || (typeof t === 'string' && t.length > 0 && t.length <= MAX_FREE_TEXT_CHARS),
+      )
+    if (!valid) {
+      await audit('DENY', { reason: 'invalid_free_texts' })
+      return NextResponse.json({ success: false, error: 'ورودی نامعتبر: freeTexts نامعتبر است' }, { status: 400 })
+    }
+  }
+
   const requestedInstance = body.instance?.trim()
   const instanceKey =
     requestedInstance || (gate.scope.kind === 'own' ? gate.scope.instance : defaultInstanceKey())
@@ -120,7 +147,7 @@ export async function POST(
 
   const upstream = isCancel
     ? ({ cancel: true, snapshot: body.snapshot } as const)
-    : ({ answers: body.answers!, snapshot: body.snapshot } as const)
+    : ({ answers: body.answers!, freeTexts: body.freeTexts, snapshot: body.snapshot } as const)
 
   try {
     const result = await postAnswer(instance, station, short, resignedToken, upstream)

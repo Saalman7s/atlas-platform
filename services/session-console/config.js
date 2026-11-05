@@ -113,6 +113,12 @@ module.exports = {
   // near enough to be a resource-exhaustion vector.
   maxWriteBodyBytes: 20_000,
 
+  // SMO-M31/10b: card's own "حداکثر ۵۰۰ نویسه" for the "دیگر" free-text
+  // answer to one `AskUserQuestion` option — a free text ANSWER, not a
+  // composed message, so it gets its own (much smaller) ceiling rather
+  // than sharing `maxWriteBodyBytes`.
+  maxFreeTextChars: 500,
+
   // Messenger (`POST .../message`): the ONE fixed prompt template passed
   // as `claude -p`'s positional argv. `%FILE%` is substituted with the
   // temp file's path (see `lib/tempfile.js`) — never with the message
@@ -257,6 +263,16 @@ module.exports = {
   // polling cadence as the wake verb's own evidence poll above.
   answerPollTimeoutMs: 8_000,
   answerPollIntervalMs: 500,
+
+  // SMO-M31/10f: bound on the READ-ONLY "peek" attach `handleAnswer` makes
+  // when `resolveQuestionShapes` cannot resolve `multiSelect` from the
+  // transcript (10e's own measured race) — attaches, drains, sends NO
+  // keys, detaches; `lib/answer.js`'s `parseQuestionShapeFromScreen` reads
+  // the drained screen afterward. Shorter than `answerSubprocessTimeoutMs`
+  // on purpose: no keys are typed, so there is nothing to wait out beyond
+  // the drain itself.
+  answerPeekTimeoutMs: 12_000,
+  answerPeekWait1Seconds: 4,
 
   // --- Card SMO-M30 (remote-control policy) --------------------------------
 

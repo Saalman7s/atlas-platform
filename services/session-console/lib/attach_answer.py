@@ -19,8 +19,60 @@ Usage:
     python3 attach_answer.py <short> <claudeBin> <claudeConfigDir> <keysCsv> [wait1Seconds]
 
 <keysCsv> is a comma-separated list of named keys: down, up, left, right,
-enter, tab, space, esc, ctrlz. Any other token is sent as a literal string
-(escape hatch; `lib/answer.js`'s `computeAnswerKeys` never emits one today).
+enter, tab, space, esc, ctrlz. A token of the form `file:<path>` (SMO-M31/10b)
+means: read that file's UTF-8 text (written by `lib/answer.js`'s
+`runAttachAnswer` via `writeSecretTempFile` — the actual "دیگر" free text
+never crosses into THIS script's own argv/ps line) and type it into the
+CLI's "Type something." inline editor. Any other unrecognised token is sent
+as a literal string (escape hatch; `lib/answer.js`'s `computeAnswerKeys`
+never emits one today).
+
+Free-text delivery — MEASURED on live disposable sessions, SMO-M31/10d
+(station `zeynali`, haiku, `--permission-mode bypassPermissions`, short ids
+`c298d675` and `870a3e9a`). Confirmed in both sessions' own transcript
+`tool_result` for the resolved `AskUserQuestion`: the exact Persian text
+typed into "Type something." (`"رنگ فیروزه‌ای روشن"` for a plain
+single-select question, and `"اعلان, گزینه‌ی دلخواه من"` — a REAL option
+plus free text — for a `multiSelect` question) came back byte-identical,
+and the target session's own next turn echoed it back verbatim. The
+working assumption below held exactly as written — no correction needed
+to the mechanism itself:
+
+  - The "Type something." field IS a single-line inline editor (confirmed
+    by the CLI's own `ctrl+g to edit in Vim` hint shown only on that
+    field), not the compose box's bracketed-paste input — flattening
+    embedded newlines to a single space before typing is correct and
+    untested edge cases did not come up.
+  - The flattened text written in ONE `os.write` call registers correctly
+    and immediately — no char-by-char fallback exists in this file and
+    none was needed; the previous paragraph's mention of one is stale and
+    is removed here.
+
+One sequencing fact this measurement surfaced, which belongs to the
+CALLER (`lib/answer.js`'s `computeAnswerKeys`), not to this script: in a
+`multiSelect` tab-bar question, the just-typed "Type something." entry is
+only registered as checked by the very NEXT key being `tab` (what
+`computeAnswerKeys` already sends) — a stray `enter` sent between typing
+and that `tab` (e.g. from a caller mis-detecting the question as
+non-multiSelect and so submitting too early) leaves the field visibly
+filled but unconfirmed, and the question stays open. `computeAnswerKeys`
+itself was not the thing that mis-detected multiSelect in the one run
+where this happened (session `870a3e9a`'s second question); the
+`multiSelect` boolean it was given was simply wrong. Measured same run:
+`server.js`'s `handleAnswer` and `GET .../question`'s own
+`findPendingAskUserQuestion` (`lib/transcript.js`) read a brand-new
+`AskUserQuestion`'s `multiSelect`/`header` straight from the transcript
+JSONL, but that tool_use line is not necessarily flushed to the
+transcript file yet at the moment the question is already blocking in
+`state.json` — observed stuck at the SAME line count for over 20s while
+the question sat open, live and interactive, in `claude attach`. Both
+callers already handle a failed lookup by falling back rather than
+guessing wrong on purpose (`GET` reports `multiSelect: null`; `POST`
+defaults to `false`) — but `false` is an unsafe default specifically for
+`multiSelect`, since it picks the NO-tab-bar key sequence for a question
+that actually has one. Out of this script's and `lib/answer.js`'s own
+paths to fix (`lib/transcript.js` / `server.js`'s `handleAnswer`); see the
+card's own report.
 
 Prints the captured, ANSI-stripped terminal output (last 2500 chars) to
 stdout for the caller's diagnostics, and exits 0 on a normal run. A
@@ -97,6 +149,15 @@ def main():
     for token in keys_csv.split(","):
         token = token.strip()
         if not token:
+            continue
+        if token.startswith("file:"):
+            file_path = token[len("file:"):]
+            with open(file_path, "r", encoding="utf-8") as f:
+                text = f.read()
+            # Single-line "Type something." editor — see module docstring.
+            text = text.replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+            os.write(fd, text.encode("utf-8"))
+            time.sleep(0.6)
             continue
         s = SEQ.get(token, token)
         os.write(fd, s.encode())

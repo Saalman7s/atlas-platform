@@ -52,8 +52,11 @@ const { tailMessages, extractSendUserFilePaths, mimeFromExtension, findPendingAs
 const { extractTasks } = require('./lib/tasks');
 const {
   computeAnswerKeys,
+  resolveQuestionShapes,
+  parseQuestionShapeFromScreen,
   runAttachAnswer,
   pollUntilBlockCleared,
+  submitAnswerWithRetry,
   tryAcquireAnswerLock,
   releaseAnswerLock,
 } = require('./lib/answer');
@@ -1428,7 +1431,10 @@ async function handleUpload(req, res, station, short) {
 // (`lib/attach_answer.py`; `SendMessage` does not reach it — the spike's own
 // finding). Guards identical to `handleMessage`: `verifyUnlock(req,
 // 'write')`, `writeRateLimiter.tryWrite`, `validateStationAndShort`. Body is
-// `{answers: number[][], snapshot}` or `{cancel: true, snapshot}`.
+// `{answers: number[][], freeTexts?: (string|null)[], snapshot}` or
+// `{cancel: true, snapshot}` — `freeTexts[i]` (SMO-M31/10b) carries question
+// i's "دیگر" option text when that option was chosen for it, `null`/absent
+// otherwise.
 //
 // Order matters here: the per-short lock is acquired BEFORE the state is
 // re-read, so two concurrent POSTs can never both pass the snapshot check
@@ -1468,6 +1474,7 @@ async function handleAnswer(req, res, station, short) {
 
   const cancel = body.cancel === true;
   let rawAnswers = null;
+  let rawFreeTexts = null;
   if (!cancel) {
     if (
       !Array.isArray(body.answers) ||
@@ -1477,6 +1484,30 @@ async function handleAnswer(req, res, station, short) {
       return;
     }
     rawAnswers = body.answers;
+
+    // SMO-M31/10b: `freeTexts[i]` carries the "دیگر" option's typed text for
+    // question i, or `null`/`undefined` when that question did not use it.
+    // Optional on the wire (older/simpler callers never send it), but once
+    // present it must line up 1:1 with `answers` — a mismatched length is
+    // the same "stale/wrong-shape UI" failure `answers_length_mismatch`
+    // below already guards against, just caught earlier. Each present
+    // entry must be non-empty (card: "اگر «دیگر» انتخاب شده متن خالی نباشد")
+    // and at most `config.maxFreeTextChars` — a human typing in a panel
+    // field, nowhere near a resource-exhaustion vector, but still a fixed
+    // ceiling rather than an open one.
+    if (body.freeTexts !== undefined) {
+      if (
+        !Array.isArray(body.freeTexts) ||
+        body.freeTexts.length !== rawAnswers.length ||
+        !body.freeTexts.every(
+          (t) => t === null || t === undefined || (typeof t === 'string' && t.length > 0 && t.length <= config.maxFreeTextChars),
+        )
+      ) {
+        sendJson(res, 400, { error: 'invalid_free_texts' });
+        return;
+      }
+      rawFreeTexts = body.freeTexts;
+    }
   }
 
   const lockKey = `${station}/${short}`;
@@ -1522,12 +1553,16 @@ async function handleAnswer(req, res, station, short) {
       }
 
       // multiSelect per question, same transcript lookup as the GET
-      // endpoint. A missing/unreadable transcript defaults each question to
-      // `multiSelect: false` here (unlike GET's `null` reporting field) —
-      // this function needs a concrete boolean to branch the key sequence
-      // on, and `false` is the safer default: it sends ONE `enter` per
-      // question instead of risking a toggle sequence built for a
-      // single-select question that was actually multiSelect.
+      // endpoint. SMO-M31/10e: measured live (station zeynali, session
+      // 1cd43c85) that `state.json`'s `block` never carries `multiSelect` —
+      // confirmed mid-block, with the transcript JSONL still at ZERO
+      // `AskUserQuestion` lines 70+ seconds into an open question the CLI's
+      // own TUI was already rendering. The transcript is therefore the
+      // ONLY source for `multiSelect`, and when it has not caught up yet
+      // there is no second source to fall back to — only a correct refusal.
+      // The previous `multiSelect: false` default here was unsafe: it
+      // picks the NO-tab-bar key sequence for a question that may actually
+      // need one, corrupting the attach and leaving the question open.
       let pending = null;
       const transcriptPath = state.linkScanPath;
       if (transcriptPath && typeof transcriptPath === 'string') {
@@ -1535,40 +1570,116 @@ async function handleAnswer(req, res, station, short) {
           const safeTranscriptPath = assertContains(dir, transcriptPath);
           pending = await findPendingAskUserQuestion(safeTranscriptPath);
         } catch {
-          // fall through — multiSelect defaults to false below
+          // fall through — pending stays null, resolveQuestionShapes below
+          // reports `ok: false` for it, never a guessed boolean.
         }
       }
-      const questionsForKeys = block.questions.map((q, i) => ({
-        multiSelect: !!(pending && pending[i] && pending[i].multiSelect === true),
-      }));
+      // SMO-M31/10b: `optionCount` is `state.json`'s own `block.questions[i]
+      // .options.length` — the CLI's synthetic "Type something." entry sits
+      // right after the last REAL option at this same index, never reported
+      // in `block` itself (card's own measured finding, see `computeAnswerKeys`'s
+      // docstring in lib/answer.js).
+      let shapes = resolveQuestionShapes({ blockQuestions: block.questions, pending });
+
+      // SMO-M31/10f: 10e's fix above fails EVERY answer closed the moment
+      // the transcript lags, including a plain single-select question that
+      // used to just work on the old (unsafe) `multiSelect: false` guess —
+      // a measured regression. Before giving up, make ONE read-only "peek"
+      // attach (no keys sent) and read `multiSelect` off the live screen
+      // itself instead of the transcript — ground truth, not a guess, and
+      // available the instant the question is already blocking in
+      // `state.json` (this is exactly what a human doing `claude attach`
+      // right now would see). Scoped to exactly one question — more than
+      // one needs per-tab navigation `parseQuestionShapeFromScreen` does
+      // not attempt; those keep failing closed exactly as before this card.
+      if (!shapes.ok && block.questions.length === 1) {
+        const peek = await runAttachAnswer({
+          claudeBin: CLAUDE_RUNNER_BIN,
+          stationDir: dir,
+          short,
+          keys: [],
+          freeTexts: null,
+          timeoutMs: config.answerPeekTimeoutMs,
+          wait1Seconds: config.answerPeekWait1Seconds,
+        });
+        if (peek.ok) {
+          const screenShape = parseQuestionShapeFromScreen(peek.stdout, block.questions.length);
+          if (screenShape.ok) {
+            // The peek attach took a few real seconds — re-read state and
+            // re-check the snapshot hash before trusting what it saw,
+            // same "re-verify right before acting" rule the pre-POST
+            // snapshot check above already applies; a question that
+            // changed underneath the peek must not be answered on a stale
+            // shape.
+            let stateAfterPeek;
+            try {
+              stateAfterPeek = readJobState(dir, short);
+            } catch (err) {
+              console.error(`[session-console] state.json re-read after peek failed for ${station}/${short}: ${err.message}`);
+              sendJson(res, 502, { error: 'state_read_failed' });
+              return;
+            }
+            const blockAfterPeek = stateAfterPeek && stateAfterPeek.block;
+            const snapshotAfterPeek = blockAfterPeek
+              ? crypto.createHash('sha256').update(JSON.stringify(blockAfterPeek)).digest('hex')
+              : null;
+            if (snapshotAfterPeek !== snapshotExpected) {
+              sendJson(res, 409, { error: 'question_changed' });
+              return;
+            }
+            shapes = {
+              ok: true,
+              questions: [
+                {
+                  multiSelect: screenShape.questions[0].multiSelect,
+                  optionCount: Array.isArray(block.questions[0].options) ? block.questions[0].options.length : 0,
+                },
+              ],
+            };
+          }
+        }
+      }
+
+      if (!shapes.ok) {
+        // 409, not 500/400: the question itself is fine (`block` is valid
+        // and unchanged — `snapshotNow` matched above), it is only this
+        // service's OWN view of it that is momentarily incomplete, even
+        // after the screen peek above. The panel already treats 409 as
+        // "re-fetch and retry" for `question_changed` (`client.ts`'s
+        // `postAnswer`); reusing that path here needs no panel change, and
+        // `question_shape_unknown` in the body still tells the difference
+        // apart in logs/metrics.
+        sendJson(res, 409, { error: 'question_shape_unknown' });
+        return;
+      }
 
       try {
-        keys = computeAnswerKeys({ questions: questionsForKeys, answers: rawAnswers });
+        keys = computeAnswerKeys({ questions: shapes.questions, answers: rawAnswers, freeTexts: rawFreeTexts });
       } catch (err) {
         sendJson(res, 400, { error: 'invalid_answers', detail: err.message });
         return;
       }
     }
 
-    const sendResult = await runAttachAnswer({
+    // SMO-M31/10g: one bounded retry when the attach exits clean but the
+    // block doesn't clear — see submitAnswerWithRetry's own docstring for
+    // why resending is only safe once re-verified as the SAME open
+    // question.
+    const submitResult = await submitAnswerWithRetry({
+      runAttachAnswer,
+      pollUntilBlockCleared,
+      readJobState,
       claudeBin: CLAUDE_RUNNER_BIN,
       stationDir: dir,
       short,
       keys,
-      timeoutMs: config.answerSubprocessTimeoutMs,
+      freeTexts: rawFreeTexts,
+      snapshotExpected,
+      submitTimeoutMs: config.answerSubprocessTimeoutMs,
+      pollTimeoutMs: config.answerPollTimeoutMs,
+      pollIntervalMs: config.answerPollIntervalMs,
     });
-    if (!sendResult.ok) {
-      sendJson(res, 200, { ok: false, reason: sendResult.error });
-      return;
-    }
-
-    const cleared = await pollUntilBlockCleared({
-      stationDir: dir,
-      short,
-      timeoutMs: config.answerPollTimeoutMs,
-      intervalMs: config.answerPollIntervalMs,
-    });
-    sendJson(res, 200, cleared ? { ok: true } : { ok: false, reason: 'block_not_cleared' });
+    sendJson(res, 200, submitResult.ok ? { ok: true } : { ok: false, reason: submitResult.reason });
   } catch (err) {
     console.error(`[session-console] answer error for ${station}/${short}: ${err.stack || err.message}`);
     if (!res.writableEnded) sendJson(res, 500, { error: 'internal_error' });

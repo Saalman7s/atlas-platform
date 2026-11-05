@@ -1,15 +1,18 @@
 'use strict';
 
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { readJobState } = require('./session-state');
+const { writeSecretTempFile, removeTempFile } = require('./tempfile');
 
 // --- computeAnswerKeys -------------------------------------------------------
 
 /**
- * SMO-M29 (6A). Pure, side-effect-free: turns the panel's answer selection
- * into the exact key-token sequence `lib/attach_answer.py` sends into the
- * pty, per the card's own spike findings:
+ * SMO-M29 (6A) · SMO-M31/10 (free-text "دیگر" option).
+ * Pure, side-effect-free: turns the panel's answer selection into the exact
+ * key-token sequence `lib/attach_answer.py` sends into the pty, per the
+ * cards' own spike findings:
  *
  *   - `cancel: true` always wins and returns `['esc']` alone, regardless of
  *     `questions`/`answers` — "لغو: Esc", no exceptions.
@@ -30,22 +33,42 @@ const { readJobState } = require('./session-state');
  *       - after the LAST question: emit `tab` (now lands on Submit) then
  *         `enter` to press it.
  *
- * Verified against the card's own measured example — multiSelect question
- * (3 options, select indices 0 and 2) followed by a single-select question
- * (index 0), which the card recorded as exactly:
+ * "دیگر" / free-text option (SMO-M31/10) — measured on live sessions
+ * (see HANDOFF for the exact session IDs):
+ *
+ *   The CLI appends a "Type something." option at index = optionCount (after
+ *   all the named options). When the cursor lands on it, typing characters
+ *   DIRECTLY (no Enter first) fills an inline editor. Single-select:
+ *   `down×N, text, enter`. Multi-select (tab bar): navigate to "Type
+ *   something.", type text, then Tab (NOT Enter) to advance within the tab
+ *   bar; the CLI shows a review screen after Submit that requires one extra
+ *   Enter to confirm.
+ *
+ *   `'__ft:N__'` markers are NOT sent verbatim — `runAttachAnswer` writes the
+ *   actual text to a 0600 temp file and passes its path to `attach_answer.py`,
+ *   which reads it and types character-by-character (handles multi-byte UTF-8
+ *   and Persian text correctly).
+ *
+ * Verified against the card's own measured example (SMO-M29/6A) — multiSelect
+ * question (3 options, select indices 0 and 2) followed by a single-select
+ * question (index 0), recorded as exactly:
  * `enter,down,down,enter,tab,enter,tab,enter`. This function reproduces
  * that sequence for that input (see `__checks__/answer-keys.check.js`).
  *
- * @param {{cancel: true} | {questions: {multiSelect: boolean}[], answers: number[][]}} input
- * @returns {string[]} tokens from the set `lib/attach_answer.py`'s `SEQ` understands
- *   (down, up, left, right, enter, tab, space, esc, ctrlz).
+ * @param {{cancel: true} | {
+ *   questions: {multiSelect: boolean, optionCount?: number}[],
+ *   answers: number[][],
+ *   freeTexts?: (string|null|undefined)[]
+ * }} input
+ * @returns {string[]} tokens — either named keys from `attach_answer.py`'s
+ *   `SEQ` dict, or `'__ft:N__'` free-text markers (resolved by runAttachAnswer).
  */
 function computeAnswerKeys(input) {
   if (input && input.cancel === true) {
     return ['esc'];
   }
 
-  const { questions, answers } = input || {};
+  const { questions, answers, freeTexts } = input || {};
   if (!Array.isArray(questions) || questions.length === 0) {
     throw new Error('computeAnswerKeys: questions must be a non-empty array');
   }
@@ -53,9 +76,25 @@ function computeAnswerKeys(input) {
     throw new Error('computeAnswerKeys: answers must be an array with one entry per question');
   }
 
+  // ft[qi] = non-null, non-undefined string ⇒ "دیگر" was selected for question qi.
+  const ft = Array.isArray(freeTexts) && freeTexts.length === questions.length ? freeTexts : null;
+  const anyFreeText = ft !== null && ft.some((t) => t !== null && t !== undefined);
+
   const hasTabBar = questions.length > 1 || questions.some((q) => q.multiSelect === true);
 
   if (!hasTabBar) {
+    // Single single-select question (no tab bar).
+    const freeText = ft?.[0];
+    if (freeText !== null && freeText !== undefined) {
+      // "دیگر" selected: navigate to "Type something." at index = optionCount,
+      // insert the free-text marker, then Enter to submit.
+      const N = questions[0].optionCount;
+      if (typeof N !== 'number' || N < 0) {
+        throw new Error('computeAnswerKeys: optionCount is required on questions when freeTexts is used');
+      }
+      return [...Array(N).fill('down'), '__ft:0__', 'enter'];
+    }
+    // Regular option selected.
     const indices = answers[0];
     if (!Array.isArray(indices) || indices.length !== 1 || !Number.isInteger(indices[0]) || indices[0] < 0) {
       throw new Error('computeAnswerKeys: a single non-multiSelect question needs exactly one non-negative answer index');
@@ -64,12 +103,26 @@ function computeAnswerKeys(input) {
     return [...Array(index).fill('down'), 'enter'];
   }
 
+  // Tab bar case.
   const keys = [];
   questions.forEach((q, qi) => {
+    const freeText = ft?.[qi];
+    const hasFreeText = freeText !== null && freeText !== undefined;
     const raw = answers[qi];
-    if (!Array.isArray(raw) || raw.length === 0 || !raw.every((n) => Number.isInteger(n) && n >= 0)) {
+
+    // Validation: for a question without free text, at least one answer
+    // index is required.  With free text, the indices array may be empty
+    // (only "دیگر" selected, no checkboxes ticked).
+    if (!Array.isArray(raw)) {
+      throw new Error(`computeAnswerKeys: question ${qi} answers must be an array`);
+    }
+    if (!hasFreeText && raw.length === 0) {
       throw new Error(`computeAnswerKeys: question ${qi} needs at least one non-negative answer index`);
     }
+    if (raw.length > 0 && !raw.every((n) => Number.isInteger(n) && n >= 0)) {
+      throw new Error(`computeAnswerKeys: question ${qi} answer indices must be non-negative integers`);
+    }
+
     const indices = [...raw].sort((a, b) => a - b);
 
     if (q.multiSelect) {
@@ -79,19 +132,150 @@ function computeAnswerKeys(input) {
         keys.push('enter');
         pos = idx;
       }
-    } else {
-      if (indices.length !== 1) {
-        throw new Error(`computeAnswerKeys: question ${qi} is not multiSelect but got ${indices.length} answers`);
+      if (hasFreeText) {
+        // Navigate from cursor position to "Type something." at index = optionCount.
+        const N = q.optionCount;
+        if (typeof N !== 'number' || N < 0) {
+          throw new Error('computeAnswerKeys: optionCount is required on questions when freeTexts is used');
+        }
+        for (let i = pos; i < N; i++) keys.push('down');
+        keys.push(`__ft:${qi}__`);
+        // No 'enter' here — Tab (emitted below at qi < last) or the Submit
+        // sequence advances within the tab bar.
       }
-      const idx = indices[0];
-      for (let i = 0; i < idx; i++) keys.push('down');
-      keys.push('enter');
+    } else {
+      if (hasFreeText) {
+        // Navigate to "Type something." at index = optionCount from pos 0.
+        // (Tab resets the cursor to the top of each question in the tab bar.)
+        const N = q.optionCount;
+        if (typeof N !== 'number' || N < 0) {
+          throw new Error('computeAnswerKeys: optionCount is required on questions when freeTexts is used');
+        }
+        for (let i = 0; i < N; i++) keys.push('down');
+        keys.push(`__ft:${qi}__`);
+        // No 'enter' here — Tab advances.
+      } else {
+        if (indices.length !== 1) {
+          throw new Error(`computeAnswerKeys: question ${qi} is not multiSelect but got ${indices.length} answers`);
+        }
+        const idx = indices[0];
+        for (let i = 0; i < idx; i++) keys.push('down');
+        keys.push('enter');
+      }
     }
 
     if (qi < questions.length - 1) keys.push('tab');
   });
+
   keys.push('tab', 'enter');
+  // SMO-M31/10: when any question used "Type something.", the CLI shows a
+  // review screen (measured on session 2ec29510) that requires one extra
+  // Enter to confirm "1. Submit answers".
+  if (anyFreeText) keys.push('enter');
   return keys;
+}
+
+// --- resolveQuestionShapes ---------------------------------------------------
+
+/**
+ * SMO-M31/10e. Pure, side-effect-free: decides whether `multiSelect` is
+ * KNOWN for every question in `blockQuestions` (`state.json`'s own
+ * `block.questions`, each `{question, options}`) before `handleAnswer`
+ * commits to a key sequence.
+ *
+ * Measured live for this card (station `zeynali`, haiku, session
+ * `1cd43c85`): `state.json`'s `block` carries ONLY `question`/`options` —
+ * confirmed by reading it directly, mid-block, 70+ seconds into an open
+ * multiSelect question, with the CLI's own TUI showing checkboxes live in
+ * `claude attach`. In that same window the transcript JSONL had gained
+ * ZERO lines and contained no `AskUserQuestion` tool_use at all — not "a
+ * 20s lag", simply not written yet. So `state.json` is not a second
+ * source for `multiSelect`; it is confirmed to never carry it, and the
+ * transcript (`findPendingAskUserQuestion`'s `pending` array, passed in
+ * here) remains the ONLY source there is.
+ *
+ * Given that, the card's "لازم: دوم را حدس نزن" rule becomes: when
+ * `pending` is missing a question, or that question's `multiSelect` is not
+ * a real boolean, this function does not guess `false` — it reports the
+ * whole answer as `unknown`, and the caller must fail the request closed
+ * (never send keys built on a guess) rather than resolve some questions
+ * and guess the rest.
+ *
+ * Returns `{ ok: true, questions: [{multiSelect, optionCount}, ...] }` when
+ * every question's `multiSelect` is a real boolean, or `{ ok: false }`
+ * when any single one is not — deliberately all-or-nothing, since
+ * `computeAnswerKeys` builds one key sequence across all questions and a
+ * wrong guess on question 2 can misfire question 1's own keys too (the
+ * tab bar is shared).
+ */
+function resolveQuestionShapes({ blockQuestions, pending }) {
+  if (!Array.isArray(blockQuestions)) return { ok: false };
+  const questions = [];
+  for (let i = 0; i < blockQuestions.length; i++) {
+    const t = pending && pending[i];
+    if (!t || typeof t.multiSelect !== 'boolean') return { ok: false };
+    const q = blockQuestions[i];
+    questions.push({
+      multiSelect: t.multiSelect,
+      optionCount: Array.isArray(q && q.options) ? q.options.length : 0,
+    });
+  }
+  return { ok: true, questions };
+}
+
+// --- parseQuestionShapeFromScreen --------------------------------------------
+
+/**
+ * SMO-M31/10f. Pure, side-effect-free: determines `multiSelect` for a
+ * SINGLE pending question straight from `claude attach`'s own rendered
+ * screen, for the one case `resolveQuestionShapes` above cannot resolve —
+ * the transcript hasn't caught up yet (10e's own measured race: a
+ * freshly-opened question can sit live and interactive on screen for 70+
+ * seconds before its `AskUserQuestion` tool_use line is even written to
+ * the transcript JSONL). 10e's fix made that race fail EVERY answer with
+ * `question_shape_unknown`, including single-select questions that used
+ * to just work on the old, unsafe `multiSelect: false` default — a
+ * regression this function exists to undo without resurrecting the guess.
+ *
+ * Measured live (station zeynali, haiku, `--permission-mode
+ * bypassPermissions`, disposable sessions `c885ddba` [single-select, 2
+ * options] and `8d8749a5` [multiSelect, 3 options], SMO-M31/10f): the TUI
+ * renders a literal `[]` (optionally `[ ]`) checkbox glyph directly before
+ * EVERY option — including the synthetic "Type something." entry — ONLY
+ * when the question is `multiSelect`. A plain single-select question's
+ * screen never contains that glyph anywhere, in either the options list or
+ * its own tab-bar ("✔Submit" tab, also multiSelect-only). Both markers are
+ * plain ASCII, so neither can collide with a Persian (or any other
+ * language) header/option label — unlike a text-based heuristic, this one
+ * does not depend on the question's own wording at all.
+ *
+ * Deliberately scoped to EXACTLY ONE question: `block.questions.length`
+ * is already known and reliable (`state.json`, never racy), so the caller
+ * only reaches for this when there is one question to read. More than one
+ * question needs per-tab navigation to see each question's own options
+ * (only the ACTIVE tab's options are drawn at any one time) — out of
+ * scope here; those stay on the transcript-only path and fail closed
+ * exactly as 10e left them, same as before this card.
+ *
+ * Fails closed (`{ ok: false }`) — never guesses — when `questionCount` is
+ * not exactly 1, or the screen text doesn't even contain the question
+ * UI's own footer ("Enter to select"), meaning the capture is empty,
+ * garbled, or caught the wrong screen entirely.
+ *
+ * @param {string} screenText - ANSI-stripped text `runAttachAnswer` (or an
+ *   equivalent `attach_answer.py` run with `keys: []`, pure peek/drain, no
+ *   keys sent) returned as its own `stdout`.
+ * @param {number} questionCount - `block.questions.length` from the
+ *   caller's own just-re-read, snapshot-matched state.
+ * @returns {{ok: true, questions: [{multiSelect: boolean}]} | {ok: false}}
+ */
+function parseQuestionShapeFromScreen(screenText, questionCount) {
+  if (questionCount !== 1) return { ok: false };
+  if (typeof screenText !== 'string' || !screenText.includes('Enter to select')) {
+    return { ok: false };
+  }
+  const multiSelect = /\[\s?\]/.test(screenText);
+  return { ok: true, questions: [{ multiSelect }] };
 }
 
 // --- runAttachAnswer ---------------------------------------------------------
@@ -112,18 +296,69 @@ function computeAnswerKeys(input) {
  * bad attach can't take the request down with an unhandled rejection.
  * `timeoutMs` guards against a stuck pty (e.g. a hung `claude attach`)
  * holding the per-short lock forever.
+ *
+ * SMO-M31/10b: `keys` may contain `'__ft:N__'` markers from
+ * `computeAnswerKeys` — each is resolved HERE, before spawn, to a secret
+ * 0600 temp file (`lib/tempfile.js`'s `writeSecretTempFile`, same contract
+ * `lib/attach-send.js`'s caller already uses for message text) carrying
+ * `freeTexts[N]`'s actual value. Only that file's PATH crosses into argv as
+ * `file:<path>` — the Persian/free text itself never appears on this
+ * process's or `attach_answer.py`'s own command line (`ps` visibility),
+ * same anti-argv posture `server.js`'s own comment requires for every write
+ * verb that carries Saeed's own text. Every temp file is removed in a
+ * `finally`-equivalent (every settle path below), not just the happy one —
+ * a leftover file under `os.tmpdir()` is itself the leak this scheme exists
+ * to avoid.
+ *
+ * SMO-M31/10f: `keys: []` (no tokens at all) is a valid, deliberate call
+ * shape — `attach_answer.py` then sends nothing and just drains, i.e. a
+ * read-only "peek" at the live screen. `wait1Seconds`, passed through as
+ * the script's own optional 6th argv when given, shortens that peek's
+ * first drain below the script's own 6s default — there is nothing to
+ * type, so nothing to wait out beyond the screen rendering once.
  */
-function runAttachAnswer({ claudeBin, stationDir, short, keys, timeoutMs }) {
+function runAttachAnswer({ claudeBin, stationDir, short, keys, freeTexts, timeoutMs, wait1Seconds }) {
   return new Promise((resolve) => {
     const scriptPath = path.join(__dirname, 'attach_answer.py');
-    const keysCsv = keys.join(',');
+
+    const tempFiles = [];
+    let resolvedKeys;
+    try {
+      resolvedKeys = keys.map((token) => {
+        const m = /^__ft:(\d+)__$/.exec(token);
+        if (!m) return token;
+        const qi = Number(m[1]);
+        const text = Array.isArray(freeTexts) ? freeTexts[qi] : undefined;
+        if (typeof text !== 'string' || text.length === 0) {
+          throw new Error(`runAttachAnswer: missing free text for question ${qi}`);
+        }
+        const filePath = writeSecretTempFile('session-console-answer', text);
+        tempFiles.push(filePath);
+        return `file:${filePath}`;
+      });
+    } catch (err) {
+      resolve({ ok: false, error: err.message });
+      return;
+    }
+
+    const keysCsv = resolvedKeys.join(',');
+    const cleanupTempFiles = () => {
+      for (const f of tempFiles) removeTempFile(f);
+    };
 
     let child;
     try {
-      child = spawn('python3', [scriptPath, short, claudeBin, stationDir, keysCsv], {
+      // `-I`: same isolated-interpreter posture `lib/attach-send.js` already
+      // uses for its own `attach_send.py` spawn — no PYTHONPATH/user
+      // site-packages from this process's environment can shadow a stdlib
+      // module the script imports.
+      const argv = ['-I', scriptPath, short, claudeBin, stationDir, keysCsv];
+      if (typeof wait1Seconds === 'number' && wait1Seconds > 0) argv.push(String(wait1Seconds));
+      child = spawn('python3', argv, {
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (err) {
+      cleanupTempFiles();
       resolve({ ok: false, error: `spawn failed: ${err.message}` });
       return;
     }
@@ -136,6 +371,7 @@ function runAttachAnswer({ claudeBin, stationDir, short, keys, timeoutMs }) {
       if (settled) return;
       settled = true;
       child.kill('SIGKILL');
+      cleanupTempFiles();
       resolve({ ok: false, error: `attach_answer.py timed out after ${timeoutMs}ms` });
     }, timeoutMs);
 
@@ -149,12 +385,14 @@ function runAttachAnswer({ claudeBin, stationDir, short, keys, timeoutMs }) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      cleanupTempFiles();
       resolve({ ok: false, error: `child process error: ${err.message}` });
     });
     child.on('close', (code) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      cleanupTempFiles();
       if (code !== 0) {
         resolve({ ok: false, error: `attach_answer.py exited with code ${code}: ${stderr.trim().slice(0, 500)}` });
         return;
@@ -199,6 +437,91 @@ async function pollUntilBlockCleared({ stationDir, short, timeoutMs, intervalMs 
   return false;
 }
 
+// --- submitAnswerWithRetry ----------------------------------------------------
+
+/**
+ * SMO-M31/10g. Wraps ONE submit-then-poll cycle (what `handleAnswer`
+ * previously did inline, straight to `sendJson`) with a SINGLE bounded
+ * retry for the one failure shape this card set out to reproduce: the
+ * `attach_answer.py` child exits 0 (`sendResult.ok: true` — the pty attach
+ * itself worked) but `pollUntilBlockCleared` times out anyway, i.e. a
+ * clean exit that is NOT proof the keys actually registered (this
+ * module's own "شاهد، نه ادعا" rule, taken one step further: a single
+ * missed confirmation is not proof the question is unanswerable either).
+ * Card's own live reproduction (12 runs, station zeynali, haiku, the
+ * SMO-M31/10f screen-peek path under the exact transcript-lag race) never
+ * reproduced a deterministic logic error in the key sequence itself —
+ * every run cleared on the FIRST attempt. This retry exists for whatever
+ * residual flake a shared, loaded machine can still produce (a slow
+ * render, a missed byte), without resurrecting the "guess and hope"
+ * posture the rest of this file refuses elsewhere.
+ *
+ * Resending the exact same `keys` into a brand-new attach is only SAFE
+ * when the question is still provably the SAME one the caller computed
+ * `keys` for — a fresh attach always starts its cursor at option 0 (never
+ * carries over position from a previous attach), so the identical
+ * sequence is correct again for the identical question, but would be
+ * actively dangerous (typing/enter-ing into whatever the session moved on
+ * to) if the question already changed or cleared. Before every retry this
+ * re-reads `state.json` and re-hashes `block` against `snapshotExpected`
+ * — if the block is gone, the first attempt actually worked (the earlier
+ * poll's own window just missed it) and this reports `ok: true` without
+ * sending anything again; if the block changed, this refuses with
+ * `question_changed` rather than guessing.
+ *
+ * Not retried: a `sendResult.ok: false` (the attach/pty itself failed —
+ * retrying a broken mechanism is not this function's job) short-circuits
+ * immediately, same as before this card.
+ */
+async function submitAnswerWithRetry({
+  runAttachAnswer: runAttach,
+  pollUntilBlockCleared: poll,
+  readJobState: readState,
+  claudeBin,
+  stationDir,
+  short,
+  keys,
+  freeTexts,
+  snapshotExpected,
+  submitTimeoutMs,
+  pollTimeoutMs,
+  pollIntervalMs,
+  maxAttempts = 2,
+}) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const sendResult = await runAttach({
+      claudeBin,
+      stationDir,
+      short,
+      keys,
+      freeTexts,
+      timeoutMs: submitTimeoutMs,
+    });
+    if (!sendResult.ok) {
+      return { ok: false, reason: sendResult.error };
+    }
+
+    const cleared = await poll({ stationDir, short, timeoutMs: pollTimeoutMs, intervalMs: pollIntervalMs });
+    if (cleared) return { ok: true, attempts: attempt };
+    if (attempt === maxAttempts) return { ok: false, reason: 'block_not_cleared' };
+
+    let state;
+    try {
+      state = readState(stationDir, short);
+    } catch {
+      // Transient read error right at the retry decision point — fail
+      // the same way the un-retried path always did, never guess.
+      return { ok: false, reason: 'block_not_cleared' };
+    }
+    const block = state && state.block;
+    if (!block) return { ok: true, attempts: attempt }; // cleared after all; the poll's own window just missed it.
+    const snapshotNow = crypto.createHash('sha256').update(JSON.stringify(block)).digest('hex');
+    if (snapshotNow !== snapshotExpected) return { ok: false, reason: 'question_changed' };
+    // Same question, still open — safe to resend the identical keys into a fresh attach.
+  }
+  return { ok: false, reason: 'block_not_cleared' };
+}
+
 // --- per-short lock ------------------------------------------------------
 
 /**
@@ -222,8 +545,11 @@ function releaseAnswerLock(key) {
 
 module.exports = {
   computeAnswerKeys,
+  resolveQuestionShapes,
+  parseQuestionShapeFromScreen,
   runAttachAnswer,
   pollUntilBlockCleared,
+  submitAnswerWithRetry,
   tryAcquireAnswerLock,
   releaseAnswerLock,
 };
