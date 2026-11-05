@@ -95,16 +95,22 @@ export function createTimelineSseStream(
             // ادامه دارد، فقط badge ی کلاینت باید «زنده» برگردد.
             consecutiveFailures = 0
           }
-          if (nextOffset !== offset) {
-            offset = nextOffset
-            controller.enqueue(sseFrame({ type: 'offset', offset }))
-          }
+          // SMO-M33/6: emit line events BEFORE the offset event so that on
+          // initial connection the client receives all historical lines first
+          // and only marks `initialLoadDone` after they are all queued.
+          // This prevents the typing animation from firing for every historical
+          // line on the first load (the client animates only lines received
+          // AFTER the offset event).
           let terminalReason: 'done' | 'stopped' | null = null
           for (const line of lines) {
             controller.enqueue(sseFrame({ type: 'line', line }))
             if (line.state && TERMINAL_STATES.has(line.state)) {
               terminalReason = line.state === 'stopped' ? 'stopped' : 'done'
             }
+          }
+          if (nextOffset !== offset) {
+            offset = nextOffset
+            controller.enqueue(sseFrame({ type: 'offset', offset }))
           }
           if (terminalReason) {
             finish({ type: 'closed', reason: terminalReason })
