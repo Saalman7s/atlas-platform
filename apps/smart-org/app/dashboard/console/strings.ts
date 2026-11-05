@@ -39,6 +39,12 @@ export const consoleStrings = {
   cwd: 'مسیر',
   blockedBadge: 'منتظر پاسخ',
   blockedHint: 'جواب را در کارت پرسش پایین گفتگو بدهید.',
+  // SMO-M31/9c: `blockedBadge`/`blockedHint` above are for an ACTUAL open
+  // `AskUserQuestion` only. A `blocked` session with no open question (no
+  // live process, just waiting for the next ordinary chat message) gets
+  // this text instead — never "answer the question card", since there is
+  // no question card to answer.
+  waitingForMessage: 'منتظر پیام شما',
   stationErrorPrefix: 'ایستگاه',
   stationErrorSuffix: 'در دسترس نیست',
   selectAny: 'یک سشن را از فهرست انتخاب کنید.',

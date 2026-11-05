@@ -769,6 +769,18 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const sessionClass = classifySession(row)
   const isQuestion = sessionClass === 'question'
   const canWake = sessionClass !== 'active' && !row.pid
+  // SMO-M31/9c: `isQuestion` (`classifySession`) maps EVERY `state === 'blocked'`
+  // row to 'question' — correct for badge colour (both shapes need human
+  // attention), but not for the banner TEXT below: a `blocked` row with no
+  // open `AskUserQuestion` (a real secretary session observed: no pid,
+  // `state.block` empty — just waiting for an ordinary chat message) must
+  // not say "answer the question card". `hasOpenQuestion` is the ACTUAL
+  // "is there a question to answer" signal: `status === 'waiting'` (the CLI's
+  // own AskUserQuestion-pending flag, true even before the poll below has
+  // resolved) OR the real `GET .../question` result this component already
+  // polls for while blocked (`questionResult`, the strongest evidence —
+  // the very same `state.block` the backend's `question_open` 409 reads).
+  const hasOpenQuestion = row?.status === 'waiting' || Boolean(questionResult && questionResult.questions.length > 0)
 
   return (
     <div className="flex h-full flex-col">
@@ -833,7 +845,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           dir="rtl"
           className={`text-xs font-medium ${isQuestion ? 'text-warning' : 'text-destructive'}`}
         >
-          {consoleStrings.blockedBadge} — {consoleStrings.blockedHint}
+          {hasOpenQuestion
+            ? `${consoleStrings.blockedBadge} — ${consoleStrings.blockedHint}`
+            : row.detail
+              ? `${consoleStrings.waitingForMessage} — ${row.detail}`
+              : consoleStrings.waitingForMessage}
         </p>
       </div>
 
