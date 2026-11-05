@@ -51,16 +51,17 @@ const { safeJoin, assertContains } = require('./lib/path-guard');
 const { tailMessages, extractSendUserFilePaths, mimeFromExtension, findPendingAskUserQuestion } = require('./lib/transcript');
 const { extractTasks } = require('./lib/tasks');
 const {
-  hashBlock,
+  hashQuestionBlock,
   computeAnswerKeys,
   resolveQuestionShapes,
-  parseQuestionShapeFromScreen,
+  peekQuestionShapes,
   runAttachAnswer,
   pollUntilBlockCleared,
   submitAnswerWithRetry,
   tryAcquireAnswerLock,
   releaseAnswerLock,
 } = require('./lib/answer');
+const { getCachedQuestionShapes, setCachedQuestionShapes } = require('./lib/question-shape-cache');
 const { ReadRateLimiter, WriteRateLimiter } = require('./lib/rate-limit');
 const { isConsoleOff } = require('./lib/kill-switch');
 const { verifyUnlockToken } = require('./lib/unlock-token');
@@ -589,10 +590,35 @@ async function handleFile(req, res, station, short, query) {
  * `header`/`multiSelect` are reported `null` rather than guessed — the
  * card's own "اگر پیدا نشد، multiSelect:null" rule.
  *
- * `snapshot` is `sha256(JSON.stringify(block))` — the exact value
- * `POST .../answer` must echo back, so a block that changed between this
- * read and that write is caught, never silently answered against stale
- * options.
+ * `snapshot` is `hashQuestionBlock(block)` (SMO-M33/3; `lib/answer.js` —
+ * see that function's own docstring for the measured real shape of
+ * `block` and why the hash is a semantic projection, not a raw
+ * `JSON.stringify`) — the exact value `POST .../answer` must echo back,
+ * so a block that changed between this read and that write is caught,
+ * never silently answered against stale options.
+ *
+ * SMO-M33/3 item 2, generalised by SMO-M33/7: `multiSelect` is never
+ * guessed. Per question, in order: the transcript's own pending
+ * `AskUserQuestion` (`pending[i].multiSelect`, real-time but can lag, see
+ * `resolveQuestionShapes`'s own docstring in `lib/answer.js`); else the
+ * shape cache (`lib/question-shape-cache.js`) for this exact snapshot —
+ * filled by an earlier GET's own peek below, or by `handleAnswer`'s POST
+ * peek, whichever ran first; else `null`, UNRESOLVED. This route never
+ * peeks SYNCHRONOUSLY — the panel polls it every 3s while blocked
+ * (`session-chat.tsx`'s `questionPollRef`), and a peek is a real pty
+ * `claude attach` that must serialize with `handleAnswer`'s own attaches
+ * via `tryAcquireAnswerLock`. Instead, the first response that still has
+ * an unresolved question kicks off exactly ONE background peek (never
+ * awaited — the response is sent first, with `multiSelect: null` for
+ * whatever is still unknown) that fills the cache for the NEXT poll tick
+ * to pick up. `tryAcquireAnswerLock` itself is what stops a second
+ * concurrent peek: a kickoff that can't acquire the lock (another peek
+ * already running, or `handleAnswer` mid-POST) simply does nothing this
+ * tick rather than queuing or retrying — the poll loop tries again in 3s
+ * regardless. `multiSelect: null` reaching the panel means render radio
+ * (never checkboxes) for it — the previous "null/true ⇒ checkboxes"
+ * default was the reported bug (a real single-select question rendered as
+ * checkboxes).
  */
 async function handleQuestion(req, res, station, short) {
   const invalid = validateStationAndShort(station, short);
@@ -621,7 +647,7 @@ async function handleQuestion(req, res, station, short) {
     return;
   }
 
-  const snapshot = hashBlock(block);
+  const snapshot = hashQuestionBlock(block);
 
   let pending = null;
   const transcriptPath = state.linkScanPath;
@@ -638,12 +664,24 @@ async function handleQuestion(req, res, station, short) {
     }
   }
 
+  // SMO-M33/7: per-question fallback chain — transcript, then cache; a
+  // cache miss (or a cache hit for the WRONG snapshot, already evicted by
+  // `getCachedQuestionShapes` itself) leaves `multiSelect: null` and marks
+  // `needsPeek` so exactly one background peek is kicked off below, never
+  // inline — see this function's own docstring for why.
+  const cached = getCachedQuestionShapes(station, short, snapshot);
+  let needsPeek = false;
   const questions = block.questions.map((q, i) => {
     const t = pending && pending[i];
+    let multiSelect = t && typeof t.multiSelect === 'boolean' ? t.multiSelect : null;
+    if (multiSelect === null && cached && cached[i] && typeof cached[i].multiSelect === 'boolean') {
+      multiSelect = cached[i].multiSelect;
+    }
+    if (multiSelect === null) needsPeek = true;
     return {
       question: q && q.question,
       header: t && typeof t.header === 'string' ? t.header : null,
-      multiSelect: t && typeof t.multiSelect === 'boolean' ? t.multiSelect : null,
+      multiSelect,
       options: Array.isArray(q && q.options)
         ? q.options.map((o) => ({ label: o && o.label, description: o && o.description }))
         : [],
@@ -651,6 +689,25 @@ async function handleQuestion(req, res, station, short) {
   });
 
   sendJson(res, 200, { questions, snapshot });
+
+  if (needsPeek) {
+    // Fire-and-forget, strictly AFTER the response above — never let a
+    // slow/stuck peek hold up this poll tick. `tryAcquireAnswerLock` is
+    // the single gate against a second concurrent peek (or racing
+    // `handleAnswer`'s own attach) for this session; a failed acquire
+    // here means skip silently, the next poll (3s) tries again.
+    const lockKey = `${station}/${short}`;
+    if (tryAcquireAnswerLock(lockKey)) {
+      peekQuestionShapes({ claudeBin: CLAUDE_RUNNER_BIN, stationDir: dir, short, block, snapshot, config })
+        .then((peeked) => {
+          if (peeked.ok) setCachedQuestionShapes(station, short, snapshot, peeked.questions);
+        })
+        .catch((err) => {
+          console.error(`[session-console] background question shape peek failed for ${station}/${short}: ${err.message}`);
+        })
+        .finally(() => releaseAnswerLock(lockKey));
+    }
+  }
 }
 
 /**
@@ -1538,7 +1595,7 @@ async function handleAnswer(req, res, station, short) {
       sendJson(res, 409, { error: 'question_changed' });
       return;
     }
-    const snapshotNow = hashBlock(block);
+    const snapshotNow = hashQuestionBlock(block);
     if (snapshotNow !== snapshotExpected) {
       sendJson(res, 409, { error: 'question_changed' });
       return;
@@ -1582,62 +1639,50 @@ async function handleAnswer(req, res, station, short) {
       // docstring in lib/answer.js).
       let shapes = resolveQuestionShapes({ blockQuestions: block.questions, pending });
 
-      // SMO-M31/10f: 10e's fix above fails EVERY answer closed the moment
-      // the transcript lags, including a plain single-select question that
-      // used to just work on the old (unsafe) `multiSelect: false` guess —
-      // a measured regression. Before giving up, make ONE read-only "peek"
-      // attach (no keys sent) and read `multiSelect` off the live screen
-      // itself instead of the transcript — ground truth, not a guess, and
-      // available the instant the question is already blocking in
-      // `state.json` (this is exactly what a human doing `claude attach`
-      // right now would see). Scoped to exactly one question — more than
-      // one needs per-tab navigation `parseQuestionShapeFromScreen` does
-      // not attempt; those keep failing closed exactly as before this card.
-      if (!shapes.ok && block.questions.length === 1) {
-        const peek = await runAttachAnswer({
+      // SMO-M33/7: before paying for a live peek, try the cache — a GET
+      // poll or an earlier attempt on THIS exact question may have already
+      // filled it (`getCachedQuestionShapes` only ever returns a hit for
+      // the CURRENT `snapshotNow`; anything stamped with a different
+      // snapshot was already evicted on the way, see
+      // `lib/question-shape-cache.js`). `.length` is re-checked rather than
+      // trusted blindly — belt-and-suspenders against a cache entry from a
+      // same-length-but-different question (can't happen given the
+      // snapshot stamp, but the check is free).
+      if (!shapes.ok) {
+        const cached = getCachedQuestionShapes(station, short, snapshotNow);
+        if (Array.isArray(cached) && cached.length === block.questions.length) {
+          shapes = { ok: true, questions: cached };
+        }
+      }
+
+      // SMO-M31/10f, generalised by SMO-M33/7: 10e's transcript-only fix
+      // fails EVERY answer closed the moment the transcript lags, including
+      // a plain single-select question that used to just work on the old
+      // (unsafe) `multiSelect: false` guess — a measured regression.
+      // Before giving up, make ONE read-only "peek" attach and read
+      // `multiSelect` off the live screen itself instead of the transcript
+      // — ground truth, not a guess. `peekQuestionShapes` picks the
+      // single-screen peek for one question or the per-tab peek
+      // (`lib/attach_peek_tabs.py`) for N>=2, and re-verifies the snapshot
+      // itself right after — a question that changed or cleared underneath
+      // the peek is never answered against a stale shape. This POST
+      // already holds `tryAcquireAnswerLock` for `${station}/${short}` for
+      // its whole duration (acquired above), so the peek it runs here can
+      // never race a concurrent answer attach or a concurrent GET-triggered
+      // peek for the SAME session — both of those would fail to acquire
+      // the same lock and skip their own peek instead.
+      if (!shapes.ok) {
+        const peeked = await peekQuestionShapes({
           claudeBin: CLAUDE_RUNNER_BIN,
           stationDir: dir,
           short,
-          keys: [],
-          freeTexts: null,
-          timeoutMs: config.answerPeekTimeoutMs,
-          wait1Seconds: config.answerPeekWait1Seconds,
+          block,
+          snapshot: snapshotNow,
+          config,
         });
-        if (peek.ok) {
-          const screenShape = parseQuestionShapeFromScreen(peek.stdout, block.questions.length);
-          if (screenShape.ok) {
-            // The peek attach took a few real seconds — re-read state and
-            // re-check the snapshot hash before trusting what it saw,
-            // same "re-verify right before acting" rule the pre-POST
-            // snapshot check above already applies; a question that
-            // changed underneath the peek must not be answered on a stale
-            // shape.
-            let stateAfterPeek;
-            try {
-              stateAfterPeek = readJobState(dir, short);
-            } catch (err) {
-              console.error(`[session-console] state.json re-read after peek failed for ${station}/${short}: ${err.message}`);
-              sendJson(res, 502, { error: 'state_read_failed' });
-              return;
-            }
-            const blockAfterPeek = stateAfterPeek && stateAfterPeek.block;
-            const snapshotAfterPeek = blockAfterPeek
-              ? hashBlock(blockAfterPeek)
-              : null;
-            if (snapshotAfterPeek !== snapshotExpected) {
-              sendJson(res, 409, { error: 'question_changed' });
-              return;
-            }
-            shapes = {
-              ok: true,
-              questions: [
-                {
-                  multiSelect: screenShape.questions[0].multiSelect,
-                  optionCount: Array.isArray(block.questions[0].options) ? block.questions[0].options.length : 0,
-                },
-              ],
-            };
-          }
+        if (peeked.ok) {
+          shapes = peeked;
+          setCachedQuestionShapes(station, short, snapshotNow, peeked.questions);
         }
       }
 
@@ -1645,11 +1690,11 @@ async function handleAnswer(req, res, station, short) {
         // 409, not 500/400: the question itself is fine (`block` is valid
         // and unchanged — `snapshotNow` matched above), it is only this
         // service's OWN view of it that is momentarily incomplete, even
-        // after the screen peek above. The panel already treats 409 as
-        // "re-fetch and retry" for `question_changed` (`client.ts`'s
-        // `postAnswer`); reusing that path here needs no panel change, and
-        // `question_shape_unknown` in the body still tells the difference
-        // apart in logs/metrics.
+        // after the cache check and the live peek above. The panel already
+        // treats 409 as "re-fetch and retry" for `question_changed`
+        // (`client.ts`'s `postAnswer`); reusing that path here needs no
+        // panel change, and `question_shape_unknown` in the body still
+        // tells the difference apart in logs/metrics.
         sendJson(res, 409, { error: 'question_shape_unknown' });
         return;
       }
