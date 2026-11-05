@@ -3,10 +3,11 @@
  *   /home/saeed/projects/atlas-platform/node_modules/.bin/tsx \
  *     apps/smart-org/app/dashboard/chat/__checks__/working-filter.check.ts
  *
- * Verifies isWorkingStatusLine() and formatElapsedTimeFa() from working-status.ts.
+ * Verifies isWorkingStatusLine(), isStatusOnlyLine(), formatElapsedTimeFa(),
+ * and mergeTranscriptMessages() from working-status.ts.
  * Exits 1 on any failure, 0 on all pass.
  */
-import { isWorkingStatusLine, formatElapsedTimeFa } from '../working-status'
+import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa } from '../working-status'
 
 let failures = 0
 
@@ -79,6 +80,102 @@ check('917 s (15:17) → ۱۵:۱۷',
 
 check('3723 s (1:02:03) → ۱:۰۲:۰۳',
   formatElapsedTimeFa(3723), '۱:۰۲:۰۳')
+
+// ── isStatusOnlyLine ──────────────────────────────────────────────────────────
+
+// working + no text → suppress
+check('isStatusOnly: state=working, no text',
+  isStatusOnlyLine({ state: 'working' }), true)
+
+check('isStatusOnly: state=working, text="": suppress',
+  isStatusOnlyLine({ state: 'working', text: '' }), true)
+
+// blocked + no text → suppress (new in SMO-M33/6)
+check('isStatusOnly: state=blocked, no text',
+  isStatusOnlyLine({ state: 'blocked' }), true)
+
+check('isStatusOnly: state=blocked, text="": suppress',
+  isStatusOnlyLine({ state: 'blocked', text: '' }), true)
+
+// done + no text → suppress (new in SMO-M33/6)
+check('isStatusOnly: state=done, no text',
+  isStatusOnlyLine({ state: 'done' }), true)
+
+check('isStatusOnly: state=done, text="": suppress',
+  isStatusOnlyLine({ state: 'done', text: '' }), true)
+
+// any state with text → keep
+check('isStatusOnly: state=working, text has content: keep',
+  isStatusOnlyLine({ state: 'working', text: 'سلام' }), false)
+
+check('isStatusOnly: state=blocked, text has content: keep',
+  isStatusOnlyLine({ state: 'blocked', text: 'blocked reason' }), false)
+
+check('isStatusOnly: state=done, text has content: keep',
+  isStatusOnlyLine({ state: 'done', text: 'تمام شد.' }), false)
+
+// idle, stopped, failed — not suppressed by isStatusOnlyLine
+check('isStatusOnly: state=idle, no text: keep',
+  isStatusOnlyLine({ state: 'idle' }), false)
+
+check('isStatusOnly: state=stopped, no text: keep',
+  isStatusOnlyLine({ state: 'stopped' }), false)
+
+check('isStatusOnly: no state: keep',
+  isStatusOnlyLine({}), false)
+
+// ── mergeTranscriptMessages ───────────────────────────────────────────────────
+
+type Msg = { type: 'user' | 'assistant'; timestamp: string; text: string; at?: string }
+
+function msg(type: 'user' | 'assistant', timestamp: string, text: string, at?: string): Msg {
+  return { type, timestamp, text, ...(at ? { at } : {}) }
+}
+
+// Empty incoming → same reference returned
+const base: Msg[] = [msg('assistant', '2026-11-05T10:30', 'hello')]
+check('merge: empty incoming → same ref',
+  mergeTranscriptMessages(base as never, []) === base, true)
+
+// New message added
+const merged1 = mergeTranscriptMessages(
+  [msg('assistant', '2026-11-05T10:30', 'hello')] as never,
+  [msg('assistant', '2026-11-05T10:31', 'world')] as never,
+) as Msg[]
+check('merge: new message added',
+  merged1.length, 2)
+check('merge: new message is last',
+  merged1[1]!.text, 'world')
+
+// Duplicate not added (same type+timestamp+text)
+const merged2 = mergeTranscriptMessages(
+  [msg('assistant', '2026-11-05T10:30', 'hello')] as never,
+  [msg('assistant', '2026-11-05T10:30', 'hello')] as never,
+) as Msg[]
+check('merge: duplicate not added',
+  merged2.length, 1)
+
+// No duplicate even when `at` differs but timestamp+text are same
+const merged3 = mergeTranscriptMessages(
+  [msg('assistant', '2026-11-05T10:30', 'hello', '2026-11-05T10:30:01.000Z')] as never,
+  [msg('assistant', '2026-11-05T10:30', 'hello')] as never,
+) as Msg[]
+check('merge: at-vs-no-at: keyed on at when present',
+  merged3.length, 2) // different keys: "assistant:2026-11-05T10:30:01.000Z:hello" vs "assistant:2026-11-05T10:30:hello"
+
+// prev empty + non-empty incoming → all incoming returned
+const merged4 = mergeTranscriptMessages(
+  [] as never,
+  [msg('assistant', '2026-11-05T10:30', 'a'), msg('user', '2026-11-05T10:31', 'b')] as never,
+) as Msg[]
+check('merge: empty prev → all incoming',
+  merged4.length, 2)
+
+// No mutation of prev array
+const prevArr: Msg[] = [msg('assistant', '2026-11-05T10:30', 'x')]
+mergeTranscriptMessages(prevArr as never, [msg('assistant', '2026-11-05T10:31', 'y')] as never)
+check('merge: prev array not mutated',
+  prevArr.length, 1)
 
 // ── result ────────────────────────────────────────────────────────────────────
 
