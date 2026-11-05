@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
  // پنل روی سرور دفتر با `next dev` بالاست و از LAN/فیبر باز می‌شود. بدون این، Next
  // اسکریپت‌های dev (HMR/هیدریشن) را برای مبدأ غیر-localhost می‌بندد و فرم ورود
  // به‌جای fetch یک GET ساده می‌زند (رمز در URL!). CORE-M31. دو مبدأ تازه برای Origin ی وایرگارد و دامنه (CORE-M52).
- allowedDevOrigins: ['192.168.1.5', '192.168.2.11', '192.168.2.8', '10.9.0.10', '10.0.0.11', 'smart.aatilis.ir'],
+ allowedDevOrigins: ['192.168.1.5', '192.168.2.11', '192.168.2.8', '10.9.0.10', '10.0.0.11', 'smart.aatilis.ir', 'nightly.smart.aatilis.ir'],
  // @atlas/workspace's `main` points at src/.ts (same kind of package as
  // @atlas/database etc.) — card ۵ تلهٔ ۳: اگر این‌جا نیاد، dev کار می‌کند و
  // ایمیج پروداکشن (Node خالی، بدون ts-node) می‌شکند. باید کنار
