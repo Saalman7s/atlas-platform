@@ -12,9 +12,10 @@
 //     در میزبان تایپ داشتند ولی رندر نمی‌شدند.
 'use client'
 
-import { JSX, useCallback } from 'react'
+import { JSX, useCallback, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { Info } from 'lucide-react'
 import {
   AccordionMenu,
   AccordionMenuClassNames,
@@ -32,6 +33,7 @@ import { sidebarMenu, type MenuItem } from '@/config/menu'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { useConsoleAccess } from '@/components/layouts/console-access-context'
 import { cn } from '@/lib/utils'
+import { AboutDialog } from './about-dialog'
 
 const classNames: AccordionMenuClassNames = {
   root: 'lg:ps-1 space-y-3',
@@ -49,6 +51,7 @@ const classNames: AccordionMenuClassNames = {
 export function SidebarMenu() {
   const pathname = usePathname()
   const { user } = useCurrentUser()
+  const [aboutOpen, setAboutOpen] = useState(false)
   // کارت ۶۶: نمایش آیتم کنسول از سرور (DB + scopeFor) می‌آید — نقش در کلاینت
   // حدس زده نمی‌شود. ConsoleAccessProvider در app/dashboard/layout.tsx مقدار را
   // تنظیم می‌کند. 🔴 نه JWT، نه مقایسه‌ی role === 'OWNER'.
@@ -85,6 +88,24 @@ export function SidebarMenu() {
     })
 
   const buildItem = (item: MenuItem, index: number): JSX.Element => {
+    // کارت ۱۳: آیتم اکشن — نه لینک، نه disabled؛ یک دکمه‌ی کلیک‌پذیر
+    if (item.action === 'about') {
+      return (
+        <AccordionMenuItem key={index} value={`action-about`} className="text-sm font-medium">
+          <button
+            type="button"
+            className="flex items-center grow gap-2 w-full text-right"
+            onClick={() => setAboutOpen(true)}
+          >
+            <Info className="text-base shrink-0 h-[1em] w-[1em]" />
+            <span data-slot="accordion-menu-title" className="grow">
+              {item.title}
+            </span>
+          </button>
+        </AccordionMenuItem>
+      )
+    }
+
     if (item.children) {
       return (
         <AccordionMenuSub key={index} value={item.path || `root-${index}`}>
@@ -155,16 +176,19 @@ export function SidebarMenu() {
   }
 
   return (
-    <div className="kt-scrollable-y-hover flex grow shrink-0 py-5 px-5 lg:max-h-[calc(100vh-5.5rem)]">
-      <AccordionMenu
-        selectedValue={pathname}
-        matchPath={matchPath}
-        type="single"
-        collapsible
-        classNames={classNames}
-      >
-        {buildMenu(sidebarMenu)}
-      </AccordionMenu>
-    </div>
+    <>
+      <div className="kt-scrollable-y-hover flex grow shrink-0 py-5 px-5 lg:max-h-[calc(100vh-5.5rem)]">
+        <AccordionMenu
+          selectedValue={pathname}
+          matchPath={matchPath}
+          type="single"
+          collapsible
+          classNames={classNames}
+        >
+          {buildMenu(sidebarMenu)}
+        </AccordionMenu>
+      </div>
+      <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
+    </>
   )
 }
