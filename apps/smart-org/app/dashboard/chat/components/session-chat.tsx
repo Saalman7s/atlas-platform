@@ -820,7 +820,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className="kt-scrollable-y-auto min-h-0 grow overflow-y-auto px-5 py-4"
+        className="kt-scrollable-y-auto min-h-0 grow overflow-x-hidden overflow-y-auto px-5 py-4"
       >
         <div className="space-y-3.5">
           {lines.length === 0 && status !== 'error' && status !== 'connecting' && (
@@ -840,8 +840,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               const { msg } = item
               return (
                 <div key={msg.id} className="flex items-end justify-end gap-3">
-                  <div className="flex max-w-[80%] flex-col items-end gap-1">
-                    <div className="rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs">
+                  <div className="flex min-w-0 max-w-[80%] flex-col items-end gap-1">
+                    <div className="max-w-full min-w-0 rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs">
                       {msg.text && (
                         // User-sent text: plain text, paragraph-by-paragraph direction.
                         splitParagraphs(msg.text).length > 1 ? (
@@ -900,8 +900,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                       <KeenIcon icon="technology-4" className="text-sm" />
                     </AvatarFallback>
                   </Avatar>
-                  <div className="flex max-w-[80%] flex-col gap-1">
-                    <div className="rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs">
+                  <div className="flex min-w-0 max-w-[80%] flex-col gap-1">
+                    <div className="max-w-full min-w-0 rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs">
                       {msg.text && (
                         // SMO-M30/5: transcript messages go through
                         // SystemTagsView, which renders recognised system tags
@@ -952,8 +952,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                       <KeenIcon icon="technology-4" className="text-sm" />
                     </AvatarFallback>
                   </Avatar>
-                  <div className="flex max-w-[80%] flex-col gap-1">
-                    <div className="rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs">
+                  <div className="flex min-w-0 max-w-[80%] flex-col gap-1">
+                    <div className="max-w-full min-w-0 rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs">
                       {line.state && (
                         <p className="mb-0.5 text-[0.6875rem] text-muted-foreground">
                           {stateLabelFa(line.state)}
