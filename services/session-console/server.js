@@ -51,7 +51,7 @@ const { safeJoin, assertContains } = require('./lib/path-guard');
 const { tailMessages, extractSendUserFilePaths, mimeFromExtension, findPendingAskUserQuestion } = require('./lib/transcript');
 const { extractTasks } = require('./lib/tasks');
 const {
-  hashBlock,
+  hashQuestionBlock,
   computeAnswerKeys,
   resolveQuestionShapes,
   parseQuestionShapeFromScreen,
@@ -589,10 +589,22 @@ async function handleFile(req, res, station, short, query) {
  * `header`/`multiSelect` are reported `null` rather than guessed — the
  * card's own "اگر پیدا نشد، multiSelect:null" rule.
  *
- * `snapshot` is `sha256(JSON.stringify(block))` — the exact value
- * `POST .../answer` must echo back, so a block that changed between this
- * read and that write is caught, never silently answered against stale
- * options.
+ * `snapshot` is `hashQuestionBlock(block)` (SMO-M33/3; `lib/answer.js` —
+ * see that function's own docstring for the measured real shape of
+ * `block` and why the hash is a semantic projection, not a raw
+ * `JSON.stringify`) — the exact value `POST .../answer` must echo back,
+ * so a block that changed between this read and that write is caught,
+ * never silently answered against stale options.
+ *
+ * SMO-M33/3 item 2: `multiSelect` is never guessed. When the transcript
+ * lookup (`pending`) hasn't caught up yet AND there is exactly one
+ * question, this falls back to the same read-only screen peek
+ * `handleAnswer` already uses (`parseQuestionShapeFromScreen`, card 10f) —
+ * ground truth off the live TUI, not a guess. Still unresolved after that
+ * ⇒ `multiSelect: null` reaches the panel, which must render radio (never
+ * checkboxes) for a `null` — the previous "null/true ⇒ checkboxes" default
+ * was the reported bug (a real single-select question rendered as
+ * checkboxes).
  */
 async function handleQuestion(req, res, station, short) {
   const invalid = validateStationAndShort(station, short);
@@ -621,7 +633,7 @@ async function handleQuestion(req, res, station, short) {
     return;
   }
 
-  const snapshot = hashBlock(block);
+  const snapshot = hashQuestionBlock(block);
 
   let pending = null;
   const transcriptPath = state.linkScanPath;
@@ -638,6 +650,20 @@ async function handleQuestion(req, res, station, short) {
     }
   }
 
+  // SMO-M33/3 item 2 — deliberately NOT a live screen peek here (deviation
+  // from the card's literal "else the TUI-screen shape detector" wording;
+  // see this card's own worker report): the panel polls THIS route every
+  // 3s while blocked (`session-chat.tsx`'s `questionPollRef`), and a peek
+  // attach is a real pty `claude attach` — `handleAnswer`'s own per-short
+  // `tryAcquireAnswerLock` exists exactly because two concurrent attaches
+  // on the same session race the same pty. Spawning one from this GET on
+  // every poll tick, unlocked, would race `handleAnswer`'s own peek/send
+  // the moment the user clicks submit. `multiSelect: null` (unresolved)
+  // still reaches the panel honestly; the UI (item 2's other half) must
+  // render radio + a short "در حال تشخیص نوع پرسش…" note for it, never
+  // checkboxes — never guessing, same posture as the server's own
+  // `question_shape_unknown` 409 in `handleAnswer`, which already falls
+  // back to the screen peek safely because it runs AFTER the lock.
   const questions = block.questions.map((q, i) => {
     const t = pending && pending[i];
     return {
@@ -1538,7 +1564,7 @@ async function handleAnswer(req, res, station, short) {
       sendJson(res, 409, { error: 'question_changed' });
       return;
     }
-    const snapshotNow = hashBlock(block);
+    const snapshotNow = hashQuestionBlock(block);
     if (snapshotNow !== snapshotExpected) {
       sendJson(res, 409, { error: 'question_changed' });
       return;
@@ -1621,9 +1647,7 @@ async function handleAnswer(req, res, station, short) {
               return;
             }
             const blockAfterPeek = stateAfterPeek && stateAfterPeek.block;
-            const snapshotAfterPeek = blockAfterPeek
-              ? hashBlock(blockAfterPeek)
-              : null;
+            const snapshotAfterPeek = hashQuestionBlock(blockAfterPeek);
             if (snapshotAfterPeek !== snapshotExpected) {
               sendJson(res, 409, { error: 'question_changed' });
               return;
