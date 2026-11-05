@@ -6,6 +6,39 @@ const { spawn } = require('node:child_process');
 const { readJobState } = require('./session-state');
 const { writeSecretTempFile, removeTempFile } = require('./tempfile');
 
+// --- canonicalJson / hashBlock ------------------------------------------------
+
+/**
+ * SMO-M33/2. `state.json`'s own `block` is written by the real `claude` CLI
+ * daemon, a process this repo does not control — nothing here guarantees its
+ * object key order stays identical between two writes of the SAME semantic
+ * content (a heartbeat rewrite, an internal re-render, a different code path
+ * for "freshly posted" vs "already open"). `JSON.stringify` is
+ * key-order-sensitive, so hashing it directly makes `question_changed` fire
+ * on a block that never actually changed — exactly the bug this card
+ * exists to fix, and exactly the pitfall `apps/smart-org/lib/console/
+ * audit.ts`'s own `canonicalJson` comment already documents for the SAME
+ * reason ("rowHash با ترتیب فیلدهای JS متفاوت می‌شد"). Same fix, ported
+ * here: sort object keys recursively before stringifying, so two
+ * differently-ordered-but-equal objects hash identically.
+ */
+function canonicalJson(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((v) => canonicalJson(v)).join(',')}]`;
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+}
+
+/**
+ * `sha256(canonicalJson(block))` — the ONE snapshot hash every caller
+ * (`GET .../question`, `handleAnswer`'s pre-send check, `submitAnswerWithRetry`'s
+ * retry re-check) must use, so "the same question" always hashes the same
+ * regardless of which code path produced the `block` object.
+ */
+function hashBlock(block) {
+  return crypto.createHash('sha256').update(canonicalJson(block)).digest('hex');
+}
+
 // --- computeAnswerKeys -------------------------------------------------------
 
 /**
@@ -515,7 +548,7 @@ async function submitAnswerWithRetry({
     }
     const block = state && state.block;
     if (!block) return { ok: true, attempts: attempt }; // cleared after all; the poll's own window just missed it.
-    const snapshotNow = crypto.createHash('sha256').update(JSON.stringify(block)).digest('hex');
+    const snapshotNow = hashBlock(block);
     if (snapshotNow !== snapshotExpected) return { ok: false, reason: 'question_changed' };
     // Same question, still open — safe to resend the identical keys into a fresh attach.
   }
@@ -544,6 +577,8 @@ function releaseAnswerLock(key) {
 }
 
 module.exports = {
+  canonicalJson,
+  hashBlock,
   computeAnswerKeys,
   resolveQuestionShapes,
   parseQuestionShapeFromScreen,
