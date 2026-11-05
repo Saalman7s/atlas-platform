@@ -17,6 +17,7 @@ import {
 } from '@atlas/ui'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { useConsoleAccess } from '@/components/layouts/console-access-context'
+import { KeenIcon } from '@/components/keenicons'
 import { useConsoleSessions } from '@/components/session-rail/use-console-sessions'
 import { classifySession, SESSION_CLASS_BADGE } from '@/app/dashboard/console/components/session-classify'
 import { relativeTimeFa, stateLabelFa } from '@/app/dashboard/console/strings'
@@ -76,6 +77,10 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
             <span className="min-w-0 flex-1 truncate text-xs font-medium">
               {displayName}
             </span>
+            {/* SMO-M32/4 (سعید ۰۸/۱۴): done ⇒ فقط یک تیک در دایره کنار نام */}
+            {row.state === 'done' && (
+              <span className="shrink-0" title={stateLabelFa(row.state)} aria-label={stateLabelFa(row.state)}><KeenIcon icon="check-circle" className="text-sm text-success" /></span>
+            )}
           </button>
         </TooltipTrigger>
         {/* SMO-M27 — Bug #2 fix: TooltipContent default variant is 'dark'
