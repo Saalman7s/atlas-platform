@@ -692,20 +692,28 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
     ? sessionKey(attachedInstance, attachedStation, attachedShort)
     : null
 
+  // کارت SMO-M31/11c: پنل کناری دیگر فقط به `attachedSessionRow` (مسیر
+  // «گفتگوی چسبیده به سشن» — کارت ۵۰) وابسته نیست — چون در حالتِ امروزیِ
+  // انتخاب مستقیم سشن از ریل (`?s=` ⇒ `activeSessionKey`/`selectedSession`)
+  // اصلاً هیچ گفتگویی فعال نیست، پس `attachedSessionRow` همیشه null می‌ماند
+  // و پنل هرگز رندر نمی‌شد. این دو حالت متقابلاً انحصاری‌اند (کارت ۴۶: `?s=`
+  // و `?c=` هم‌زمان ممنوع)، پس ترکیبشان با `??` امن است.
+  const sidePanelSessionRow = selectedSession ?? attachedSessionRow
+
   // کارت ۵۳: حالت پنل کناری (باز/بسته — localStorage)
   const [sidePanelOpen, setSidePanelOpen] = useSidePanelOpen()
   // موبایل: Sheet برای پنل کناری
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
   const isMobile = useIsMobile(768)
 
-  // کارت ۵۳: پنل کناری فقط وقتی گفتگو به یک سشن چسبیده و پنل باز است.
+  // کارت ۵۳/۱۱c: پنل کناری وقتی سشنی چسبیده یا انتخاب‌شده هست و پنل باز است.
   // موبایل (<768): shell ستون سوم را پنهان می‌کند؛ Sheet جای آن را می‌گیرد.
   const sidePanelNode =
-    attachedSessionRow && sidePanelOpen && !isMobile ? (
+    sidePanelSessionRow && sidePanelOpen && !isMobile ? (
       // کارت ۶۶: کلید سه‌تایی
       <WorkspaceSidePanel
-        key={`${attachedSessionRow.instance ?? ''}:${attachedSessionRow.station}:${attachedSessionRow.id}`}
-        row={attachedSessionRow}
+        key={`${sidePanelSessionRow.instance ?? ''}:${sidePanelSessionRow.station}:${sidePanelSessionRow.id}`}
+        row={sidePanelSessionRow}
         onClose={() => setSidePanelOpen(false)}
       />
     ) : undefined
