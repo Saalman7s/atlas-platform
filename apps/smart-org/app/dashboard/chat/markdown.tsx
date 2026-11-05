@@ -230,7 +230,7 @@ const components: Components = {
   p({ children }) {
     const dir = textDir(childText(children))
     return (
-      <p dir={dir} className="my-1.5 leading-[1.6] first:mt-0 last:mb-0">
+      <p dir={dir} className="my-1.5 leading-[1.6] [overflow-wrap:anywhere] first:mt-0 last:mb-0">
         {children}
       </p>
     )
@@ -329,13 +329,13 @@ const components: Components = {
 
     if (isTask) {
       return (
-        <li dir={dir} className="list-none flex items-start gap-2 leading-[1.6]">
+        <li dir={dir} className="list-none flex items-start gap-2 leading-[1.6] [overflow-wrap:anywhere]">
           {children}
         </li>
       )
     }
     return (
-      <li dir={dir} className="leading-[1.6]">
+      <li dir={dir} className="leading-[1.6] [overflow-wrap:anywhere]">
         {children}
       </li>
     )
@@ -449,8 +449,8 @@ const components: Components = {
   // bubble without pushing the page layout.
   table({ children }) {
     return (
-      <div className="my-2 overflow-x-auto rounded-md border border-border">
-        <table className="w-max min-w-full border-collapse text-sm">{children}</table>
+      <div className="my-2 max-w-full overflow-x-auto rounded-md border border-border">
+        <table className="min-w-full border-collapse text-sm">{children}</table>
       </div>
     )
   },
@@ -467,7 +467,7 @@ const components: Components = {
   th({ children, style }) {
     const dir = textDir(childText(children))
     return (
-      <th dir={dir} style={style} className="px-3 py-2 text-start font-medium text-foreground">
+      <th dir={dir} style={style} className="min-w-[6rem] px-3 py-2 text-start font-medium text-foreground [overflow-wrap:anywhere]">
         {children}
       </th>
     )
@@ -475,7 +475,7 @@ const components: Components = {
   td({ children, style }) {
     const dir = textDir(childText(children))
     return (
-      <td dir={dir} style={style} className="px-3 py-2 text-start text-foreground/90">
+      <td dir={dir} style={style} className="min-w-[6rem] px-3 py-2 text-start text-foreground/90 [overflow-wrap:anywhere]">
         {children}
       </td>
     )
@@ -490,7 +490,7 @@ const components: Components = {
         href={safe}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-primary underline underline-offset-2"
+        className="break-all text-primary underline underline-offset-2"
       >
         {children}
       </a>
@@ -563,7 +563,7 @@ export function isTableSeparator(line: string): boolean {
 
 export function Markdown({ text, className }: { text: string; className?: string }) {
   return (
-    <div className={className}>
+    <div className={['min-w-0 max-w-full', className].filter(Boolean).join(' ')}>
       <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} components={components}>
         {text}
       </ReactMarkdown>
