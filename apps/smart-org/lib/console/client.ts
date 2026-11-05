@@ -27,6 +27,7 @@ import type {
   ConsoleQuestionResult,
   ConsoleRoleRow,
   ConsoleSessionRow,
+  ConsoleSessionTask,
   ConsoleTimelineLine,
   ConsoleTranscriptMessage,
 } from './types'
@@ -284,6 +285,38 @@ export async function getQuestion(
     questions: data.questions as ConsoleQuestion[],
     snapshot: data.snapshot as string,
   }
+}
+
+// ── Task list (SMO-M31/11c) ──────────────────────────────────────────────
+
+/**
+ * `GET /sessions/:station/:short/tasks` — the session's own task-list card,
+ * derived server-side from the transcript (`services/session-console/lib/
+ * tasks.js`). Always `200 + {tasks: []}` on "no tasks yet" — unlike
+ * `getQuestion` there is no 204 case to special-case here.
+ */
+export async function getTasks(
+  instance: ConsoleInstance | undefined,
+  station: string,
+  shortId: string,
+): Promise<ConsoleSessionTask[]> {
+  if (!isValidStation(station) || !isValidShortId(shortId)) {
+    throw new ConsoleUpstreamError(400, 'ورودی نامعتبر')
+  }
+  const res = await consoleFetch(instance, `/sessions/${station}/${shortId}/tasks`)
+  if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
+  const data = (await res.json().catch(() => null)) as { tasks?: unknown } | null
+  if (!Array.isArray(data?.tasks)) {
+    throw new ConsoleUpstreamError(502, 'پاسخ نامعتبر از کنسول')
+  }
+  return (data.tasks as unknown[]).filter(
+    (t): t is ConsoleSessionTask =>
+      typeof t === 'object' &&
+      t !== null &&
+      typeof (t as ConsoleSessionTask).id === 'string' &&
+      typeof (t as ConsoleSessionTask).text === 'string' &&
+      typeof (t as ConsoleSessionTask).status === 'string',
+  )
 }
 
 /**
