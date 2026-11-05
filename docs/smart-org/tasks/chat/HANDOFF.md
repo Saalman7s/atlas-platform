@@ -286,3 +286,9 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
 - **در جریان: کارت SMO-M32/5** (impl-feature، worktree خودش): OWNER روی سشن‌های نمونه‌های دیگر (sec01) بنویسد (پیام/جواب/wake) — خواسته‌ی سعید «بی جابه‌جایی، مثل پنل خودشان». نتیجه به این سشن برمی‌گردد؛ اگر این سشن بسته شد، جانشین شاخه‌ی `worktree-agent-*` تازه را audit و ادغام کند ⇒ deploy3019 ⇒ prod با تأیید سعید.
 - **جانشین: SMO-M33** (`ed8b85a2`، zeynali). کار اول BRD-M9؛ کارت 32/5 فقط بعد از اعلام SMO-M32.
 - **کارت SMO-M32/5 آماده‌ی ادغام (اعلام SMO-M32 به SMO-M33):** شاخه‌ی `smo-m32-5-owner-write` (`15cceea4`): `answer/route.ts` `instance` را از query می‌خواند (UI `?instance=` می‌فرستد؛ پیش‌تر جواب پرسش سشن sec01 به کنسول saeed می‌رفت) + اصلاح کامنت gate (OWNER محدودیت نوشتن نداشت). check ی console-scope ۱۳/۱۳. ⇒ audit + ادغام + deploy3019. SMO-M32 دیگر کارگری ندارد ⇒ قابل بستن.
+
+## SMO-M33 (۱۴۰۵/۰۸/۱۴) — رفع‌های زنده‌ی پنل، ادامه (zeynali)
+- **BRD-M9 در سایدبار — علت:** API ی prod ردیف را می‌دهد (audit: سعید هر ۶ ثانیه ۳۲۸ ردیف، `failed: []`؛ BRD-M9 ردیف ۲۹ پس از ۲۸ سشن working/blocked، کلید تکراری نیست). نام «مدیر — برند / کاتالوگ وارش، برای منشی (BRD-M9)» با `truncate` بریده می‌شد و کد ته نام هرگز دیده نمی‌شد. روی صفحه سنجیده نشد (مرورگر 3019 دستگاه pin‌شده نداشت ⇒ ۴۰۴).
+- **SMO-M33/1** (`7c172f4b`، ادغام `636ce750`): `compactSessionTitle` در `console/types.ts`؛ کد سشن جدا و `shrink-0` اول ردیف سایدبار و ریل، پیشوند «مدیر —» حذف، tooltip نام کامل. روی 3019 (rollback `smo-m33-rollback-1`). **prod نه** ⇒ `smo-prod-10` با تأیید سعید.
+- ابزار: ورود مرورگری dev = موبایل/رمز ⇒ OTP از `docker exec atlas-postgres-dev psql -U atlas -d smart_org_db` جدول `OTP`؛ playwright با `executablePath: '/usr/bin/google-chrome'` (chromium ی 1148 نصب نیست). audit ی prod: همان کانتینر، دیتابیس `smart_org_prod`، جدول `ConsoleAuditLog` (ستون `at`، `argv` متن JSON).
+- **کار ۲:** کارت SMO-M32/5 (`smo-m32-5-owner-write`) هنوز دست SMO-M32 (working) است؛ دست نخورد.
