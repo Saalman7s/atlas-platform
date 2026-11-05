@@ -84,7 +84,7 @@ function sessionRow(overrides: Partial<ConsoleSessionRow>): ConsoleSessionRow {
 const rows: ConsoleSessionRow[] = [
   sessionRow({ id: 's1', name: 'مدیر — کارسپاری', state: 'blocked', station: 'zeynali', cwd: '/home/saeed/projects/aatilis_ops' }),
   sessionRow({ id: 's2', name: 'کارگر — ریل چپ', state: 'working', station: 'saeed', cwd: '/home/saeed/projects/atlas-platform' }),
-  sessionRow({ id: 's3', name: 'سشن تمام‌شده', state: 'done', station: 'redman', cwd: '/home/saeed/projects/shaback' }),
+  sessionRow({ id: 's3', name: 'سشن تمام‌شده', state: 'stopped', station: 'redman', cwd: '/home/saeed/projects/shaback' }),
   sessionRow({ id: 's4', name: 'سشن متوقف', state: 'stopped', station: 'redman', startedAt: TEHRAN_MIDNIGHT - 3 * DAY }),
   sessionRow({ id: 's5', name: 'سشن بی‌کار', state: 'idle', station: 'saeed' }),
   sessionRow({ id: 's6', name: 'سشن ناموفق', state: 'failed', station: 'zeynali' }),
@@ -155,7 +155,7 @@ check('ایستگاهِ نامشخص آخرین گروه است', byEnvAll[byEnv
 /* ── ۴. فیلترِ «سشن‌های پایان‌یافته» ─────────────────────────────────── */
 
 const offIds = buildRailGroups(sessionItems, filter(), NOW)[0].items.map((i) => i.id)
-check('خاموش ⇒ done/stopped نیستند', [offIds.includes('s3'), offIds.includes('s4')], [false, false])
+check('خاموش ⇒ stopped نیستند', [offIds.includes('s3'), offIds.includes('s4')], [false, false])
 check('خاموش ⇒ blocked هست', offIds.includes('s1'), true)
 check('خاموش ⇒ idle (خاکستری ولی پایان‌نیافته) هست', offIds.includes('s5'), true)
 const onIds = buildRailGroups(sessionItems, filter({ showFinished: true }), NOW)[0].items.map((i) => i.id)
