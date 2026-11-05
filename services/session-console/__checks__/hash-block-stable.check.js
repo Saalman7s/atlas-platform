@@ -17,7 +17,7 @@
 //
 //   node services/session-console/__checks__/hash-block-stable.check.js
 
-const { hashBlock } = require('../lib/answer');
+const { hashQuestionBlock } = require('../lib/answer');
 
 let passed = 0;
 let failed = 0;
@@ -63,8 +63,8 @@ const reordered = {
 
 check(
   'same questions/options, keys reordered → SAME hash (no false question_changed)',
-  hashBlock(block),
-  hashBlock(reordered),
+  hashQuestionBlock(block),
+  hashQuestionBlock(reordered),
 );
 
 const genuinelyDifferent = {
@@ -73,7 +73,7 @@ const genuinelyDifferent = {
 
 check(
   'genuinely different questions → DIFFERENT hash',
-  hashBlock(block) !== hashBlock(genuinelyDifferent),
+  hashQuestionBlock(block) !== hashQuestionBlock(genuinelyDifferent),
   true,
 );
 
