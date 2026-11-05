@@ -130,6 +130,18 @@ export const chatStrings = {
   questionCardNoAnswer: 'لطفاً حداقل یک گزینه را انتخاب کنید.',
   questionStepOf: (current: number, total: number) => `پرسش ${toPersianDigits(current)} از ${toPersianDigits(total)}`,
 
+  // SMO-M33/3 item 3 — distinct Persian text per upstream 409 reason
+  // (`services/session-console/server.js`'s own `error` codes), instead of
+  // one generic "پرسش تغییر کرد" for everything. `questionAnswerErrorFor`
+  // is the single place that maps a code to its sentence; unknown codes
+  // fall back to `questionCardChanged` (never a raw English code on screen).
+  questionCardShapeUnknown: 'نوع این پرسش هنوز شناسایی نشده — چند لحظه صبر کنید و دوباره تلاش کنید.',
+  questionCardAnswerInProgress: 'پاسخ قبلی هنوز در حال ارسال است — چند لحظه صبر کنید.',
+  // SMO-M33/3 item 2 — shown under the radio fallback when the server
+  // could not resolve single/multi-select for this question yet (never
+  // silently rendered as checkboxes).
+  questionCardShapeUnknownNote: 'نوع این پرسش هنوز مشخص نیست؛ فعلاً به‌صورت تک‌گزینه‌ای نشان داده می‌شود.',
+
   // Card SMO-M31/10c — "دیگر" free-text option
   questionCardOtherOption: 'دیگر…',
   questionCardOtherPlaceholder: 'متن خود را بنویسید…',
@@ -186,6 +198,20 @@ export function consoleBridgeErrorMessage(
   if (code === 'missing_respawn_flags')
     return 'سشن برای بیدار شدن نیاز به راه‌اندازی مجدد دارد؛ آن را از صفحه‌ی کنسول راه‌اندازی کنید.'
   return null
+}
+
+/**
+ * SMO-M33/3 item 3: `POST .../answer`'s own `error` codes
+ * (`services/session-console/server.js`'s `handleAnswer`), as distinct
+ * Persian sentences instead of one generic "پرسش تغییر کرد" for every
+ * upstream 409/`ok:false`. An unrecognised code (a future server-side
+ * addition this page hasn't learned yet) falls back to `questionCardChanged`
+ * — never a raw English code reaching the screen.
+ */
+export function questionAnswerErrorFor(code: string | null | undefined): string {
+  if (code === 'question_shape_unknown') return chatStrings.questionCardShapeUnknown
+  if (code === 'answer_in_progress') return chatStrings.questionCardAnswerInProgress
+  return chatStrings.questionCardChanged
 }
 
 /**
