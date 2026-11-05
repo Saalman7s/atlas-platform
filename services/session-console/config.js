@@ -257,7 +257,25 @@ module.exports = {
   // Card: "قفل per-short ... و timeout ی ۲۰ ثانیه" — bound on
   // `lib/attach_answer.py`'s own run (a stuck pty must not hold the
   // per-short lock forever), independent of the poll window below.
+  //
+  // SMO-M33/10: a flat 20s was sized for N=1-2. `computeAnswerKeys`'s own
+  // rewrite for N>1 (and any multiSelect/free-text question) sends far
+  // more keys — `attach_answer.py` sleeps 0.6s after EVERY key, plus its
+  // own ~6s initial drain and ~5.5s final drain/kill. Measured against the
+  // card's own 4-question worked example (16 keys total): 16×0.6s + 6s +
+  // 5.5s ≈ 22.1s — already over this flat budget on its own. `server.js`
+  // calls `answerSubprocessTimeoutMsFor(questionCount)` below instead of
+  // reading this field directly for `/answer`; `answerSubprocessTimeoutMs`
+  // itself stays as the N=1 base (and the one other place that still means
+  // flat 20s: `answerPeekTimeoutMs`/`messageAttachTimeoutMs`'s own
+  // comments reference it as a sibling value, not a call site).
   answerSubprocessTimeoutMs: 20_000,
+
+  // SMO-M33/10: extra budget per question beyond the first — sized at
+  // roughly double a single question's own worst-case key count (toggle +
+  // free-text navigation + tab + enter, ~6 keys × 0.6s ≈ 3.6s) for margin
+  // on a loaded machine, not the bare minimum.
+  answerSubprocessTimeoutPerQuestionMs: 4_000,
 
   // Card: "بعد از ارسال تا ۸ ثانیه poll کن تا block حذف شود" — same
   // polling cadence as the wake verb's own evidence poll above.
@@ -326,4 +344,16 @@ module.exports = {
   // `deliveryPollIntervalMs` above) unchanged — same cadence for both
   // modes, so client-visible timing doesn't shift with the mode switch.
   messageAttachTimeoutMs: 20_000,
+
+  // SMO-M33/10: `server.js`'s `handleAnswer` calls this instead of reading
+  // `answerSubprocessTimeoutMs` directly, so the pty's own timeout grows
+  // with the number of questions `computeAnswerKeys` actually has to type
+  // through. `questionCount` not a positive integer (a caller bug, never
+  // untrusted input — `handleAnswer` always passes `block.questions.length`,
+  // already validated non-empty) falls back to the flat base rather than
+  // producing `NaN`/a negative timeout.
+  answerSubprocessTimeoutMsFor(questionCount) {
+    const n = Number.isInteger(questionCount) && questionCount > 0 ? questionCount : 1;
+    return this.answerSubprocessTimeoutMs + this.answerSubprocessTimeoutPerQuestionMs * (n - 1);
+  },
 };

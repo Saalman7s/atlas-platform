@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 'use strict';
 
-// __checks__/answer-keys.check.js — SMO-M29 (6A)
+// __checks__/answer-keys.check.js — SMO-M29 (6A) · SMO-M33/9+10 rewrite.
 //
 // Proves `computeAnswerKeys` (lib/answer.js) produces the exact key-token
-// sequences the card's spike measured for its three named cases: a plain
-// single question, a multiSelect question followed by a single-select
-// question (the card's own worked example — apple+grape from 3 options,
-// then "tea"), and cancel.
+// sequences measured live against the real CLI TUI (SMO-M33/9's own
+// measurements, plus SMO-M33/10's five further disposable `claude --bg`
+// sessions — see that function's own docstring for the session-by-session
+// detail). The pre-SMO-M33/10 version of this check tested the OLD, buggy
+// sequence (an unconditional `tab` after every question, and a second
+// `tab`+`enter` pair whenever any question used free text) — this file
+// replaces those expectations with the measured-correct ones; it does not
+// just add cases alongside the old wrong ones.
 //
 //   node services/session-console/__checks__/answer-keys.check.js
 
@@ -53,23 +57,28 @@ check(
   ['down', 'down', 'enter'],
 );
 
-// ── case 2: the card's own worked example ──────────────────────────────────
-// multiSelect question (3 options, select indices 0 and 2 — apple, grape),
-// then a single-select question (index 0 — "tea"). Card's recorded
-// sequence: Enter,↓,↓,Enter,Tab,Enter,Tab,Enter.
-
+// ── case 2: multiSelect followed by single-select ──────────────────────────
+// multiSelect question (3 options, select indices 0 and 2), then a
+// single-select question (index 0). SMO-M33/10 live-measured correction:
+// the single-select's own Enter auto-advances — no `tab` before it, and no
+// second `tab`+`enter` pair at the very end (the OLD sequence here was
+// exactly the "rejected answer" overshoot bug: an extra `tab` moved the
+// Review screen's cursor from "1. Submit answers" onto "2. Cancel").
 check(
-  'multiSelect (idx 0,2) + single-select (idx 0) → card\'s own recorded sequence',
+  'multiSelect (idx 0,2) + single-select (idx 0) → no overshoot tab, one final Enter',
   computeAnswerKeys({
     questions: [{ multiSelect: true }, { multiSelect: false }],
     answers: [[0, 2], [0]],
   }),
-  ['enter', 'down', 'down', 'enter', 'tab', 'enter', 'tab', 'enter'],
+  ['enter', 'down', 'down', 'enter', 'tab', 'enter', 'enter'],
 );
 
 // A single multiSelect question (no second question) still gets a tab bar
-// per the card ("یا multiSelect: نوار تب دارد") — just one question tab,
-// then Submit.
+// — just one question tab, then Submit. Live-measured (SMO-M33/10,
+// disposable session, plain multiSelect alone): `tab,enter` — the final
+// Enter is the SAME key this function always pushes; there is no separate
+// "Review" screen to skip for N=1 without free text, this already is the
+// whole of it.
 check(
   'single multiSelect question (idx 1) → tab bar with just the question + submit',
   computeAnswerKeys({ questions: [{ multiSelect: true }], answers: [[1]] }),
@@ -88,6 +97,32 @@ check(
   'multiSelect [0,2] (already ascending) matches the same sequence',
   computeAnswerKeys({ questions: [{ multiSelect: true }], answers: [[0, 2]] }),
   ['enter', 'down', 'down', 'enter', 'tab', 'enter'],
+);
+
+// ── "multi-only": two multiSelect questions back to back ───────────────────
+// SMO-M33/10's own card item (d). Both questions need their own explicit
+// `tab` (Enter only toggles for multiSelect); only the very last `enter` is
+// the shared, unconditional Review-submit key — never a second one.
+check(
+  'two multiSelect questions (idx 0 then idx 1) → tab after each, one final Enter',
+  computeAnswerKeys({
+    questions: [{ multiSelect: true }, { multiSelect: true }],
+    answers: [[0], [1]],
+  }),
+  ['enter', 'tab', 'down', 'enter', 'tab', 'enter'],
+);
+
+// Single-select ending a question set also live-measured without
+// multiSelect at all anywhere in the flow (SMO-M33/10, disposable session,
+// two plain single-selects): the Review screen still appears and still
+// needs exactly one Enter, even with no multiSelect/free-text involved.
+check(
+  'single-only, N=2 (idx 0 then idx 1) → no tabs anywhere, one final Enter',
+  computeAnswerKeys({
+    questions: [{ multiSelect: false }, { multiSelect: false }],
+    answers: [[0], [1]],
+  }),
+  ['enter', 'down', 'enter', 'enter'],
 );
 
 // ── case 3: cancel — always Esc, regardless of questions/answers ──────────
@@ -114,6 +149,29 @@ throws('single-select question given 2 answer indices throws', () =>
 );
 throws('negative index throws', () => computeAnswerKeys({ questions: [{ multiSelect: false }], answers: [[-1]] }));
 
+// ── SMO-M33/10's own measured example: [single, multi, single+freetext,
+// single], answers [1],[0,2],[],[1], free text on Q3 ──────────────────────
+check(
+  'the card\'s own measured 4-question sequence',
+  computeAnswerKeys({
+    questions: [
+      { multiSelect: false },
+      { multiSelect: true },
+      { multiSelect: false, optionCount: 3 },
+      { multiSelect: false },
+    ],
+    answers: [[1], [0, 2], [], [1]],
+    freeTexts: [null, null, 'FT', null],
+  }),
+  [
+    'down', 'enter',
+    'enter', 'down', 'down', 'enter', 'tab',
+    'down', 'down', 'down', '__ft:2__', 'tab', 'enter',
+    'down', 'enter',
+    'enter',
+  ],
+);
+
 // ── "دیگر" free-text option (SMO-M31/10b) ───────────────────────────────────
 // Card's own measured sequences, documented in computeAnswerKeys's own
 // docstring in lib/answer.js.
@@ -128,14 +186,34 @@ check(
   ['down', 'down', 'down', '__ft:0__', 'enter'],
 );
 
+// SMO-M33/10 live-measured correction: q0's own free-text row is
+// `down,down,__ft:0__,tab,enter` — the `tab` only commits the typed text
+// (cursor stays on q0's own tab); the `enter` right after it is what
+// SELECTS that row and auto-advances to q1, same as rule #1 — the OLD
+// sequence here was missing this `enter` entirely and had an extra `tab`
+// before q1's own pick instead (the same overshoot shape as case 2 above).
 check(
-  'two questions, tab bar: q0 single-select "دیگر" then q1 regular index 1 → one extra Enter (review screen)',
+  'two questions, tab bar: q0 single-select "دیگر" then q1 regular index 1',
   computeAnswerKeys({
     questions: [{ multiSelect: false, optionCount: 2 }, { multiSelect: false }],
     answers: [[], [1]],
     freeTexts: ['x', null],
   }),
-  ['down', 'down', '__ft:0__', 'tab', 'down', 'enter', 'tab', 'enter', 'enter'],
+  ['down', 'down', '__ft:0__', 'tab', 'enter', 'down', 'enter', 'enter'],
+);
+
+// SMO-M33/10 card item (d): free text specifically in the LAST question —
+// q0 is a plain pick, q1 (last) uses "دیگر". q1's own `tab,enter` already
+// auto-advances straight to the Review screen (single-select rule), so
+// only ONE more `enter` — not two — finishes it.
+check(
+  'free text in the LAST question (q1) after a plain pick on q0',
+  computeAnswerKeys({
+    questions: [{ multiSelect: false }, { multiSelect: false, optionCount: 2 }],
+    answers: [[0], []],
+    freeTexts: [null, 'y'],
+  }),
+  ['enter', 'down', 'down', '__ft:1__', 'tab', 'enter', 'enter'],
 );
 
 check(
