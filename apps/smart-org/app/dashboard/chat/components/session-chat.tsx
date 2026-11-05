@@ -35,6 +35,7 @@ import { Composer, type PendingAttachment } from './composer'
 import { chatStrings } from '../strings'
 import { textDir, splitParagraphs } from '../text-dir'
 import { isWorkingStatusLine, formatElapsedTimeFa } from '../working-status'
+import { formatMessageTimeFa } from '../message-time'
 import { Markdown } from '../markdown'
 import { SystemTagsView } from './system-tag-card'
 import { TaskListCard } from './task-list-card'
@@ -285,14 +286,23 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     for (let i = 0; i < lines.length; i++) {
       result.push({ kind: 'line', line: lines[i], index: i })
     }
+    // SMO-M33/4 (#1): a transcript turn can be `type:'user'` — the panel's
+    // own message, echoed back by the CLI's transcript — not just
+    // `type:'assistant'`. Dedupe those against the optimistic 'sent' bubble
+    // so the same message Saeed just typed doesn't render twice.
+    const sentTexts = new Set(sentMessages.map((m) => m.text))
+
     // SMO-M29: messages from transcript polling (SendMessage replies + files).
     // Kept as 'transcript' kind so the files array is accessible in the render.
     for (let i = 0; i < transcriptMessages.length; i++) {
       const m = transcriptMessages[i]
       // Include if it has text that isn't already a confirmed timeline line,
       // OR if it has files (even a silent tool_use turn without text that
-      // only produced a file attachment still deserves a card).
-      const hasNewText = m.text && !confirmedTexts.has(m.text)
+      // only produced a file attachment still deserves a card). A user-type
+      // turn whose text is already shown as a 'sent' optimistic bubble is
+      // not new — it is the CLI's own echo of what we already rendered.
+      const isDuplicateOfSent = m.type === 'user' && !!m.text && sentTexts.has(m.text)
+      const hasNewText = m.text && !confirmedTexts.has(m.text) && !isDuplicateOfSent
       const hasFiles = Array.isArray(m.files) && m.files.length > 0
       if (hasNewText || hasFiles) {
         result.push({ kind: 'transcript', msg: m, index: i })
@@ -904,7 +914,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                       )}
                     </div>
                     <span className="text-xs text-secondary-foreground">
-                      {toPersianDigits(new Date(msg.at).toLocaleTimeString('fa-IR'))}
+                      {formatMessageTimeFa(msg.at)}
                     </span>
                   </div>
                   <Avatar className="size-9 shrink-0">
@@ -917,26 +927,50 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             }
 
             // SMO-M29: transcript message — may carry files from SendUserFile.
+            // SMO-M33/4 (#1): a transcript turn can be `type:'user'` (the
+            // panel's own message, echoed back from the CLI's transcript —
+            // see `stripPastedContent` in transcript.js) — render that as an
+            // "out" bubble, same visual language as `kind:'sent'`, never as
+            // an incoming assistant reply.
             if (item.kind === 'transcript') {
               const { msg, index: tIdx } = item
               const at = msg.timestamp.length >= 16 ? msg.timestamp + ':00.000Z' : msg.timestamp
-              const timeStr = toPersianDigits(new Date(at).toLocaleTimeString('fa-IR'))
+              const timeStr = formatMessageTimeFa(at)
+              const isUserTurn = msg.type === 'user'
               return (
-                <div key={`transcript-${tIdx}`} className="flex items-end gap-3">
-                  <Avatar className="size-9 shrink-0">
-                    <AvatarFallback className="bg-primary/10 text-primary">
-                      <KeenIcon icon="technology-4" className="text-sm" />
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex min-w-0 max-w-[80%] flex-col gap-1">
-                    <div className="max-w-full min-w-0 rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs">
+                <div
+                  key={`transcript-${tIdx}`}
+                  className={`flex items-end gap-3${isUserTurn ? ' justify-end' : ''}`}
+                >
+                  {!isUserTurn && (
+                    <Avatar className="size-9 shrink-0">
+                      <AvatarFallback className="bg-primary/10 text-primary">
+                        <KeenIcon icon="technology-4" className="text-sm" />
+                      </AvatarFallback>
+                    </Avatar>
+                  )}
+                  <div className={`flex min-w-0 max-w-[80%] flex-col gap-1${isUserTurn ? ' items-end' : ''}`}>
+                    <div
+                      className={
+                        isUserTurn
+                          ? 'max-w-full min-w-0 rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs'
+                          : 'max-w-full min-w-0 rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs'
+                      }
+                    >
                       {msg.text && (
-                        // SMO-M30/5: transcript messages go through
-                        // SystemTagsView, which renders recognised system tags
-                        // (task-notification, cross-session-message, etc.) as
-                        // compact Persian cards and falls through to <Markdown>
-                        // for everything else.
-                        <SystemTagsView text={msg.text} />
+                        isUserTurn ? (
+                          // A panel-sent message, echoed back — plain text,
+                          // not system-tag/markdown parsing (that's for
+                          // the CLI's own replies, see `kind:'sent'` above).
+                          <p dir={textDir(msg.text)} className="whitespace-pre-wrap">{msg.text}</p>
+                        ) : (
+                          // SMO-M30/5: transcript messages go through
+                          // SystemTagsView, which renders recognised system tags
+                          // (task-notification, cross-session-message, etc.) as
+                          // compact Persian cards and falls through to <Markdown>
+                          // for everything else.
+                          <SystemTagsView text={msg.text} />
+                        )
                       )}
                       {Array.isArray(msg.files) && msg.files.length > 0 && (
                         <FileAttachments
@@ -949,13 +983,20 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                     </div>
                     <span className="text-xs text-muted-foreground">{timeStr}</span>
                   </div>
+                  {isUserTurn && (
+                    <Avatar className="size-9 shrink-0">
+                      <AvatarFallback>
+                        <KeenIcon icon="user" className="text-sm" />
+                      </AvatarFallback>
+                    </Avatar>
+                  )}
                 </div>
               )
             }
 
             const { line, index } = item
             const hasContent = !!(line.text || line.detail)
-            const timeStr = toPersianDigits(new Date(line.at).toLocaleTimeString('fa-IR'))
+            const timeStr = formatMessageTimeFa(line.at)
             const lineId = `${line.at}:${line.text ?? line.detail ?? line.state ?? ''}`
             const isNewLine = newLineIdsRef.current.has(lineId)
 
