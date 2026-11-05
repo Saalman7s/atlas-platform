@@ -269,3 +269,9 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
 - **قاعده‌ی تازه (سعید):** آزمون مرورگر لازم نیست؛ سعید هم‌زمان خودش می‌سنجد. جواب پنل فقط در متن جواب، نه با SendMessage به tmp-* (وگرنه دوبار می‌رسد).
 - **جانشین، کار اول:** پذیرش زنده‌ی کارت ۱۰ ⇒ ادغام ⇒ deploy3019 + cons2.sh. بعد پرسیدن `smo-prod-4` از سعید (9c، 11d، 13، 10).
 - **جانشین:** سعید گفت با SMO-M32 (`63b9a49a` redman) ادامه می‌دهیم. respawn شد و پیام تحویل با attach به آن رسید. ⚠️ یافته: CLI متن bracketed paste را در `<pasted_content>` می‌پیچد. یعنی پیام پنل wrapper ی tmp-xx ندارد، ولی مدل گیرنده آن را «متن چسبانده‌شده» می‌بیند. اگر جایی دستور نخواند، این علتش است.
+
+## SMO-M32 (۱۴۰۵/۰۸/۱۴) — رفع سرریز افقی چت در prod (redman)
+- **روی main، 3019 و prod:** `36f5c382` (SMO-M32/1، کامیت `700905ea`): علت = جدول `w-max` + ستون flex بی `min-w-0` ⇒ حباب و کل گفتگو از عرض بیرون می‌زد. رفع: `min-w-0`/`max-w-full` روی ستون و حباب، جدول بی w-max، `[overflow-wrap:anywhere]` روی p/li/td/th، `break-all` روی لینک. همراه: `nightly.smart.aatilis.ir` در allowedDevOrigins، symlink ی `public/fonts/fonts` حذف شد. 3019: تگ rollback `smo-m32-rollback-1`، dump `smart_org_db-smo-m32-1119.sql`. آزمون مرورگر نشد (سعید خودش می‌سنجد).
+- **prod:** `smo-prod-4` = `36f5c382` (شامل 9c، 11d، 13 و سقف کنسول) ⇒ «OK: smo-prod-4 بالا و سالم»، rollback `smo-prod-rollback-4`؛ از هاب `/login` ⇒ ۲۰۰.
+- ۰۸/۱۴ CORE-M59: smart ⇒ prod 3029، nightly.smart ⇒ dev 3019؛ deploy ی prod با smart-org-prod-deploy.sh و تأیید سعید.
+- **کار بعدی (جانشین SMO-M31 هم هستم):** پذیرش زنده‌ی کارت ۱۰ («دیگر» + شکل پرسش از TUI، رفع multiSelect) در worktree ی `agent-a4ef4e87831203523` (`d507ca0a`) ⇒ ادغام ⇒ deploy3019 + cons2.sh.
