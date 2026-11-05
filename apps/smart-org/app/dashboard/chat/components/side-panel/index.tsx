@@ -24,7 +24,9 @@ import { cn } from '@/lib/utils'
 import { classifySession, SESSION_CLASS_BADGE } from '@/app/dashboard/console/components/session-classify'
 import { stateLabelFa, relativeTimeFa, toPersianDigits } from '@/app/dashboard/console/strings'
 import { useConsoleTimeline, type TimelineStatus } from '@/lib/console/use-console-timeline'
+import { useConsoleTasks } from '@/lib/console/use-console-tasks'
 import type { ConsoleSessionRow } from '@/app/dashboard/console/types'
+import { TaskListCard } from '../task-list-card'
 import { sidePanelStrings } from './strings'
 import { buildEnvironmentRows, orderTimeline } from './utils'
 
@@ -142,6 +144,13 @@ export interface WorkspaceSidePanelProps {
 export function WorkspaceSidePanel({ row, onClose }: WorkspaceSidePanelProps) {
   // کارت ۶۶: instance اختیاری — ردیف بی instance سرور defaultInstanceKey() می‌گذارد.
   const { lines, status } = useConsoleTimeline(row.station, row.id, row.instance)
+  const sessionActive = row.state !== 'done' && row.state !== 'stopped'
+  const { tasks, loading: tasksLoading, errorMessage: tasksError } = useConsoleTasks(
+    row.station,
+    row.id,
+    row.instance,
+    sessionActive,
+  )
   const envRows = buildEnvironmentRows(row)
   const timelineRows = orderTimeline(lines, 50)
 
@@ -203,6 +212,13 @@ export function WorkspaceSidePanel({ row, onClose }: WorkspaceSidePanelProps) {
                   </div>
                 ))}
               </dl>
+            </CardContent>
+          </Card>
+
+          {/* ─── بخش «تسک‌ها» (کارت SMO-M31/11c) ────── */}
+          <Card>
+            <CardContent className="pt-4 pb-4">
+              <TaskListCard tasks={tasks} loading={tasksLoading} errorMessage={tasksError} />
             </CardContent>
           </Card>
 
