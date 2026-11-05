@@ -56,6 +56,7 @@ const {
   parseQuestionShapeFromScreen,
   runAttachAnswer,
   pollUntilBlockCleared,
+  submitAnswerWithRetry,
   tryAcquireAnswerLock,
   releaseAnswerLock,
 } = require('./lib/answer');
@@ -1660,26 +1661,25 @@ async function handleAnswer(req, res, station, short) {
       }
     }
 
-    const sendResult = await runAttachAnswer({
+    // SMO-M31/10g: one bounded retry when the attach exits clean but the
+    // block doesn't clear — see submitAnswerWithRetry's own docstring for
+    // why resending is only safe once re-verified as the SAME open
+    // question.
+    const submitResult = await submitAnswerWithRetry({
+      runAttachAnswer,
+      pollUntilBlockCleared,
+      readJobState,
       claudeBin: CLAUDE_RUNNER_BIN,
       stationDir: dir,
       short,
       keys,
       freeTexts: rawFreeTexts,
-      timeoutMs: config.answerSubprocessTimeoutMs,
+      snapshotExpected,
+      submitTimeoutMs: config.answerSubprocessTimeoutMs,
+      pollTimeoutMs: config.answerPollTimeoutMs,
+      pollIntervalMs: config.answerPollIntervalMs,
     });
-    if (!sendResult.ok) {
-      sendJson(res, 200, { ok: false, reason: sendResult.error });
-      return;
-    }
-
-    const cleared = await pollUntilBlockCleared({
-      stationDir: dir,
-      short,
-      timeoutMs: config.answerPollTimeoutMs,
-      intervalMs: config.answerPollIntervalMs,
-    });
-    sendJson(res, 200, cleared ? { ok: true } : { ok: false, reason: 'block_not_cleared' });
+    sendJson(res, 200, submitResult.ok ? { ok: true } : { ok: false, reason: submitResult.reason });
   } catch (err) {
     console.error(`[session-console] answer error for ${station}/${short}: ${err.stack || err.message}`);
     if (!res.writableEnded) sendJson(res, 500, { error: 'internal_error' });
