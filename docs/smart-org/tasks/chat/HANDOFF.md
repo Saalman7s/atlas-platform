@@ -263,8 +263,8 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
   - 🔴 یافته: تا پرسش باز است، transcript ردیف AskUserQuestion ندارد و state.json `multiSelect` ندارد ⇒ main ی فعلی هر multiSelect را تک‌گزینه‌ای حساب می‌کند.
   - 10f: شکل را از صفحه‌ی TUI می‌خواند (`[]` فقط در multiSelect)؛ با شکل نامعلوم ⇒ 409 `question_shape_unknown`.
   - **مانده:** پذیرش زنده روی 4998 (روش 10d: `SESSION_CONSOLE_STATE_FILE` موقت، توکن HMAC ی `lib/unlock-token.js`): یک پرسش تک‌گزینه‌ای و یک multiSelect با «دیگر» و متن فارسی، شاهد tool_result. بعد ادغام + deploy3019 + cons2.sh. چند پرسش هم‌زمان هنوز fail-closed است.
-- **کارت ۱۳ در جریان** (فوتر حذف، «درباره‌ی سازمان هوشمند» با دیالوگ در منوی کناری)؛ اگر پیش از تحویل تمام نشد، شاخه‌ی worktree را بسنج و ادغام کن.
+- **کارت ۱۳** `e8ba3e73`: فوتر از layout برداشته شد؛ «درباره‌ی سازمان هوشمند» (دیالوگ، `MenuItem.action`) در منوی کناری. روی 3019.
 - **RC:** b10cd3de و f90718d2 خاموش و stop شدند. 95affff8 (CEO-M24، redman) پرسش باز دارد ⇒ دست نخورد. سشن منشی 222116b6 (sec01) را بی `--remote-control` respawn کردم (پشتیبان: `state.json.bak-smo-m31`).
 - **CORE:** جداسازی prod انجام شد (CORE-M59 `b135f8a0` redman، blocked: رکورد A ی `nightly.smart` در آروان با سعید). کار SMO از آن: `nightly.smart.aatilis.ir` در `allowedDevOrigins` و `SESSION_CONSOLE_ORIGINS` (هنوز نشده). **SMO-M32** (`63b9a49a` redman) روی سرریز عرض کادر چت در prod کار می‌کرد (جدول طولانی)؛ هماهنگ کن.
 - **قاعده‌ی تازه (سعید):** آزمون مرورگر لازم نیست؛ سعید هم‌زمان خودش می‌سنجد. جواب پنل فقط در متن جواب، نه با SendMessage به tmp-* (وگرنه دوبار می‌رسد).
-- **جانشین، کار اول:** پذیرش زنده‌ی کارت ۱۰ ⇒ ادغام ⇒ deploy. بعد کارت ۱۳ اگر مانده، بعد پرسیدن `smo-prod-4` از سعید.
+- **جانشین، کار اول:** پذیرش زنده‌ی کارت ۱۰ ⇒ ادغام ⇒ deploy3019 + cons2.sh. بعد پرسیدن `smo-prod-4` از سعید (9c، 11d، 13، 10).
