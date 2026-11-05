@@ -114,9 +114,9 @@ function Demo1Shell({ children }: { children: ReactNode }) {
     // بالاتر از صفحه‌ی چت است) بتواند نام سشن انتخاب‌شده را از context بخواند.
     <ChatTitleProvider>
       {showSidebar && <Sidebar />}
-      <div className="wrapper flex grow flex-col" style={wrapperTabletStyle}>
+      <div className="wrapper flex min-w-0 grow flex-col" style={wrapperTabletStyle}>
         <Header />
-        <main className="grow pt-5">{children}</main>
+        <main className="min-w-0 grow pt-5">{children}</main>
       </div>
     </ChatTitleProvider>
   )

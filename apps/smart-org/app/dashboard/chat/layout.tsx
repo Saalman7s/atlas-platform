@@ -14,7 +14,7 @@
 export default function ChatWorkshopLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className="-mt-5 flex w-full flex-col overflow-hidden"
+      className="-mt-5 flex w-full min-w-0 max-w-full flex-col overflow-hidden"
       style={{ height: 'calc(100dvh - var(--header-height, 70px))' }}
     >
       {children}

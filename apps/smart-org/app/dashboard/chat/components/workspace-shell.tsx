@@ -79,10 +79,10 @@ export function WorkspaceShell({ rail, children, sidePanel, banners, railOnMobil
   const threadClass = isMobile && railOnMobile ? 'hidden' : 'flex min-h-0 min-w-0 grow flex-col'
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col">
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-col">
       {banners ? <div className="shrink-0 space-y-3 px-4 pt-4">{banners}</div> : null}
 
-      <div className="flex min-h-0 w-full grow">
+      <div className="flex min-h-0 w-full min-w-0 grow">
         {/*
           ناودانِ دکمه — همیشه هست (روی تبلت/دسکتاپ)، پس باز و بسته کردنِ ریل
           هیچ عنصری را جابه‌جا نمی‌کند و دکمه وقتی ریل پنهان است هم در دسترس

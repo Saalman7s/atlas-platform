@@ -780,7 +780,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const hasOpenQuestion = row?.status === 'waiting' || Boolean(questionResult && questionResult.questions.length > 0)
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-w-0 flex-col">
 
       {/* ---- SMO-M31/11d: نوار اقدام‌ها — در موبایل compact (منوی …)، در دسکتاپ با
            side panel بسته full، با side panel باز نمایش نمی‌شود (در ستون کناری است). */}
