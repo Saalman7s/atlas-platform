@@ -71,6 +71,52 @@ check("عضو linuxUser=null ⇒ null (رد، دلیل 'no-linux-user')", noLinu
 const ghostScope = scopeFor({ role: 'MEMBER', isPlatformAdmin: false, linuxUser: 'ghost' })
 check("عضو linuxUser='ghost' (بی نمونه در env) ⇒ null (رد)", ghostScope === null)
 
+// ── کارت SMO-M32/5: نوشتن روی نمونه‌ی دیگر ─────────────────────────────
+// OWNER ← assertInstanceInScope روی هر نمونه (از جمله sec01) ⇒ قبول.
+// MEMBER ← assertInstanceInScope روی نمونه‌ی دیگر ⇒ رد.
+// این همان محور اصلی این کارت است: OWNER باید بتواند برای sec01 هم
+// پیام بفرستد / جواب بدهد / wake کند — بدون جابه‌جایی سشن.
+
+// تنظیم env با نمونه‌ی sec01 که قبلاً نبود
+process.env.SMART_ORG_CONSOLE_INSTANCES =
+  'saeed=http://127.0.0.1:14065,sec01=http://127.0.0.1:14066'
+process.env.SMART_ORG_CONSOLE_INSTANCE_TOKENS = 'saeed=tok-saeed,sec01=tok-sec01'
+
+const ownerScopeForWrite = scopeFor({ role: 'OWNER', isPlatformAdmin: false, linuxUser: 'saeed' })
+check(
+  "SMO-M32/5: OWNER روی نمونه‌ی 'sec01' (نمونه‌ی دیگر) → قبول می‌نویسد",
+  ownerScopeForWrite !== null && assertInstanceInScope({ scope: ownerScopeForWrite }, 'sec01') === true,
+  JSON.stringify(ownerScopeForWrite),
+)
+
+check(
+  "SMO-M32/5: OWNER روی نمونه‌ی 'saeed' (نمونه‌ی خودش) → قبول می‌نویسد",
+  ownerScopeForWrite !== null && assertInstanceInScope({ scope: ownerScopeForWrite }, 'saeed') === true,
+  JSON.stringify(ownerScopeForWrite),
+)
+
+// PlatformAdmin هم مثل OWNER روی هر نمونه می‌نویسد
+const adminScopeForWrite = scopeFor({ role: 'MEMBER', isPlatformAdmin: true, linuxUser: null })
+check(
+  "SMO-M32/5: PlatformAdmin روی نمونه‌ی 'sec01' → قبول می‌نویسد",
+  adminScopeForWrite !== null && assertInstanceInScope({ scope: adminScopeForWrite }, 'sec01') === true,
+  JSON.stringify(adminScopeForWrite),
+)
+
+// MEMBER با نمونه‌ی 'saeed' روی 'sec01' نمی‌نویسد
+const saeedMemberScope = scopeFor({ role: 'MEMBER', isPlatformAdmin: false, linuxUser: 'saeed' })
+check(
+  "SMO-M32/5: MEMBER (linuxUser='saeed') روی نمونه‌ی 'sec01' → رد می‌شود",
+  saeedMemberScope !== null && assertInstanceInScope({ scope: saeedMemberScope }, 'sec01') === false,
+  JSON.stringify(saeedMemberScope),
+)
+
+check(
+  "SMO-M32/5: MEMBER (linuxUser='saeed') روی نمونه‌ی خودش 'saeed' → قبول می‌شود",
+  saeedMemberScope !== null && assertInstanceInScope({ scope: saeedMemberScope }, 'saeed') === true,
+  JSON.stringify(saeedMemberScope),
+)
+
 if (failed) {
   console.error(`\nconsole-scope.check.ts: at least one of ${count} cases FAILED`)
   process.exit(1)

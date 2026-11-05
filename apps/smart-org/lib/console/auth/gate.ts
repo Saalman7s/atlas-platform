@@ -30,9 +30,10 @@ export interface ConsoleGateUser {
   linuxUser: string | null
 }
 
-/** `all` = OWNER/PlatformAdmin (همه‌ی نمونه‌ها، فقط خواندن + RC — تنگ‌کردنِ
- * مسیر ۱ کارت ۶۳ کار دیگری است). `own` = عضوِ معمولی، فقط یک نمونه: همان
- * که `linuxUser`ش تعیین می‌کند. */
+/** `all` = OWNER/PlatformAdmin — همه‌ی نمونه‌ها، هم خواندن هم نوشتن
+ * (`assertInstanceInScope` برای این scope همیشه true برمی‌گرداند). مسیر ۱
+ * (chat/AI) زیر کارت ۶۳ قاعده‌ی جداگانه‌ای دارد.
+ * `own` = عضوِ معمولی، فقط یک نمونه: همان که `linuxUser`ش تعیین می‌کند. */
 export type ConsoleScope = { kind: 'all' } | { kind: 'own'; instance: string }
 
 export type ConsoleGateDenyReason = 'unauthenticated' | 'unknown-device' | 'no-linux-user'

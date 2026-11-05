@@ -128,7 +128,11 @@ export async function POST(
     }
   }
 
-  const requestedInstance = body.instance?.trim()
+  // کارت SMO-M32/5: instance از query param خوانده می‌شود (همان الگوی upload
+  // route) چون UI ی `session-chat.tsx` آن را به‌صورت `?instance=` می‌فرستد،
+  // نه در body. برای سازگاری عقب‌رو body.instance هم قبول می‌شود — یک بدنه‌ی
+  // تازه‌ای که هر دو را ندارد به defaultInstanceKey می‌افتد (رفتار قبلی).
+  const requestedInstance = req.nextUrl.searchParams.get('instance')?.trim() || body.instance?.trim()
   const instanceKey =
     requestedInstance || (gate.scope.kind === 'own' ? gate.scope.instance : defaultInstanceKey())
   if (!assertInstanceInScope(gate, instanceKey)) {
