@@ -75,7 +75,7 @@ const {
   buildClosedChainName,
 } = require('./lib/successor');
 const { claimLedgerCode } = require('./lib/ledger-claim');
-const { hasValidRespawnFlags, attemptWake, pollForWakeEvidence } = require('./lib/wake');
+const { hasValidRespawnFlags, decideNotRunningRoute, attemptWake, pollForWakeEvidence } = require('./lib/wake');
 const { memAvailableMb } = require('./lib/mem-gate');
 const { listRoles } = require('./lib/roles');
 const { saveRawUpload, UPLOAD_MAX_BYTES } = require('./lib/uploads');
@@ -834,7 +834,16 @@ async function handleMessageViaAttach(res, station, short, dir, target, text) {
   // was already true and this message may just be sitting queued).
   const wasAlreadyWorking = state.state === 'working';
 
-  if (state.block && Array.isArray(state.block.questions) && state.block.questions.length > 0) {
+  // SMO-M31/9c: computed once, reused by both the unconditional check right
+  // below (open question blocks typing regardless of running state) and
+  // `decideNotRunningRoute` further down (so that pure function stays
+  // correct on its own terms, never by relying on this early return having
+  // already run).
+  const hasOpenQuestion = Boolean(
+    state.block && Array.isArray(state.block.questions) && state.block.questions.length > 0
+  );
+
+  if (hasOpenQuestion) {
     // Card bullet 1: "blocked + status=waiting (an open AskUserQuestion):
     // don't type." Typing free text into an open question's option list
     // would corrupt it instead of delivering a message — the panel's job
@@ -845,19 +854,26 @@ async function handleMessageViaAttach(res, station, short, dir, target, text) {
 
   const running = typeof target.pid === 'number';
   if (!running) {
-    // Card bullet 1: "not running (no pid): either the existing wake path
-    // first, or a clear error." Only the UNAMBIGUOUS no-process states
-    // (`stopped`/`done`/`failed`) are auto-woken here — `blocked` with no
-    // live pid is the SAME ambiguity `handleWake`'s own rule 7 guards
-    // ("stuck on a prompt" vs "genuinely idle, no process"), and this
-    // route's body carries no `confirmNoProcess` the way `/wake` does, so
-    // it fails closed with a clear error instead of guessing.
-    if (target.state === 'blocked') {
-      sendJson(res, 409, { error: 'session_blocked_needs_wake' });
-      return;
-    }
-    if (!config.wakeableStates.has(target.state)) {
-      sendJson(res, 409, { error: 'not_wakeable', state: target.state });
+    // SMO-M31/9c (fix): previously `target.state === 'blocked'` short-
+    // circuited straight to `409 session_blocked_needs_wake` here, on the
+    // theory that a dead-but-blocked session is the SAME ambiguity
+    // `handleWake`'s own rule 7 guards ("stuck on a prompt" vs "genuinely
+    // idle, no process"). That ambiguity requires a LIVE process — with no
+    // pid there is none, and the one real ambiguity (an open question) was
+    // already ruled out by `hasOpenQuestion` above. A real secretary
+    // session observed `state=blocked`, no pid, no open question, just
+    // waiting for an ordinary chat message — and got stuck behind this
+    // 409 forever, since nothing here ever retries with `confirmNoProcess`
+    // the way the panel's own `/wake` button does. `decideNotRunningRoute`
+    // now routes `blocked` through the SAME wake path as `stopped`/`done`/
+    // `failed`.
+    const route = decideNotRunningRoute(target.state, hasOpenQuestion, config.wakeableStates);
+    if (route.route === 'reject') {
+      sendJson(
+        res,
+        409,
+        route.error === 'not_wakeable' ? { error: 'not_wakeable', state: target.state } : { error: route.error }
+      );
       return;
     }
 

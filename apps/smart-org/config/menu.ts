@@ -19,6 +19,12 @@ export interface MenuItem {
    * این فیلد **جای** `roles` نیست — مکمل آن است.
    */
   requires?: 'console'
+  /**
+   * کارت ۱۳: آیتم‌هایی که به جای ناوبری، یک اکشن اجرا می‌کنند.
+   * `'about'` ⇒ دیالوگ «درباره‌ی سازمان هوشمند» را باز می‌کند.
+   * آیتم با `action` نه `path` دارد نه `disabled` — فقط در sidebar-menu.tsx رندر خاصی می‌گیرد.
+   */
+  action?: 'about'
 }
 
 export const sidebarMenu: MenuItem[] = [
@@ -34,4 +40,6 @@ export const sidebarMenu: MenuItem[] = [
   // کاربر در هدر رفت (فقط برای کسانی که console دسترسی دارند).
   // آیتم زیر کامنت‌شده نگه می‌داریم تا path و requires فراموش نشود:
   // { title: 'مدیریت دستگاه‌ها', path: '/dashboard/console', icon: 'technology-4', requires: 'console' },
+  // کارت ۱۳: «درباره» — اکشن، نه ناوبری؛ آیکن lucide Info در sidebar-menu.tsx
+  { title: 'درباره‌ی سازمان هوشمند', action: 'about' },
 ]

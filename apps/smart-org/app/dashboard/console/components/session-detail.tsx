@@ -162,6 +162,13 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
   const chainCode = extractChainCode(row.name)
   const sessionClass = classifySession(row)
   const isQuestion = sessionClass === 'question'   // blocked + live process → yellow banner
+  // SMO-M31/9c: `isQuestion` above is for badge colour only — `classifySession`
+  // maps EVERY `state === 'blocked'` row to 'question', even one with no
+  // open `AskUserQuestion` at all (just waiting for an ordinary message, no
+  // live process). This page has no `GET .../question` poll (read-only
+  // console, card ۲۸), so `status === 'waiting'` — the CLI's own
+  // AskUserQuestion-pending flag — is the best available real signal.
+  const hasOpenQuestion = row.status === 'waiting'
   // Card ۴۸: wake is only ever shown for the sessions Saeed actually meant
   // ("بسته‌شده با idle (۲–۸ ساعت) یا retire ی کم‌حافظگی") — never on a
   // `working` row, which `classifySession` maps to `'active'`, and never
@@ -236,7 +243,11 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
       {(row.state === 'blocked' || row?.status === 'waiting') && (
         <div className={`border-b px-4 py-2 ${isQuestion ? 'border-warning/30 bg-warning/5' : 'border-destructive/30 bg-destructive/5'}`}>
           <p dir="auto" className={`text-xs font-medium ${isQuestion ? 'text-warning' : 'text-destructive'}`}>
-            {consoleStrings.blockedBadge} — {consoleStrings.blockedHint}
+            {hasOpenQuestion
+              ? `${consoleStrings.blockedBadge} — ${consoleStrings.blockedHint}`
+              : row.detail
+                ? `${consoleStrings.waitingForMessage} — ${row.detail}`
+                : consoleStrings.waitingForMessage}
           </p>
         </div>
       )}
