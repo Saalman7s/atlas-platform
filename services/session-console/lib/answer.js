@@ -6,6 +6,77 @@ const { spawn } = require('node:child_process');
 const { readJobState } = require('./session-state');
 const { writeSecretTempFile, removeTempFile } = require('./tempfile');
 
+// --- hashQuestionBlock --------------------------------------------------------
+
+/**
+ * SMO-M33/3. The ONE hash function every snapshot check in this service now
+ * uses: `GET /question` and both checks inside `handleAnswer` (server.js),
+ * plus `submitAnswerWithRetry`'s own re-check below. Before this card each
+ * call site ran `crypto.createHash('sha256').update(JSON.stringify(block))`
+ * straight on the RAW `block` read from `state.json`. SMO-M33/2 (`0a36f0f6`)
+ * already suspected pure key-order drift on re-serialization; this card
+ * asked for the real shape of `block` so the hash can be scoped to what
+ * actually identifies a question, not to however the external daemon
+ * happens to lay the object out.
+ *
+ * Real shape, measured live (not guessed): `state.json`'s own
+ * `block.questions[i]` is `{question, options}` — ONLY. No `header`, no
+ * `multiSelect`, no selection/tab/cursor state, no timestamp. Confirmed by
+ * reading a live `block` directly, 70+ seconds into an open multiSelect
+ * question with the CLI's own TUI rendering checkboxes on screen (station
+ * zeynali, session `1cd43c85`, SMO-M31/10e's own measurement — see the
+ * comment above `resolveQuestionShapes` below). In that same window the
+ * transcript JSONL had gained ZERO lines — proof `block` is not a live
+ * mirror of transcript state and is not being rewritten from keystrokes
+ * either; nothing in the three cards that have now read `state.json` live
+ * (10e, 10f, this one) has ever seen a field on `block` besides `questions`,
+ * `question`, and `options`.
+ *
+ * `header`/`multiSelect` are never on `block` at all — they live ONLY in
+ * the transcript's own `AskUserQuestion` tool_use `input`
+ * (`findPendingAskUserQuestion`'s `pending` in transcript.js), confirmed
+ * against the installed `claude` CLI binary's own embedded tool-schema
+ * strings for `AskUserQuestion` (`question`, `header`, `options[].label`,
+ * `options[].description`, `multiSelect` — read via `strings
+ * /opt/claude/current/claude`, a static read of the binary, no live run).
+ *
+ * This hash deliberately does NOT fold `pending`'s `header`/`multiSelect`
+ * in, even though the card asked for a projection that includes them:
+ * `pending` comes from a SEPARATE, independently-lagging scan of the
+ * transcript file — the exact race `resolveQuestionShapes` exists to
+ * survive, where a question can sit open with `pending` still `null` well
+ * after it started blocking. Between the panel's GET (pending unresolved,
+ * `header`/`multiSelect` both `null`) and the user's POST seconds or
+ * minutes later (pending now resolved, both now real values), that
+ * resolution can flip while the SAME question is still open underneath it.
+ * Folding it into THIS hash would reintroduce exactly the false "سوال عوض
+ * شده" 409 this card exists to kill — just triggered by transcript lag
+ * instead of key order. `block` itself carries no such lag (it is the live
+ * source `handleAnswer` already trusts for "is a question even open" via
+ * `block.questions.length`), so the hash stays scoped to what `block`
+ * itself carries: `question` text and each option's `label`/`description`,
+ * nothing else — built into a FRESH object here, never `JSON.stringify`ing
+ * the caller's own object, so the daemon's own field order can never move
+ * the hash either. `header`/`multiSelect` still reach the panel (GET
+ * response, item 2 of this card) — just never through this hash.
+ *
+ * Returns `null` when `block` is not a valid block shape at all (caller
+ * already treats that as "no question pending").
+ */
+function hashQuestionBlock(block) {
+  if (!block || !Array.isArray(block.questions)) return null;
+  const projected = block.questions.map((q) => ({
+    question: q && typeof q.question === 'string' ? q.question : null,
+    options: Array.isArray(q && q.options)
+      ? q.options.map((o) => ({
+          label: o && typeof o.label === 'string' ? o.label : null,
+          description: o && typeof o.description === 'string' ? o.description : null,
+        }))
+      : [],
+  }));
+  return crypto.createHash('sha256').update(JSON.stringify(projected)).digest('hex');
+}
+
 // --- computeAnswerKeys -------------------------------------------------------
 
 /**
@@ -515,7 +586,7 @@ async function submitAnswerWithRetry({
     }
     const block = state && state.block;
     if (!block) return { ok: true, attempts: attempt }; // cleared after all; the poll's own window just missed it.
-    const snapshotNow = crypto.createHash('sha256').update(JSON.stringify(block)).digest('hex');
+    const snapshotNow = hashQuestionBlock(block);
     if (snapshotNow !== snapshotExpected) return { ok: false, reason: 'question_changed' };
     // Same question, still open — safe to resend the identical keys into a fresh attach.
   }
@@ -544,6 +615,7 @@ function releaseAnswerLock(key) {
 }
 
 module.exports = {
+  hashQuestionBlock,
   computeAnswerKeys,
   resolveQuestionShapes,
   parseQuestionShapeFromScreen,
