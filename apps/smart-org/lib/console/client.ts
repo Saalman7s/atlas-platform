@@ -332,7 +332,13 @@ export async function getTasks(
  * Returns:
  *  - `{ ok: true }` on success
  *  - `{ ok: false, reason }` when the service rejected the answer
- *  - `{ questionChanged: true }` when the upstream returned 409
+ *  - `{ questionChanged: true, code }` when the upstream returned 409 —
+ *    SMO-M33/3: `code` is the upstream's own `error` body field
+ *    (`question_changed` / `question_shape_unknown` / `answer_in_progress`
+ *    / …), read from the 409 response body instead of discarded. Before
+ *    this card every 409 collapsed to the same `{ questionChanged: true }`,
+ *    so the panel, the audit log, and the Persian message all lost which
+ *    of the three reasons actually fired.
  */
 export async function postAnswer(
   instance: ConsoleInstance | undefined,
