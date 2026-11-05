@@ -157,8 +157,12 @@ export async function POST(
     const result = await postAnswer(instance, station, short, resignedToken, upstream)
 
     if ('questionChanged' in result) {
-      await audit('OK', { questionChanged: true, instance: instanceKey })
-      return NextResponse.json({ questionChanged: true }, { status: 409 })
+      // SMO-M33/8 item 2: propagate the upstream's error code into the
+      // audit log and the client response so the panel can show a distinct
+      // Persian message per reason (question_changed / question_shape_unknown
+      // / answer_in_progress / …) rather than one generic "پرسش تغییر کرد".
+      await audit('OK', { questionChanged: true, code: result.code, instance: instanceKey })
+      return NextResponse.json({ questionChanged: true, code: result.code }, { status: 409 })
     }
 
     await audit(result.ok ? 'OK' : 'ERROR', {
