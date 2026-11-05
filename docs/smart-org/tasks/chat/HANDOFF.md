@@ -275,3 +275,5 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
 - **prod:** `smo-prod-4` = `36f5c382` (شامل 9c، 11d، 13 و سقف کنسول) ⇒ «OK: smo-prod-4 بالا و سالم»، rollback `smo-prod-rollback-4`؛ از هاب `/login` ⇒ ۲۰۰.
 - ۰۸/۱۴ CORE-M59: smart ⇒ prod 3029، nightly.smart ⇒ dev 3019؛ deploy ی prod با smart-org-prod-deploy.sh و تأیید سعید.
 - **کار بعدی (جانشین SMO-M31 هم هستم):** پذیرش زنده‌ی کارت ۱۰ («دیگر» + شکل پرسش از TUI، رفع multiSelect) در worktree ی `agent-a4ef4e87831203523` (`d507ca0a`) ⇒ ادغام ⇒ deploy3019 + cons2.sh.
+- **SMO-M32/2** (`770fe8b5`، 3019 + `smo-prod-5`، rollback `smo-prod-rollback-5` و `smo-m32-rollback-2`): سعید دید کارت پهن هنوز کل صفحه را پهن می‌کند ⇒ علت ریشه‌ای: `.wrapper` و `<main>` ی `components/layouts/dashboard-layout.tsx` و ستون‌های کارگاه چت flex بی `min-w-0` ⇒ min-content ی هر محتوای پهن تا پوسته بالا می‌رفت. `min-w-0` روی کل زنجیره گذاشته شد. نسنجیده با مرورگر.
+- **کارت ۱۰:** impl-verify ⇒ FAIL: multiSelect + «دیگر» زیر race ی transcript (`multiSelect: null`) ⇒ `block_not_cleared`، ۲/۲؛ تک‌گزینه‌ای سبز. کارت 10g به impl-build در همان worktree سپرده شد. ادغام نشده.
