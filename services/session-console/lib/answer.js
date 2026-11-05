@@ -174,6 +174,54 @@ function computeAnswerKeys(input) {
   return keys;
 }
 
+// --- resolveQuestionShapes ---------------------------------------------------
+
+/**
+ * SMO-M31/10e. Pure, side-effect-free: decides whether `multiSelect` is
+ * KNOWN for every question in `blockQuestions` (`state.json`'s own
+ * `block.questions`, each `{question, options}`) before `handleAnswer`
+ * commits to a key sequence.
+ *
+ * Measured live for this card (station `zeynali`, haiku, session
+ * `1cd43c85`): `state.json`'s `block` carries ONLY `question`/`options` —
+ * confirmed by reading it directly, mid-block, 70+ seconds into an open
+ * multiSelect question, with the CLI's own TUI showing checkboxes live in
+ * `claude attach`. In that same window the transcript JSONL had gained
+ * ZERO lines and contained no `AskUserQuestion` tool_use at all — not "a
+ * 20s lag", simply not written yet. So `state.json` is not a second
+ * source for `multiSelect`; it is confirmed to never carry it, and the
+ * transcript (`findPendingAskUserQuestion`'s `pending` array, passed in
+ * here) remains the ONLY source there is.
+ *
+ * Given that, the card's "لازم: دوم را حدس نزن" rule becomes: when
+ * `pending` is missing a question, or that question's `multiSelect` is not
+ * a real boolean, this function does not guess `false` — it reports the
+ * whole answer as `unknown`, and the caller must fail the request closed
+ * (never send keys built on a guess) rather than resolve some questions
+ * and guess the rest.
+ *
+ * Returns `{ ok: true, questions: [{multiSelect, optionCount}, ...] }` when
+ * every question's `multiSelect` is a real boolean, or `{ ok: false }`
+ * when any single one is not — deliberately all-or-nothing, since
+ * `computeAnswerKeys` builds one key sequence across all questions and a
+ * wrong guess on question 2 can misfire question 1's own keys too (the
+ * tab bar is shared).
+ */
+function resolveQuestionShapes({ blockQuestions, pending }) {
+  if (!Array.isArray(blockQuestions)) return { ok: false };
+  const questions = [];
+  for (let i = 0; i < blockQuestions.length; i++) {
+    const t = pending && pending[i];
+    if (!t || typeof t.multiSelect !== 'boolean') return { ok: false };
+    const q = blockQuestions[i];
+    questions.push({
+      multiSelect: t.multiSelect,
+      optionCount: Array.isArray(q && q.options) ? q.options.length : 0,
+    });
+  }
+  return { ok: true, questions };
+}
+
 // --- runAttachAnswer ---------------------------------------------------------
 
 /**
@@ -347,6 +395,7 @@ function releaseAnswerLock(key) {
 
 module.exports = {
   computeAnswerKeys,
+  resolveQuestionShapes,
   runAttachAnswer,
   pollUntilBlockCleared,
   tryAcquireAnswerLock,

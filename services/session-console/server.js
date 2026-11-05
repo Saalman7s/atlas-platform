@@ -52,6 +52,7 @@ const { tailMessages, extractSendUserFilePaths, mimeFromExtension, findPendingAs
 const { extractTasks } = require('./lib/tasks');
 const {
   computeAnswerKeys,
+  resolveQuestionShapes,
   runAttachAnswer,
   pollUntilBlockCleared,
   tryAcquireAnswerLock,
@@ -1534,12 +1535,16 @@ async function handleAnswer(req, res, station, short) {
       }
 
       // multiSelect per question, same transcript lookup as the GET
-      // endpoint. A missing/unreadable transcript defaults each question to
-      // `multiSelect: false` here (unlike GET's `null` reporting field) —
-      // this function needs a concrete boolean to branch the key sequence
-      // on, and `false` is the safer default: it sends ONE `enter` per
-      // question instead of risking a toggle sequence built for a
-      // single-select question that was actually multiSelect.
+      // endpoint. SMO-M31/10e: measured live (station zeynali, session
+      // 1cd43c85) that `state.json`'s `block` never carries `multiSelect` —
+      // confirmed mid-block, with the transcript JSONL still at ZERO
+      // `AskUserQuestion` lines 70+ seconds into an open question the CLI's
+      // own TUI was already rendering. The transcript is therefore the
+      // ONLY source for `multiSelect`, and when it has not caught up yet
+      // there is no second source to fall back to — only a correct refusal.
+      // The previous `multiSelect: false` default here was unsafe: it
+      // picks the NO-tab-bar key sequence for a question that may actually
+      // need one, corrupting the attach and leaving the question open.
       let pending = null;
       const transcriptPath = state.linkScanPath;
       if (transcriptPath && typeof transcriptPath === 'string') {
@@ -1547,7 +1552,8 @@ async function handleAnswer(req, res, station, short) {
           const safeTranscriptPath = assertContains(dir, transcriptPath);
           pending = await findPendingAskUserQuestion(safeTranscriptPath);
         } catch {
-          // fall through — multiSelect defaults to false below
+          // fall through — pending stays null, resolveQuestionShapes below
+          // reports `ok: false` for it, never a guessed boolean.
         }
       }
       // SMO-M31/10b: `optionCount` is `state.json`'s own `block.questions[i]
@@ -1555,13 +1561,21 @@ async function handleAnswer(req, res, station, short) {
       // right after the last REAL option at this same index, never reported
       // in `block` itself (card's own measured finding, see `computeAnswerKeys`'s
       // docstring in lib/answer.js).
-      const questionsForKeys = block.questions.map((q, i) => ({
-        multiSelect: !!(pending && pending[i] && pending[i].multiSelect === true),
-        optionCount: Array.isArray(q.options) ? q.options.length : 0,
-      }));
+      const shapes = resolveQuestionShapes({ blockQuestions: block.questions, pending });
+      if (!shapes.ok) {
+        // 409, not 500/400: the question itself is fine (`block` is valid
+        // and unchanged — `snapshotNow` matched above), it is only this
+        // service's OWN view of it that is momentarily incomplete. The
+        // panel already treats 409 as "re-fetch and retry" for
+        // `question_changed` (`client.ts`'s `postAnswer`); reusing that
+        // path here needs no panel change, and `question_shape_unknown`
+        // in the body still tells the difference apart in logs/metrics.
+        sendJson(res, 409, { error: 'question_shape_unknown' });
+        return;
+      }
 
       try {
-        keys = computeAnswerKeys({ questions: questionsForKeys, answers: rawAnswers, freeTexts: rawFreeTexts });
+        keys = computeAnswerKeys({ questions: shapes.questions, answers: rawAnswers, freeTexts: rawFreeTexts });
       } catch (err) {
         sendJson(res, 400, { error: 'invalid_answers', detail: err.message });
         return;
