@@ -32,9 +32,10 @@ import {
 } from '../../console/_actions/hooks'
 import { useConsoleTasks } from '@/lib/console/use-console-tasks'
 import { Composer, type PendingAttachment } from './composer'
-import { chatStrings } from '../strings'
+import { chatStrings, questionAnswerErrorFor } from '../strings'
 import { textDir, splitParagraphs } from '../text-dir'
 import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa } from '../working-status'
+import { resolveIsMulti, isShapeUnknown, snapshotUnchanged } from '../question-card'
 import { formatMessageTimeFa } from '../message-time'
 import { Markdown } from '../markdown'
 import { SystemTagsView } from './system-tag-card'
@@ -139,7 +140,7 @@ async function submitAnswer(
   body:
     | { answers: number[][]; freeTexts?: (string | null)[]; snapshot: string }
     | { cancel: true; snapshot: string },
-): Promise<'ok' | 'changed'> {
+): Promise<'ok' | { code: string }> {
   const nonce = await fetchNonce()
   const instanceParam = instance ? `?instance=${encodeURIComponent(instance)}` : ''
   const res = await fetch(
@@ -153,7 +154,17 @@ async function submitAnswer(
       body: JSON.stringify(body),
     },
   )
-  if (res.status === 409) return 'changed'
+  if (res.status === 409) {
+    // SMO-M33/8 item 2: parse the error code from the route response so the
+    // panel can show a distinct Persian message per reason (question_changed /
+    // question_shape_unknown / answer_in_progress / …).
+    const body409 = (await res.json().catch(() => null)) as { code?: string } | null
+    const code =
+      typeof body409?.code === 'string' && body409.code !== ''
+        ? body409.code
+        : 'question_changed'
+    return { code }
+  }
   const data = (await res.json().catch(() => null)) as {
     ok?: boolean
     reason?: string
@@ -786,16 +797,36 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       try {
         const outcome = await submitAnswer(station, shortId, instance, body)
         setQuestionBusy(false)
-        if (outcome === 'changed') {
-          // The question changed under us — re-poll immediately.
-          setQuestionError(chatStrings.questionCardChanged)
+        if (typeof outcome === 'object' && 'code' in outcome) {
+          // SMO-M33/8 item 2: show a distinct Persian message per upstream
+          // 409 reason rather than one generic "پرسش تغییر کرد".
+          setQuestionError(questionAnswerErrorFor(outcome.code))
           try {
             const fresh = await fetchQuestion(station, shortId, instance)
-            setQuestionResult(fresh)
-            setQuestionStep(0)
-            setQuestionSelections(new Map())
-            setQuestionOtherSelected(new Set())
-            setQuestionFreeTexts(new Map())
+            if (fresh) {
+              setQuestionResult(fresh)
+              // SMO-M33/8 item 3: keep selections when the question itself
+              // has not changed (same snapshot). This happens for
+              // `question_shape_unknown` and `answer_in_progress` — the
+              // question text and options are identical, so the user's
+              // choices remain valid. Only reset when the snapshot really
+              // changed (a new question was posted or the options changed).
+              if (!snapshotUnchanged(questionResult.snapshot, fresh.snapshot)) {
+                setQuestionStep(0)
+                setQuestionSelections(new Map())
+                setQuestionOtherSelected(new Set())
+                setQuestionFreeTexts(new Map())
+              }
+              // If snapshot unchanged, selections are preserved as-is.
+            } else {
+              // 204 — question cleared while we were waiting; treat as done.
+              setQuestionResult(null)
+              setQuestionStep(0)
+              setQuestionSelections(new Map())
+              setQuestionOtherSelected(new Set())
+              setQuestionFreeTexts(new Map())
+              setQuestionError(null)
+            }
           } catch {
             // silent; next scheduled poll will pick it up
           }
@@ -1147,7 +1178,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       {questionResult && questionResult.questions.length > 0 && (() => {
         const q = questionResult.questions[questionStep]
         if (!q) return null
-        const isMulti = q.multiSelect !== false // true or null ⇒ multi
+        // SMO-M33/8 item 1: null means shape is unresolved — render as radio,
+        // never silently as checkboxes. Only true means multi-select.
+        const isMulti = resolveIsMulti(q.multiSelect)
+        const shapeUnknown = isShapeUnknown(q.multiSelect)
         const sel = questionSelections.get(questionStep) ?? new Set<number>()
         const total = questionResult.questions.length
 
@@ -1240,6 +1274,16 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             <p dir={textDir(q.question)} className="mb-3 text-sm font-medium text-foreground">
               {q.question}
             </p>
+
+            {/* SMO-M33/8 item 1: shape-unknown note — shown when multiSelect
+                is null (the terminal hasn't been read yet). Muted, small,
+                not an error, so the user understands it's transient and that
+                the radio default is a safe stand-in. */}
+            {shapeUnknown && (
+              <p className="mb-2 text-[0.6875rem] text-muted-foreground">
+                {chatStrings.questionCardShapeUnknownNote}
+              </p>
+            )}
 
             {/* Options */}
             <div className="mb-3 flex flex-col gap-1.5">
