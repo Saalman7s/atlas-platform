@@ -222,6 +222,61 @@ function resolveQuestionShapes({ blockQuestions, pending }) {
   return { ok: true, questions };
 }
 
+// --- parseQuestionShapeFromScreen --------------------------------------------
+
+/**
+ * SMO-M31/10f. Pure, side-effect-free: determines `multiSelect` for a
+ * SINGLE pending question straight from `claude attach`'s own rendered
+ * screen, for the one case `resolveQuestionShapes` above cannot resolve —
+ * the transcript hasn't caught up yet (10e's own measured race: a
+ * freshly-opened question can sit live and interactive on screen for 70+
+ * seconds before its `AskUserQuestion` tool_use line is even written to
+ * the transcript JSONL). 10e's fix made that race fail EVERY answer with
+ * `question_shape_unknown`, including single-select questions that used
+ * to just work on the old, unsafe `multiSelect: false` default — a
+ * regression this function exists to undo without resurrecting the guess.
+ *
+ * Measured live (station zeynali, haiku, `--permission-mode
+ * bypassPermissions`, disposable sessions `c885ddba` [single-select, 2
+ * options] and `8d8749a5` [multiSelect, 3 options], SMO-M31/10f): the TUI
+ * renders a literal `[]` (optionally `[ ]`) checkbox glyph directly before
+ * EVERY option — including the synthetic "Type something." entry — ONLY
+ * when the question is `multiSelect`. A plain single-select question's
+ * screen never contains that glyph anywhere, in either the options list or
+ * its own tab-bar ("✔Submit" tab, also multiSelect-only). Both markers are
+ * plain ASCII, so neither can collide with a Persian (or any other
+ * language) header/option label — unlike a text-based heuristic, this one
+ * does not depend on the question's own wording at all.
+ *
+ * Deliberately scoped to EXACTLY ONE question: `block.questions.length`
+ * is already known and reliable (`state.json`, never racy), so the caller
+ * only reaches for this when there is one question to read. More than one
+ * question needs per-tab navigation to see each question's own options
+ * (only the ACTIVE tab's options are drawn at any one time) — out of
+ * scope here; those stay on the transcript-only path and fail closed
+ * exactly as 10e left them, same as before this card.
+ *
+ * Fails closed (`{ ok: false }`) — never guesses — when `questionCount` is
+ * not exactly 1, or the screen text doesn't even contain the question
+ * UI's own footer ("Enter to select"), meaning the capture is empty,
+ * garbled, or caught the wrong screen entirely.
+ *
+ * @param {string} screenText - ANSI-stripped text `runAttachAnswer` (or an
+ *   equivalent `attach_answer.py` run with `keys: []`, pure peek/drain, no
+ *   keys sent) returned as its own `stdout`.
+ * @param {number} questionCount - `block.questions.length` from the
+ *   caller's own just-re-read, snapshot-matched state.
+ * @returns {{ok: true, questions: [{multiSelect: boolean}]} | {ok: false}}
+ */
+function parseQuestionShapeFromScreen(screenText, questionCount) {
+  if (questionCount !== 1) return { ok: false };
+  if (typeof screenText !== 'string' || !screenText.includes('Enter to select')) {
+    return { ok: false };
+  }
+  const multiSelect = /\[\s?\]/.test(screenText);
+  return { ok: true, questions: [{ multiSelect }] };
+}
+
 // --- runAttachAnswer ---------------------------------------------------------
 
 /**
@@ -253,8 +308,15 @@ function resolveQuestionShapes({ blockQuestions, pending }) {
  * `finally`-equivalent (every settle path below), not just the happy one —
  * a leftover file under `os.tmpdir()` is itself the leak this scheme exists
  * to avoid.
+ *
+ * SMO-M31/10f: `keys: []` (no tokens at all) is a valid, deliberate call
+ * shape — `attach_answer.py` then sends nothing and just drains, i.e. a
+ * read-only "peek" at the live screen. `wait1Seconds`, passed through as
+ * the script's own optional 6th argv when given, shortens that peek's
+ * first drain below the script's own 6s default — there is nothing to
+ * type, so nothing to wait out beyond the screen rendering once.
  */
-function runAttachAnswer({ claudeBin, stationDir, short, keys, freeTexts, timeoutMs }) {
+function runAttachAnswer({ claudeBin, stationDir, short, keys, freeTexts, timeoutMs, wait1Seconds }) {
   return new Promise((resolve) => {
     const scriptPath = path.join(__dirname, 'attach_answer.py');
 
@@ -289,7 +351,9 @@ function runAttachAnswer({ claudeBin, stationDir, short, keys, freeTexts, timeou
       // uses for its own `attach_send.py` spawn — no PYTHONPATH/user
       // site-packages from this process's environment can shadow a stdlib
       // module the script imports.
-      child = spawn('python3', ['-I', scriptPath, short, claudeBin, stationDir, keysCsv], {
+      const argv = ['-I', scriptPath, short, claudeBin, stationDir, keysCsv];
+      if (typeof wait1Seconds === 'number' && wait1Seconds > 0) argv.push(String(wait1Seconds));
+      child = spawn('python3', argv, {
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (err) {
@@ -396,6 +460,7 @@ function releaseAnswerLock(key) {
 module.exports = {
   computeAnswerKeys,
   resolveQuestionShapes,
+  parseQuestionShapeFromScreen,
   runAttachAnswer,
   pollUntilBlockCleared,
   tryAcquireAnswerLock,
