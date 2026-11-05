@@ -274,6 +274,19 @@ module.exports = {
   answerPeekTimeoutMs: 12_000,
   answerPeekWait1Seconds: 4,
 
+  // SMO-M33/7: same role as the two above, for `lib/attach_peek_tabs.py`'s
+  // per-tab walk when N>=2 questions are open (the single-screen peek above
+  // only ever covers one question — a tab bar only renders its own ACTIVE
+  // tab's options). `tabPeekWait1Seconds`/`tabPeekPerTabWaitSeconds` are the
+  // script's own argv defaults (kept here, not hardcoded in `lib/answer.js`,
+  // so a station needing a slower terminal can override without a code
+  // change); `lib/answer.js`'s `computeTabPeekTimeoutMs` scales the actual
+  // spawn timeout with the question count instead of using a single fixed
+  // bound — see that function's own docstring for the measured step count.
+  tabPeekWait1Seconds: 4,
+  tabPeekPerTabWaitSeconds: 2.5,
+  tabPeekTimeoutBufferMs: 8_000,
+
   // --- Card SMO-M30 (remote-control policy) --------------------------------
 
   // 'off' (default) — sessions spawned by this service (successor and

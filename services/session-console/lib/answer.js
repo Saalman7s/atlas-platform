@@ -6,37 +6,75 @@ const { spawn } = require('node:child_process');
 const { readJobState } = require('./session-state');
 const { writeSecretTempFile, removeTempFile } = require('./tempfile');
 
-// --- canonicalJson / hashBlock ------------------------------------------------
+// --- hashQuestionBlock --------------------------------------------------------
 
 /**
- * SMO-M33/2. `state.json`'s own `block` is written by the real `claude` CLI
- * daemon, a process this repo does not control — nothing here guarantees its
- * object key order stays identical between two writes of the SAME semantic
- * content (a heartbeat rewrite, an internal re-render, a different code path
- * for "freshly posted" vs "already open"). `JSON.stringify` is
- * key-order-sensitive, so hashing it directly makes `question_changed` fire
- * on a block that never actually changed — exactly the bug this card
- * exists to fix, and exactly the pitfall `apps/smart-org/lib/console/
- * audit.ts`'s own `canonicalJson` comment already documents for the SAME
- * reason ("rowHash با ترتیب فیلدهای JS متفاوت می‌شد"). Same fix, ported
- * here: sort object keys recursively before stringifying, so two
- * differently-ordered-but-equal objects hash identically.
+ * SMO-M33/3. The ONE hash function every snapshot check in this service now
+ * uses: `GET /question` and both checks inside `handleAnswer` (server.js),
+ * plus `submitAnswerWithRetry`'s own re-check below. Before this card each
+ * call site ran `crypto.createHash('sha256').update(JSON.stringify(block))`
+ * straight on the RAW `block` read from `state.json`. SMO-M33/2 (`0a36f0f6`)
+ * already suspected pure key-order drift on re-serialization; this card
+ * asked for the real shape of `block` so the hash can be scoped to what
+ * actually identifies a question, not to however the external daemon
+ * happens to lay the object out.
+ *
+ * Real shape, measured live (not guessed): `state.json`'s own
+ * `block.questions[i]` is `{question, options}` — ONLY. No `header`, no
+ * `multiSelect`, no selection/tab/cursor state, no timestamp. Confirmed by
+ * reading a live `block` directly, 70+ seconds into an open multiSelect
+ * question with the CLI's own TUI rendering checkboxes on screen (station
+ * zeynali, session `1cd43c85`, SMO-M31/10e's own measurement — see the
+ * comment above `resolveQuestionShapes` below). In that same window the
+ * transcript JSONL had gained ZERO lines — proof `block` is not a live
+ * mirror of transcript state and is not being rewritten from keystrokes
+ * either; nothing in the three cards that have now read `state.json` live
+ * (10e, 10f, this one) has ever seen a field on `block` besides `questions`,
+ * `question`, and `options`.
+ *
+ * `header`/`multiSelect` are never on `block` at all — they live ONLY in
+ * the transcript's own `AskUserQuestion` tool_use `input`
+ * (`findPendingAskUserQuestion`'s `pending` in transcript.js), confirmed
+ * against the installed `claude` CLI binary's own embedded tool-schema
+ * strings for `AskUserQuestion` (`question`, `header`, `options[].label`,
+ * `options[].description`, `multiSelect` — read via `strings
+ * /opt/claude/current/claude`, a static read of the binary, no live run).
+ *
+ * This hash deliberately does NOT fold `pending`'s `header`/`multiSelect`
+ * in, even though the card asked for a projection that includes them:
+ * `pending` comes from a SEPARATE, independently-lagging scan of the
+ * transcript file — the exact race `resolveQuestionShapes` exists to
+ * survive, where a question can sit open with `pending` still `null` well
+ * after it started blocking. Between the panel's GET (pending unresolved,
+ * `header`/`multiSelect` both `null`) and the user's POST seconds or
+ * minutes later (pending now resolved, both now real values), that
+ * resolution can flip while the SAME question is still open underneath it.
+ * Folding it into THIS hash would reintroduce exactly the false "سوال عوض
+ * شده" 409 this card exists to kill — just triggered by transcript lag
+ * instead of key order. `block` itself carries no such lag (it is the live
+ * source `handleAnswer` already trusts for "is a question even open" via
+ * `block.questions.length`), so the hash stays scoped to what `block`
+ * itself carries: `question` text and each option's `label`/`description`,
+ * nothing else — built into a FRESH object here, never `JSON.stringify`ing
+ * the caller's own object, so the daemon's own field order can never move
+ * the hash either. `header`/`multiSelect` still reach the panel (GET
+ * response, item 2 of this card) — just never through this hash.
+ *
+ * Returns `null` when `block` is not a valid block shape at all (caller
+ * already treats that as "no question pending").
  */
-function canonicalJson(value) {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map((v) => canonicalJson(v)).join(',')}]`;
-  const keys = Object.keys(value).sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
-}
-
-/**
- * `sha256(canonicalJson(block))` — the ONE snapshot hash every caller
- * (`GET .../question`, `handleAnswer`'s pre-send check, `submitAnswerWithRetry`'s
- * retry re-check) must use, so "the same question" always hashes the same
- * regardless of which code path produced the `block` object.
- */
-function hashBlock(block) {
-  return crypto.createHash('sha256').update(canonicalJson(block)).digest('hex');
+function hashQuestionBlock(block) {
+  if (!block || !Array.isArray(block.questions)) return null;
+  const projected = block.questions.map((q) => ({
+    question: q && typeof q.question === 'string' ? q.question : null,
+    options: Array.isArray(q && q.options)
+      ? q.options.map((o) => ({
+          label: o && typeof o.label === 'string' ? o.label : null,
+          description: o && typeof o.description === 'string' ? o.description : null,
+        }))
+      : [],
+  }));
+  return crypto.createHash('sha256').update(JSON.stringify(projected)).digest('hex');
 }
 
 // --- computeAnswerKeys -------------------------------------------------------
@@ -311,6 +349,215 @@ function parseQuestionShapeFromScreen(screenText, questionCount) {
   return { ok: true, questions: [{ multiSelect }] };
 }
 
+// --- parseQuestionShapesFromTabScreens ---------------------------------------
+
+/**
+ * SMO-M33/7. `parseQuestionShapeFromScreen` above is deliberately scoped to
+ * ONE question — an N>1 `AskUserQuestion` tab bar only ever renders the
+ * ACTIVE tab's own options, so resolving every question's `multiSelect`
+ * needs one capture per tab. `lib/attach_peek_tabs.py` (SMO-M33/5 item 1)
+ * is that capture: it prints exactly `n` blocks, `===CAPTURE i===` followed
+ * by the ANSI-stripped screen text for question `i`, 0-indexed, already in
+ * index order (see that script's own docstring for why — it captures the
+ * last tab on ONE step backward from Submit rather than forward, because a
+ * forward `tab` into the last question never finishes rendering its own
+ * footer, but still PRINTS that capture in its natural index slot before
+ * walking the rest of the way back to tab 0).
+ *
+ * `screens` is that script's raw `stdout`. Same fail-closed posture as
+ * `parseQuestionShapeFromScreen`: a missing capture, or one whose text
+ * lacks the question UI's own "Enter to select" footer (meaning the
+ * capture was empty, truncated, or landed on the wrong screen), fails the
+ * WHOLE result (`{ok: false}`) rather than guessing that one question —
+ * `computeAnswerKeys` builds one key sequence across every question off a
+ * shared tab bar, so a wrong guess on question 2 can misfire question 1's
+ * keys too, same reasoning `resolveQuestionShapes`'s own docstring gives
+ * for its own all-or-nothing return.
+ *
+ * @param {string} screens - raw stdout from `attach_peek_tabs.py`.
+ * @param {number} n - `block.questions.length`; must be >= 2 (the tab-bar
+ *   case — a single question has no tab bar, see `parseQuestionShapeFromScreen`).
+ * @returns {{ok: true, questions: [{multiSelect: boolean}, ...]} | {ok: false}}
+ */
+function parseQuestionShapesFromTabScreens(screens, n) {
+  if (typeof screens !== 'string' || !Number.isInteger(n) || n < 2) return { ok: false };
+
+  const captures = new Map();
+  const re = /===CAPTURE (\d+)===\n([\s\S]*?)(?=\n?===CAPTURE \d+===|$)/g;
+  let m;
+  while ((m = re.exec(screens)) !== null) {
+    captures.set(Number(m[1]), m[2]);
+  }
+
+  const questions = [];
+  for (let i = 0; i < n; i++) {
+    const text = captures.get(i);
+    if (typeof text !== 'string' || !text.includes('Enter to select')) return { ok: false };
+    questions.push({ multiSelect: /\[\s?\]/.test(text) });
+  }
+  return { ok: true, questions };
+}
+
+// --- peekQuestionTabs ---------------------------------------------------------
+
+/**
+ * Spawns `lib/attach_peek_tabs.py` — same spawn posture as `runAttachAnswer`
+ * (`python3 -I`, fixed argv, `stdio: ['ignore', 'pipe', 'pipe']`, a hard
+ * `timeoutMs` kill, resolve-never-reject) but simpler: no keys, no
+ * free-text temp files — this script only ever reads, never types a
+ * character. `claudeBin`/`stationDir` are passed straight through for the
+ * same multi-station reason `runAttachAnswer`'s own docstring gives.
+ *
+ * `questionCount` must be the caller's own just-verified `block.questions
+ * .length` (>= 2 — the script itself refuses `< 2` with exit 2, see its
+ * docstring); `wait1Seconds`/`perTabWaitSeconds` default to the script's
+ * own defaults (4s / 2.5s) when omitted.
+ */
+function peekQuestionTabs({ claudeBin, stationDir, short, questionCount, wait1Seconds, perTabWaitSeconds, timeoutMs }) {
+  return new Promise((resolve) => {
+    const scriptPath = path.join(__dirname, 'attach_peek_tabs.py');
+    const argv = ['-I', scriptPath, short, claudeBin, stationDir, String(questionCount)];
+    if (typeof wait1Seconds === 'number' && wait1Seconds > 0) {
+      argv.push(String(wait1Seconds));
+      if (typeof perTabWaitSeconds === 'number' && perTabWaitSeconds > 0) argv.push(String(perTabWaitSeconds));
+    }
+
+    let child;
+    try {
+      child = spawn('python3', argv, { stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (err) {
+      resolve({ ok: false, error: `spawn failed: ${err.message}` });
+      return;
+    }
+
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      child.kill('SIGKILL');
+      resolve({ ok: false, error: `attach_peek_tabs.py timed out after ${timeoutMs}ms` });
+    }, timeoutMs);
+
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ ok: false, error: `child process error: ${err.message}` });
+    });
+    child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (code !== 0) {
+        resolve({ ok: false, error: `attach_peek_tabs.py exited with code ${code}: ${stderr.trim().slice(0, 500)}` });
+        return;
+      }
+      resolve({ ok: true, stdout });
+    });
+  });
+}
+
+/**
+ * Bound on `peekQuestionTabs`'s own run, scaled to `n` — the script's own
+ * docstring measures roughly `2*n` per-tab waits (forward pass to n-2,
+ * two more unsatisfying-captured steps onto n-1 then Submit, one
+ * backward capture of n-1, then n more backward steps to tab 0) plus one
+ * `wait1Seconds` up front. A fixed timeout sized for 2 questions would
+ * kill a 4-question peek mid-walk, leaving the cursor in an unknown tab
+ * (see that script's own docstring, "second measured fact") — scale with
+ * `n` instead of guessing one constant for every question count.
+ */
+function computeTabPeekTimeoutMs(n, { tabPeekWait1Seconds, tabPeekPerTabWaitSeconds, tabPeekTimeoutBufferMs }) {
+  const wait1 = typeof tabPeekWait1Seconds === 'number' ? tabPeekWait1Seconds : 4;
+  const perTab = typeof tabPeekPerTabWaitSeconds === 'number' ? tabPeekPerTabWaitSeconds : 2.5;
+  const buffer = typeof tabPeekTimeoutBufferMs === 'number' ? tabPeekTimeoutBufferMs : 8000;
+  return Math.round((wait1 + 2 * n * perTab) * 1000) + buffer;
+}
+
+// --- peekQuestionShapes --------------------------------------------------------
+
+/**
+ * SMO-M33/7. The ONE read-only shape peek every caller (GET's async
+ * kickoff, POST's synchronous last resort) now goes through — single-tab
+ * (`parseQuestionShapeFromScreen`, card 10f) for one question, per-tab
+ * (`parseQuestionShapesFromTabScreens` above, card 33/5+33/7) for N>=2.
+ * Deliberately does NOT touch the per-session answer lock or the shape
+ * cache — callers decide both: `handleAnswer` (server.js) already holds
+ * `tryAcquireAnswerLock`'s lock for the whole POST and calls this
+ * directly; `handleQuestion`'s GET kickoff acquires that SAME lock itself
+ * first (so a peek can never race a real answer attach for the same pty,
+ * and a lock already held by either one blocks a second peek from ever
+ * starting — "never start a second peek" per the card).
+ *
+ * Re-verifies the snapshot RIGHT AFTER the peek, same "re-check before
+ * trusting" rule `handleAnswer`'s own single-question peek already applied
+ * (SMO-M31/10f/10e) — the attach took real seconds; a question that
+ * changed or cleared underneath it must never be cached or answered
+ * against a stale shape. Returns `{ok: false}` on any failure (peek
+ * error, garbled/incomplete capture, or a snapshot mismatch after the
+ * fact) — fail closed, never guess.
+ *
+ * @returns {Promise<{ok: true, questions: [{multiSelect, optionCount}, ...]} | {ok: false}>}
+ */
+async function peekQuestionShapes({ claudeBin, stationDir, short, block, snapshot, config }) {
+  const n = Array.isArray(block && block.questions) ? block.questions.length : 0;
+  if (n < 1) return { ok: false };
+
+  let screenShapes;
+  if (n === 1) {
+    const peek = await runAttachAnswer({
+      claudeBin,
+      stationDir,
+      short,
+      keys: [],
+      freeTexts: null,
+      timeoutMs: config.answerPeekTimeoutMs,
+      wait1Seconds: config.answerPeekWait1Seconds,
+    });
+    if (!peek.ok) return { ok: false };
+    screenShapes = parseQuestionShapeFromScreen(peek.stdout, n);
+  } else {
+    const peek = await peekQuestionTabs({
+      claudeBin,
+      stationDir,
+      short,
+      questionCount: n,
+      wait1Seconds: config.tabPeekWait1Seconds,
+      perTabWaitSeconds: config.tabPeekPerTabWaitSeconds,
+      timeoutMs: computeTabPeekTimeoutMs(n, config),
+    });
+    if (!peek.ok) return { ok: false };
+    screenShapes = parseQuestionShapesFromTabScreens(peek.stdout, n);
+  }
+  if (!screenShapes.ok) return { ok: false };
+
+  let stateAfterPeek;
+  try {
+    stateAfterPeek = readJobState(stationDir, short);
+  } catch {
+    return { ok: false };
+  }
+  const blockAfterPeek = stateAfterPeek && stateAfterPeek.block;
+  if (hashQuestionBlock(blockAfterPeek) !== snapshot) return { ok: false };
+
+  const questions = screenShapes.questions.map((q, i) => ({
+    multiSelect: q.multiSelect,
+    optionCount: Array.isArray(block.questions[i] && block.questions[i].options)
+      ? block.questions[i].options.length
+      : 0,
+  }));
+  return { ok: true, questions };
+}
+
 // --- runAttachAnswer ---------------------------------------------------------
 
 /**
@@ -548,7 +795,7 @@ async function submitAnswerWithRetry({
     }
     const block = state && state.block;
     if (!block) return { ok: true, attempts: attempt }; // cleared after all; the poll's own window just missed it.
-    const snapshotNow = hashBlock(block);
+    const snapshotNow = hashQuestionBlock(block);
     if (snapshotNow !== snapshotExpected) return { ok: false, reason: 'question_changed' };
     // Same question, still open — safe to resend the identical keys into a fresh attach.
   }
@@ -577,11 +824,13 @@ function releaseAnswerLock(key) {
 }
 
 module.exports = {
-  canonicalJson,
-  hashBlock,
+  hashQuestionBlock,
   computeAnswerKeys,
   resolveQuestionShapes,
   parseQuestionShapeFromScreen,
+  parseQuestionShapesFromTabScreens,
+  peekQuestionTabs,
+  peekQuestionShapes,
   runAttachAnswer,
   pollUntilBlockCleared,
   submitAnswerWithRetry,

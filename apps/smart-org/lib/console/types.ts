@@ -174,8 +174,12 @@ export interface ConsoleQuestionOption {
 
 /**
  * One question from `GET /sessions/:station/:short/question`.
- * `multiSelect` being `true` or `null` both mean "allow multiple selections"
- * (card spec: multiSelect true or null ⇒ checkboxes); `false` means radio.
+ *
+ * SMO-M33/3: `multiSelect: null` means UNRESOLVED, not "assume multi" — the
+ * previous contract ("`true` or `null` both ⇒ checkboxes") was the reported
+ * bug: a real single-select question whose transcript lookup hadn't caught
+ * up yet rendered checkboxes. The UI must render radio (plus a short note)
+ * for `null`, and only checkboxes for a confirmed `multiSelect: true`.
  */
 export interface ConsoleQuestion {
   question: string
@@ -207,10 +211,16 @@ export interface ConsoleSessionTask {
 
 /**
  * Result from `POST /sessions/:station/:short/answer`.
- * A 409 is surfaced as `{ questionChanged: true }` by the route proxy so
- * the caller re-polls without exposing the raw status code.
+ *
+ * SMO-M33/3 item 3: a 409 is surfaced as `{ questionChanged: true, code }`
+ * — `code` is session-console's own `error` body field verbatim
+ * (`question_changed` | `question_shape_unknown` | `answer_in_progress` |
+ * any future code this app hasn't learned yet), not collapsed to a single
+ * boolean. The caller re-polls either way; `code` only picks which Persian
+ * sentence (`questionAnswerErrorFor`, `app/dashboard/chat/strings.ts`) and
+ * which `ConsoleAuditLog` argv value to use.
  */
 export type ConsoleAnswerResult =
   | { ok: true }
   | { ok: false; reason: string }
-  | { questionChanged: true }
+  | { questionChanged: true; code: string }
