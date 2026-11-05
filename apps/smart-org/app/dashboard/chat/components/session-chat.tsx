@@ -34,7 +34,7 @@ import { useConsoleTasks } from '@/lib/console/use-console-tasks'
 import { Composer, type PendingAttachment } from './composer'
 import { chatStrings } from '../strings'
 import { textDir, splitParagraphs } from '../text-dir'
-import { isWorkingStatusLine, formatElapsedTimeFa } from '../working-status'
+import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa } from '../working-status'
 import { Markdown } from '../markdown'
 import { SystemTagsView } from './system-tag-card'
 import { TaskListCard } from './task-list-card'
@@ -91,6 +91,11 @@ async function uploadFile(
 }
 
 const TRANSCRIPT_TAIL = 20
+/** Transcript poll interval while the chat is open.
+ * Chosen to stay comfortably within the session-console read rate-limit
+ * (60/min per token): SSE stream ~20/min + this poll 10/min + question
+ * poll up to 20/min = 50/min worst-case with no additional sends. */
+const TRANSCRIPT_POLL_MS = 6_000
 // States where the composer must be locked (sending has no effect or would be
 // rejected by the CLI). `done` is NOT here — a background session in `done`
 // is between turns and is actively waiting for a new message.
@@ -326,23 +331,31 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     return result
   }, [lines, sentMessages, transcriptMessages])
 
-  // Filter out working-status-only heartbeat lines (state='working', no text).
-  // These are internal progress notes from the session console, not user messages.
-  // A single animated indicator is rendered after the list instead.
-  // Lines with actual text content (even if state='working') are kept.
+  // Filter out state-only heartbeat lines (working/blocked/done with no text).
+  // These are session-console state transitions, not user-facing messages.
+  // A single indicator at the bottom shows the current state label instead.
+  // Lines with actual text content (even state='working') are always kept.
   const displayItems = useMemo<DisplayItem[]>(() => {
     return mergedItems.filter(
-      (item) => !(item.kind === 'line' && isWorkingStatusLine(item.line)),
+      (item) => !(item.kind === 'line' && isStatusOnlyLine(item.line)),
     )
   }, [mergedItems])
 
-  // Derive whether the session is currently producing working-state heartbeats
-  // (the last SSE line is a pure working heartbeat with no text).
-  // This drives the animated indicator that is always rendered at the bottom.
+  // Derive whether the session is currently producing working-state heartbeats.
+  // Used for the elapsed-time calculation only (keeps `workingRunStartedAt` logic clean).
   const isCurrentlyWorking = useMemo(() => {
     if (!lines.length) return false
     const last = lines[lines.length - 1]!
     return isWorkingStatusLine(last)
+  }, [lines])
+
+  // Derive the current status state from the last line, if it is a status-only
+  // line (working / blocked / done with no text). `null` means no status indicator.
+  // This drives the bottom indicator label for all three states.
+  const currentStatusState = useMemo((): string | null => {
+    if (!lines.length) return null
+    const last = lines[lines.length - 1]!
+    return isStatusOnlyLine(last) ? (last.state ?? null) : null
   }, [lines])
 
   // Find the timestamp of the FIRST line in the current working run so we can
@@ -502,11 +515,66 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     return () => { cancelled = true }
   }, [station, shortId, instance])
 
+  // Continuous transcript poll — runs every TRANSCRIPT_POLL_MS while the chat is open.
+  // Merges new messages into existing state; backs off on consecutive failures (429, etc.)
+  // following the same pattern as `use-console-sessions.ts`. Independent of the
+  // send-triggered polls below, which still fire at 2/5/12/25 s after a send for fast pickup.
+  useEffect(() => {
+    if (!station || !shortId) return
+    let cancelled = false
+    let consecutiveFailures = 0
+    let timerId: ReturnType<typeof setTimeout> | null = null
+
+    const poll = async () => {
+      if (cancelled) return
+      const instanceParam = instance ? `&instance=${encodeURIComponent(instance)}` : ''
+      try {
+        const res = await fetch(
+          `/api/console/sessions/${station}/${shortId}/transcript?tail=${TRANSCRIPT_TAIL}${instanceParam}`,
+          { cache: 'no-store' },
+        )
+        if (!cancelled) {
+          if (res.status === 429) {
+            consecutiveFailures += 1
+          } else if (!res.ok) {
+            consecutiveFailures += 1
+          } else {
+            const data = (await res.json().catch(() => null)) as { messages?: ConsoleTranscriptMessage[] } | null
+            if (!cancelled) {
+              consecutiveFailures = 0
+              const messages = data?.messages
+              if (Array.isArray(messages) && messages.length > 0) {
+                setTranscriptMessages((prev) => mergeTranscriptMessages(prev, messages))
+              }
+            }
+          }
+        }
+      } catch {
+        if (!cancelled) consecutiveFailures += 1
+      }
+      if (!cancelled) {
+        // Exponential backoff on failure, capped at 30 s.
+        const delayMs = consecutiveFailures > 0
+          ? Math.min(30_000, TRANSCRIPT_POLL_MS * (1 << Math.min(consecutiveFailures, 4)))
+          : TRANSCRIPT_POLL_MS
+        timerId = setTimeout(() => { void poll() }, delayMs)
+      }
+    }
+
+    // Start after a short delay so the SSE connection and initial transcript
+    // load can complete first without competing for rate-limit budget.
+    timerId = setTimeout(() => { void poll() }, 1_500)
+
+    return () => {
+      cancelled = true
+      if (timerId) clearTimeout(timerId)
+    }
+  }, [station, shortId, instance])
+
   // SMO-M29: poll the transcript endpoint once and update transcriptMessages with
   // any new assistant messages (and their attached files) that arrived after
   // lastSendAt.  Used by doSend below on a staggered schedule (2 s, 5 s, 12 s,
-  // 25 s) so a reply that comes via SendMessage (not in timeline.jsonl), or a
-  // file sent via SendUserFile, appears as an "in" bubble / file card.
+  // 25 s) for fast pickup of replies that arrive soon after a send.
   const pollTranscriptOnce = useCallback(async () => {
     if (!station || !shortId || !lastSendAtRef.current) return
     const sinceMin = lastSendAtRef.current.slice(0, 16) // "2026-11-04T10:30"
@@ -528,7 +596,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           m.timestamp >= sinceMin &&
           (m.text || (Array.isArray(m.files) && m.files.length > 0)),
       )
-      if (newMessages.length > 0) setTranscriptMessages(newMessages)
+      // Merge instead of replace so messages already shown are not erased.
+      if (newMessages.length > 0) {
+        setTranscriptMessages((prev) => mergeTranscriptMessages(prev, newMessages))
+      }
     } catch {
       // Network error — silent; the user can open the transcript dialog.
     }
@@ -612,10 +683,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     const node = scrollRef.current
     if (!node) return
     if (atBottomRef.current) node.scrollTop = node.scrollHeight
-  // isCurrentlyWorking drives the indicator that is part of the scrollable
+  // currentStatusState drives the indicator that is part of the scrollable
   // content; scroll when it appears or disappears so the user sees it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displayItems.length, isCurrentlyWorking])
+  }, [displayItems.length, currentStatusState])
 
   // ---- Send ----
   /**
@@ -637,10 +708,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         { station, short: shortId, text, instance },
         {
           onSuccess: () => {
-            // Record send time and schedule transcript polls to surface any
-            // SendMessage reply that is invisible in the SSE timeline.
+            // Record send time and schedule transcript polls for fast pickup of
+            // any SendMessage reply that is invisible in the SSE timeline.
+            // Do NOT reset transcriptMessages — the merge helper deduplicates,
+            // so pre-existing messages stay visible and new ones are added.
             lastSendAtRef.current = new Date().toISOString()
-            setTranscriptMessages([]) // reset stale messages from a previous send
             for (const t of pollTimersRef.current) clearTimeout(t)
             pollTimersRef.current = [2_000, 5_000, 12_000, 25_000].map((delay) =>
               setTimeout(() => { void pollTranscriptOnce() }, delay),
@@ -998,19 +1070,19 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             )
           })}
 
-          {/* ── Working indicator — always last, never inline in the timeline ──
+          {/* ── Status indicator — always last, never inline in the timeline ──
                Rendered here (inside the scrollable space-y-3.5 div) so the
-               auto-scroll picks it up when it appears. Only shown while the
-               session is producing working-state heartbeats. Displays elapsed
-               time since the start of the current working turn. */}
-          {isCurrentlyWorking && (
+               auto-scroll picks it up when it appears. Shown for working,
+               blocked, and done state-only lines (no text). Spinner + elapsed
+               time are shown for the working state only. */}
+          {currentStatusState !== null && (
             <div className="flex justify-center py-2">
               <div className="flex items-center gap-2.5 rounded-full bg-primary/5 px-4 py-1.5 ring-1 ring-primary/15">
-                <WorkingSpinnerSvg />
+                {currentStatusState === 'working' && <WorkingSpinnerSvg />}
                 <span className="text-xs font-medium text-primary">
-                  {consoleStrings.stateLabels['working']}
+                  {stateLabelFa(currentStatusState)}
                 </span>
-                {elapsedSeconds > 0 && (
+                {currentStatusState === 'working' && elapsedSeconds > 0 && (
                   <span dir="ltr" className="text-xs text-muted-foreground">
                     {formatElapsedTimeFa(elapsedSeconds)}
                   </span>
