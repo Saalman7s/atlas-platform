@@ -65,6 +65,28 @@ function mimeFromExtension(filename) {
   return MIME_MAP[ext] || 'application/octet-stream';
 }
 
+// --- Bracketed-paste unwrap --------------------------------------------------
+
+/**
+ * SMO-M33/4 (#1). When a panel message is delivered to the CLI's pty, the
+ * terminal's bracketed-paste mode kicks in and the CLI wraps the whole
+ * thing as `<pasted_content id="...">\n…\n</pasted_content id="...">` in
+ * the transcript — see `docs/smart-org/tasks/chat/HANDOFF.md`'s SMO-M31
+ * note. Left unwrapped, the panel's own chat view either renders this as
+ * literal wrapper markup, or (worse) a consumer that only reads
+ * `type==='assistant'` text never sees it, and a later naive check misreads
+ * the wrapped user text as something else. Strips every such wrapper found
+ * in the text, keeping only the pasted content; a message typed without a
+ * paste has no wrapper and passes through untouched.
+ */
+function stripPastedContent(text) {
+  if (!text) return text;
+  return text.replace(
+    /<pasted_content id="[^"]*">\n?([\s\S]*?)\n?<\/pasted_content id="[^"]*">/g,
+    '$1',
+  );
+}
+
 // --- Panel socket detection --------------------------------------------------
 
 /** Returns true if `to` names a tmp socket the panel created for one
@@ -172,7 +194,7 @@ function tailMessages(transcriptPath, tail) {
         text = '';
       }
 
-      text = text.trim();
+      text = stripPastedContent(text).trim();
 
       // Drop empty-text turns that have no file attachments and are not
       // system-reminder lines. Turns with files are kept even with empty text.
@@ -328,4 +350,10 @@ function findPendingAskUserQuestion(transcriptPath) {
   });
 }
 
-module.exports = { tailMessages, extractSendUserFilePaths, mimeFromExtension, findPendingAskUserQuestion };
+module.exports = {
+  tailMessages,
+  extractSendUserFilePaths,
+  mimeFromExtension,
+  findPendingAskUserQuestion,
+  stripPastedContent,
+};
