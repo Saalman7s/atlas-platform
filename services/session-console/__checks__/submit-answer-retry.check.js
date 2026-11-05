@@ -11,8 +11,7 @@
 //
 //   node services/session-console/__checks__/submit-answer-retry.check.js
 
-const crypto = require('node:crypto');
-const { submitAnswerWithRetry } = require('../lib/answer');
+const { submitAnswerWithRetry, hashBlock } = require('../lib/answer');
 
 let passed = 0;
 let failed = 0;
@@ -30,7 +29,11 @@ async function check(label, actualPromise, expected) {
 }
 
 const block = { questions: [{ question: 'q', options: [{ label: 'a' }] }] };
-const snapshot = crypto.createHash('sha256').update(JSON.stringify(block)).digest('hex');
+// SMO-M33/2: snapshot must be computed the SAME way `submitAnswerWithRetry`
+// itself now does (`hashBlock` — canonical/sorted-key JSON), not a raw
+// `JSON.stringify` — the whole point of that card's fix is that the two
+// must agree regardless of a `block` object's own key order.
+const snapshot = hashBlock(block);
 
 function alwaysOkAttach() {
   return async () => ({ ok: true, stdout: '' });
