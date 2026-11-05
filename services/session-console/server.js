@@ -1666,6 +1666,12 @@ async function handleAnswer(req, res, station, short) {
     // block doesn't clear — see submitAnswerWithRetry's own docstring for
     // why resending is only safe once re-verified as the SAME open
     // question.
+    //
+    // SMO-M33/10: `submitTimeoutMs` scales with `block.questions.length` —
+    // `computeAnswerKeys`'s own rewrite sends far more keys for N>1 (and
+    // for any multiSelect/free-text question) than the flat 20s base was
+    // ever sized for; see `config.answerSubprocessTimeoutMsFor`'s own
+    // comment for the measured key-count math.
     const submitResult = await submitAnswerWithRetry({
       runAttachAnswer,
       pollUntilBlockCleared,
@@ -1676,7 +1682,7 @@ async function handleAnswer(req, res, station, short) {
       keys,
       freeTexts: rawFreeTexts,
       snapshotExpected,
-      submitTimeoutMs: config.answerSubprocessTimeoutMs,
+      submitTimeoutMs: config.answerSubprocessTimeoutMsFor(block.questions.length),
       pollTimeoutMs: config.answerPollTimeoutMs,
       pollIntervalMs: config.answerPollIntervalMs,
     });
