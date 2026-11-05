@@ -80,51 +80,101 @@ function hashQuestionBlock(block) {
 // --- computeAnswerKeys -------------------------------------------------------
 
 /**
- * SMO-M29 (6A) · SMO-M31/10 (free-text "دیگر" option).
+ * SMO-M29 (6A) · SMO-M31/10 (free-text "دیگر" option) · SMO-M33/9+10
+ * (multi-question key sequence rewrite).
+ *
  * Pure, side-effect-free: turns the panel's answer selection into the exact
- * key-token sequence `lib/attach_answer.py` sends into the pty, per the
- * cards' own spike findings:
+ * key-token sequence `lib/attach_answer.py` sends into the pty.
  *
  *   - `cancel: true` always wins and returns `['esc']` alone, regardless of
  *     `questions`/`answers` — "لغو: Esc", no exceptions.
  *   - A single, non-multiSelect question has NO tab bar: `Enter` submits it
  *     immediately, so the sequence is `down`×index then `enter`. (Index 0
- *     is therefore just `['enter']`.)
+ *     is therefore just `['enter']`.) Unchanged by SMO-M33/10 — this path
+ *     was never part of the bug it fixes (no tab bar exists to overshoot),
+ *     and SMO-M33/9's live measurements never touched it.
  *   - Two or more questions, OR any multiSelect question (even alone), DO
- *     have a tab bar — one tab per question plus a trailing Submit tab:
- *       - multiSelect question: the cursor starts at option 0 and never
- *         resets between toggles within the SAME question. For each
- *         selected index, ascending, move down from wherever the cursor
- *         last stopped, then `enter` to toggle that option's checkbox.
- *       - single-select question inside a tab bar: `down`×index, `enter` —
- *         this selects but does NOT auto-advance the tab; `tab` is still
- *         required afterward.
- *       - after every question but the last: emit `tab` to move to the
- *         next question's own tab.
- *       - after the LAST question: emit `tab` (now lands on Submit) then
- *         `enter` to press it.
+ *     have a tab bar. SMO-M33/9 measured live (CLI TUI, see card) and
+ *     SMO-M33/10 measured five more disposable `claude --bg` sessions of
+ *     its own (plain multiSelect alone; multiSelect+freetext alone;
+ *     multiSelect+freetext followed by single-select; single-select then
+ *     multiSelect; two plain single-selects) to pin down every case below:
+ *
+ *       - Enter on a single-select option SELECTS it and AUTO-ADVANCES the
+ *         tab bar to the next tab — never needs (and must never get) an
+ *         extra `tab` afterward. SMO-M33/9/10's own finding: the previous
+ *         version of this function pushed a `tab` after every question
+ *         unconditionally, which — for a single-select question — lands
+ *         one key too far once that `tab`'s own auto-advance has already
+ *         moved on; on the LAST question this overshoot doesn't move to a
+ *         next tab, it moves the cursor on the "Review your answers"
+ *         screen from "1. Submit answers" onto "2. Cancel", so the
+ *         trailing `enter` the old code always sent next pressed CANCEL —
+ *         this was the exact cause of a live "rejected" answer.
+ *       - Enter on a multiSelect option only TOGGLES its checkbox — it
+ *         never advances the tab bar. An explicit `tab` is required
+ *         afterward, and ONLY after a multiSelect question (a single-select
+ *         question must never get one, per the point above). The cursor
+ *         starts at option 0 and never resets between toggles within the
+ *         SAME question: for each selected index, ascending, move down
+ *         from wherever the cursor last stopped, then `enter` to toggle.
+ *       - Free text ("Type something." — the CLI appends it at index =
+ *         optionCount, right after the last named option) in a
+ *         SINGLE-SELECT question: move to that row (`down`×optionCount
+ *         from the question's own top — `tab` resets the cursor there),
+ *         type the text, `tab` (commits the text into the row; the cursor
+ *         stays on the SAME tab — confirmed live, unlike a plain
+ *         single-select pick, this is NOT yet a tab-bar advance), then
+ *         `enter` (SELECTS the now-filled row, auto-advancing exactly like
+ *         any other single-select pick, per the point above).
+ *       - Free text in a MULTI-SELECT question — SMO-M33/10's own live
+ *         measurement, previously undocumented: move to the row from
+ *         wherever the cursor stopped after any checkbox toggles, type the
+ *         text, `tab` (commits/checks the row — same as attach_answer.py's
+ *         own docstring already documented), then an EXTRA `enter` that
+ *         plain (non-freetext) multiSelect never needs. Without it, the
+ *         row sits visibly checked but the tab bar does not actually
+ *         advance — confirmed stuck on the SAME tab, live, both when the
+ *         multiSelect+freetext question was alone and when another
+ *         question followed it. Plain multiSelect's own `tab` alone
+ *         already advances (no extra `enter`) — same session, same run,
+ *         directly contrasted.
+ *       - After the LAST question's own key(s) above, the CLI shows a
+ *         "Review your answers" screen with the cursor already on
+ *         "1. Submit answers" — confirmed for N≥2 (any mix) and for N=1
+ *         WITH free text; a single-select auto-advance lands on it
+ *         directly (no separate "Submit" bar item in between), while a
+ *         plain multiSelect's own `tab` also lands straight on it (no
+ *         freetext ⇒ no extra `enter` needed to get there either). ONE
+ *         `enter` here always submits — never a `tab` first (that is
+ *         exactly the overshoot bug above), never a second `tab`+`enter`
+ *         pair. The ONLY measured case that skips this screen entirely is
+ *         N=1, no free text, where the question's own key(s) already fully
+ *         submit (e.g. a lone plain multiSelect's `tab,enter`) — pushing
+ *         yet another `enter` there would be a stray keystroke into
+ *         whatever comes next (the chat composer). This function still
+ *         pushes the trailing `enter` unconditionally in THAT case too,
+ *         because it is the SAME key that already finishes a lone plain
+ *         multiSelect's own `tab` (measured: `tab,enter` — not `tab`
+ *         alone) — there is exactly one tab-bar shape, not two.
  *
  * "دیگر" / free-text option (SMO-M31/10) — measured on live sessions
  * (see HANDOFF for the exact session IDs):
  *
  *   The CLI appends a "Type something." option at index = optionCount (after
  *   all the named options). When the cursor lands on it, typing characters
- *   DIRECTLY (no Enter first) fills an inline editor. Single-select:
- *   `down×N, text, enter`. Multi-select (tab bar): navigate to "Type
- *   something.", type text, then Tab (NOT Enter) to advance within the tab
- *   bar; the CLI shows a review screen after Submit that requires one extra
- *   Enter to confirm.
+ *   DIRECTLY (no Enter first) fills an inline editor.
  *
  *   `'__ft:N__'` markers are NOT sent verbatim — `runAttachAnswer` writes the
  *   actual text to a 0600 temp file and passes its path to `attach_answer.py`,
  *   which reads it and types character-by-character (handles multi-byte UTF-8
  *   and Persian text correctly).
  *
- * Verified against the card's own measured example (SMO-M29/6A) — multiSelect
- * question (3 options, select indices 0 and 2) followed by a single-select
- * question (index 0), recorded as exactly:
- * `enter,down,down,enter,tab,enter,tab,enter`. This function reproduces
- * that sequence for that input (see `__checks__/answer-keys.check.js`).
+ * Verified against the card's own measured example (SMO-M33/10) —
+ * `[single, multi, single+freetext, multi... no, single]`, answers
+ * `[1],[0,2],[],[1]`, free text on Q3 — produces exactly:
+ * `down,enter,enter,down,down,enter,tab,down,down,down,__ft:2__,tab,enter,
+ * down,enter,enter` (see `__checks__/answer-keys.check.js`).
  *
  * @param {{cancel: true} | {
  *   questions: {multiSelect: boolean, optionCount?: number}[],
@@ -149,7 +199,6 @@ function computeAnswerKeys(input) {
 
   // ft[qi] = non-null, non-undefined string ⇒ "دیگر" was selected for question qi.
   const ft = Array.isArray(freeTexts) && freeTexts.length === questions.length ? freeTexts : null;
-  const anyFreeText = ft !== null && ft.some((t) => t !== null && t !== undefined);
 
   const hasTabBar = questions.length > 1 || questions.some((q) => q.multiSelect === true);
 
@@ -211,10 +260,27 @@ function computeAnswerKeys(input) {
         }
         for (let i = pos; i < N; i++) keys.push('down');
         keys.push(`__ft:${qi}__`);
-        // No 'enter' here — Tab (emitted below at qi < last) or the Submit
-        // sequence advances within the tab bar.
+        keys.push('tab');
+        // SMO-M33/10 (measured live, three disposable sessions, including
+        // this exact question both alone and followed by another one): a
+        // multiSelect question's own "Type something." row only actually
+        // advances the tab bar on the key AFTER `tab` being another
+        // `enter` — without it the row sits visibly checked but the
+        // cursor stays stuck on the SAME tab. Plain (non-freetext)
+        // multiSelect below needs no such extra key; its own `tab` alone
+        // already advances (directly contrasted, same measurement run).
+        keys.push('enter');
+      } else {
+        // SMO-M33/9/10: explicit `tab` always required after a multiSelect
+        // question — Enter here only ever toggles a checkbox, it never
+        // auto-advances the tab bar the way a single-select pick does.
+        keys.push('tab');
       }
     } else {
+      // single-select — SMO-M33/9/10: Enter here always SELECTS and
+      // AUTO-ADVANCES the tab bar; never followed by an extra `tab`
+      // (overshoot bug this card fixes — see this function's own
+      // docstring).
       if (hasFreeText) {
         // Navigate to "Type something." at index = optionCount from pos 0.
         // (Tab resets the cursor to the top of each question in the tab bar.)
@@ -224,7 +290,8 @@ function computeAnswerKeys(input) {
         }
         for (let i = 0; i < N; i++) keys.push('down');
         keys.push(`__ft:${qi}__`);
-        // No 'enter' here — Tab advances.
+        keys.push('tab'); // commits the text into the row; cursor stays on the SAME tab.
+        keys.push('enter'); // selects the now-filled row — auto-advances, same as any single-select pick.
       } else {
         if (indices.length !== 1) {
           throw new Error(`computeAnswerKeys: question ${qi} is not multiSelect but got ${indices.length} answers`);
@@ -234,15 +301,22 @@ function computeAnswerKeys(input) {
         keys.push('enter');
       }
     }
-
-    if (qi < questions.length - 1) keys.push('tab');
   });
 
-  keys.push('tab', 'enter');
-  // SMO-M31/10: when any question used "Type something.", the CLI shows a
-  // review screen (measured on session 2ec29510) that requires one extra
-  // Enter to confirm "1. Submit answers".
-  if (anyFreeText) keys.push('enter');
+  // SMO-M33/9/10 (measured live, five disposable sessions covering every
+  // shape: N=1 plain multiSelect, N=1 multiSelect+freetext, N=2 ending in
+  // single-select, N=2 ending in multiSelect, N=2 multiSelect+freetext
+  // then single-select): exactly ONE Enter here, unconditionally — never a
+  // `tab` first (that is the overshoot bug: it lands on "2. Cancel" on the
+  // "Review your answers" screen instead of "1. Submit answers"), never a
+  // second `tab`+`enter` pair (the old `anyFreeText` logic assumed two).
+  // This is the SAME key whether it submits the "Review" screen that
+  // appears for every N≥2 flow or any N=1 flow that used free text, or
+  // whether — the one case with no Review screen at all, N=1 with no free
+  // text — it is simply the second half of a lone plain multiSelect's own
+  // measured `tab,enter` (not `tab` alone). There is one tab-bar shape
+  // here, not a special case per N.
+  keys.push('enter');
   return keys;
 }
 
