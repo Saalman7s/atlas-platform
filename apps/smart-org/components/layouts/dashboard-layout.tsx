@@ -34,7 +34,6 @@ import { useBodyClass } from '@/hooks/use-body-class'
 import { APP_SETTINGS } from '@/config/settings.config'
 import { Sidebar } from './sidebar/sidebar'
 import { Header } from './header/header'
-import { Footer } from './footer/footer'
 import { isWorkshopRoute } from './workshop-route'
 import { ChatTitleProvider } from './chat-title-context'
 
@@ -118,7 +117,6 @@ function Demo1Shell({ children }: { children: ReactNode }) {
       <div className="wrapper flex grow flex-col" style={wrapperTabletStyle}>
         <Header />
         <main className="grow pt-5">{children}</main>
-        <Footer />
       </div>
     </ChatTitleProvider>
   )

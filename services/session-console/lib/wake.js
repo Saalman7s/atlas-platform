@@ -26,6 +26,41 @@ function hasValidRespawnFlags(respawnFlags) {
 }
 
 /**
+ * SMO-M31/9c: pure decision for `server.js`'s `handleMessageViaAttach`
+ * own "no live pid" branch — pulled out, same posture as this module's
+ * own `hasValidRespawnFlags`/`computeWakeArgs`, so a unit check can prove
+ * every branch without a fake pty/session.
+ *
+ * `handleWake`'s own rule 7 (`POST .../wake`) requires a human-supplied
+ * `confirmNoProcess` before resuming a `blocked` session — a consent gate
+ * against ITS OWN enrichment racing a session that might still be alive,
+ * nothing to do with an open question. `handleMessageViaAttach` has no
+ * such body field and needs none for a DIFFERENT reason: by the time this
+ * function is called, the caller has already checked `state.block` for an
+ * open `AskUserQuestion` and rejected with `question_open` if one exists —
+ * that was the SOLE ambiguity the old `target.state === 'blocked' ⇒ 409
+ * session_blocked_needs_wake` short-circuit existed to guard ("stuck on a
+ * prompt" vs "genuinely idle"), and it cannot be real here: with no pid
+ * there is no live process left to be stuck on anything.
+ *
+ * `hasOpenQuestion` is STILL an explicit parameter rather than assumed
+ * false — never inferred from caller order — so this function stays
+ * correct on its own even if some future caller reaches it before that
+ * earlier check runs. A `blocked` (or any other wakeable) state with no
+ * open question is routed exactly like `stopped`/`done`/`failed`: wake,
+ * then deliver.
+ */
+function decideNotRunningRoute(targetState, hasOpenQuestion, wakeableStates) {
+  if (hasOpenQuestion) {
+    return { route: 'reject', error: 'question_open' };
+  }
+  if (!wakeableStates.has(targetState)) {
+    return { route: 'reject', error: 'not_wakeable' };
+  }
+  return { route: 'wake' };
+}
+
+/**
  * Mode 1 (default path, card bullet "انتخاب فرمان" §1 — same linux account):
  * `<bin> respawn <short>`. Fixed two-element argv, never a third. Same
  * "resolve, never reject/throw" shape as `lib/stop.js`'s `stopSession` /
@@ -270,6 +305,7 @@ async function pollForWakeEvidence(claudeBin, stations, station, short, original
 
 module.exports = {
   hasValidRespawnFlags,
+  decideNotRunningRoute,
   spawnRespawn,
   spawnResumeFallback,
   computeWakeArgs,

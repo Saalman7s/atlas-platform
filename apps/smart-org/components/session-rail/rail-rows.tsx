@@ -81,6 +81,13 @@ export function SessionRow({ row, active, onSelect, isAttached = false, showInst
   const cls = classifySession(row)
   const isQuestion = cls === 'question'
   const isDisconnected = cls === 'disconnected'
+  // SMO-M31/9c: `isQuestion` above (badge colour) maps EVERY `state === 'blocked'`
+  // row to 'question', even one with no open `AskUserQuestion` at all — just
+  // waiting for an ordinary message, no live process. No per-row `GET
+  // .../question` poll exists in a list this size, so `status === 'waiting'`
+  // (the CLI's own AskUserQuestion-pending flag) is the best real signal for
+  // the hint line below.
+  const hasOpenQuestion = row.status === 'waiting'
   return (
     <button
       type="button"
@@ -126,10 +133,16 @@ export function SessionRow({ row, active, onSelect, isAttached = false, showInst
         </span>
       </div>
       {row.detail && <p className="mt-1 truncate text-xs text-muted-foreground">{row.detail}</p>}
-      {isQuestion && (
+      {hasOpenQuestion ? (
         <p dir="auto" className="mt-1 text-[0.6875rem] font-medium text-warning">
           {consoleStrings.blockedHint}
         </p>
+      ) : (
+        row.state === 'blocked' && (
+          <p dir="auto" className="mt-1 text-[0.6875rem] text-muted-foreground">
+            {consoleStrings.waitingForMessage}
+          </p>
+        )
       )}
       <p dir="auto" className="mt-1 text-[0.625rem] text-muted-foreground/80">
         {relativeTimeFa(row.startedAt)}

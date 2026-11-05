@@ -247,3 +247,31 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
 - **در جریان:** کارگر SMO-M30/9 (worktree `agent-af5b74978e7972367`): پیام پنل مستقیم با `claude attach` + bracketed paste (`92150373`، `SESSION_CONSOLE_MESSAGE_MODE=attach|messenger`، messenger با `--model haiku`)؛ پیگیری: آزمون HTTP روی پورت موقت + checks، بعد کارت ۱۰ (گزینه‌ی «دیگر» در کارت پرسش). وضع نهایی کارگر: idle، stopped (wake خودکار) و پرسش باز (۴۰۹) روی پورت موقت ۴۹۹۹ با HTTP سبز شد؛ checks در `48e91c08`. **باگ باز:** پیامی که وسط working می‌رسد در CLI صف می‌شود (`inFlight.queued: 1`)، ولی اگر نوبت جاری پیش از detach تمام نشود تحویل نمی‌شود و `delivered` اشتباه گزارش می‌شود ⇒ پیش از ادغام کارت 9b لازم است (drain ی تطبیقی یا attach دوباره و تأیید، و استخراج تصمیم وضعیت از `handleMessageViaAttach` برای check). کارت ۱۰ («دیگر») شروع نشده. **ادغام نشده است.** جانشین: 9b ⇒ ادغام ⇒ deploy3019 + **cons2.sh** (کنسول عوض شده). علت مصرف توکن redman همین messenger بود.
 - **CORE `a36edc9b` (zeynali):** جداسازی production: smart.aatilis.ir ⇒ prod ی تازه (checkout و DB ی جدا `smart_org_prod`، next build)، nightly.smart.aatilis.ir ⇒ 3019. سعید تأیید کرد. گزارشش به SMO می‌آید.
 - **باز:** ۵۰۲ ی گاه‌به‌گاه کنسول (۴۰۳۳) در آزمون زنده؛ لیست تودرتو در markdown حالا باید کار کند (بسنج)؛ highlight.js از Nexus دانلود نشد (tokenizer داخلی).
+
+## SMO-M31 (۱۴۰۵/۰۸/۱۴) — رفع‌های زنده‌ی پنل، ادامه (2afb38be، zeynali؛ تحویل در کانتکس ۲۰۰k)
+- **روی main و 3019** (تگ‌های `/srv`: `smo-m31-rollback-1…9`؛ dump ها `~/backups/smart-org/smart_org_db-smo-m31-*`):
+  - 9b `7b2b8419`: «تحویل شد» فقط با شاهد `message_matched` گزارش می‌شود؛ پیامی که وسط working می‌رسد گم نمی‌شود، CLI بعد از نوبت می‌فرستدش.
+  - 9c `99968673`: پیام به سشن blocked ی بی پروسه و بی پرسش باز ⇒ wake. بنر «منتظر پیام شما» در برابر «جواب را در کارت پرسش بدهید».
+  - ۱۲ و 12b: composer با Enter/Ctrl+Enter، دکمه‌ها داخل کادر.
+  - 11a: یک اندیکاتور «در حال کار» پایین گفتگو.
+  - 11b/11c/11d: فهرست تسک‌ها (`GET /sessions/:st/:short/tasks`؛ id ی TaskCreate فقط در tool_result است) در ستون «جزئیات و وضعیت کار»، که حالا واقعاً رندر می‌شود؛ ردیف توقف و جانشین در همان ستون؛ کارت تسک موبایل بالای composer.
+  - `5bcfe277`: سقف خواندن کنسول پیش‌فرض ۲۴۰. علت خطای sec01 در prod همین 429 بود.
+  - `5ed38f9b`: متن blockedHint.
+- **production:** `smo-prod-3` (=`5ed38f9b`، تأیید سعید). اسکریپت: `aatilis_ops/.claude/worktrees/core-m59/اسناد/فنی/سرور دفتر/scripts/smart-org-prod-deploy.sh` با `bash -s <تگ>`. 9c و 11d و بعد از آن روی prod **نیست** ⇒ `smo-prod-4` با تأیید سعید.
+- **کارت ۱۰ («دیگر» در کارت پرسش) — ادغام نشده،** worktree `agent-a4ef4e87831203523`:
+  - کامیت‌ها: `3860857e`، `0ab6649f`، `815f7891`، `1616cd87`، `de14a72a`، `d507ca0a`.
+  - 🔴 یافته: تا پرسش باز است، transcript ردیف AskUserQuestion ندارد و state.json `multiSelect` ندارد ⇒ main ی فعلی هر multiSelect را تک‌گزینه‌ای حساب می‌کند.
+  - 10f: شکل را از صفحه‌ی TUI می‌خواند (`[]` فقط در multiSelect)؛ با شکل نامعلوم ⇒ 409 `question_shape_unknown`.
+  - **مانده:** پذیرش زنده روی 4998 (روش 10d: `SESSION_CONSOLE_STATE_FILE` موقت، توکن HMAC ی `lib/unlock-token.js`): یک پرسش تک‌گزینه‌ای و یک multiSelect با «دیگر» و متن فارسی، شاهد tool_result. بعد ادغام + deploy3019 + cons2.sh. چند پرسش هم‌زمان هنوز fail-closed است.
+- **کارت ۱۳** `e8ba3e73`: فوتر از layout برداشته شد؛ «درباره‌ی سازمان هوشمند» (دیالوگ، `MenuItem.action`) در منوی کناری. روی 3019.
+- **RC:** b10cd3de و f90718d2 خاموش و stop شدند. 95affff8 (CEO-M24، redman) پرسش باز دارد ⇒ دست نخورد. سشن منشی 222116b6 (sec01) را بی `--remote-control` respawn کردم (پشتیبان: `state.json.bak-smo-m31`).
+- **CORE:** جداسازی prod انجام شد (CORE-M59 `b135f8a0` redman، blocked: رکورد A ی `nightly.smart` در آروان با سعید). کار SMO از آن: `nightly.smart.aatilis.ir` در `allowedDevOrigins` و `SESSION_CONSOLE_ORIGINS` (هنوز نشده). **SMO-M32** (`63b9a49a` redman) روی سرریز عرض کادر چت در prod کار می‌کرد (جدول طولانی)؛ هماهنگ کن.
+- **قاعده‌ی تازه (سعید):** آزمون مرورگر لازم نیست؛ سعید هم‌زمان خودش می‌سنجد. جواب پنل فقط در متن جواب، نه با SendMessage به tmp-* (وگرنه دوبار می‌رسد).
+- **جانشین، کار اول:** پذیرش زنده‌ی کارت ۱۰ ⇒ ادغام ⇒ deploy3019 + cons2.sh. بعد پرسیدن `smo-prod-4` از سعید (9c، 11d، 13، 10).
+- **جانشین:** سعید گفت با SMO-M32 (`63b9a49a` redman) ادامه می‌دهیم. respawn شد و پیام تحویل با attach به آن رسید. ⚠️ یافته: CLI متن bracketed paste را در `<pasted_content>` می‌پیچد. یعنی پیام پنل wrapper ی tmp-xx ندارد، ولی مدل گیرنده آن را «متن چسبانده‌شده» می‌بیند. اگر جایی دستور نخواند، این علتش است.
+
+## SMO-M32 (۱۴۰۵/۰۸/۱۴) — رفع سرریز افقی چت در prod (redman)
+- **روی main، 3019 و prod:** `36f5c382` (SMO-M32/1، کامیت `700905ea`): علت = جدول `w-max` + ستون flex بی `min-w-0` ⇒ حباب و کل گفتگو از عرض بیرون می‌زد. رفع: `min-w-0`/`max-w-full` روی ستون و حباب، جدول بی w-max، `[overflow-wrap:anywhere]` روی p/li/td/th، `break-all` روی لینک. همراه: `nightly.smart.aatilis.ir` در allowedDevOrigins، symlink ی `public/fonts/fonts` حذف شد. 3019: تگ rollback `smo-m32-rollback-1`، dump `smart_org_db-smo-m32-1119.sql`. آزمون مرورگر نشد (سعید خودش می‌سنجد).
+- **prod:** `smo-prod-4` = `36f5c382` (شامل 9c، 11d، 13 و سقف کنسول) ⇒ «OK: smo-prod-4 بالا و سالم»، rollback `smo-prod-rollback-4`؛ از هاب `/login` ⇒ ۲۰۰.
+- ۰۸/۱۴ CORE-M59: smart ⇒ prod 3029، nightly.smart ⇒ dev 3019؛ deploy ی prod با smart-org-prod-deploy.sh و تأیید سعید.
+- **کار بعدی (جانشین SMO-M31 هم هستم):** پذیرش زنده‌ی کارت ۱۰ («دیگر» + شکل پرسش از TUI، رفع multiSelect) در worktree ی `agent-a4ef4e87831203523` (`d507ca0a`) ⇒ ادغام ⇒ deploy3019 + cons2.sh.
