@@ -100,9 +100,11 @@ module.exports = {
   // PER USER (keyed by the unlock token's own `userId` — this service has
   // no session of its own, so the token's userId is the only trustworthy
   // key, per `lib/unlock-token.js`'s own comment).
-  writeLimitPerMinute: 6,
+  // SMO-M32 (۱۴۰۵/۰۸/۱۴، سعید): سقف ۶/دقیقه و ۲۰/روز منشی را قطع می‌کرد و لازم نیست ⇒
+  // پیش‌فرض‌ها بالا رفت و از env قابل تنظیم است (سطل همچنان جلوی حلقه‌ی خراب را می‌گیرد).
+  writeLimitPerMinute: Number(process.env.SESSION_CONSOLE_WRITE_LIMIT_PER_MIN) || 120,
   writeLimitWindowMs: 60_000,
-  messageLimitPerDay: 20,
+  messageLimitPerDay: Number(process.env.SESSION_CONSOLE_MESSAGE_LIMIT_PER_DAY) || 5000,
   successorLimitPerDay: 3,
   dayWindowMs: 24 * 60 * 60 * 1000,
 
