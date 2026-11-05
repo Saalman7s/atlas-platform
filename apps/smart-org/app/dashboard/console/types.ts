@@ -63,3 +63,21 @@ export function shortenCwd(cwd: string | undefined, maxLen = 36): string {
   if (parts.length <= 2) return `…${cwd.slice(-maxLen)}`
   return `…/${parts.slice(-2).join('/')}`
 }
+
+/** Last `(CODE-NN)` group in a session name, if it looks like a manager/worker code.
+ * Matches patterns like `(BRD-M9)`, `(SMO-M33)`, `(CORE-M59)`, `(ONB-M1)`.
+ * Returns `{ code, title }` where `title` has the code group removed and the
+ * leading `مدیر — ` / `مدیر - ` prefix stripped, so callers can render them
+ * separately — the code as a non-shrinking badge, the title in a truncated span.
+ * No match ⇒ `{ code: null, title: name }`. */
+const SESSION_CODE_RE = /\(([A-Z][A-Z0-9]+-[A-Z]+\d+[^)]*)\)\s*$/u
+const MANAGER_PREFIX_RE = /^مدیر\s*[—\-]\s*/u
+
+export function compactSessionTitle(name: string): { code: string | null; title: string } {
+  const match = SESSION_CODE_RE.exec(name)
+  if (!match) return { code: null, title: name }
+  const code = match[1]
+  const withoutCode = name.slice(0, match.index).replace(/[,،\s]+$/u, '').trim()
+  const title = withoutCode.replace(MANAGER_PREFIX_RE, '').trim()
+  return { code, title }
+}
