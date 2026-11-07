@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { latinDigitsValue } from '@/lib/input-normalizers'
 import { Card } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
@@ -39,10 +40,10 @@ export function OrgSettingsForm({ org }: { org: Org }) {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1.5"><Label>شماره ثبت</Label><Input value={form.registrationNo} onChange={e => setForm(f => ({ ...f, registrationNo: e.target.value }))} /></div>
-        <div className="space-y-1.5"><Label>شناسه ملی</Label><Input value={form.nationalId} onChange={e => setForm(f => ({ ...f, nationalId: e.target.value }))} /></div>
+        <div className="space-y-1.5"><Label>شماره ثبت</Label><Input dir="ltr" inputMode="numeric" value={form.registrationNo} onChange={e => setForm(f => ({ ...f, registrationNo: latinDigitsValue(e.target.value) }))} /></div>
+        <div className="space-y-1.5"><Label>شناسه ملی</Label><Input dir="ltr" inputMode="numeric" value={form.nationalId} onChange={e => setForm(f => ({ ...f, nationalId: latinDigitsValue(e.target.value) }))} /></div>
         <div className="space-y-1.5"><Label>نام مدیرعامل</Label><Input value={form.ceoName} onChange={e => setForm(f => ({ ...f, ceoName: e.target.value }))} /></div>
-        <div className="space-y-1.5"><Label>تلفن</Label><Input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} /></div>
+        <div className="space-y-1.5"><Label>تلفن</Label><Input dir="ltr" inputMode="numeric" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: latinDigitsValue(e.target.value) }))} /></div>
         <div className="space-y-1.5 sm:col-span-2"><Label>آدرس</Label><Textarea value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} rows={2} /></div>
       </div>
       <div className="mt-6 flex justify-end">

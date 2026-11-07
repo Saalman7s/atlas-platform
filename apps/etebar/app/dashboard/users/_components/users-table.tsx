@@ -4,6 +4,7 @@ import { EmptyState } from '@atlas/ui'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
+import { latinDigitsValue } from '@/lib/input-normalizers'
 import { KeenIcon } from '@atlas/ui'
 import { Card, CardHeader, CardTable, CardFooter } from '@atlas/ui'
 import { Button } from '@atlas/ui'
@@ -131,7 +132,7 @@ export function UsersTable() {
             <div className="space-y-1.5"><Label>نام</Label><Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
             <div className="space-y-1.5">
               <Label>شماره موبایل</Label>
-              <Input dir="ltr" className="text-left" placeholder="09xxxxxxxxx" maxLength={11} value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
+              <Input dir="ltr" className="text-left" placeholder="09xxxxxxxxx" maxLength={11} inputMode="numeric" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: latinDigitsValue(e.target.value) }))} />
               <p className="text-xs text-muted-foreground">برای ورود کاربر به سامانه استفاده می‌شود</p>
             </div>
             <div className="space-y-1.5"><Label>ایمیل</Label><Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} /></div>

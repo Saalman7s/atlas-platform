@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
+import { toLatinDigits } from '@atlas/kyc/utils'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { SUPER_ADMIN_ONLY_ROLES } from '@/lib/authz/roles'
@@ -9,10 +10,19 @@ const schema = z.object({
   name: z.string().min(2),
   code: z.string().min(2),
   type: z.enum(['GOVERNMENT', 'PRIVATE', 'SEMI_GOVERNMENT']),
-  registrationNo: z.string().optional(),
-  nationalId: z.string().optional(),
+  registrationNo: z.preprocess(
+    (val) => typeof val === 'string' && val ? toLatinDigits(val) : val,
+    z.string().optional(),
+  ),
+  nationalId: z.preprocess(
+    (val) => typeof val === 'string' && val ? toLatinDigits(val) : val,
+    z.string().optional(),
+  ),
   address: z.string().optional(),
-  phone: z.string().optional(),
+  phone: z.preprocess(
+    (val) => typeof val === 'string' && val ? toLatinDigits(val) : val,
+    z.string().optional(),
+  ),
   ceoName: z.string().optional(),
 })
 
