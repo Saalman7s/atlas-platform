@@ -399,9 +399,12 @@ export function taskNotificationLabel(fields: TaskNotificationFields): string {
  * SystemTagsView.
  */
 export function containsSystemTags(text: string): boolean {
-  // Strip every <pasted_content …>…</pasted_content> region so their inner
+  // Strip every <pasted_content …>…</pasted_content …> region so their inner
   // content is invisible to the tag scan that follows.
-  const stripped = text.replace(/<pasted_content[^>]*>[\s\S]*?<\/pasted_content>/g, '')
+  // The CLI's bracketed-paste mode emits `</pasted_content id="…">` (with an
+  // id attribute on the closing tag), so the closing pattern is `[^>]*>` rather
+  // than a bare `>`.
+  const stripped = text.replace(/<pasted_content[^>]*>[\s\S]*?<\/pasted_content[^>]*>/g, '')
   return TOP_TAGS.some(tag => {
     const pat = `<${tag}`
     const idx = stripped.indexOf(pat)
