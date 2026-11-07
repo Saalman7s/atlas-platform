@@ -515,3 +515,5 @@
 {"date": "2026-11-03", "code": "BZR-M29", "app": "bazaar", "title": "مدیر — bazaar / ریال (BZR-M29)", "status": "closed", "closed_at": "2026-11-03T10:22:28+00:00", "cards": "15,03,13,16,05,06,07,08,09,10,11,12,03b,19,17(partial)", "commits": ["c88fb3b8..a9c25724"], "note": "wave 5-6 audited; added 03b/19/20; card 17 rows 1,3,4,5 pass, 2 fail -> card 20, 6 pending; handoff to BZR-M30"}
 {"date": "2026-11-03", "code": "BZR-M30", "app": "bazaar", "title": "مدیر — bazaar / ریال (BZR-M30)", "status": "open", "claimed_at": "2026-11-03T10:22:28+00:00"}
 {"date": "2026-10-17", "code": "CRM-M1", "app": "crm", "title": "مدیر — bazaar CRM / دموی مشتریان (CRM-M1)", "status": "open", "claimed_at": "2026-10-17T05:49:34+00:00"}
+{"date": "2026-10-19", "code": "ONB-M1", "app": "onboarding", "title": "مدیر — آنبوردینگ tech01 (ONB-M1)", "status": "open", "claimed_at": "2026-10-19T05:05:20+00:00"}
+{"date": "2026-10-19", "code": "ORG-M2", "app": "org", "status": "closed", "closed_at": "2026-10-19T05:06:32+00:00", "note": "ONB-M1: successor; session af7af29f stopped, onboarding moved to role ONB"}
