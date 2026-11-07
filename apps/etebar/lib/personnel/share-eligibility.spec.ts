@@ -114,42 +114,42 @@ describe('getShareEligibility — ترتیب دلایل', () => {
     expect(await getShareEligibility(personnel({ rosterStatus: 'NOT_LISTED', idIssuePlace: null, profileConfirmedAt: null }))).toEqual({ ok: false, reason: 'NOT_IN_LATEST_ROSTER' })
   })
 
-  describe('عضو تأییدشده‌ی خارج از فهرست (selfRegisteredOffRoster=true, registrationApprovalStatus=APPROVED)', () => {
+  describe('عضو با تأیید صریح مدیر (registrationApprovalStatus=APPROVED) — معاف از گیت رُستر', () => {
     beforeEach(() => getRosterEnforceSharePurchase.mockResolvedValue(true))
 
-    it('تأییدشده و NOT_LISTED → از گیت رُستر معاف است (مجاز)', async () => {
+    it('selfRegistered و APPROVED و NOT_LISTED → مجاز', async () => {
       expect(
         await getShareEligibility(personnel({ rosterStatus: 'NOT_LISTED', selfRegisteredOffRoster: true, registrationApprovalStatus: 'APPROVED' })),
       ).toEqual({ ok: true })
     })
 
-    it('تأییدشده و REMOVED → از گیت رُستر معاف است (مجاز)', async () => {
+    it('مدیر ساخته و APPROVED و NOT_LISTED → مجاز (selfRegisteredOffRoster مهم نیست)', async () => {
       expect(
-        await getShareEligibility(personnel({ rosterStatus: 'REMOVED', selfRegisteredOffRoster: true, registrationApprovalStatus: 'APPROVED' })),
+        await getShareEligibility(personnel({ rosterStatus: 'NOT_LISTED', selfRegisteredOffRoster: false, registrationApprovalStatus: 'APPROVED' })),
       ).toEqual({ ok: true })
     })
 
-    it('selfRegisteredOffRoster=true ولی PENDING → هنوز بلاک است', async () => {
+    it('APPROVED و REMOVED (import بعدی REMOVED کرده) → هنوز مجاز', async () => {
       expect(
-        await getShareEligibility(personnel({ rosterStatus: 'NOT_LISTED', selfRegisteredOffRoster: true, registrationApprovalStatus: 'PENDING' })),
+        await getShareEligibility(personnel({ rosterStatus: 'REMOVED', registrationApprovalStatus: 'APPROVED' })),
+      ).toEqual({ ok: true })
+    })
+
+    it('PENDING و NOT_LISTED → بلاک است', async () => {
+      expect(
+        await getShareEligibility(personnel({ rosterStatus: 'NOT_LISTED', registrationApprovalStatus: 'PENDING' })),
       ).toEqual({ ok: false, reason: 'NOT_IN_LATEST_ROSTER' })
     })
 
-    it('selfRegisteredOffRoster=true ولی REJECTED → هنوز بلاک است', async () => {
+    it('REJECTED و NOT_LISTED → بلاک است', async () => {
       expect(
-        await getShareEligibility(personnel({ rosterStatus: 'NOT_LISTED', selfRegisteredOffRoster: true, registrationApprovalStatus: 'REJECTED' })),
+        await getShareEligibility(personnel({ rosterStatus: 'NOT_LISTED', registrationApprovalStatus: 'REJECTED' })),
       ).toEqual({ ok: false, reason: 'NOT_IN_LATEST_ROSTER' })
     })
 
-    it('selfRegisteredOffRoster=false و APPROVED → هنوز بلاک است (فقط ثبت‌نام خودکار معاف می‌شود)', async () => {
+    it('APPROVED و ABSENT → مجاز (غیبت فقط اعضای فهرست عادی را بلاک می‌کند)', async () => {
       expect(
-        await getShareEligibility(personnel({ rosterStatus: 'NOT_LISTED', selfRegisteredOffRoster: false, registrationApprovalStatus: 'APPROVED' })),
-      ).toEqual({ ok: false, reason: 'NOT_IN_LATEST_ROSTER' })
-    })
-
-    it('تأییدشده و ABSENT → مجاز (غیبت فقط اعضای فهرست را بلاک می‌کند؛ خارج از فهرست تأییدشده شامل غیبت نمی‌شود)', async () => {
-      expect(
-        await getShareEligibility(personnel({ rosterStatus: 'NOT_LISTED', attendanceStatus: 'ABSENT', selfRegisteredOffRoster: true, registrationApprovalStatus: 'APPROVED' })),
+        await getShareEligibility(personnel({ rosterStatus: 'NOT_LISTED', attendanceStatus: 'ABSENT', registrationApprovalStatus: 'APPROVED' })),
       ).toEqual({ ok: true })
     })
   })

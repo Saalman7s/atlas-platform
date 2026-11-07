@@ -38,13 +38,14 @@ export type ShareEligibilityPersonnel = IdentitySnapshotPersonnel &
 
 /**
  * آیا این عضو از گیت رُستر معاف است؟
- * عضو خارج از فهرست که از طریق ثبت‌نام خودکار وارد شده و مدیر تأییدش کرده،
- * نیازی به حضور در آخرین لیست ندارد — تأیید مدیر جای آن را می‌گیرد.
+ * تأیید صریح مدیر (`registrationApprovalStatus=APPROVED`) جای حضور در رُستر را می‌گیرد —
+ * هم برای اعضای خارج از فهرست که خودشان ثبت‌نام کرده‌اند (`selfRegisteredOffRoster=true`)
+ * و هم برای اعضایی که مدیر مستقیماً ساخته (`selfRegisteredOffRoster=false` ولی APPROVED).
  * rosterStatus را دستکاری نمی‌کنیم چون import بعدی آن را بازنویسی می‌کند؛
  * registrationApprovalStatus هیچ‌گاه توسط roster import عوض نمی‌شود.
  */
 function isExemptFromRosterGate(personnel: ShareEligibilityPersonnel): boolean {
-  return (personnel.selfRegisteredOffRoster ?? false) && personnel.registrationApprovalStatus === 'APPROVED'
+  return personnel.registrationApprovalStatus === 'APPROVED'
 }
 
 // requireConfirmation: false فقط برای تأیید مدیر پس از پرداخت — تأیید عضو گیت شروع پرداخت است،
