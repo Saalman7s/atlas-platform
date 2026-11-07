@@ -70,6 +70,8 @@ export interface SendMessageResult {
   delivered: boolean
   evidence: string | null
   reason: string | null
+  /** SMO-M34/C: true when session-console queued the message (پیام در صف) */
+  queued: boolean
 }
 
 export function useSendConsoleMessageAction() {
@@ -78,7 +80,7 @@ export function useSendConsoleMessageAction() {
       const { status, data } = await postJson('/api/console/actions/message', input)
       throwIfStepUp(status, data, 'write')
       if (!data?.success) throw new Error(data?.error ?? 'ارسال پیام ناموفق بود')
-      return { delivered: !!data.delivered, evidence: data.evidence ?? null, reason: data.reason ?? null }
+      return { delivered: !!data.delivered, evidence: data.evidence ?? null, reason: data.reason ?? null, queued: !!data.queued }
     },
   })
 }
