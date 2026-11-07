@@ -358,6 +358,22 @@ export function parseSystemTags(text: string): Segment[] {
   return segments
 }
 
+/**
+ * Returns true when `text` contains at least one recognised CLI system tag
+ * (task-notification, cross-session-message, system-reminder, command-*, …).
+ *
+ * Use this to detect CLI-injected content inside `type:'user'` transcript
+ * turns so the caller can route them to `SystemTagsView` instead of rendering
+ * them as a plain user bubble (which would show raw XML).
+ *
+ * Pure (no side-effects, no React).
+ */
+export function containsSystemTags(text: string): boolean {
+  if (!text) return false
+  const segments = parseSystemTags(text)
+  return segments.some((s) => s.kind !== 'text')
+}
+
 // ── human-readable Persian summaries (used by the display component) ──────────
 
 /** Extract the agent name from a summary string like `Agent "Name" finished`. */
