@@ -69,6 +69,7 @@ const { verifyUnlockToken } = require('./lib/unlock-token');
 const { writeSecretTempFile, removeTempFile } = require('./lib/tempfile');
 const { sendMessage, pollForDeliveryEvidence, timelineBaselineBytes } = require('./lib/messenger');
 const { runAttachSend } = require('./lib/attach-send');
+const { interruptSession } = require('./lib/interrupt');
 const { stopSession } = require('./lib/stop');
 const {
   planSuccessor,
@@ -818,6 +819,13 @@ async function handleMessage(req, res, station, short) {
     return;
   }
 
+  // SMO-M35/A: optional `mode: 'wait' | 'urgent'` — missing/invalid falls
+  // back to `'wait'` (today's behaviour, unchanged). `'urgent'` is only
+  // meaningful on the `attach` path below (it interrupts the target's own
+  // pty before typing); the `messenger` fallback branch has no pty to
+  // interrupt and ignores it.
+  const mode = body.mode === 'urgent' ? 'urgent' : 'wait';
+
   // 🔴 Card bullet 11: the recipient is addressed by NAME, read from a
   // FRESH `claude agents --json --all` taken THIS request — never from
   // the HTTP body, which never carries a name at all.
@@ -851,7 +859,7 @@ async function handleMessage(req, res, station, short) {
     return;
   }
 
-  await handleMessageViaAttach(res, station, short, dir, target, text);
+  await handleMessageViaAttach(res, station, short, dir, target, text, mode);
 }
 
 /**
@@ -868,8 +876,18 @@ async function handleMessage(req, res, station, short) {
  * `POST .../answer` — both now drive the SAME pty mechanism on the same
  * session, and a concurrent answer + message would otherwise race two
  * `claude attach` clients' keystrokes into one input box.
+ *
+ * SMO-M35/A: `mode === 'urgent'` interrupts the target's CURRENT turn
+ * (`lib/interrupt.js`'s `interruptSession`) before typing — under the SAME
+ * lock as the send below, since both drive the one shared pty. A
+ * successful interrupt flips `wasAlreadyWorking` to `false` (the target is
+ * no longer mid-turn, so `pollForDeliveryEvidence`'s short window applies
+ * again); a FAILED interrupt does not block the send — the card's own
+ * rule is "send anyway, report `interrupt: {ok:false, evidence}`, never
+ * a 502" — so the text still goes in and `wasAlreadyWorking` is left as
+ * originally captured.
  */
-async function handleMessageViaAttach(res, station, short, dir, target, text) {
+async function handleMessageViaAttach(res, station, short, dir, target, text, mode) {
   // 🔴 Re-read state fresh, never trust the `listAllSessions` enrichment
   // for this: an open `AskUserQuestion` (`state.block`) must block typing
   // regardless of how recently the panel's own GET ran — same "never
@@ -985,6 +1003,22 @@ async function handleMessageViaAttach(res, station, short, dir, target, text) {
   }
 
   try {
+    // SMO-M35/A: under the SAME lock as the send below — interrupt and
+    // send both drive the one shared pty, and a concurrent GET/answer
+    // attach must never race either of them.
+    let interruptResult = null;
+    let effectiveWasAlreadyWorking = wasAlreadyWorking;
+    if (mode === 'urgent') {
+      interruptResult = await interruptSession({ claudeBin: CLAUDE_RUNNER_BIN, stationDir: dir, short });
+      if (interruptResult.ok) {
+        // No longer mid-turn — the short poll window applies again, same
+        // as a target that was idle to begin with.
+        effectiveWasAlreadyWorking = false;
+      }
+      // A failed interrupt does NOT block the send (card's own rule) —
+      // `effectiveWasAlreadyWorking` is left as originally captured.
+    }
+
     const baselineBytes = timelineBaselineBytes(dir, short);
     const filePath = writeSecretTempFile('session-console-message', text);
     try {
@@ -996,7 +1030,9 @@ async function handleMessageViaAttach(res, station, short, dir, target, text) {
         timeoutMs: config.messageAttachTimeoutMs,
       });
       if (!sendResult.ok) {
-        sendJson(res, 200, { delivered: false, reason: sendResult.error });
+        const body = { delivered: false, reason: sendResult.error };
+        if (interruptResult) body.interrupt = interruptResult;
+        sendJson(res, 200, body);
         return;
       }
       // SMO-M31/9b: `wasAlreadyWorking` makes the poll widen its window
@@ -1005,11 +1041,13 @@ async function handleMessageViaAttach(res, station, short, dir, target, text) {
       // already true before this message existed — see
       // `lib/messenger.js`'s own comment on `pollForDeliveryEvidence`.
       const delivery = await pollForDeliveryEvidence(dir, short, baselineBytes, {
-        wasAlreadyWorking,
+        wasAlreadyWorking: effectiveWasAlreadyWorking,
         sentText: text,
         transcriptPath: state.linkScanPath || null,
       });
-      sendJson(res, 200, { delivered: delivery.delivered, evidence: delivery.evidence, queued: delivery.queued });
+      const body = { delivered: delivery.delivered, evidence: delivery.evidence, queued: delivery.queued };
+      if (interruptResult) body.interrupt = interruptResult;
+      sendJson(res, 200, body);
     } finally {
       removeTempFile(filePath);
     }
@@ -1081,6 +1119,86 @@ async function handleStop(req, res, station, short) {
   } catch (err) {
     console.error(`[session-console] stop error for ${station}/${short}: ${err.stack || err.message}`);
     sendJson(res, 500, { error: 'internal_error' });
+  }
+}
+
+/**
+ * `POST /sessions/:station/:short/interrupt` — SMO-M35/A. Sends `esc` into
+ * the target's own pty (`lib/interrupt.js`'s `interruptSession`) to stop
+ * the CURRENT turn without ending the session, unlike `handleStop` above.
+ * Guards: `validateStationAndShort` + write rate-limit, same as
+ * `handleStop`'s own; and the SAME per-`${station}/${short}` lock
+ * `handleAnswer`/`handleMessageViaAttach` already share, since this drives
+ * the one pty they do.
+ *
+ * Deliberate improvement over the card's own guard list: an open
+ * `AskUserQuestion` (`state.block`) is refused with the SAME
+ * `409 question_open` `handleMessageViaAttach` already uses — `esc` typed
+ * into an open question's option list has never been measured and could
+ * as easily cancel/corrupt it as interrupt anything; there is no running
+ * turn there to interrupt in the first place (a question IS the pause).
+ */
+async function handleInterrupt(req, res, station, short) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    return;
+  }
+
+  const unlock = verifyUnlock(req, 'write');
+  if (!unlock) {
+    sendEmpty(res, 401);
+    return;
+  }
+
+  if (!writeRateLimiter.tryWrite(unlock.userId)) {
+    sendJson(res, 429, { error: 'write_rate_limited' });
+    return;
+  }
+
+  try {
+    await readJsonBody(req, config.maxWriteBodyBytes);
+  } catch {
+    sendJson(res, 400, { error: 'invalid_body' });
+    return;
+  }
+
+  const dir = STATIONS.get(station);
+  let state;
+  try {
+    state = readJobState(dir, short);
+  } catch (err) {
+    console.error(`[session-console] state.json read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'state_read_failed' });
+    return;
+  }
+  if (!state) {
+    sendJson(res, 404, { error: 'session_not_found' });
+    return;
+  }
+
+  const hasOpenQuestion = Boolean(
+    state.block && Array.isArray(state.block.questions) && state.block.questions.length > 0
+  );
+  if (hasOpenQuestion) {
+    sendJson(res, 409, { error: 'question_open' });
+    return;
+  }
+
+  const lockKey = `${station}/${short}`;
+  if (!tryAcquireAnswerLock(lockKey)) {
+    sendJson(res, 409, { error: 'attach_in_progress' });
+    return;
+  }
+
+  try {
+    const result = await interruptSession({ claudeBin: CLAUDE_RUNNER_BIN, stationDir: dir, short });
+    sendJson(res, 200, result);
+  } catch (err) {
+    console.error(`[session-console] interrupt error for ${station}/${short}: ${err.stack || err.message}`);
+    if (!res.writableEnded) sendJson(res, 500, { error: 'internal_error' });
+  } finally {
+    releaseAnswerLock(lockKey);
   }
 }
 
@@ -1779,11 +1897,12 @@ const server = http.createServer((req, res) => {
 
   // Resolve which route this is BEFORE auth, so an unknown path is a plain
   // 404 regardless of token — same ordering claude-runner uses. The closed
-  // vocabulary is now 14 routes total (5 GET from card 27, 1 GET `roles`
+  // vocabulary is now 15 routes total (5 GET from card 27, 1 GET `roles`
   // from card 54, 1 GET `question` from card SMO-M29/6A, 1 GET `tasks` from
   // card SMO-M31/11b, 3 POST from card 30, 1 POST `wake` from card 47, 1
   // POST `upload` from card SMO-M29/4, 1 POST `answer` from card
-  // SMO-M29/6A) — no write verb for `roles` is ever matched here, by
+  // SMO-M29/6A, 1 POST `interrupt` from card SMO-M35/A) — no write verb for
+  // `roles` is ever matched here, by
   // construction (card 54's own `pass:` check: `POST /roles` must fall
   // through to the same 404 every other unmatched path gets).
   let route = null;
@@ -1812,6 +1931,8 @@ const server = http.createServer((req, res) => {
       route = { name: 'message', station: segments[1], short: segments[2] };
     } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'stop') {
       route = { name: 'stop', station: segments[1], short: segments[2] };
+    } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'interrupt') {
+      route = { name: 'interrupt', station: segments[1], short: segments[2] };
     } else if (segments.length === 3 && segments[0] === 'chains' && segments[2] === 'successor') {
       route = { name: 'successor', code: segments[1] };
     } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'wake') {
@@ -1847,7 +1968,7 @@ const server = http.createServer((req, res) => {
     }
     req.resume();
   }
-  // 🔴 Write routes (message/stop/successor) must NOT be `req.resume()`d
+  // 🔴 Write routes (message/stop/interrupt/successor) must NOT be `req.resume()`d
   // here: each handler reads the JSON body itself via `readJsonBody`,
   // which attaches its own `data`/`end` listeners. Calling `resume()`
   // first would switch the stream to flowing mode before those listeners
@@ -1866,6 +1987,7 @@ const server = http.createServer((req, res) => {
     tasks: () => handleTasks(req, res, route.station, route.short),
     message: () => handleMessage(req, res, route.station, route.short),
     stop: () => handleStop(req, res, route.station, route.short),
+    interrupt: () => handleInterrupt(req, res, route.station, route.short),
     successor: () => handleSuccessor(req, res, route.code),
     wake: () => handleWake(req, res, route.station, route.short),
     upload: () => handleUpload(req, res, route.station, route.short),
