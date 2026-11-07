@@ -17,6 +17,7 @@
 import { Button, KeenIcon } from '@atlas/ui'
 import { fileIconFor } from '../file-icon'
 import type { ConsoleTranscriptFile } from '@/lib/console/types'
+import { toPersianDigits } from '../strings'
 
 // ─── localised strings ────────────────────────────────────────────────────────
 const fileAttachmentStrings = {
@@ -28,9 +29,9 @@ const fileAttachmentStrings = {
 
 export function formatFileSize(bytes: number | null): string {
   if (bytes === null || bytes < 0) return ''
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes < 1024) return toPersianDigits(String(bytes)) + ' B'
+  if (bytes < 1024 * 1024) return toPersianDigits(String(Math.round(bytes / 1024))) + ' KB'
+  return toPersianDigits((bytes / (1024 * 1024)).toFixed(1)) + ' MB'
 }
 
 // ─── FileAttachments component ────────────────────────────────────────────────
@@ -59,7 +60,7 @@ export function FileAttachments({ files, station, shortId, instance }: FileAttac
         return (
           <div
             key={file.path}
-            className="relative flex flex-col items-center"
+            className="group relative flex flex-col items-center"
             style={{ width: '6rem' }}
             title={file.name}
           >
@@ -92,7 +93,7 @@ export function FileAttachments({ files, station, shortId, instance }: FileAttac
                 download={file.name}
                 onClick={(e) => e.stopPropagation()}
                 aria-label={fileAttachmentStrings.downloadFile}
-                className="absolute top-1 end-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+                className="absolute top-1 end-1 opacity-70 group-hover:opacity-100 focus-within:opacity-100"
               >
                 <Button
                   type="button"
