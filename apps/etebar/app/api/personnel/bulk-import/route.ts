@@ -280,8 +280,7 @@ export async function POST(req: NextRequest) {
                 cardNumber: data.cardNumber,
                 // پرسنل ایجادشده توسط مدیر (bulk) = عضو تأییدشده
                 rosterStatus: 'LISTED',
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                ...({ registrationApprovalStatus: 'APPROVED' } as any),
+                registrationApprovalStatus: 'APPROVED',
               },
             })
             createdPersonnel.push(personnel)
@@ -321,8 +320,7 @@ export async function POST(req: NextRequest) {
               cardNumber: data.cardNumber,
               // پرسنل ایجادشده توسط مدیر (bulk) = عضو تأییدشده
               rosterStatus: 'LISTED',
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              ...({ registrationApprovalStatus: 'APPROVED' } as any),
+              registrationApprovalStatus: 'APPROVED',
             },
           })
           createdPersonnel.push(personnel)
