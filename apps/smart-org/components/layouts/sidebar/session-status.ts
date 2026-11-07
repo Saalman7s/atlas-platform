@@ -15,10 +15,18 @@ import type { SidebarSort } from './sidebar-prefs-store'
  */
 export type SessionStatusIcon = 'question' | 'working' | 'done' | 'failed' | 'idle'
 
+/** SMO-M36/E1 — `busy` ی کنسول (state.json تازه با inFlight/children)؛
+ * stopped/failed هرگز (کنسول هم نمی‌دهد، این‌جا دوباره بسته شده). */
+export function isBusy(row: ConsoleSessionRow): boolean {
+  return row.busy === true && row.state !== 'stopped' && row.state !== 'failed'
+}
+
 export function sessionStatusIcon(row: ConsoleSessionRow, handedOff = false): SessionStatusIcon {
   const cls = classifySession(row)
   if (cls === 'question') return 'question'
   if (cls === 'active') return 'working'
+  // SMO-M36/E1: خودش done/idle ولی زیرعامل/دستیار/monitor اش کار می‌کند
+  if (isBusy(row)) return 'working'
   if (row.state === 'done' || row.state === 'stopped' || handedOff) return 'done'
   if (cls === 'disconnected') return 'failed'
   return 'idle'
@@ -55,10 +63,35 @@ export function handedOffKeys(rows: ConsoleSessionRow[]): Set<string> {
   return out
 }
 
-/** آرشیو = stop شده یا تحویل‌داده (جانشین دارد). بقیه — در حال کار، منتظر
- * پاسخ، idle، done، failed — فعال‌اند. */
-export function isArchivedSession(row: ConsoleSessionRow, handedOff: boolean): boolean {
-  return handedOff || row.state === 'stopped'
+/** SMO-M36/E1 (سعید ۰۸/۱۸): done/idle ی بی‌کار که این‌قدر فعالیت نداشته ⇒ آرشیو. */
+export const ARCHIVE_INACTIVE_MS = 5 * 24 * 60 * 60 * 1000
+
+/** آخرین فعالیت = `updatedAt` ی state.json (کنسول)؛ کنسول قدیمی ⇒ `startedAt`. */
+export function lastActivityOf(row: ConsoleSessionRow): number {
+  return row.lastActivityAt ?? row.startedAt ?? 0
+}
+
+/** آرشیو = stop شده، یا تحویل‌داده (جانشین دارد)، یا (E1) done/idle ی بی
+ * `busy` که `lastActivityAt` آن قدیمی‌تر از ۵ روز است. بی `lastActivityAt`
+ * (کنسول قدیمی) قاعده‌ی ۵روزه اعمال نمی‌شود — `startedAt` زمان ساخت است،
+ * نه فعالیت، و سشن زنده‌ی قدیمی را اشتباه آرشیو می‌کرد. چیزی پاک نمی‌شود. */
+export function isArchivedSession(row: ConsoleSessionRow, handedOff: boolean, now: number = Date.now()): boolean {
+  if (handedOff || row.state === 'stopped') return true
+  if (isBusy(row)) return false
+  if (row.state !== 'done' && row.state !== 'idle') return false
+  return typeof row.lastActivityAt === 'number' && now - row.lastActivityAt > ARCHIVE_INACTIVE_MS
+}
+
+/** حالت‌هایی که `wake` ی کنسول می‌پذیرد (`config.wakeableStates`). */
+const WAKEABLE_STATES = new Set(['stopped', 'done', 'blocked', 'failed'])
+
+/** E1 «ادامه از آرشیو»: فقط ردیف بی پروسه و بی کار در حال اجرا، با حالت
+ * بیدارشدنی — همان شرط‌های قاعده‌ی ۵ و ۶ ی `handleWake`، تا دکمه‌ای که
+ * سرور رد می‌کند نشان داده نشود. */
+export function canResumeFromArchive(row: ConsoleSessionRow): boolean {
+  if (!row.id || row.kind === 'interactive') return false
+  if (typeof row.pid === 'number' || row.state === 'working' || isBusy(row)) return false
+  return WAKEABLE_STATES.has(row.state ?? '')
 }
 
 const ACTIVITY_RANK: Record<SessionStatusIcon, number> = {
@@ -74,10 +107,8 @@ function displayName(row: ConsoleSessionRow): string {
 }
 
 /**
- * - `activity` (پیش‌فرض): TODO — ردیف کنسول زمان «آخرین فعالیت» ندارد
- *   (`startedAt` تنها زمان است؛ نیاز به mtime ی `state.json`/timeline از
- *   session-console). تا آن روز: منتظر پاسخ و در حال کار بالا، بعد تازه‌ترین
- *   `startedAt` — همان ترتیب پیش از این کارت.
+ * - `activity` (پیش‌فرض): منتظر پاسخ و در حال کار بالا، بعد تازه‌ترین
+ *   «آخرین فعالیت» (`lastActivityAt`، E1؛ نبودش ⇒ `startedAt`).
  * - `created`: تازه‌ترین `startedAt`.
  * - `name`: الفبایی (`fa`)، با کد سشن.
  */
@@ -95,6 +126,6 @@ export function sortSessions(
   return copy.sort((a, b) => {
     const ra = ACTIVITY_RANK[sessionStatusIcon(a, handedOff.has(sessionRowKey(a)))]
     const rb = ACTIVITY_RANK[sessionStatusIcon(b, handedOff.has(sessionRowKey(b)))]
-    return ra - rb || byCreated(a, b)
+    return ra - rb || lastActivityOf(b) - lastActivityOf(a) || byCreated(a, b)
   })
 }

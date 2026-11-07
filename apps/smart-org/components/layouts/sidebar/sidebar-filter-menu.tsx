@@ -26,7 +26,7 @@ const VIEW_LABEL: Record<SidebarView, string> = {
 }
 const VIEW_HINT: Record<SidebarView, string> = {
   active: 'در حال کار، منتظر پاسخ، بیکار',
-  archived: 'stop شده یا تحویل به جانشین',
+  archived: 'stop شده، تحویل به جانشین، یا بی‌فعالیت بیش از ۵ روز',
 }
 const SORT_LABEL: Record<SidebarSort, string> = {
   activity: 'آخرین فعالیت',
