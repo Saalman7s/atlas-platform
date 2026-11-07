@@ -14,7 +14,7 @@
 //  · MessageDialog removed — composer is the send path
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Avatar, AvatarFallback, Badge, Button, Input, KeenIcon, useIsMobile } from '@atlas/ui'
+import { Avatar, AvatarFallback, Badge, Button, KeenIcon, Textarea, useIsMobile } from '@atlas/ui'
 import { parseConsoleSse } from '@/lib/console/sse'
 import {
   consoleStrings,
@@ -23,7 +23,6 @@ import {
 } from '../../console/strings'
 import { type ConsoleSessionRow, type ConsoleTimelineLine, type ConsoleTranscriptMessage, type ConsoleTranscriptFile } from '../../console/types'
 import type { ConsoleQuestion, ConsoleQuestionResult } from '@/lib/console/types'
-import { classifySession } from '../../console/components/session-classify'
 import { StepUpDialog } from '../../console/_security/step-up-dialog'
 import type { ConsoleVerbClass } from '../../console/_security/hooks'
 import {
@@ -252,6 +251,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   // SendUserFile.  Stored as ConsoleTranscriptMessage so the files field survives.
   const [transcriptMessages, setTranscriptMessages] = useState<ConsoleTranscriptMessage[]>([])
   const scrollRef = useRef<HTMLDivElement>(null)
+  /** Ref for the "دیگر" free-text textarea — used for auto-grow. */
+  const otherTextareaRef = useRef<HTMLTextAreaElement>(null)
   const atBottomRef = useRef(true)
   /** Set to true after the first SSE `offset` event — marks transition to live edge. */
   const initialLoadDoneRef = useRef(false)
@@ -905,6 +906,19 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     doSend(text)
   }, [draft, attachedFiles, station, shortId, instance, doSend, setUploadBusy, setUploadError, setAttachedFiles])
 
+  // Auto-grow for the "دیگر" free-text textarea in the question card.
+  // `questionFreeTexts` is a new Map reference on every change (see the
+  // `setQuestionFreeTexts` usages), so this effect re-runs correctly.
+  useEffect(() => {
+    const node = otherTextareaRef.current
+    if (!node) return
+    // Cap at 25% of viewport — smaller than the composer's 45% because the
+    // question card itself takes significant vertical space.
+    const maxH = Math.round(window.innerHeight * 0.25)
+    node.style.height = 'auto'
+    node.style.height = `${Math.min(node.scrollHeight, maxH)}px`
+  }, [questionFreeTexts, questionStep])
+
   if (!row || !station || !shortId) {
     return (
       <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
@@ -914,19 +928,13 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   }
 
   const isInputLocked = INPUT_LOCKED_STATES.has(row.state ?? '')
-  const sessionClass = classifySession(row)
-  const isQuestion = sessionClass === 'question'
-  // SMO-M31/9c: `isQuestion` (`classifySession`) maps EVERY `state === 'blocked'`
-  // row to 'question' — correct for badge colour (both shapes need human
-  // attention), but not for the banner TEXT below: a `blocked` row with no
-  // open `AskUserQuestion` (a real secretary session observed: no pid,
-  // `state.block` empty — just waiting for an ordinary chat message) must
-  // not say "answer the question card". `hasOpenQuestion` is the ACTUAL
-  // "is there a question to answer" signal: `status === 'waiting'` (the CLI's
-  // own AskUserQuestion-pending flag, true even before the poll below has
-  // resolved) OR the real `GET .../question` result this component already
-  // polls for while blocked (`questionResult`, the strongest evidence —
-  // the very same `state.block` the backend's `question_open` 409 reads).
+  // `hasOpenQuestion` is the ACTUAL "is there a question to answer" signal:
+  // `status === 'waiting'` (the CLI's own AskUserQuestion-pending flag, true
+  // even before the poll below has resolved) OR the real `GET .../question`
+  // result this component polls for while blocked (`questionResult` — the
+  // strongest evidence, the very same `state.block` the backend's
+  // `question_open` 409 reads). When true the question card occupies the
+  // bottom slot and the Composer is hidden.
   const hasOpenQuestion = row?.status === 'waiting' || Boolean(questionResult && questionResult.questions.length > 0)
 
   return (
@@ -943,27 +951,6 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           variant={isMobile ? 'compact' : 'full'}
         />
       )}
-
-      {/* ---- Blocked banner — always rendered; height/opacity transition on state change ---- */}
-      <div
-        aria-hidden={!isBlocked}
-        className={`shrink-0 overflow-hidden border-b transition-all duration-300 ease-in-out ${
-          isBlocked
-            ? `px-4 py-2 opacity-100 ${isQuestion ? 'border-warning/30 bg-warning/5' : 'border-destructive/30 bg-destructive/5'}`
-            : 'max-h-0 border-transparent bg-transparent opacity-0'
-        }`}
-      >
-        <p
-          dir="rtl"
-          className={`text-xs font-medium ${isQuestion ? 'text-warning' : 'text-destructive'}`}
-        >
-          {hasOpenQuestion
-            ? `${consoleStrings.blockedBadge} — ${consoleStrings.blockedHint}`
-            : row.detail
-              ? `${consoleStrings.waitingForMessage} — ${row.detail}`
-              : consoleStrings.waitingForMessage}
-        </p>
-      </div>
 
       {/* ---- Timeline: chat-sheet bubbles ---- */}
       {/* SheetBody pattern from chat-sheet.tsx: `scrollable-y-auto grow space-y-3.5` */}
@@ -1356,14 +1343,23 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                   <span className="text-sm font-semibold text-foreground">{chatStrings.questionCardOtherOption}</span>
                 </button>
                 {otherChosen && (
-                  <Input
+                  /* Auto-grow textarea — same pattern as composer.tsx.
+                     `dir="auto"` determines paragraph direction from content;
+                     `unicodeBidi: plaintext` applies bidi per-paragraph so
+                     a Persian sentence that ends in English characters does
+                     not shift the entire box to LTR (the BiDi bug that
+                     affected the previous single-line <Input>). */
+                  <Textarea
+                    ref={otherTextareaRef}
                     dir="auto"
-                    variant="sm"
+                    rows={1}
                     autoFocus
                     disabled={questionBusy}
                     maxLength={500}
                     value={otherText}
                     placeholder={chatStrings.questionCardOtherPlaceholder}
+                    style={{ unicodeBidi: 'plaintext' }}
+                    className="min-h-7 resize-none overflow-y-auto rounded border border-border bg-transparent px-2 py-1 text-sm leading-6 shadow-none focus-visible:ring-1 disabled:opacity-60"
                     onChange={(e) => {
                       const value = e.target.value
                       setQuestionFreeTexts((prev) => {
@@ -1433,39 +1429,48 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         </div>
       )}
 
-      {/* ---- Composer — always pinned at the bottom ---- */}
-      {/* Pattern: chat-sheet.tsx's SheetFooter input row; reuses this app's own Composer */}
-      <div className="shrink-0">
-        <Composer
-          value={draft}
-          onChange={setDraft}
-          onSend={send}
-          busy={mutation.isPending}
-          disabled={isInputLocked}
-          disabledReason={isInputLocked ? 'سشن پایان یافته — ارسال پیام ممکن نیست.' : null}
-          attachments={attachedFiles}
-          onAttach={(newFiles) =>
-            setAttachedFiles((prev) => [
-              ...prev,
-              ...newFiles.map((f) => ({
-                key: `${f.name}-${f.size}-${Date.now()}-${Math.random()}`,
-                file: f,
-                name: f.name,
-                size: f.size,
-              })),
-            ])
-          }
-          onRemoveAttachment={(key) =>
-            setAttachedFiles((prev) => prev.filter((a) => a.key !== key))
-          }
-          uploadBusy={uploadBusy}
-        />
-        {uploadError && (
-          <p className="px-4 pb-2 text-xs text-destructive" role="alert">
-            {uploadError}
-          </p>
-        )}
-      </div>
+      {/* ---- Composer — hidden while a question card is open (the card itself
+           takes the bottom slot); returns when the card is dismissed/answered.
+           When the session is waiting for an ordinary message, the status is
+           surfaced as the placeholder instead of the removed banner above. ---- */}
+      {!hasOpenQuestion && (
+        <div className="shrink-0">
+          <Composer
+            value={draft}
+            onChange={setDraft}
+            onSend={send}
+            busy={mutation.isPending}
+            disabled={isInputLocked}
+            disabledReason={isInputLocked ? 'سشن پایان یافته — ارسال پیام ممکن نیست.' : null}
+            placeholder={
+              isBlocked && !hasOpenQuestion
+                ? chatStrings.composerStatusPlaceholder
+                : undefined
+            }
+            attachments={attachedFiles}
+            onAttach={(newFiles) =>
+              setAttachedFiles((prev) => [
+                ...prev,
+                ...newFiles.map((f) => ({
+                  key: `${f.name}-${f.size}-${Date.now()}-${Math.random()}`,
+                  file: f,
+                  name: f.name,
+                  size: f.size,
+                })),
+              ])
+            }
+            onRemoveAttachment={(key) =>
+              setAttachedFiles((prev) => prev.filter((a) => a.key !== key))
+            }
+            uploadBusy={uploadBusy}
+          />
+          {uploadError && (
+            <p className="px-4 pb-2 text-xs text-destructive" role="alert">
+              {uploadError}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* دیالوگ‌های Stop/Successor/Wake/Transcript داخل SessionActions هستند (SMO-M31/11d). */}
 
