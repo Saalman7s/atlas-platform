@@ -141,6 +141,9 @@ export async function POST(req: NextRequest) {
         city: data.city || null,
         province: data.province || null,
         status: data.status || 'ACTIVE',
+        // پرسنل ساخته‌شده توسط مدیر = عضو تأییدشده‌ی فهرست؛ بدون این، roster_enforce_share_purchase=true
+        // باعث می‌شود که چنین عضوی تا ابد از خرید سهام بلاک بماند (rosterStatus پیش‌فرض NOT_LISTED است)
+        rosterStatus: 'LISTED',
         createdById,
       },
     })

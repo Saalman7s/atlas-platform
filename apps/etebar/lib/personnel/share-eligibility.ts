@@ -30,10 +30,10 @@ export type ShareEligibilityPersonnel = IdentitySnapshotPersonnel &
   ProfileConfirmationPersonnel & {
     rosterStatus: 'NOT_LISTED' | 'LISTED' | 'REMOVED'
     attendanceStatus: 'PRESENT' | 'ABSENT' | 'ON_MISSION'
-    /** ثبت‌نام خودکار خارج از فهرست (registerOffRosterPersonnel) */
-    selfRegisteredOffRoster: boolean
-    /** وضعیت تأیید ثبت‌نام توسط مدیر */
-    registrationApprovalStatus: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED'
+    /** ثبت‌نام خودکار خارج از فهرست (registerOffRosterPersonnel) — optional تا Prisma کلاینت بازتولید شود */
+    selfRegisteredOffRoster?: boolean | null
+    /** وضعیت تأیید ثبت‌نام توسط مدیر — optional تا Prisma کلاینت بازتولید شود */
+    registrationApprovalStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED' | null
   }
 
 /**
@@ -44,7 +44,7 @@ export type ShareEligibilityPersonnel = IdentitySnapshotPersonnel &
  * registrationApprovalStatus هیچ‌گاه توسط roster import عوض نمی‌شود.
  */
 function isExemptFromRosterGate(personnel: ShareEligibilityPersonnel): boolean {
-  return personnel.selfRegisteredOffRoster && personnel.registrationApprovalStatus === 'APPROVED'
+  return (personnel.selfRegisteredOffRoster ?? false) && personnel.registrationApprovalStatus === 'APPROVED'
 }
 
 // requireConfirmation: false فقط برای تأیید مدیر پس از پرداخت — تأیید عضو گیت شروع پرداخت است،
