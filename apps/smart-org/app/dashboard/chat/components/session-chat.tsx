@@ -38,6 +38,7 @@ import { statusPlaceholder } from '../status-placeholder'
 import { outcomeToTickStatus, type TickStatus } from '../delivery-tick'
 import { pinQueuedMessage, getCurrentSendMode, queuedMessageStrings } from '../queued-message'
 import { activityStatus, type ActivityStatus } from '../activity-status'
+import { renderableLine, bubbleBodyText, secondaryDetail } from '../timeline-line'
 import { textDir, splitParagraphs } from '../text-dir'
 import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa, isCoveredBySseLines } from '../working-status'
 import { resolveIsMulti, isShapeUnknown, snapshotUnchanged, isQuestionAnswered, clampStep } from '../question-card'
@@ -1278,21 +1279,31 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             }
 
             const { line, index } = item
-            const hasContent = !!(line.text || line.detail)
             const timeStr = formatMessageTimeFa(line.at)
             const lineId = `${line.at}:${line.text ?? line.detail ?? line.state ?? ''}`
             const isNewLine = newLineIds.has(lineId)
 
-            if (!hasContent) {
-              // State-only line — compact pill separator (not working: those are collapsed above)
+            // SMO-M35/K: use renderableLine() — eliminates empty-state bubbles
+            // and English tool-output bubbles (card C surfaces those in the
+            // bottom status line instead).
+            const renderMode = renderableLine(line)
+
+            if (renderMode === 'hidden') return null
+
+            if (renderMode === 'pill') {
+              // Compact centred state pill for stopped/failed with no text.
               return (
                 <div key={lineKey(line, index)} className="flex justify-center">
                   <span className="rounded-full bg-muted/50 px-3 py-0.5 text-[0.6875rem] text-muted-foreground">
-                    {line.state ? stateLabelFa(line.state) : '…'}
+                    {stateLabelFa(line.state ?? '')}
                   </span>
                 </div>
               )
             }
+
+            // 'bubble' — full assistant bubble.
+            const bodyText = bubbleBodyText(line)
+            const secondary = secondaryDetail(line)
 
             // "in" bubble — same as chat-sheet.tsx's `message.in` branch
             return (
@@ -1312,8 +1323,18 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                         </p>
                       )}
                       {/* SMO-M30/3b: session console lines can contain markdown.
-                          New lines (arrived after initial load) get the typing effect. */}
-                      <TypedMessage text={line.text ?? line.detail ?? ''} animate={isNewLine} />
+                          New lines (arrived after initial load) get the typing effect.
+                          SMO-M35/K: body is line.text only; detail is secondary text. */}
+                      <TypedMessage text={bodyText} animate={isNewLine} />
+                      {secondary && (
+                        <p
+                          dir={textDir(secondary.display)}
+                          title={secondary.full}
+                          className="mt-1 break-words text-[0.6875rem] text-muted-foreground"
+                        >
+                          {secondary.display}
+                        </p>
+                      )}
                     </div>
                     <span className="text-xs text-muted-foreground">{timeStr}</span>
                   </div>
