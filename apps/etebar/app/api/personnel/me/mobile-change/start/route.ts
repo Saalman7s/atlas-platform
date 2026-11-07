@@ -7,6 +7,7 @@ import { isIdentityCurrent } from '@/lib/identity/status'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
 import { getTenantName } from '@/lib/organization/tenant-name'
+import { isConflictMobileVerified } from '@/lib/identity/mobile-conflict'
 
 const MAX_ATTEMPTS_PER_DAY = 3
 
@@ -36,11 +37,19 @@ export async function POST(req: NextRequest) {
 
   if (newMobile === personnel.mobile) return jsonError('این شماره همان شمارهٔ فعلی شماست', 400)
 
+  // ETB-M15-06 تصمیم ۱ — پیش‌پر تأییدنشدهٔ یک Personnel دیگر مانع نیست (وقتی شاهکار این شماره را
+  // برای این کد ملی تأیید کرد، `confirm` آن پیش‌پر را پاک می‌کند)؛ فقط برخورد با شمارهٔ واقعاً
+  // تأییدشده مسدود می‌شود — زودتر از ارسال پیامک، نه بعدش
   const [dupUser, dupPersonnel] = await Promise.all([
     db.user.findFirst({ where: { phone: newMobile } }),
-    db.personnel.findFirst({ where: { mobile: newMobile, deletedAt: null, id: { not: personnel.id } } }),
+    db.personnel.findFirst({
+      where: { mobile: newMobile, deletedAt: null, id: { not: personnel.id } },
+      select: { id: true, mobile: true, mobileVerifiedAt: true, mobileVerifiedNumber: true },
+    }),
   ])
-  if (dupUser || dupPersonnel) return jsonError('این شماره موبایل قبلاً برای حساب دیگری ثبت شده است', 409)
+  if (dupUser || (dupPersonnel && isConflictMobileVerified(dupPersonnel))) {
+    return jsonError('این شماره موبایل قبلاً برای حساب دیگری ثبت شده است', 409)
+  }
 
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000)
   const attempts = await db.identityCheck.count({

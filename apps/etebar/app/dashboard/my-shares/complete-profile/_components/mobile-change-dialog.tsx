@@ -14,6 +14,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from '@atlas/ui'
 import { Alert, AlertIcon, AlertDescription } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { useTranslation } from '@/hooks/useTranslation'
+import { toLatinDigits } from '@atlas/kyc/utils'
 
 const MOBILE_REGEX = /^09\d{9}$/
 
@@ -82,7 +83,7 @@ export function MobileChangeDialog({ onClose }: { onClose: () => void }) {
                 <Input
                   id="newMobile"
                   value={newMobile}
-                  onChange={(e) => setNewMobile(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                  onChange={(e) => setNewMobile(toLatinDigits(e.target.value).replace(/\D/g, '').slice(0, 11))}
                   dir="ltr"
                   className="text-left"
                   placeholder="09xxxxxxxxx"

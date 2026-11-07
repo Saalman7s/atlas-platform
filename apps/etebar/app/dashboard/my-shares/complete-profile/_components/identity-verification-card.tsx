@@ -10,7 +10,7 @@ import { Checkbox } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
-import { toJalaliBirthDate } from '@atlas/kyc/utils'
+import { toJalaliBirthDate, toLatinDigits } from '@atlas/kyc/utils'
 import { useTranslation } from '@/hooks/useTranslation'
 import { useTenantName } from '@/hooks/use-tenant-name'
 import { IdentityBadge } from '@/app/dashboard/personnel/_components/identity-badge'
@@ -85,7 +85,7 @@ export function IdentityVerificationCard({ identityStatus, identityVerifiedAt, n
             <div className="space-y-1.5">
               <Input
                 value={currentCode}
-                onChange={(e) => setEditedCode(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                onChange={(e) => setEditedCode(toLatinDigits(e.target.value).replace(/\D/g, '').slice(0, 10))}
                 disabled={nationalCodeLocked}
                 inputMode="numeric"
                 dir="ltr"
