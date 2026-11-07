@@ -77,12 +77,42 @@ interface TranscriptMessageLike {
 
 /**
  * Stable deduplication key for a transcript message.
- * Uses `at` (full ISO) when available, falls back to `timestamp`.
- * Text is sliced to 100 chars: enough to distinguish real messages,
- * short enough to avoid issues with very long texts.
+ * Always uses `timestamp` (truncated to minutes, always present) — not `at`
+ * — so the same message returned with and without `at` on successive polls
+ * gets the same key and is not added twice. Text is sliced to 100 chars:
+ * enough to distinguish real messages, short enough to avoid issues with very
+ * long texts.
  */
 function transcriptMessageKey(m: TranscriptMessageLike): string {
-  return `${m.type}:${m.at ?? m.timestamp}:${m.text.slice(0, 100)}`
+  return `${m.type}:${m.timestamp}:${m.text.slice(0, 100)}`
+}
+
+/**
+ * Returns true when a transcript message's text is already covered by an SSE
+ * timeline line, so the transcript entry should NOT render as an extra bubble.
+ *
+ * Three deduplication layers (each sufficient alone):
+ *  1. Exact text match against confirmed SSE line texts.
+ *  2. Trimmed text match — handles trailing-whitespace differences between
+ *     the transcript and timeline representations of the same content.
+ *  3. Full-ISO timestamp match — when the transcript message carries `at`
+ *     and an SSE line has the same `at`, they are definitively the same event.
+ *
+ * Pure (no side-effects, no React) — testable in check scripts.
+ */
+export function isCoveredBySseLines(
+  mText: string,
+  confirmedExact: ReadonlySet<string>,
+  confirmedTrimmed: ReadonlySet<string>,
+  sseLineAts?: ReadonlySet<string>,
+  mAt?: string,
+): boolean {
+  if (!mText) return false
+  if (confirmedExact.has(mText)) return true
+  const trimmed = mText.trim()
+  if (trimmed && confirmedTrimmed.has(trimmed)) return true
+  if (mAt && sseLineAts && sseLineAts.has(mAt)) return true
+  return false
 }
 
 /**
