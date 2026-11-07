@@ -7,6 +7,14 @@
 // - حالت جمع‌شده‌ی سایدبار: `forceShow=false` → پنهان.
 // - نام بخش: «مدیرهای هوشمند» (نه «سشن‌ها» — تصمیم سعید در همین کارت).
 // - کارت SMO-M27: ردیف‌های فشرده‌تر + Tooltip جزئیات + اسکرول طبیعی.
+// - SMO-M36/B (Layout 4): ستون دوم سایدبار demo4 است، پس ردیف‌ها و سرتیتر
+//   همان کلاس‌های منوی آن ستون را گرفتند (vendor/metronic/.../demo4/components/
+//   sidebar-menu-default.tsx): برچسب `uppercase text-xs font-medium
+//   text-muted-foreground/70`، ردیف `h-8 text-sm` با `hover:bg-background
+//   hover:text-primary` و حالت انتخاب `bg-background text-primary font-medium`.
+//   پیش از این ردیف `text-xs` بود و کد سشن ۱۱px — ریزتر از قالب.
+//   Tooltip ها `side="left"`: در RTL محتوا سمت چپ است و `right` از لبه‌ی
+//   صفحه بیرون می‌زد.
 import { Suspense, useCallback, useMemo } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
@@ -27,7 +35,7 @@ import { NewSessionButton } from '@/app/dashboard/chat/components/new-session/ne
 import type { NewSessionResult } from '@/app/dashboard/chat/components/new-session/hooks'
 
 // ---- ردیف فشرده -------------------------------------------------------
-// یک خط، حداکثر ۳۶px ارتفاع. نقطه‌ی وضعیت رنگی + نام truncate + Tooltip.
+// یک خط، ۳۲px ارتفاع (`h-8` ی منوی demo4). نقطه‌ی وضعیت رنگی + نام truncate + Tooltip.
 const STATUS_DOT: Record<
   'question' | 'disconnected' | 'active' | 'calm',
   string
@@ -63,10 +71,10 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
             dir="auto"
             onClick={onSelect}
             className={cn(
-              'flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-start transition-colors',
+              'flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-start text-sm transition-colors',
               active
-                ? 'bg-primary/10 text-primary'
-                : 'text-foreground hover:bg-accent/60',
+                ? 'bg-background font-medium text-primary'
+                : 'text-accent-foreground hover:bg-background hover:text-primary',
             )}
           >
             {/* نقطه‌ی وضعیت */}
@@ -78,13 +86,13 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
             {parsed.code && (
               <span
                 dir="ltr"
-                className="shrink-0 font-mono text-[0.6875rem] font-semibold text-muted-foreground/70"
+                className="shrink-0 font-mono text-xs font-semibold text-muted-foreground/70"
               >
                 {parsed.code}
               </span>
             )}
             {/* نام/عنوان */}
-            <span className="min-w-0 flex-1 truncate text-xs font-medium">
+            <span className="min-w-0 flex-1 truncate">
               {parsed.title}
             </span>
             {/* SMO-M32/4 (سعید ۰۸/۱۴): done ⇒ فقط یک تیک در دایره کنار نام */}
@@ -98,11 +106,11 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
             --muted-foreground is a dark gray that disappears on that
             background. Use explicit white/opacity values so the text is
             always readable regardless of theme. */}
-        <TooltipContent side="right" className="max-w-xs space-y-1 text-xs">
+        <TooltipContent side="left" className="max-w-xs space-y-1 text-xs">
           <p className="font-medium">{displayName}</p>
           <p className="text-white/70">{stationLabel}</p>
           {row.cwd && (
-            <p dir="ltr" className="font-mono text-[0.6875rem] text-white/60">
+            <p dir="ltr" className="font-mono text-xs text-white/60">
               {shortenCwd(row.cwd, 60)}
             </p>
           )}
@@ -158,37 +166,37 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
   const showInstanceBadge = instances.length > 1
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col border-t border-border pb-2">
-      <div className="flex shrink-0 items-center justify-between gap-1 px-5 py-2.5">
-        <p className="text-[0.6875rem] font-medium uppercase text-muted-foreground/70">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center justify-between gap-1 ps-2.5 pe-1 pb-2.5 lg:ps-3.5">
+        <p className="text-xs font-medium uppercase text-muted-foreground/70">
           مدیرهای هوشمند
         </p>
         <NewSessionButton compact onCreated={handleCreated} instances={instances} />
       </div>
 
       {/* ناحیه‌ی اسکرول‌پذیر — min-h-0 flex-1 تا والد ارتفاع بدهد */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-2">
+      <div className="kt-scrollable-y-hover min-h-0 flex-1 overflow-y-auto pe-1 lg:ps-1">
         {/* هشدار نمونه‌های بی‌دسترس */}
         {failedInstances.map((fi) => (
-          <p key={`fi:${fi.instance}`} dir="auto" className="px-2 py-0.5 text-[0.6875rem] text-destructive">
+          <p key={`fi:${fi.instance}`} dir="auto" className="px-2.5 py-0.5 text-xs text-destructive">
             {`کنسول ${fi.instance} در دسترس نیست`}
           </p>
         ))}
         {stationErrors.map((row) => (
-          <p key={`se:${row.station}`} dir="auto" className="px-2 py-0.5 text-[0.6875rem] text-destructive">
+          <p key={`se:${row.station}`} dir="auto" className="px-2.5 py-0.5 text-xs text-destructive">
             {row.station}
           </p>
         ))}
 
         {loading && sessions.length === 0 && (
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">در حال بارگذاری…</p>
+          <p className="px-2.5 py-1.5 text-sm text-muted-foreground">در حال بارگذاری…</p>
         )}
 
         {!loading && sessions.length === 0 && (
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">سشنی وجود ندارد — با + یک سشن تازه بسازید</p>
+          <p className="px-2.5 py-1.5 text-sm text-muted-foreground">سشنی وجود ندارد — با + یک سشن تازه بسازید</p>
         )}
 
-        <div className="space-y-0.5">
+        <div className="space-y-px">
           {sortedSessions.map((row) => {
             const tripleKey = `${row.instance ?? ''}:${row.station}:${row.id ?? ''}`
             return (

@@ -668,12 +668,15 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
 
   // SMO-M28: هر بار که سشن انتخاب‌شده عوض شد، عنوان breadcrumb هدر را به‌روز کن.
   // پاک‌سازی (null) هنگام unmount یا بی‌انتخابی انجام می‌شود.
+  // SMO-M36/B: همان زنجیره‌ی جایگزین `session-chat.tsx` (name ⇒ sessionId) تا
+  // هدر موبایل و نوار عنوان چت برای سشن بی‌نام هم یک نام نشان دهند.
+  const selectedSessionTitle = selectedSession ? (selectedSession.name ?? selectedSession.sessionId ?? null) : null
   useEffect(() => {
-    setChatSessionTitle(selectedSession?.name ?? null)
+    setChatSessionTitle(selectedSessionTitle)
     return () => {
       setChatSessionTitle(null)
     }
-  }, [selectedSession?.name, setChatSessionTitle])
+  }, [selectedSessionTitle, setChatSessionTitle])
 
   // کارت ۵۰: اطلاعات سشن چسبیده
   const attachedStation = activeConversation?.consoleStation ?? null
@@ -776,8 +779,8 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
           // تصمیم سعید ۱۴۰۵/۰۸/۱۴: حالت (ب) — نمای گفتگو — حذف شد. کاربر از سایدبار «مدیرهای هوشمند» سشن انتخاب می‌کند.
           <div className="flex h-full flex-col items-center justify-center p-6 text-center">
             <KeenIcon icon="cpu" className="mb-3 text-3xl text-muted-foreground" />
-            <p className="text-sm font-medium text-foreground">{chatStrings.emptyThreadTitle}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{chatStrings.emptyThreadBody}</p>
+            <p className="text-base font-medium text-mono">{chatStrings.emptyThreadTitle}</p>
+            <p className="mt-1 text-sm text-secondary-foreground">{chatStrings.emptyThreadBody}</p>
           </div>
         )}
       </WorkspaceShell>
