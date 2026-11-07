@@ -32,11 +32,18 @@ export interface ConsoleSessionRow {
   status?: string
   /** epoch ms, straight from `claude agents --json --all` (measured field
    * name: `startedAt`) — the only timestamp this row carries; session-
-   * console's own enrichment only merges `state`/`detail`/`tokens`. */
+   * console's own enrichment only merges `state`/`detail`/`tokens`/
+   * `contextTokens`. */
   startedAt?: number
   state?: ConsoleSessionState
   detail?: string
-  tokens?: unknown
+  /** `state.json`'s own `tokens` — measured SMO-M36/C: NOT the context
+   * size (the daemon's running output-token count). Use `contextTokens`. */
+  tokens?: number
+  /** SMO-M36/C: current context size — the transcript's last main-thread
+   * assistant `usage` (input + cache_read + cache_creation). Absent when
+   * unknown (interactive row, no turn yet); never 0. */
+  contextTokens?: number
   enrichError?: string
   /** present only on the one-row-per-broken-station shape */
   error?: string
@@ -180,6 +187,9 @@ export interface ConsoleTranscriptEvent {
 export interface TranscriptPage {
   messages: ConsoleTranscriptMessage[]
   events: ConsoleTranscriptEvent[]
+  /** SMO-M36/C: same meaning as `ConsoleSessionRow.contextTokens`; the
+   * service sends it, `client.ts` does not pass it through yet. */
+  contextTokens?: number
 }
 
 /**

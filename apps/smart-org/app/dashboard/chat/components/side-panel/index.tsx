@@ -6,7 +6,8 @@
 // (`attachedSessionRow` غیر null). سه اصل:
 //   ۱. «محیط» — از همان `row` که ریل قبلاً poll کرده (بدون fetch جدید).
 //   ۲. «تغییرات» — از `useConsoleTimeline` که SSE را می‌خواند.
-//   ۳. «کانتکست» نمایش داده نمی‌شود (م‌۳ — سرویس هنوز عدد را نمی‌دهد).
+//   ۳. «کانتکست» — SMO-M36/C: `row.contextTokens` (سرویس از دنباله‌ی
+//      transcript می‌دهد) در سربرگ کارت «محیط»؛ نبودِ عدد ⇒ هیچ چیز.
 //
 // 🔴 بسته‌ی «۳۰-ب» (ابزارها/دانلود فایل) ساخته نمی‌شود — هیچ placeholder.
 import { useSyncExternalStore } from 'react'
@@ -20,6 +21,10 @@ import {
   CardToolbar,
   KeenIcon,
   ScrollArea,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
 } from '@atlas/ui'
 import { cn } from '@/lib/utils'
 import { classifySession, SESSION_CLASS_BADGE } from '@/app/dashboard/console/components/session-classify'
@@ -32,6 +37,7 @@ import { TaskListCard } from '../task-list-card'
 import { SessionActions, type ConnStatus } from '../session-actions'
 import { SubagentListCard } from './subagent-list-card'
 import { sidePanelStrings } from './strings'
+import { contextSize } from './context-size'
 import { buildEnvironmentRows, orderTimeline, truncateTimelineText } from './utils'
 
 // توابع خالص را re-export می‌کنیم تا check.ts از `../index` بخواند.
@@ -170,6 +176,7 @@ export function WorkspaceSidePanel({ row, onClose, onSessionMutated }: Workspace
   const timelineRows = orderTimeline(lines, 50)
 
   const sessionClass = classifySession(row)
+  const ctx = contextSize(row.contextTokens)
   const badgeVariant = SESSION_CLASS_BADGE[sessionClass]
 
   // SMO-M31/11d: TimelineStatus → ConnStatus (idle نشان داده نمی‌شود)
@@ -202,7 +209,26 @@ export function WorkspaceSidePanel({ row, onClose, onSessionMutated }: Workspace
               <CardTitle className="text-sm">
                 {sidePanelStrings.envSectionTitle}
               </CardTitle>
-              <CardToolbar>
+              <CardToolbar className="gap-2">
+                {ctx && (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span
+                          dir="ltr"
+                          tabIndex={0}
+                          className={cn('text-xs font-medium tabular-nums', ctx.toneClass)}
+                          aria-label={`${sidePanelStrings.contextLabel}: ${ctx.full}`}
+                        >
+                          {ctx.compact}
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" className="text-xs">
+                        {`${sidePanelStrings.contextLabel}: ${ctx.full}`}
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                )}
                 <Badge variant={badgeVariant} appearance="light" size="sm">
                   {stateLabelFa(row.state)}
                 </Badge>
@@ -310,8 +336,6 @@ export function WorkspaceSidePanel({ row, onClose, onSessionMutated }: Workspace
             </CardContent>
           </Card>
 
-          {/* «کانتکست» نمایش داده نمی‌شود — م‌۳ (تصمیم ۱۰ سعید): سرویس
-              هنوز درصد context را نمی‌دهد؛ هیچ بلوک خالی یا عدد ساختگی. */}
         </div>
       </ScrollArea>
     </div>
