@@ -206,6 +206,52 @@ check('isCovered: at match wins even if text mismatches → true',
   isCoveredBySseLines('different text', new Set(), new Set(),
     new Set(['2026-11-07T10:30:00.000Z']), '2026-11-07T10:30:00.000Z'), true)
 
+// ── isCoveredBySseLines — paragraph-segment layer (SMO-M34/F) ────────────────
+// Real example: timeline line at 04:33:06 joins 4 transcript blocks with \n\n.
+// Each block must be covered by confirmedParagraphs; the joined text itself
+// must also be covered (by exact/trimmed); a text absent from every timeline
+// line must NOT be covered.
+
+const chunk1 = 'سه کارت برگشت. diff ها را بازبینی می‌کنم.'
+const chunk2 = 'worktree ها از یک base قدیمی‌تر ساخته شده‌اند. merge-base را می‌سنجم.'
+const chunk3 = 'Now the B and C diffs.'
+const chunk4 = 'کارت D نوشته شد (`6a0f8328`). چون D به نتیجه‌ی A روی `renderAsUser` وابسته است، بعد از برگشت A اجرایش می‌کنم.'
+const joinedTimeline = [chunk1, chunk2, chunk3, chunk4].join('\n\n')
+
+// Build the confirmedParagraphs set the same way session-chat.tsx does
+const paraSet = new Set<string>()
+for (const para of joinedTimeline.split('\n\n')) {
+  const p = para.trim()
+  if (p) paraSet.add(p)
+}
+
+check('para: chunk1 covered by paraSet',
+  isCoveredBySseLines(chunk1, new Set(), new Set(), undefined, undefined, paraSet), true)
+
+check('para: chunk2 covered by paraSet',
+  isCoveredBySseLines(chunk2, new Set(), new Set(), undefined, undefined, paraSet), true)
+
+check('para: chunk3 (English) covered by paraSet',
+  isCoveredBySseLines(chunk3, new Set(), new Set(), undefined, undefined, paraSet), true)
+
+check('para: chunk4 covered by paraSet',
+  isCoveredBySseLines(chunk4, new Set(), new Set(), undefined, undefined, paraSet), true)
+
+check('para: joined timeline line covered by confirmedTrimmed',
+  isCoveredBySseLines(joinedTimeline, new Set(), new Set([joinedTimeline])), true)
+
+check('para: message absent from timeline → not covered',
+  isCoveredBySseLines('SendUserFile نوشته‌ام', new Set(), new Set(), undefined, undefined, paraSet), false)
+
+check('para: empty confirmedParagraphs → not covered',
+  isCoveredBySseLines(chunk1, new Set(), new Set(), undefined, undefined, new Set()), false)
+
+check('para: undefined confirmedParagraphs → not covered (layer skipped)',
+  isCoveredBySseLines(chunk1, new Set(), new Set()), false)
+
+check('para: chunk with trailing whitespace covered by paraSet (trimmed)',
+  isCoveredBySseLines(chunk1 + '  ', new Set(), new Set(), undefined, undefined, paraSet), true)
+
 // ── result ────────────────────────────────────────────────────────────────────
 
 if (failures > 0) {
