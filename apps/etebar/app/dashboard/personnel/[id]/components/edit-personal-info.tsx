@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { SquarePen } from 'lucide-react';
+import { latinDigitsValue } from '@/lib/input-normalizers';
 import { Badge } from '@atlas/ui';
 import { Button } from '@atlas/ui';
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
@@ -58,17 +59,20 @@ export function EditPersonalInfo({ personnel: p, onSave }: Props) {
     doSave();
   }
 
-  function InlineEdit({ 
-    field, 
-    current, 
-    ltr, 
-    isDate, 
-    isSelect, 
-    selectOptions 
-  }: { 
-    field: string; 
-    current: string | null; 
-    ltr?: boolean; 
+  function InlineEdit({
+    field,
+    current,
+    ltr,
+    numeric,
+    isDate,
+    isSelect,
+    selectOptions
+  }: {
+    field: string;
+    current: string | null;
+    ltr?: boolean;
+    /** وقتی true است، ارقام فارسی/عربی هنگام تایپ به لاتین تبدیل می‌شوند (ETB-M15-07) */
+    numeric?: boolean;
     isDate?: boolean;
     isSelect?: boolean;
     selectOptions?: { value: string; label: string }[];
@@ -98,7 +102,14 @@ export function EditPersonalInfo({ personnel: p, onSave }: Props) {
             </SelectContent>
           </Select>
         ) : (
-          <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir={ltr ? 'ltr' : undefined} autoFocus />
+          <Input
+            value={value}
+            onChange={e => setValue(numeric ? latinDigitsValue(e.target.value) : e.target.value)}
+            className="h-8 text-sm w-44"
+            dir={ltr ? 'ltr' : undefined}
+            inputMode={numeric ? 'numeric' : undefined}
+            autoFocus
+          />
         )}
         <Button size="sm" onClick={save} disabled={loading}>{loading ? '...' : 'ذخیره'}</Button>
         <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>لغو</Button>
@@ -122,11 +133,11 @@ export function EditPersonalInfo({ personnel: p, onSave }: Props) {
   const rows = [
     { field: 'firstName', label: 'نام', value: p.firstName || '—', editVal: p.firstName || '' },
     { field: 'lastName', label: 'نام خانوادگی', value: p.lastName || '—', editVal: p.lastName || '' },
-    { field: 'nationalCode', label: 'کد ملی', value: p.nationalCode || '—', editVal: p.nationalCode || '', ltr: true },
-    { field: 'personnelCode', label: 'کد پرسنلی', value: p.personnelCode || '—', editVal: p.personnelCode || '', ltr: true },
+    { field: 'nationalCode', label: 'کد ملی', value: p.nationalCode || '—', editVal: p.nationalCode || '', ltr: true, numeric: true },
+    { field: 'personnelCode', label: 'کد پرسنلی', value: p.personnelCode || '—', editVal: p.personnelCode || '', ltr: true, numeric: true },
     { field: 'fatherName', label: 'نام پدر', value: p.fatherName ?? '—', editVal: p.fatherName || '' },
-    { field: 'mobile', label: 'موبایل', value: p.mobile ?? '—', editVal: p.mobile || '', ltr: true },
-    { field: 'phone', label: 'تلفن', value: p.phone ?? '—', editVal: p.phone || '', ltr: true },
+    { field: 'mobile', label: 'موبایل', value: p.mobile ?? '—', editVal: p.mobile || '', ltr: true, numeric: true },
+    { field: 'phone', label: 'تلفن', value: p.phone ?? '—', editVal: p.phone || '', ltr: true, numeric: true },
     { field: 'email', label: 'ایمیل', value: p.email ?? '—', editVal: p.email || '', ltr: true },
     { field: 'birthDate', label: 'تاریخ تولد', value: p.birthDate ? toJalali(p.birthDate) : '—', editVal: p.birthDate || '', isDate: true },
     { 
@@ -161,13 +172,13 @@ export function EditPersonalInfo({ personnel: p, onSave }: Props) {
                 {editing === row.field ? (
                   <>
                     <TableCell className="py-2.5 text-foreground font-normal min-w-48" colSpan={2}>
-                      <InlineEdit field={row.field} current={row.editVal ?? ''} ltr={row.ltr} isDate={row.isDate} isSelect={row.isSelect} selectOptions={row.selectOptions} />
+                      <InlineEdit field={row.field} current={row.editVal ?? ''} ltr={row.ltr} numeric={(row as { numeric?: boolean }).numeric} isDate={row.isDate} isSelect={row.isSelect} selectOptions={row.selectOptions} />
                     </TableCell>
                   </>
                 ) : (
                   <>
-                    <TableCell 
-                      className="py-2.5 text-foreground font-normal min-w-48" 
+                    <TableCell
+                      className="py-2.5 text-foreground font-normal min-w-48"
                       dir={row.ltr ? 'ltr' : undefined}
                     >
                       <span className={row.value === '—' ? 'text-muted-foreground text-xs' : ''}>
@@ -175,7 +186,7 @@ export function EditPersonalInfo({ personnel: p, onSave }: Props) {
                       </span>
                     </TableCell>
                     <TableCell className="py-2.5 text-end">
-                      <InlineEdit field={row.field} current={row.editVal ?? ''} ltr={row.ltr} isDate={row.isDate} isSelect={row.isSelect} selectOptions={row.selectOptions} />
+                      <InlineEdit field={row.field} current={row.editVal ?? ''} ltr={row.ltr} numeric={(row as { numeric?: boolean }).numeric} isDate={row.isDate} isSelect={row.isSelect} selectOptions={row.selectOptions} />
                     </TableCell>
                   </>
                 )}

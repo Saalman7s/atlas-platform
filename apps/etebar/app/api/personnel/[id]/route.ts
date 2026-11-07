@@ -7,7 +7,7 @@ import { deriveSerialNumber, formatMembershipNumber } from '@/lib/utils/shares'
 import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
 import type { AtlasRole } from '@atlas/auth'
 import { syncUserPhone, PhoneConflictError } from '@/lib/personnel/sync-user-phone'
-import { normalizeNationalCode, normalizeIranMobile } from '@atlas/kyc/utils'
+import { normalizeNationalCode, normalizeIranMobile, toLatinDigits } from '@atlas/kyc/utils'
 
 /** پیام فارسی برای P2002 روی فیلدهای unique پرسنل (ETB-M15-03) */
 function personnelP2002Message(err: unknown): string {
@@ -206,6 +206,22 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   if (typeof updateData.mobile === 'string' && updateData.mobile) {
     updateData.mobile = normalizeIranMobile(updateData.mobile)
+  }
+  // ETB-M15-07: ارقام لاتین برای سایر کلیدهای عددی (کد پرسنلی، کارت، شبا، کد پستی، حساب)
+  if (typeof updateData.personnelCode === 'string' && updateData.personnelCode) {
+    updateData.personnelCode = toLatinDigits(updateData.personnelCode).replace(/[\s-]/g, '')
+  }
+  if (typeof updateData.cardNumber === 'string' && updateData.cardNumber) {
+    updateData.cardNumber = toLatinDigits(updateData.cardNumber).replace(/[\s-]/g, '')
+  }
+  if (typeof updateData.shebaNumber === 'string' && updateData.shebaNumber) {
+    updateData.shebaNumber = toLatinDigits(updateData.shebaNumber).replace(/[\s-]/g, '')
+  }
+  if (typeof updateData.postalCode === 'string' && updateData.postalCode) {
+    updateData.postalCode = toLatinDigits(updateData.postalCode).replace(/[\s-]/g, '')
+  }
+  if (typeof updateData.bankAccount === 'string' && updateData.bankAccount) {
+    updateData.bankAccount = toLatinDigits(updateData.bankAccount)
   }
 
   // ETB-M15-03: سینک User.phone — اگر مدیر موبایل پرسنل متصل به حساب کاربری را عوض کند،

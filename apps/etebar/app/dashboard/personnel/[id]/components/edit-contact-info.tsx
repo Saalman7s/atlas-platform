@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { SquarePen } from 'lucide-react';
 import { Button } from '@atlas/ui';
+import { latinDigitsValue } from '@/lib/input-normalizers';
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { Input } from '@atlas/ui';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui';
@@ -13,6 +14,8 @@ interface InlineEditProps {
   field: string;
   current: string | null | undefined;
   ltr?: boolean;
+  /** وقتی true است، ارقام فارسی/عربی هنگام تایپ به لاتین تبدیل می‌شوند (ETB-M15-07) */
+  numeric?: boolean;
   isSelect?: boolean;
   selectOptions?: { value: string; label: string }[];
   isTextarea?: boolean;
@@ -29,6 +32,7 @@ function InlineEdit({
   field,
   current,
   ltr,
+  numeric,
   isSelect,
   selectOptions,
   isTextarea,
@@ -64,9 +68,10 @@ function InlineEdit({
       ) : (
         <Input
           value={value}
-          onChange={e => setValue(e.target.value)}
+          onChange={e => setValue(numeric ? latinDigitsValue(e.target.value) : e.target.value)}
           className="h-8 text-sm w-44"
           dir={ltr ? 'ltr' : 'rtl'}
+          inputMode={numeric ? 'numeric' : undefined}
           autoFocus
         />
       )}
@@ -186,7 +191,7 @@ export function EditContactInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">کد پستی</TableCell>
               {editing === 'postalCode' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="postalCode" current={p.postalCode || ''} ltr {...sharedProps} />
+                  <InlineEdit field="postalCode" current={p.postalCode || ''} ltr numeric {...sharedProps} />
                 </TableCell>
               ) : (
                 <>
@@ -196,7 +201,7 @@ export function EditContactInfo({ personnel: p, onSave }: Props) {
                     </span>
                   </TableCell>
                   <TableCell className="py-2.5 text-end">
-                    <InlineEdit field="postalCode" current={p.postalCode || ''} ltr {...sharedProps} />
+                    <InlineEdit field="postalCode" current={p.postalCode || ''} ltr numeric {...sharedProps} />
                   </TableCell>
                 </>
               )}
