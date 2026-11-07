@@ -40,8 +40,11 @@ module.exports = {
   // role_addr.py's DEAD set — a chain's "live self" excludes these.
   deadStates: new Set(['stopped', 'failed']),
 
-  // Card: "transcript: ... حداکثر N=50".
-  maxTranscriptTail: 50,
+  // Card: "transcript: ... حداکثر N=50". SMO-M35/H raised it to 200 — the
+  // `events` field added alongside `messages` is independently capped at
+  // 60 (`lib/transcript.js`'s `SYSTEM_EVENTS_HARD_CAP`), so a larger
+  // `messages` tail does not blow up the response on its own.
+  maxTranscriptTail: 200,
   defaultTranscriptTail: 20,
 
   // Card: "سطل توکن: ۶۰ خواندن/دقیقه به‌ازای توکن".
