@@ -112,6 +112,12 @@ export const chatStrings = {
   voiceInsecureHint:
     'مرورگر در این آدرس به میکروفون دسترسی نمی‌دهد؛ یک فایل صوتی آپلود کنید.',
 
+  // Card SMO-M34/C — delivery tick state labels and tooltips
+  tickSending: 'در حال ارسال…',
+  tickQueued: 'در صف',
+  tickQueuedTooltip: 'پیام در صف سشن است؛ هنوز تحویل داده نشده.',
+  tickErrorTooltip: 'پیام تحویل داده نشد؛ دوباره بفرستید.',
+
   // Card SMO-M29/4 — file attachment in session chat composer
   attachFiles: 'پیوست فایل',
   removeAttachment: 'حذف پیوست',

@@ -33,6 +33,7 @@ import {
 import { useConsoleTasks } from '@/lib/console/use-console-tasks'
 import { Composer, type PendingAttachment } from './composer'
 import { chatStrings, questionAnswerErrorFor } from '../strings'
+import { outcomeToTickStatus, type TickStatus } from '../delivery-tick'
 import { textDir, splitParagraphs } from '../text-dir'
 import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa } from '../working-status'
 import { resolveIsMulti, isShapeUnknown, snapshotUnchanged, isQuestionAnswered, clampStep } from '../question-card'
@@ -187,14 +188,67 @@ function lineKey(line: ConsoleTimelineLine, index: number): string {
   return `${line.at}-${index}`
 }
 
+/**
+ * SMO-M34/C — tiny inline indicator rendered after the timestamp on sent
+ * ("out") bubbles, showing delivery confirmation state.
+ *
+ *  sending   — small animated clock (message in-flight)
+ *  sent      — single grey check (HTTP accepted)
+ *  delivered — double primary-coloured checks (message_matched or transcript)
+ *  queued    — single grey check + "در صف" tooltip
+ *  error     — red × icon + tooltip
+ */
+function DeliveryTick({ tick }: { tick: TickStatus }) {
+  if (tick === 'sending') {
+    return (
+      <span title={chatStrings.tickSending} className="inline-flex items-center">
+        <KeenIcon icon="time" className="text-[0.65rem] opacity-60 animate-pulse" />
+      </span>
+    )
+  }
+  if (tick === 'delivered') {
+    // Double check: two overlapping ki-check icons, primary colour.
+    return (
+      <span className="inline-flex items-center text-primary" aria-label="تحویل داده شد">
+        <KeenIcon icon="check" className="text-[0.65rem]" />
+        <KeenIcon icon="check" className="-ms-1 text-[0.65rem]" />
+      </span>
+    )
+  }
+  if (tick === 'queued') {
+    return (
+      <span title={chatStrings.tickQueuedTooltip} className="inline-flex items-center gap-0.5 text-muted-foreground">
+        <KeenIcon icon="check" className="text-[0.65rem]" />
+        <span className="text-[0.6rem]">{chatStrings.tickQueued}</span>
+      </span>
+    )
+  }
+  if (tick === 'error') {
+    return (
+      <span title={chatStrings.tickErrorTooltip} className="inline-flex items-center text-destructive">
+        <KeenIcon icon="cross-circle" className="text-[0.65rem]" />
+      </span>
+    )
+  }
+  // tick === 'sent': single muted check
+  return (
+    <span className="inline-flex items-center text-muted-foreground" aria-label="ارسال شد">
+      <KeenIcon icon="check" className="text-[0.65rem]" />
+    </span>
+  )
+}
+
 /** Local record of a message the user sent — shown as an "out" bubble.
  * `files` holds the display-only info for the attachment chips (the actual
- * paths were appended to `text` before the message was sent). */
+ * paths were appended to `text` before the message was sent).
+ * `tick` tracks delivery confirmation (SMO-M34/C). */
 interface SentMessage {
   id: string
   text: string
   at: string
   files?: { name: string; size: number }[]
+  /** Delivery tick status — drives the indicator below the bubble. */
+  tick: TickStatus
 }
 
 /** One entry in the merged, time-sorted chat list. */
@@ -361,6 +415,18 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       (item) => !(item.kind === 'line' && isStatusOnlyLine(item.line)),
     )
   }, [mergedItems])
+
+  // SMO-M34/C: Set of message texts that appear as user-type turns in the
+  // transcript. Used to upgrade 'sent'/'queued' ticks to 'delivered' at
+  // render time — avoids a setState-in-effect while keeping the upgrade
+  // reactive to transcript polls.
+  const transcriptConfirmedTexts = useMemo(() => {
+    const s = new Set<string>()
+    for (const m of transcriptMessages) {
+      if (m.type === 'user' && m.text) s.add(m.text)
+    }
+    return s
+  }, [transcriptMessages])
 
   // Derive whether the session is currently producing working-state heartbeats.
   // Used for the elapsed-time calculation only (keeps `workingRunStartedAt` logic clean).
@@ -726,13 +792,18 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       const id = `sent-${Date.now()}`
       setSentMessages((prev) => [
         ...prev,
-        { id, text, at: new Date().toISOString(), files: files?.length ? files : undefined },
+        { id, text, at: new Date().toISOString(), files: files?.length ? files : undefined, tick: 'sending' },
       ])
       setSendError(null)
       mutation.mutate(
         { station, short: shortId, text, instance },
         {
-          onSuccess: () => {
+          onSuccess: (result) => {
+            // SMO-M34/C: update tick from delivery outcome.
+            const tick = outcomeToTickStatus(result)
+            setSentMessages((prev) =>
+              prev.map((m) => m.id === id ? { ...m, tick } : m),
+            )
             // Record send time and schedule transcript polls for fast pickup of
             // any SendMessage reply that is invisible in the SSE timeline.
             // Do NOT reset transcriptMessages — the merge helper deduplicates,
@@ -756,6 +827,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               setStepUp(err.verbClass)
               return
             }
+            // SMO-M34/C: mark bubble as error rather than removing it, so the
+            // user can see which message failed to send.
+            setSentMessages((prev) =>
+              prev.map((m) => m.id === id ? { ...m, tick: 'error' as TickStatus } : m),
+            )
             setSendError(err instanceof Error ? err.message : consoleStrings.genericError)
           },
         },
@@ -1025,8 +1101,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                         </div>
                       )}
                     </div>
-                    <span className="text-xs text-secondary-foreground">
+                    <span className="flex items-center gap-1 text-xs text-secondary-foreground">
                       {formatMessageTimeFa(msg.at)}
+                      {/* SMO-M34/C: transcript confirmation upgrades tick to 'delivered' */}
+                      <DeliveryTick tick={transcriptConfirmedTexts.has(msg.text) ? 'delivered' : msg.tick} />
                     </span>
                   </div>
                   <Avatar className="size-9 shrink-0">
@@ -1093,7 +1171,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                         />
                       )}
                     </div>
-                    <span className="text-xs text-muted-foreground">{timeStr}</span>
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      {timeStr}
+                      {/* SMO-M34/C: old transcript user turns are always confirmed delivered */}
+                      {isUserTurn && <DeliveryTick tick="delivered" />}
+                    </span>
                   </div>
                   {isUserTurn && (
                     <Avatar className="size-9 shrink-0">
