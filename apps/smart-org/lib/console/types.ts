@@ -125,6 +125,21 @@ export interface ConsoleTranscriptMessage {
   /** Files attached to this message via `SendUserFile` (SMO-M29). Present
    * only on turns that actually produced at least one file. */
   files?: ConsoleTranscriptFile[]
+  /**
+   * SMO-M34/E — set by the server (transcript.js) BEFORE stripping paste
+   * wrappers, so the client does not need to re-derive a decision the server
+   * already has the correct raw data for.
+   *
+   * `true`:  this `user` turn contained at least one real system-XML tag
+   *          (task-notification, cross-session-message, etc.) **outside** any
+   *          `<pasted_content>` region — render it as an assistant-style bubble.
+   * `false`: no system tags outside paste regions — render as a user bubble.
+   * `undefined`: old server that did not set this field yet — fall back to
+   *          the client-side `containsSystemTags(msg.text)` guard.
+   *
+   * Only present on `type === 'user'` messages.
+   */
+  systemInjected?: boolean
 }
 
 /**
