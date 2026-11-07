@@ -712,12 +712,14 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
   // کارت ۵۳/۱۱c: پنل کناری وقتی سشنی چسبیده یا انتخاب‌شده هست و پنل باز است.
   // موبایل (<768): shell ستون سوم را پنهان می‌کند؛ Sheet جای آن را می‌گیرد.
   const sidePanelNode =
-    sidePanelSessionRow && sidePanelOpen && !isMobile ? (
+    // SMO-M36/D2: بسته ⇒ جمع (ستون آیکونی)، نه حذف — تا دکمه‌ی پهن کردن بماند.
+    sidePanelSessionRow && !isMobile ? (
       // کارت ۶۶: کلید سه‌تایی
       <WorkspaceSidePanel
         key={`${sidePanelSessionRow.instance ?? ''}:${sidePanelSessionRow.station}:${sidePanelSessionRow.id}`}
         row={sidePanelSessionRow}
-        onClose={() => setSidePanelOpen(false)}
+        collapsed={!sidePanelOpen}
+        onToggleCollapsed={() => setSidePanelOpen(!sidePanelOpen)}
       />
     ) : undefined
 
@@ -727,6 +729,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
           محتوا می‌ماند. موبایل همچنان یک ستون در هر لحظه (`mobileView`). */}
       <WorkspaceShell
         sidePanel={sidePanelNode}
+        sidePanelCollapsed={!sidePanelOpen}
         banners={
           <>
             {/* بنر «خصوصی نیست»: تصمیم سعید ۱۴۰۵/۰۸/۱۴ — حذف شد از نمای اصلی */}
@@ -795,7 +798,7 @@ export function ChatWorkspace({ stationsEndpoint = '/api/chat/stations' }: ChatW
             <WorkspaceSidePanel
               key={`${attachedSessionRow.instance ?? ''}:${attachedSessionRow.station}:${attachedSessionRow.id}`}
               row={attachedSessionRow}
-              onClose={() => setMobilePanelOpen(false)}
+              onToggleCollapsed={() => setMobilePanelOpen(false)}
             />
           </SheetContent>
         </Sheet>

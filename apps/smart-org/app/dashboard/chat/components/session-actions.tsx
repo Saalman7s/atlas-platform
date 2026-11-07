@@ -2,19 +2,25 @@
 
 // session-actions.tsx — کارت SMO-M31/11d.
 //
-// ردیف اقدام‌های سشن (Stop · Successor · Wake · Transcript · ConnBadge) به‌عنوان
+// ردیف اقدام‌های سشن (Wake · ConnBadge · منوی «…» با Stop) به‌عنوان
 // کامپوننت مستقل. سه حالت استفاده:
 //   ۱. دسکتاپ/تبلت + side panel باز: variant='panel' داخل WorkspaceSidePanel
 //   ۲. دسکتاپ/تبلت + side panel بسته: variant='full' بالای گفتگو در session-chat.tsx
 //   ۳. موبایل: variant='compact' بالای گفتگو در session-chat.tsx (منوی «…»)
 //
-// تمام state دیالوگ‌ها (stop/successor/wake/transcript) داخل این کامپوننت است.
+// تمام state دیالوگ‌ها (stop/wake) داخل این کامپوننت است.
 //
 // SMO-M36/B — full و compact دیگر ردیف جدا نمی‌گیرند: اگر جای اقدام‌ها
 // (`useChatToolbarSlot` در `chat-toolbar.tsx`) سوار باشد، دکمه‌ها با portal
 // به همان نوار عنوان (دسکتاپ) یا هدر Layout 4 (موبایل) می‌روند و یک ردیف
 // ارتفاع آزاد می‌شود. نبودِ slot ⇒ همان ردیف قبلی. `panel` هیچ‌وقت portal
 // نمی‌شود (داخل کارت ستون کناری است). دیالوگ‌ها بیرون از portal می‌مانند.
+//
+// SMO-M36/D2 (سعید ۰۸/۱۸): «جانشین» و «۲۰ پیام آخر گفتگو» حذف شدند (API ی
+// کنسول دست نخورد). دکمه‌ی «توقف» جدا هم حذف شد — توقف کارِ جاری حالا در
+// دکمه‌ی ارسال composer است (`/interrupt`). «توقف سشن» (StopDialog، پایان
+// کل سشن — کاری متفاوت از interrupt) از دست نرفته: در منوی «…» ماند، همان
+// منویی که موبایل از قبل داشت.
 
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -31,9 +37,7 @@ import {
 import { classifySession } from '../../console/components/session-classify'
 import { consoleStrings, stateLabelFa, relativeTimeFa } from '../../console/strings'
 import { consoleActionStrings } from '../../console/_actions/strings'
-import { TranscriptDialog } from '../../console/components/transcript-dialog'
 import { StopDialog } from '../../console/_actions/stop-dialog'
-import { SuccessorDialog } from '../../console/_actions/successor-dialog'
 import { WakeDialog } from '../../console/_actions/wake-dialog'
 import { shortenCwd } from '../../console/types'
 import type { ConsoleSessionRow } from '../../console/types'
@@ -41,14 +45,6 @@ import { useChatToolbarSlot } from './chat-toolbar'
 
 /** اتصال SSE به سشن — همان شکل ConnBadge در session-chat.tsx. */
 export type ConnStatus = 'connecting' | 'live' | 'disconnected' | 'closed-done' | 'closed-stopped' | 'error'
-
-const TRANSCRIPT_TAIL = 20
-
-function extractChainCode(name: string | undefined): string {
-  if (!name) return ''
-  const match = /\(([A-Z][A-Z0-9_-]*)-M\d+\)\s*$/.exec(name)
-  return match?.[1] ?? ''
-}
 
 function ConnBadge({ status }: { status: ConnStatus }) {
   switch (status) {
@@ -122,9 +118,7 @@ export function SessionActions({
   variant = 'full',
   showInfo = true,
 }: SessionActionsProps) {
-  const [transcriptOpen, setTranscriptOpen] = useState(false)
   const [stopOpen, setStopOpen] = useState(false)
-  const [successorOpen, setSuccessorOpen] = useState(false)
   const [wakeOpen, setWakeOpen] = useState(false)
   const slot = useChatToolbarSlot()
 
@@ -133,21 +127,12 @@ export function SessionActions({
   const shortId = row.id ?? ''
   const instance = row.instance
   const isStopDisabled = row.state === 'stopped' || !row.id
-  const chainCode = extractChainCode(row.name)
   const sessionClass = classifySession(row)
   const canWake = sessionClass !== 'active' && !row.pid
 
   // ─── دیالوگ‌ها ─────────────────────────────────────────────────────────────
   const dialogs = (
     <>
-      <TranscriptDialog
-        open={transcriptOpen}
-        onOpenChange={setTranscriptOpen}
-        station={station}
-        shortId={shortId}
-        tail={TRANSCRIPT_TAIL}
-        instance={instance}
-      />
       <StopDialog
         open={stopOpen}
         onOpenChange={(next) => {
@@ -160,17 +145,6 @@ export function SessionActions({
         state={row.state ?? ''}
         instance={instance}
       />
-      {chainCode && (
-        <SuccessorDialog
-          open={successorOpen}
-          onOpenChange={(next) => {
-            setSuccessorOpen(next)
-            if (!next) onSessionMutated?.()
-          }}
-          defaultCode={chainCode}
-          instance={instance}
-        />
-      )}
       {canWake && (
         <WakeDialog
           open={wakeOpen}
@@ -187,6 +161,31 @@ export function SessionActions({
         />
       )}
     </>
+  )
+
+  // ─── منوی «…» — توقف سشن (+ بیدار کردن در موبایل) ──────────────────────────
+  const moreMenu = (withWake: boolean) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" mode="icon" size="sm" aria-label="اقدام‌ها">
+          <MoreVertical className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
+          variant="destructive"
+          disabled={isStopDisabled}
+          onClick={() => setStopOpen(true)}
+        >
+          {consoleStrings.actionStop}
+        </DropdownMenuItem>
+        {withWake && canWake && (
+          <DropdownMenuItem onClick={() => setWakeOpen(true)}>
+            {consoleActionStrings.actionWake}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 
   // ─── variant='compact' — موبایل ─────────────────────────────────────────────
@@ -206,34 +205,7 @@ export function SessionActions({
         )}
         <div className={slot ? 'flex items-center gap-1' : 'ms-auto flex items-center gap-2'}>
           {connStatus && <ConnBadge status={connStatus} />}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" mode="icon" size="sm" aria-label="اقدام‌ها">
-                <MoreVertical className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                disabled={isStopDisabled}
-                onClick={() => setStopOpen(true)}
-              >
-                {consoleStrings.actionStop}
-              </DropdownMenuItem>
-              {chainCode && (
-                <DropdownMenuItem onClick={() => setSuccessorOpen(true)}>
-                  {consoleStrings.actionSuccessor}
-                </DropdownMenuItem>
-              )}
-              {canWake && (
-                <DropdownMenuItem onClick={() => setWakeOpen(true)}>
-                  {consoleActionStrings.actionWake}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem onClick={() => setTranscriptOpen(true)}>
-                {consoleStrings.transcriptButton(TRANSCRIPT_TAIL)}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {moreMenu(true)}
         </div>
       </>
     )
@@ -258,19 +230,6 @@ export function SessionActions({
   if (variant === 'panel') {
     return (
       <div className="flex flex-wrap items-center gap-2" data-slot="session-actions-panel">
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={isStopDisabled}
-          onClick={() => setStopOpen(true)}
-        >
-          {consoleStrings.actionStop}
-        </Button>
-        {chainCode && (
-          <Button size="sm" variant="outline" onClick={() => setSuccessorOpen(true)}>
-            {consoleStrings.actionSuccessor}
-          </Button>
-        )}
         {canWake && (
           <Button size="sm" variant="outline" onClick={() => setWakeOpen(true)}>
             {consoleActionStrings.actionWake}
@@ -278,9 +237,7 @@ export function SessionActions({
         )}
         <div className="ms-auto flex items-center gap-2">
           {connStatus && <ConnBadge status={connStatus} />}
-          <Button size="sm" variant="outline" onClick={() => setTranscriptOpen(true)}>
-            {consoleStrings.transcriptButton(TRANSCRIPT_TAIL)}
-          </Button>
+          {moreMenu(false)}
         </div>
         {dialogs}
       </div>
@@ -302,19 +259,6 @@ export function SessionActions({
           <KeenIcon icon="arrow-right" />
         </Button>
       )}
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={isStopDisabled}
-        onClick={() => setStopOpen(true)}
-      >
-        {consoleStrings.actionStop}
-      </Button>
-      {chainCode && (
-        <Button size="sm" variant="outline" onClick={() => setSuccessorOpen(true)}>
-          {consoleStrings.actionSuccessor}
-        </Button>
-      )}
       {canWake && (
         <Button size="sm" variant="outline" onClick={() => setWakeOpen(true)}>
           {consoleActionStrings.actionWake}
@@ -327,9 +271,7 @@ export function SessionActions({
           </p>
         )}
         {connStatus && <ConnBadge status={connStatus} />}
-        <Button size="sm" variant="outline" onClick={() => setTranscriptOpen(true)}>
-          {consoleStrings.transcriptButton(TRANSCRIPT_TAIL)}
-        </Button>
+        {moreMenu(false)}
       </div>
     </>
   )
