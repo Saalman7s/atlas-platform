@@ -20,7 +20,11 @@
 //   همیشه RTL و نام داخل `<bdi>` تا نام انگلیسی هم از راست بنشیند و چینش
 //   ردیف را برنگرداند؛ فیلتر فعال/آرشیو + مرتب‌سازی (`sidebar-filter-menu.tsx`)
 //   با ذخیره در `localStorage` (`sidebar-prefs-store.ts`).
-import { Suspense, useCallback, useMemo } from 'react'
+// - SMO-M36/E1: «در حال کار» با زیرعامل (`row.busy`)، آرشیو ۵روزه، و دکمه‌ی
+//   «ادامه» روی ردیف آرشیو ⇒ همان `WakeDialog` ی کنسول (`/api/console/actions/
+//   wake` ⇒ `claude respawn <id>` — همان sessionId، نه fork ی `--resume`).
+import { Suspense, useCallback, useMemo, useState } from 'react'
+import { Play } from 'lucide-react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   Tooltip,
@@ -33,6 +37,7 @@ import { useConsoleAccess } from '@/components/layouts/console-access-context'
 import { useConsoleSessions } from '@/components/session-rail/use-console-sessions'
 import { relativeTimeFa, stateLabelFa } from '@/app/dashboard/console/strings'
 import { compactSessionTitle, shortenCwd, type ConsoleSessionRow } from '@/app/dashboard/console/types'
+import { WakeDialog } from '@/app/dashboard/console/_actions/wake-dialog'
 import { cn } from '@/lib/utils'
 import { NewSessionButton } from '@/app/dashboard/chat/components/new-session/new-session-button'
 import type { NewSessionResult } from '@/app/dashboard/chat/components/new-session/hooks'
@@ -40,8 +45,11 @@ import { contextSize } from '@/app/dashboard/chat/components/side-panel/context-
 import { SidebarFilterMenu } from './sidebar-filter-menu'
 import { useSidebarPrefs } from './sidebar-prefs-store'
 import {
+  canResumeFromArchive,
   handedOffKeys,
   isArchivedSession,
+  isBusy,
+  lastActivityOf,
   sessionRowKey,
   sessionStatusIcon,
   sortSessions,
@@ -56,11 +64,16 @@ interface CompactRowProps {
   onSelect: () => void
   showInstance: boolean
   handedOff: boolean
+  /** E1: فقط برای ردیف آرشیو که `canResumeFromArchive` است */
+  onResume?: () => void
 }
 
-function CompactRow({ row, active, onSelect, showInstance, handedOff }: CompactRowProps) {
+function CompactRow({ row, active, onSelect, showInstance, handedOff, onResume }: CompactRowProps) {
   const statusIcon = sessionStatusIcon(row, handedOff)
-  const statusLabel = handedOff ? `${stateLabelFa(row.state)} · تحویل به جانشین` : stateLabelFa(row.state)
+  const baseLabel = isBusy(row) && row.state !== 'working'
+    ? `${stateLabelFa(row.state)} · زیرعامل در حال کار`
+    : stateLabelFa(row.state)
+  const statusLabel = handedOff ? `${baseLabel} · تحویل به جانشین` : baseLabel
   const displayName = row.name ?? row.sessionId ?? row.id ?? '—'
   const parsed = compactSessionTitle(displayName)
   // SMO-M36/C: اندازه‌ی context — نبودِ عدد ⇒ هیچ چیز
@@ -69,7 +82,7 @@ function CompactRow({ row, active, onSelect, showInstance, handedOff }: CompactR
     ? `${row.station} · ${row.instance}`
     : row.station
 
-  return (
+  const rowEl = (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -132,10 +145,30 @@ function CompactRow({ row, active, onSelect, showInstance, handedOff }: CompactR
           {ctx && (
             <p className="text-white/70">{`کانتکست: ${ctx.full}`}</p>
           )}
-          <p className="text-white/50">{relativeTimeFa(row.startedAt)}</p>
+          <p className="text-white/50">{`ساخت: ${relativeTimeFa(row.startedAt)}`}</p>
+          {row.lastActivityAt !== undefined && (
+            <p className="text-white/50">{`آخرین فعالیت: ${relativeTimeFa(lastActivityOf(row))}`}</p>
+          )}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
+  )
+
+  if (!onResume) return rowEl
+  // دکمه‌ی «ادامه» هم‌سطح ردیف (نه درون آن — button تو در تو نامعتبر است)
+  return (
+    <div className="flex items-center gap-0.5">
+      <div className="min-w-0 flex-1">{rowEl}</div>
+      <button
+        type="button"
+        onClick={onResume}
+        title="ادامه"
+        aria-label={`ادامه‌ی ${displayName}`}
+        className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-primary"
+      >
+        <Play className="size-3.5" />
+      </button>
+    </div>
   )
 }
 
@@ -152,6 +185,8 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
   const { visibility, sessions, loading, instances, stationErrors, failedInstances } = useConsoleSessions()
 
   const prefs = useSidebarPrefs()
+  // E1: ردیف آرشیوی که دیالوگ «ادامه» برایش باز است
+  const [resumeRow, setResumeRow] = useState<ConsoleSessionRow | null>(null)
   const handedOff = useMemo(() => handedOffKeys(sessions), [sessions])
   const { visibleSessions, archivedCount } = useMemo(() => {
     const active: typeof sessions = []
@@ -234,11 +269,30 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
                 onSelect={() => router.push(`/dashboard/chat?s=${encodeURIComponent(tripleKey)}`)}
                 showInstance={showInstanceBadge}
                 handedOff={handedOff.has(tripleKey)}
+                onResume={
+                  prefs.view === 'archived' && canResumeFromArchive(row)
+                    ? () => setResumeRow(row)
+                    : undefined
+                }
               />
             )
           })}
         </div>
       </div>
+      {resumeRow?.id && (
+        <WakeDialog
+          open
+          onOpenChange={(next) => {
+            if (!next) setResumeRow(null)
+          }}
+          station={resumeRow.station}
+          short={resumeRow.id}
+          name={resumeRow.name ?? resumeRow.sessionId ?? resumeRow.id}
+          state={stateLabelFa(resumeRow.state)}
+          cwd={shortenCwd(resumeRow.cwd)}
+          instance={resumeRow.instance}
+        />
+      )}
     </div>
   )
 }

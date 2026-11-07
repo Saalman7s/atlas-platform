@@ -31,9 +31,8 @@ export interface ConsoleSessionRow {
   pid?: number
   status?: string
   /** epoch ms, straight from `claude agents --json --all` (measured field
-   * name: `startedAt`) — the only timestamp this row carries; session-
-   * console's own enrichment only merges `state`/`detail`/`tokens`/
-   * `contextTokens`. */
+   * name: `startedAt`) — creation time; last activity is `lastActivityAt`
+   * (SMO-M36/E1) from session-console's own enrichment. */
   startedAt?: number
   state?: ConsoleSessionState
   detail?: string
@@ -44,6 +43,15 @@ export interface ConsoleSessionRow {
    * assistant `usage` (input + cache_read + cache_creation). Absent when
    * unknown (interactive row, no turn yet); never 0. */
   contextTokens?: number
+  /** SMO-M36/E1 (`services/session-console/lib/effective-activity.js`):
+   * own `state === 'working'` OR a subagent/background bash/monitor still in
+   * flight (`inFlight`/`children` of state.json, updated <6h ago) — so a
+   * `done`/`idle` manager whose worker is running reads «در حال کار».
+   * Absent on interactive rows and on older consoles. */
+  busy?: boolean
+  /** SMO-M36/E1: epoch ms of state.json `updatedAt` — last activity (sort,
+   * 5-day archive). Absent when unknown. */
+  lastActivityAt?: number
   enrichError?: string
   /** present only on the one-row-per-broken-station shape */
   error?: string

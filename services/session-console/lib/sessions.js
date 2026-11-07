@@ -4,11 +4,13 @@ const { listAgents } = require('./claude-cli');
 const { readJobState } = require('./session-state');
 const { assertContains } = require('./path-guard');
 const { readContextTokens } = require('./context-tokens');
+const { effectiveActivity } = require('./effective-activity');
 
 /**
  * `GET /sessions`'s logic: for every station, `claude agents --json --all`
  * + enrich each `background` row with `jobs/<id>/state.json`'s `state`,
- * `detail`, `tokens` (DESIGN.md §۴), plus `contextTokens` (SMO-M36/C). A station that errors becomes ONE
+ * `detail`, `tokens` (DESIGN.md §۴), plus `contextTokens` (SMO-M36/C) and `busy`/`lastActivityAt`
+ * (SMO-M36/E1, `lib/effective-activity.js`). A station that errors becomes ONE
  * `{station, error}` row and does NOT stop the others — card 21's lesson,
  * carried over from start-stations.sh's `|| overall_rc=1` fix into this
  * service's own `must:` list.
@@ -42,6 +44,12 @@ async function listAllSessions(claudeBin, stations) {
             if (state.state !== undefined) row.state = state.state;
             if (state.detail !== undefined) row.detail = state.detail;
             if (state.tokens !== undefined) row.tokens = state.tokens;
+            // SMO-M36/E1: own state OR a fresh in-flight subagent/bash/monitor
+            // ⇒ busy; `lastActivityAt` = state.json `updatedAt` (epoch ms) for
+            // the sidebar's «آخرین فعالیت» sort and 5-day archive rule.
+            const activity = effectiveActivity(state);
+            row.busy = activity.busy;
+            if (activity.lastActivityAt !== null) row.lastActivityAt = activity.lastActivityAt;
             // SMO-M36/C: `tokens` is NOT the context size (measured, see
             // lib/context-tokens.js); `contextTokens` is, from the
             // transcript's tail. Same station-containment guard as the
