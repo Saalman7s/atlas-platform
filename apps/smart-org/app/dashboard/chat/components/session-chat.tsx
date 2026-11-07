@@ -32,10 +32,12 @@ import {
 } from '../../console/_actions/hooks'
 import { useConsoleTasks } from '@/lib/console/use-console-tasks'
 import { Composer, type PendingAttachment } from './composer'
+import { FileAttachments, formatFileSize } from './file-attachments'
 import { chatStrings, questionAnswerErrorFor } from '../strings'
 import { statusPlaceholder } from '../status-placeholder'
 import { outcomeToTickStatus, type TickStatus } from '../delivery-tick'
 import { pinQueuedMessage, getCurrentSendMode, queuedMessageStrings } from '../queued-message'
+import { activityStatus, type ActivityStatus } from '../activity-status'
 import { textDir, splitParagraphs } from '../text-dir'
 import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa, isCoveredBySseLines } from '../working-status'
 import { resolveIsMulti, isShapeUnknown, snapshotUnchanged, isQuestionAnswered, clampStep } from '../question-card'
@@ -475,6 +477,20 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     if (!lines.length) return null
     const last = lines[lines.length - 1]!
     return isStatusOnlyLine(last) ? (last.state ?? null) : null
+  }, [lines])
+
+  // SMO-M35/C: derive the user-facing activity label from the last status line.
+  // Uses activityStatus() so raw tool detail is never shown; Persian notes are.
+  const currentActivity = useMemo((): ActivityStatus | null => {
+    if (!lines.length) return null
+    const last = lines[lines.length - 1]!
+    if (!isStatusOnlyLine(last)) return null
+    return activityStatus(last, {
+      tools: chatStrings.activityTools,
+      thinking: chatStrings.activityThinking,
+      blocked: stateLabelFa('blocked'),
+      done: stateLabelFa('done'),
+    })
   }, [lines])
 
   // Find the timestamp of the FIRST line in the current working run so we can
@@ -1405,12 +1421,17 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                auto-scroll picks it up when it appears. Shown for working,
                blocked, and done state-only lines (no text). Spinner + elapsed
                time are shown for the working state only. */}
-          {currentStatusState !== null && (
+          {/* SMO-M35/C: label comes from activityStatus() — raw tool detail is
+               never shown; Persian notes pass through; working+empty → thinking. */}
+          {currentStatusState !== null && currentActivity !== null && (
             <div className="flex justify-center py-2">
-              <div className="flex items-center gap-2.5 rounded-full bg-primary/5 px-4 py-1.5 ring-1 ring-primary/15">
+              <div
+                className="flex items-center gap-2.5 rounded-full bg-primary/5 px-4 py-1.5 ring-1 ring-primary/15"
+                title={currentActivity.fullLabel}
+              >
                 {currentStatusState === 'working' && <WorkingSpinnerSvg />}
                 <span className="text-xs font-medium text-primary">
-                  {stateLabelFa(currentStatusState)}
+                  {currentActivity.label}
                 </span>
                 {currentStatusState === 'working' && elapsedSeconds > 0 && (
                   <span dir="ltr" className="text-xs text-muted-foreground">
@@ -1764,84 +1785,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
 
 // ---- File attachments (SMO-M29) ---- shown below the bubble text when a
 // transcript message carries SendUserFile attachments.
-function formatFileSize(bytes: number | null): string {
-  if (bytes === null || bytes < 0) return ''
-  if (bytes < 1024) return toPersianDigits(String(bytes)) + ' B'
-  if (bytes < 1024 * 1024) return toPersianDigits(String(Math.round(bytes / 1024))) + ' KB'
-  return toPersianDigits(((bytes / (1024 * 1024)).toFixed(1))) + ' MB'
-}
-
-function FileAttachments({
-  files,
-  station,
-  shortId,
-  instance,
-}: {
-  files: ConsoleTranscriptFile[]
-  station: string
-  shortId: string
-  instance: string | undefined
-}) {
-  const instanceParam = instance ? `&instance=${encodeURIComponent(instance)}` : ''
-  return (
-    <div className="mt-2 flex flex-col gap-1.5">
-      {files.map((file) => {
-        const url = `/api/console/sessions/${station}/${shortId}/file?path=${encodeURIComponent(file.path)}${instanceParam}`
-        const isImage = file.mime.startsWith('image/')
-        if (isImage) {
-          return (
-            <a
-              key={file.path}
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block"
-              title={file.name}
-            >
-              {/* Plain <img>, not next/image — this is a proxied server path, not a
-                  public CDN asset, so Next.js image optimisation would add no value. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={url}
-                alt={file.name}
-                className="max-h-48 max-w-full rounded border border-border object-contain"
-              />
-              <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">{file.name}</span>
-            </a>
-          )
-        }
-        const sizeLabel = formatFileSize(file.size)
-        return (
-          <div
-            key={file.path}
-            className="flex items-center gap-2 rounded border border-border bg-background/50 px-2.5 py-1.5"
-          >
-            <KeenIcon icon="document" className="shrink-0 text-sm text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate text-xs" title={file.name}>{file.name}</span>
-            {sizeLabel && (
-              <span className="shrink-0 text-[0.6875rem] text-muted-foreground">{sizeLabel}</span>
-            )}
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="shrink-0 text-[0.6875rem] text-primary hover:underline"
-            >
-              مشاهده
-            </a>
-            <a
-              href={url}
-              download={file.name}
-              className="shrink-0 text-[0.6875rem] text-primary hover:underline"
-            >
-              دانلود
-            </a>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
+// formatFileSize and FileAttachments moved to ./file-attachments.tsx (SMO-M35/G)
 
 // ── prefers-reduced-motion hook ───────────────────────────────────────────────
 
