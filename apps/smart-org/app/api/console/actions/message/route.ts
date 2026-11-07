@@ -138,7 +138,7 @@ export async function POST(req: NextRequest) {
         { status: status >= 400 && status < 600 ? status : 502 }
       )
     }
-    return NextResponse.json({ success: true, delivered, evidence: json?.evidence ?? null, reason: json?.reason ?? null })
+    return NextResponse.json({ success: true, delivered, evidence: json?.evidence ?? null, reason: json?.reason ?? null, queued: json?.queued ?? false })
   } catch (error) {
     await logConsoleAudit({
       actorUserId: gate.user.id,
