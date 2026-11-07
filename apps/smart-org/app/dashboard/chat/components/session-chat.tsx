@@ -28,12 +28,14 @@ import type { ConsoleVerbClass } from '../../console/_security/hooks'
 import {
   ConsoleStepUpRequiredError,
   useSendConsoleMessageAction,
+  useInterruptConsoleSessionAction,
 } from '../../console/_actions/hooks'
 import { useConsoleTasks } from '@/lib/console/use-console-tasks'
 import { Composer, type PendingAttachment } from './composer'
 import { chatStrings, questionAnswerErrorFor } from '../strings'
 import { statusPlaceholder } from '../status-placeholder'
 import { outcomeToTickStatus, type TickStatus } from '../delivery-tick'
+import { pinQueuedMessage, getCurrentSendMode, queuedMessageStrings } from '../queued-message'
 import { textDir, splitParagraphs } from '../text-dir'
 import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa, isCoveredBySseLines } from '../working-status'
 import { resolveIsMulti, isShapeUnknown, snapshotUnchanged, isQuestionAnswered, clampStep } from '../question-card'
@@ -324,6 +326,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const pollTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
 
   const mutation = useSendConsoleMessageAction()
+  const interruptMutation = useInterruptConsoleSessionAction()
+  // Per-bubble interrupt state: tracks busy + error per message id.
+  const [interruptBusy, setInterruptBusy] = useState<string | null>(null)
+  const [interruptError, setInterruptError] = useState<Record<string, string>>({})
 
   const station = row?.station
   const shortId = row?.id
@@ -818,7 +824,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
    * `doSend(pendingText)` without any re-upload.
    */
   const doSend = useCallback(
-    (text: string, files?: { name: string; size: number }[]) => {
+    (text: string, files?: { name: string; size: number }[], overrideMode?: 'wait' | 'urgent') => {
       if (!station || !shortId || !text.trim()) return
       const id = `sent-${Date.now()}`
       setSentMessages((prev) => [
@@ -826,8 +832,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         { id, text, at: new Date().toISOString(), files: files?.length ? files : undefined, tick: 'sending' },
       ])
       setSendError(null)
+      // SMO-M35/B: read the current send mode at call time (not render time)
+      // so the callback closure does not need to depend on the localStorage store.
+      const mode = overrideMode ?? getCurrentSendMode()
       mutation.mutate(
-        { station, short: shortId, text, instance },
+        { station, short: shortId, text, instance, mode },
         {
           onSuccess: (result) => {
             // SMO-M34/C: update tick from delivery outcome.
@@ -1011,6 +1020,33 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     doSend(text)
   }, [draft, attachedFiles, station, shortId, instance, doSend, setUploadBusy, setUploadError, setAttachedFiles])
 
+  // SMO-M35/B: "توقف کار و ارسال پیام" — interrupt the session, then re-send.
+  // `msgId` identifies the bubble so we can track its busy/error state without
+  // a shared flag (multiple queued messages can each have their own button).
+  const doInterruptAndSend = useCallback(
+    (msgId: string, text: string) => {
+      if (!station || !shortId || interruptBusy) return
+      setInterruptBusy(msgId)
+      setInterruptError((prev) => { const n = { ...prev }; delete n[msgId]; return n })
+      interruptMutation.mutate(
+        { station, short: shortId, instance },
+        {
+          onSuccess: () => {
+            setInterruptBusy(null)
+            // Re-send the same text with mode:'urgent' so it goes through
+            // even if the session is briefly busy after the interrupt.
+            doSend(text, undefined, 'urgent')
+          },
+          onError: (err) => {
+            setInterruptBusy(null)
+            setInterruptError((prev) => ({ ...prev, [msgId]: err instanceof Error ? err.message : queuedMessageStrings.interruptError }))
+          },
+        },
+      )
+    },
+    [station, shortId, instance, interruptBusy, interruptMutation, doSend],
+  )
+
   // Auto-grow for the "دیگر" free-text textarea in the question card.
   // `questionFreeTexts` is a new Map reference on every change (see the
   // `setQuestionFreeTexts` usages), so this effect re-runs correctly.
@@ -1076,10 +1112,14 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
 
           {/* Time-sorted merge of timeline lines ("in") and sent messages ("out").
                Working-status-only heartbeats are filtered out before this map;
-               the single animated indicator is rendered after the list. */}
+               the single animated indicator is rendered after the list.
+               SMO-M35/B: pinned sent messages (tick 'sending'/'sent'/'queued')
+               are skipped here and rendered after the list (before Status). */}
           {displayItems.map((item) => {
             if (item.kind === 'sent') {
               const { msg } = item
+              // SMO-M35/B: skip pinned bubbles — they are rendered after the list.
+              if (pinQueuedMessage(msg)) return null
               return (
                 <div key={msg.id} className="flex items-end justify-end gap-3">
                   <div className="flex min-w-0 max-w-[80%] flex-col items-end gap-1">
@@ -1263,6 +1303,100 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                   </div>
                 </div>
               </FadeInMessage>
+            )
+          })}
+
+          {/* ── SMO-M35/B: Pinned sent messages — rendered after all timeline items,
+               always at the bottom. These are messages in transit (tick
+               'sending'/'sent'/'queued') that have not yet reached a terminal
+               state. The interrupt button appears on 'sent'/'queued' bubbles
+               when the session is working, allowing the user to stop the
+               current tool call and re-send urgently.
+               The bubble shape follows the same markup as the sent bubbles
+               above — only the toolbar row is added (Metronic chat-message.tsx
+               pattern: `flex items-center gap-1 mt-3 pt-3 border-t`). */}
+          {sentMessages.filter(pinQueuedMessage).map((msg) => {
+            const effectiveTick = transcriptConfirmedTexts.has(msg.text) ? 'delivered' : msg.tick
+            const canInterrupt = (effectiveTick === 'sent' || effectiveTick === 'queued') && row?.state === 'working'
+            const isBusy = interruptBusy === msg.id
+            const errText = interruptError[msg.id]
+            return (
+              <div key={msg.id} className="flex items-end justify-end gap-3">
+                <div className="flex min-w-0 max-w-[80%] flex-col items-end gap-1">
+                  <div className="max-w-full min-w-0 rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs">
+                    {msg.text && (
+                      splitParagraphs(msg.text).length > 1 ? (
+                        <div className="space-y-2">
+                          {splitParagraphs(msg.text).map((para, pIdx) => (
+                            <p key={pIdx} dir={textDir(para)} className="whitespace-pre-wrap">{para}</p>
+                          ))}
+                        </div>
+                      ) : (
+                        <p dir={textDir(msg.text)} className="whitespace-pre-wrap">{msg.text}</p>
+                      )
+                    )}
+                    {Array.isArray(msg.files) && msg.files.length > 0 && (
+                      <div className={`flex flex-wrap gap-1.5${msg.text ? ' mt-2' : ''}`}>
+                        {msg.files.map((f, i) => (
+                          <div
+                            key={`${f.name}-${i}`}
+                            className="flex items-center gap-1.5 rounded border border-primary-foreground/30 bg-primary-foreground/10 px-2 py-1"
+                            title={f.name}
+                          >
+                            <KeenIcon icon="document" className="shrink-0 text-xs" />
+                            <span className="max-w-[12rem] truncate text-xs">{f.name}</span>
+                            {f.size > 0 && (
+                              <span className="shrink-0 text-[0.6875rem] opacity-70">
+                                {formatFileSize(f.size)}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {/* Interrupt toolbar — Metronic chat-message.tsx bubble toolbar pattern.
+                        Only shown when the interrupt action is available. */}
+                    {canInterrupt && (
+                      <div className="mt-3 flex items-center gap-1 border-t border-primary-foreground/20 pt-3">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isBusy || !!interruptBusy}
+                          onClick={() => doInterruptAndSend(msg.id, msg.text)}
+                          title={errText ?? queuedMessageStrings.interruptAndSend}
+                          aria-label={errText ?? queuedMessageStrings.interruptAndSend}
+                          className="h-6 gap-1 px-2 text-[0.65rem] text-primary-foreground/80 hover:bg-primary-foreground/10 hover:text-primary-foreground disabled:opacity-50"
+                        >
+                          {isBusy ? (
+                            <>
+                              <KeenIcon icon="time" className="animate-pulse text-[0.65rem]" />
+                              {queuedMessageStrings.interrupting}
+                            </>
+                          ) : (
+                            <>
+                              <KeenIcon icon="stop" className="text-[0.65rem]" />
+                              {queuedMessageStrings.interruptAndSend}
+                            </>
+                          )}
+                        </Button>
+                        {errText && (
+                          <span className="text-[0.6rem] text-warning/90">{errText}</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <span className="flex items-center gap-1 text-xs text-secondary-foreground">
+                    {formatMessageTimeFa(msg.at)}
+                    <DeliveryTick tick={effectiveTick} />
+                  </span>
+                </div>
+                <Avatar className="size-9 shrink-0">
+                  <AvatarFallback>
+                    <KeenIcon icon="user" className="text-sm" />
+                  </AvatarFallback>
+                </Avatar>
+              </div>
             )
           })}
 

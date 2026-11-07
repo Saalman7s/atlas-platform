@@ -65,6 +65,8 @@ export interface SendMessageInput {
   short: string
   text: string
   instance?: string
+  /** SMO-M35/B: ارسال فوری یا با انتظار بیکاری. پیش‌فرض 'wait'. */
+  mode?: 'wait' | 'urgent'
 }
 export interface SendMessageResult {
   delivered: boolean
@@ -72,6 +74,8 @@ export interface SendMessageResult {
   reason: string | null
   /** SMO-M34/C: true when session-console queued the message (پیام در صف) */
   queued: boolean
+  /** SMO-M35/B: interrupt metadata for tooltip (optional, present when upstream sends it) */
+  interrupt?: { ok: boolean; evidence: string | null } | null
 }
 
 export function useSendConsoleMessageAction() {
@@ -80,7 +84,13 @@ export function useSendConsoleMessageAction() {
       const { status, data } = await postJson('/api/console/actions/message', input)
       throwIfStepUp(status, data, 'write')
       if (!data?.success) throw new Error(data?.error ?? 'ارسال پیام ناموفق بود')
-      return { delivered: !!data.delivered, evidence: data.evidence ?? null, reason: data.reason ?? null, queued: !!data.queued }
+      return {
+        delivered: !!data.delivered,
+        evidence: data.evidence ?? null,
+        reason: data.reason ?? null,
+        queued: !!data.queued,
+        interrupt: data.interrupt ?? null,
+      }
     },
   })
 }
@@ -146,6 +156,32 @@ export function useWakeConsoleSessionAction() {
       }
       if (data.woken === true) return { woken: true, state: data.state ?? null, pid: data.pid ?? null }
       return { woken: false, reason: data.reason ?? null }
+    },
+  })
+}
+
+// ─── SMO-M35/B: Interrupt ─────────────────────────────────────────────────────
+
+export interface InterruptSessionInput {
+  station: string
+  short: string
+  instance?: string
+}
+export interface InterruptSessionResult {
+  ok: boolean
+  evidence: string | null
+}
+
+/** Sends POST /api/console/actions/interrupt. Used by the "توقف کار و ارسال
+ *  پیام" button on queued bubbles. After this resolves, the caller should
+ *  immediately re-send the same message text with `mode: 'urgent'`. */
+export function useInterruptConsoleSessionAction() {
+  return useMutation({
+    mutationFn: async (input: InterruptSessionInput): Promise<InterruptSessionResult> => {
+      const { status, data } = await postJson('/api/console/actions/interrupt', input)
+      throwIfStepUp(status, data, 'write')
+      if (!data?.success) throw new Error(data?.error ?? 'توقف سشن ناموفق بود')
+      return { ok: !!data.ok, evidence: data.evidence ?? null }
     },
   })
 }
