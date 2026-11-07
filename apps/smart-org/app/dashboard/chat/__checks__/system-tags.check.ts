@@ -204,6 +204,27 @@ if (!unclosedError) {
 
 // ── containsSystemTags ────────────────────────────────────────────────────────
 
+check('containsSystemTags: empty → false',
+  containsSystemTags(''), false)
+
+check('containsSystemTags: plain text → false',
+  containsSystemTags('سلام، کار تمام شد.'), false)
+
+check('containsSystemTags: task-notification → true',
+  containsSystemTags('<task-notification><status>completed</status><summary>Agent "foo" finished</summary><note></note><result></result><task-id>x</task-id><tool-use-id>y</tool-use-id><output-file></output-file><usage></usage><worktree></worktree></task-notification>'), true)
+
+check('containsSystemTags: cross-session-message → true',
+  containsSystemTags('<cross-session-message from="abc" from-name="Test" from-mode="bg">hello</cross-session-message>'), true)
+
+check('containsSystemTags: system-reminder → true',
+  containsSystemTags('<system-reminder>some reminder</system-reminder>'), true)
+
+check('containsSystemTags: command-name → true',
+  containsSystemTags('<command-name>impl-worker-contract</command-name>'), true)
+
+check('containsSystemTags: mixed text + tag → true',
+  containsSystemTags('some text before <command-name>foo</command-name> after'), true)
+
 // SMO-M34/A bug: paste with task-notification inside must NOT count as a
 // system tag — the tags inside pasted_content are user text, not system events.
 const PASTE_WITH_TASK_NOTIF = `<pasted_content id="441f">متن فارسی کاربر\n<task-notification>\n<status>completed</status>\n</task-notification>\nادامه متن</pasted_content>`
@@ -211,22 +232,6 @@ check(
   'containsSystemTags: paste with task-notification inside → false',
   containsSystemTags(PASTE_WITH_TASK_NOTIF),
   false,
-)
-
-// A plain user message with no tags at all.
-check(
-  'containsSystemTags: plain text → false',
-  containsSystemTags('سلام، چطوری؟'),
-  false,
-)
-
-// SMO-M33/12: a user turn that has a real system tag OUTSIDE of pasted_content
-// must still return true.
-const USER_WITH_REAL_TAG = `${TASK_NOTIF}`
-check(
-  'containsSystemTags: bare task-notification → true',
-  containsSystemTags(USER_WITH_REAL_TAG),
-  true,
 )
 
 // Mix: pasted_content (with task-notification inside) + real cross-session-message outside.

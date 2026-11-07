@@ -7,7 +7,7 @@
  * and mergeTranscriptMessages() from working-status.ts.
  * Exits 1 on any failure, 0 on all pass.
  */
-import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa } from '../working-status'
+import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa, isCoveredBySseLines } from '../working-status'
 
 let failures = 0
 
@@ -155,13 +155,13 @@ const merged2 = mergeTranscriptMessages(
 check('merge: duplicate not added',
   merged2.length, 1)
 
-// No duplicate even when `at` differs but timestamp+text are same
+// No duplicate when `at` differs but timestamp+text are same (key uses timestamp)
 const merged3 = mergeTranscriptMessages(
   [msg('assistant', '2026-11-05T10:30', 'hello', '2026-11-05T10:30:01.000Z')] as never,
   [msg('assistant', '2026-11-05T10:30', 'hello')] as never,
 ) as Msg[]
-check('merge: at-vs-no-at: keyed on at when present',
-  merged3.length, 2) // different keys: "assistant:2026-11-05T10:30:01.000Z:hello" vs "assistant:2026-11-05T10:30:hello"
+check('merge: at-vs-no-at: keyed on timestamp (not at) → no duplicate',
+  merged3.length, 1) // key: "assistant:2026-11-05T10:30:hello" for both
 
 // prev empty + non-empty incoming → all incoming returned
 const merged4 = mergeTranscriptMessages(
@@ -176,6 +176,35 @@ const prevArr: Msg[] = [msg('assistant', '2026-11-05T10:30', 'x')]
 mergeTranscriptMessages(prevArr as never, [msg('assistant', '2026-11-05T10:31', 'y')] as never)
 check('merge: prev array not mutated',
   prevArr.length, 1)
+
+// ── isCoveredBySseLines ───────────────────────────────────────────────────────
+
+check('isCovered: empty text → false',
+  isCoveredBySseLines('', new Set(['hello']), new Set(['hello'])), false)
+
+check('isCovered: exact match → true',
+  isCoveredBySseLines('hello', new Set(['hello']), new Set(['hello'])), true)
+
+check('isCovered: not in set → false',
+  isCoveredBySseLines('world', new Set(['hello']), new Set(['hello'])), false)
+
+check('isCovered: trimmed match → true',
+  isCoveredBySseLines('hello\n', new Set(['hello\n']), new Set(['hello'])), true)
+
+check('isCovered: trimmed match only (not exact) → true',
+  isCoveredBySseLines('hello  ', new Set(), new Set(['hello'])), true)
+
+check('isCovered: at match → true',
+  isCoveredBySseLines('some text', new Set(), new Set(),
+    new Set(['2026-11-07T10:30:00.000Z']), '2026-11-07T10:30:00.000Z'), true)
+
+check('isCovered: at present but not in sseLineAts → false',
+  isCoveredBySseLines('some text', new Set(), new Set(),
+    new Set(['2026-11-07T10:30:00.000Z']), '2026-11-07T10:31:00.000Z'), false)
+
+check('isCovered: at match wins even if text mismatches → true',
+  isCoveredBySseLines('different text', new Set(), new Set(),
+    new Set(['2026-11-07T10:30:00.000Z']), '2026-11-07T10:30:00.000Z'), true)
 
 // ── result ────────────────────────────────────────────────────────────────────
 
