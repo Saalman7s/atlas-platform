@@ -471,3 +471,6 @@
 {"date": "2026-11-07", "code": "CORE-M60", "app": "core", "title": "502 ی massagesajad.uzify.ir روی dev", "status": "open", "claimed_at": "2026-11-07T09:41:37+00:00", "session": "CORE-M60"}
 {"date": "2026-11-07", "code": "CORE-M60", "app": "core", "title": "502 ی massagesajad.uzify.ir روی dev", "status": "closed", "closed_at": "2026-11-07T09:43:52+00:00", "note": "علت: بعد از ریبوت server01 پرش PREROUTING ی WPDEV_DNAT به‌خاطر قفل xtables ننشست؛ iptables -w اضافه شد"}
 {"date": "2026-11-07", "code": "ETB-M15", "app": "etebar", "status": "closed", "closed_at": "2026-11-07T10:17:51+00:00", "note": "deploy نهم ec68ed76؛ احراز پیش‌پر/اعضای جدید/ارقام لاتین روی main؛ HANDOFF_ETB-M15"}
+{"date": "2026-11-07", "code": "EXC-M6", "app": "exc", "title": "سنجش هزینه‌ی پیام‌های چت مدیرها", "status": "open", "claimed_at": "2026-11-07T14:39:44+00:00", "session": "EXC-M6"}
+{"date": "2026-11-07", "code": "SMO-M36", "app": "smart-org", "title": "چت پنل: AI Chat، Layout 4، ایستگاه‌ها", "status": "open", "claimed_at": "2026-11-07T14:39:52+00:00", "session": "SMO-M36"}
+{"date": "2026-11-07", "code": "EXC-M6", "app": "exc", "status": "closed", "closed_at": "2026-11-07T14:47:06+00:00", "note": "سنجش چت مدیر: متن چت ۲٫۳٪ هزینه‌ی درخت M35؛ پایه‌ی ثابت ۳۱٪؛ TOKEN_ECONOMY §۸"}
