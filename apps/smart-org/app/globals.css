@@ -9,7 +9,10 @@
 @source "../components";
 @source "../config";
 @import "../styles/metronic/config.reui.css";
+/* SMO-M36/B: Layout 4 (demo4) is pure Tailwind — demo4 ships no CSS file. demo1.css
+   only styles `.demo1 …` on <body>, which no shell sets any more, so it is not loaded.
 @import "../styles/metronic/demo1.css";
+*/
 @import "../styles/metronic/keenicons/styles.css";
 @import "../styles/metronic/scrollable.css";
 

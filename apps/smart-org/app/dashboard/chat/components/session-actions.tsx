@@ -9,8 +9,15 @@
 //   ۳. موبایل: variant='compact' بالای گفتگو در session-chat.tsx (منوی «…»)
 //
 // تمام state دیالوگ‌ها (stop/successor/wake/transcript) داخل این کامپوننت است.
+//
+// SMO-M36/B — full و compact دیگر ردیف جدا نمی‌گیرند: اگر جای اقدام‌ها
+// (`useChatToolbarSlot` در `chat-toolbar.tsx`) سوار باشد، دکمه‌ها با portal
+// به همان نوار عنوان (دسکتاپ) یا هدر Layout 4 (موبایل) می‌روند و یک ردیف
+// ارتفاع آزاد می‌شود. نبودِ slot ⇒ همان ردیف قبلی. `panel` هیچ‌وقت portal
+// نمی‌شود (داخل کارت ستون کناری است). دیالوگ‌ها بیرون از portal می‌مانند.
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { MoreVertical } from 'lucide-react'
 import {
   Badge,
@@ -30,6 +37,7 @@ import { SuccessorDialog } from '../../console/_actions/successor-dialog'
 import { WakeDialog } from '../../console/_actions/wake-dialog'
 import { shortenCwd } from '../../console/types'
 import type { ConsoleSessionRow } from '../../console/types'
+import { useChatToolbarSlot } from './chat-toolbar'
 
 /** اتصال SSE به سشن — همان شکل ConnBadge در session-chat.tsx. */
 export type ConnStatus = 'connecting' | 'live' | 'disconnected' | 'closed-done' | 'closed-stopped' | 'error'
@@ -118,6 +126,7 @@ export function SessionActions({
   const [stopOpen, setStopOpen] = useState(false)
   const [successorOpen, setSuccessorOpen] = useState(false)
   const [wakeOpen, setWakeOpen] = useState(false)
+  const slot = useChatToolbarSlot()
 
   const station = row.station
   // row.id اختیاری است در تایپ — در عمل همیشه موجود است وقتی SessionActions رندر می‌شود.
@@ -182,8 +191,8 @@ export function SessionActions({
 
   // ─── variant='compact' — موبایل ─────────────────────────────────────────────
   if (variant === 'compact') {
-    return (
-      <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
+    const compactButtons = (
+      <>
         {onBack && (
           <Button
             variant="ghost"
@@ -195,7 +204,7 @@ export function SessionActions({
             <KeenIcon icon="arrow-right" />
           </Button>
         )}
-        <div className="ms-auto flex items-center gap-2">
+        <div className={slot ? 'flex items-center gap-1' : 'ms-auto flex items-center gap-2'}>
           {connStatus && <ConnBadge status={connStatus} />}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -226,6 +235,19 @@ export function SessionActions({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+      </>
+    )
+    if (slot) {
+      return (
+        <>
+          {createPortal(compactButtons, slot)}
+          {dialogs}
+        </>
+      )
+    }
+    return (
+      <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
+        {compactButtons}
         {dialogs}
       </div>
     )
@@ -266,8 +288,8 @@ export function SessionActions({
   }
 
   // ─── variant='full' — نوار کامل در بالای گفتگو ──────────────────────────────
-  return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
+  const fullButtons = (
+    <>
       {onBack && (
         <Button
           variant="ghost"
@@ -298,9 +320,9 @@ export function SessionActions({
           {consoleActionStrings.actionWake}
         </Button>
       )}
-      <div className="ms-auto flex items-center gap-2">
+      <div className={slot ? 'flex items-center gap-2' : 'ms-auto flex items-center gap-2'}>
         {showInfo && (
-          <p dir="rtl" className="hidden sm:block text-[0.6875rem] text-muted-foreground">
+          <p dir="rtl" className="hidden sm:block text-xs text-muted-foreground">
             {row.station} · {stateLabelFa(row.state)} · {relativeTimeFa(row.startedAt)}
           </p>
         )}
@@ -309,6 +331,19 @@ export function SessionActions({
           {consoleStrings.transcriptButton(TRANSCRIPT_TAIL)}
         </Button>
       </div>
+    </>
+  )
+  if (slot) {
+    return (
+      <>
+        {createPortal(fullButtons, slot)}
+        {dialogs}
+      </>
+    )
+  }
+  return (
+    <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
+      {fullButtons}
       {dialogs}
     </div>
   )

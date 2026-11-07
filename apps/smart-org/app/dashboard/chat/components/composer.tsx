@@ -25,6 +25,24 @@
 //   row inside the same bordered box (the Claude composer shape):
 //   "+" at the start, mic + send at the end, logical start/end for RTL.
 //   The Textarea itself is borderless/transparent inside that box.
+//
+// Card SMO-M36/B: single row (Saeed 08/17 — the most height for the thread).
+//   Source for the shape: vendor/metronic/metronic-tailwind-react-concepts/
+//   app/ai/components/chat-starter-input.tsx (9.5.0 AI Chat): one rounded
+//   bordered box, borderless `text-sm` input, attach (Paperclip) at the start,
+//   primary/secondary send at the end. Upstream puts the controls on a second
+//   row under a single-line Input; ours keeps them on the SAME row as the
+//   Textarea (`items-end`, so they stay on the last line while the text
+//   grows) — that second row is exactly the height this card is buying back.
+//   The model dropdown of upstream has no counterpart here; its slot is taken
+//   by the wait/urgent send-mode toggle (SMO-M35/B), as before.
+//   The desktop keyboard hint no longer costs a line of its own: it moved into
+//   the placeholder (and the send button's tooltip), so it shows exactly when
+//   the box is empty — the only moment it is useful.
+//   Growth cap: 45 % of the viewport, recomputed on window resize too (it was
+//   only recomputed on typing, so rotating a phone left a stale cap).
+//   Unchanged: composer-key.ts, attachments, VoiceInput, send mode, text
+//   direction, disabled/busy/upload states.
 import { useEffect, useRef, useState } from 'react'
 import { LoaderCircle, Plus } from 'lucide-react'
 import { Button, KeenIcon, Textarea } from '@atlas/ui'
@@ -114,9 +132,14 @@ export function Composer({
   useEffect(() => {
     const node = textareaRef.current
     if (!node) return
-    const maxH = Math.round(window.innerHeight * MAX_HEIGHT_VH)
-    node.style.height = 'auto'
-    node.style.height = `${Math.min(node.scrollHeight, maxH)}px`
+    const fit = () => {
+      const maxH = Math.round(window.innerHeight * MAX_HEIGHT_VH)
+      node.style.height = 'auto'
+      node.style.height = `${Math.min(node.scrollHeight, maxH)}px`
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
   }, [value])
 
   const blocked = disabled || busy || uploadBusy
@@ -146,7 +169,7 @@ export function Composer({
   return (
     <div className="border-t border-border bg-accent/30 p-2">
       {disabledReason && (
-        <p dir="auto" className="mb-2 text-xs leading-6 text-muted-foreground">
+        <p dir="auto" className="mb-2 text-sm leading-6 text-muted-foreground">
           {disabledReason}
         </p>
       )}
@@ -162,7 +185,7 @@ export function Composer({
               key={att.key}
               className="flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-0.5 text-xs"
             >
-              <KeenIcon icon="document" className="shrink-0 text-[0.6875rem] text-muted-foreground" />
+              <KeenIcon icon="document" className="shrink-0 text-xs text-muted-foreground" />
               <span className="max-w-[12rem] truncate" title={att.file.name}>{att.file.name}</span>
               <span className="shrink-0 text-muted-foreground">
                 {formatAttachmentSize(att.file.size)}
@@ -173,18 +196,17 @@ export function Composer({
                 aria-label={`${chatStrings.removeAttachment} ${att.file.name}`}
                 className="ms-0.5 shrink-0 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
               >
-                <KeenIcon icon="cross" className="text-[0.6875rem]" />
+                <KeenIcon icon="cross" className="text-xs" />
               </button>
             </div>
           ))}
         </div>
       )}
 
-      {/* Input box — one bordered container (upstream: zero-chat.tsx:184).
-          The Textarea grows on top; the controls sit in a row underneath,
-          inside the same box. */}
-      <div className="rounded-lg border border-input bg-background px-2 py-1.5 shadow-xs shadow-black/5 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30 has-[textarea:disabled]:opacity-70">
-        {/* Hidden file input — triggered by the "+" button */}
+      {/* Input box — one bordered row (chat-starter-input.tsx: `rounded-2xl
+          border` box). Order in RTL reading: attach · text · mode · mic · send. */}
+      <div className="flex items-end gap-1 rounded-2xl border border-input bg-background p-1.5 shadow-xs shadow-black/5 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30 has-[textarea:disabled]:opacity-70">
+        {/* Hidden file input — triggered by the attach button */}
         <input
           ref={fileInputRef}
           type="file"
@@ -194,21 +216,8 @@ export function Composer({
           onChange={handleFileChange}
         />
 
-        <Textarea
-          ref={textareaRef}
-          dir={value.trim() ? textDir(value) : 'rtl'}
-          rows={1}
-          value={value}
-          disabled={blocked}
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder ?? chatStrings.composerPlaceholder}
-          className="min-h-7 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-1 py-0.5 leading-7 shadow-none focus-visible:border-0 focus-visible:ring-0 disabled:opacity-100"
-        />
-
-        {/* Control row inside the box — "+" at the start, mic + send at the end */}
-        <div className="mt-1 flex items-center gap-1">
-          {/* Card SMO-M29/4 — attachment button; card 12b: "+" instead of a paper-clip */}
+        {/* Card SMO-M29/4 — attachment button; card 12b: "+" instead of a paper-clip */}
+        <div className="flex h-8 shrink-0 items-center">
           <Button
             type="button"
             variant="ghost"
@@ -222,17 +231,25 @@ export function Composer({
           >
             <Plus className="size-4!" />
           </Button>
+        </div>
 
-          {/* Desktop-only keyboard hint — hidden on touch devices */}
-          {!isTouchDevice && (
-            <span
-              className="truncate text-[0.6875rem] text-muted-foreground/60 select-none"
-              aria-hidden="true"
-            >
-              {chatStrings.composerHintDesktop}
-            </span>
-          )}
+        <Textarea
+          ref={textareaRef}
+          dir={value.trim() ? textDir(value) : 'rtl'}
+          rows={1}
+          value={value}
+          disabled={blocked}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={
+            isTouchDevice
+              ? (placeholder ?? chatStrings.composerPlaceholder)
+              : `${placeholder ?? chatStrings.composerPlaceholder}  (${chatStrings.composerHintDesktop})`
+          }
+          className="min-h-8 min-w-0 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-1 py-1 text-sm leading-6 shadow-none focus-visible:border-0 focus-visible:ring-0 disabled:opacity-100"
+        />
 
+        <div className="flex h-8 shrink-0 items-center gap-1">
           {/* SMO-M35/B: Send mode toggle — 'wait' (default) or 'urgent'.
               Stored in localStorage so the choice persists across sessions.
               Idiom: chat-starter-input.tsx model-selector toggle. */}
@@ -242,46 +259,52 @@ export function Composer({
             title={sendMode === 'wait' ? queuedMessageStrings.sendModeWaitTitle : queuedMessageStrings.sendModeUrgentTitle}
             aria-label={sendMode === 'wait' ? queuedMessageStrings.sendModeWaitTitle : queuedMessageStrings.sendModeUrgentTitle}
             className={[
-              'shrink-0 rounded px-1.5 py-0.5 text-[0.65rem] font-medium transition-colors select-none',
+              'shrink-0 rounded-lg px-2 py-1 text-xs font-medium transition-colors select-none',
               sendMode === 'urgent'
                 ? 'bg-warning/15 text-warning'
-                : 'text-muted-foreground/60 hover:text-muted-foreground',
+                : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground',
             ].join(' ')}
           >
             {sendMode === 'urgent' ? queuedMessageStrings.sendModeUrgent : queuedMessageStrings.sendModeWait}
           </button>
 
-          <div className="ms-auto flex shrink-0 items-center gap-1">
-            {/* Card ۲۰ — mic button */}
-            <VoiceInput
-              draft={value}
-              onChange={onChange}
-              textareaRef={textareaRef}
-              disabled={blocked}
-            />
+          {/* Card ۲۰ — mic button */}
+          <VoiceInput
+            draft={value}
+            onChange={onChange}
+            textareaRef={textareaRef}
+            disabled={blocked}
+          />
 
-            <Button
-              type="button"
-              variant="mono"
-              mode="icon"
-              size="sm"
-              disabled={!canSend}
-              onClick={onSend}
-              aria-label={
-                uploadBusy ? chatStrings.uploading : busy ? chatStrings.sending : chatStrings.send
-              }
-              title={
-                uploadBusy ? chatStrings.uploading : busy ? chatStrings.sending : chatStrings.send
-              }
-              className="shrink-0"
-            >
-              {busy || uploadBusy ? (
-                <LoaderCircle className="size-4! animate-spin" />
-              ) : (
-                <KeenIcon icon="paper-plane" />
-              )}
-            </Button>
-          </div>
+          {/* chat-starter-input.tsx: primary when there is something to send,
+              secondary otherwise. */}
+          <Button
+            type="button"
+            variant={canSend ? 'primary' : 'secondary'}
+            mode="icon"
+            size="sm"
+            disabled={!canSend}
+            onClick={onSend}
+            aria-label={
+              uploadBusy ? chatStrings.uploading : busy ? chatStrings.sending : chatStrings.send
+            }
+            title={
+              uploadBusy
+                ? chatStrings.uploading
+                : busy
+                  ? chatStrings.sending
+                  : isTouchDevice
+                    ? chatStrings.send
+                    : `${chatStrings.send} (${chatStrings.composerHintDesktop})`
+            }
+            className="size-8 shrink-0 rounded-xl"
+          >
+            {busy || uploadBusy ? (
+              <LoaderCircle className="size-4! animate-spin" />
+            ) : (
+              <KeenIcon icon="paper-plane" />
+            )}
+          </Button>
         </div>
       </div>
     </div>
