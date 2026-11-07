@@ -13,6 +13,9 @@ b) subagent_type == "doc-writer", model param is not "opus", and the prompt
    contains a legal marker (قرارداد|حقوقی|LGL|الحاقیه|اظهارنامه|دادخواست),
    AND the prompt does not contain ``ALLOW_SONNET_LEGAL`` ⇒ deny: use opus.
 
+c) isolation == "worktree" ⇒ deny (Saeed 1405/08/17, EXC-M7: one shared checkout per user,
+   worktrees are over-engineering; commit on main with explicit `git add <path>`).
+
 Allow ⇒ exit 0 with no output.
 Any error ⇒ exit 0 silently (never block by crash).
 
@@ -49,6 +52,13 @@ DENY_LEGAL_SONNET = (
 )
 
 
+DENY_WORKTREE = (
+    "isolation: \"worktree\" مجاز نیست (سعید ۱۴۰۵/۰۸/۱۷، EXC-M7). "
+    "هر کاربر یک checkout و یک dev دارد؛ دستیار روی همان main کار کند و فقط `git add <مسیر>` بزند. "
+    "پارامتر isolation را حذف کن."
+)
+
+
 def deny(reason: str) -> None:
     print(json.dumps(
         {
@@ -77,6 +87,11 @@ def main() -> None:
         subagent_type = (tool_input.get("subagent_type") or "").strip().lower()
         prompt = tool_input.get("prompt") or ""
         model = (tool_input.get("model") or "").strip().lower()
+
+        # Rule c: no worktree isolation
+        if (tool_input.get("isolation") or "").strip().lower() == "worktree":
+            deny(DENY_WORKTREE)
+            sys.exit(0)
 
         # Rule a: block general-purpose
         if subagent_type in GENERAL_PURPOSE_TYPES:
