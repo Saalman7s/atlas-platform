@@ -49,6 +49,11 @@ export interface WorkspaceShellProps {
    * دیده‌شدنی). محتوایش کارِ کارت ۵۳ است.
    */
   sidePanel?: ReactNode
+  /**
+   * SMO-M36/D2: پنل جمع است — ستون به عرضِ ردیف آیکونی‌اش کوچک می‌شود
+   * (به‌جای ۳۶۰px)، تا دکمه‌ی پهن کردن همیشه در دسترس بماند.
+   */
+  sidePanelCollapsed?: boolean
   /** بنرها (چ‌ت۲ و خطا) — بالای هر سه ستون، بی اسکرول. */
   banners?: ReactNode
   /**
@@ -59,7 +64,14 @@ export interface WorkspaceShellProps {
   railOnMobile?: boolean
 }
 
-export function WorkspaceShell({ rail, children, sidePanel, banners, railOnMobile = false }: WorkspaceShellProps) {
+export function WorkspaceShell({
+  rail,
+  children,
+  sidePanel,
+  sidePanelCollapsed = false,
+  banners,
+  railOnMobile = false,
+}: WorkspaceShellProps) {
   // ۷۶۸px = `md` ی Tailwind، همان مرزی که کارت ۵۰ب در `dashboard-layout.tsx`
   // و `header.tsx` گذاشت. زیرِ آن کشو، بالایش ستون.
   const isMobile = useIsMobile(768)
@@ -128,7 +140,7 @@ export function WorkspaceShell({ rail, children, sidePanel, banners, railOnMobil
               'shrink-0 flex-col border-s border-border',
               // موبایل جا ندارد؛ آنجا پنل بخشی از همان ستونِ تک می‌شود (کارت ۵۳).
               // min-w-0: مانع کِش‌شدن ستون توسط محتوای بدون wrap می‌شود.
-              isMobile ? 'hidden' : cn('flex min-h-0 min-w-0', SIDE_PANEL_WIDTH),
+              isMobile ? 'hidden' : cn('flex min-h-0 min-w-0', sidePanelCollapsed ? 'w-auto' : SIDE_PANEL_WIDTH),
             )}
           >
             {sidePanel}

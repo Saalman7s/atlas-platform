@@ -43,8 +43,12 @@
 //   only recomputed on typing, so rotating a phone left a stale cap).
 //   Unchanged: composer-key.ts, attachments, VoiceInput, send mode, text
 //   direction, disabled/busy/upload states.
+//
+// Card SMO-M36/D2: no top border (no separator between thread and composer);
+// empty box + working session ⇒ the send button is a destructive stop
+// (`onStop` = the session's `/interrupt`), replacing the separate stop button.
 import { useEffect, useRef, useState } from 'react'
-import { LoaderCircle, Plus } from 'lucide-react'
+import { LoaderCircle, Plus, Square } from 'lucide-react'
 import { Button, KeenIcon, Textarea } from '@atlas/ui'
 import { chatStrings } from '../strings'
 import { VoiceInput } from './voice-input'
@@ -81,6 +85,14 @@ export interface ComposerProps {
    * is in a waiting/blocked state, without a separate banner.
    */
   placeholder?: string
+  /**
+   * SMO-M36/D2: the session is working, so an empty composer's send button
+   * becomes a red stop button (Claude's composer) that calls `onStop`.
+   */
+  canStop?: boolean
+  onStop?: () => void
+  /** true while the stop (interrupt) request is in flight. */
+  stopBusy?: boolean
 }
 
 /** Fraction of the viewport height used as the textarea's growth cap. */
@@ -121,6 +133,9 @@ export function Composer({
   onRemoveAttachment,
   uploadBusy = false,
   placeholder,
+  canStop = false,
+  onStop,
+  stopBusy = false,
 }: ComposerProps) {
   const [sendMode, setSendMode] = useSendMode()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -143,7 +158,11 @@ export function Composer({
   }, [value])
 
   const blocked = disabled || busy || uploadBusy
-  const canSend = !blocked && (value.trim().length > 0 || attachments.length > 0)
+  const hasContent = value.trim().length > 0 || attachments.length > 0
+  const canSend = !blocked && hasContent
+  // Stop replaces send only when there is nothing to send — typing turns the
+  // button back into send (the message is queued per the send mode).
+  const showStop = canStop && !!onStop && !disabled && !hasContent
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
@@ -167,7 +186,7 @@ export function Composer({
   }
 
   return (
-    <div className="border-t border-border bg-accent/30 p-2">
+    <div className="bg-accent/30 p-2">
       {disabledReason && (
         <p dir="auto" className="mb-2 text-sm leading-6 text-muted-foreground">
           {disabledReason}
@@ -277,7 +296,27 @@ export function Composer({
           />
 
           {/* chat-starter-input.tsx: primary when there is something to send,
-              secondary otherwise. */}
+              secondary otherwise; SMO-M36/D2: destructive stop while the
+              session works and the box is empty. */}
+          {showStop ? (
+            <Button
+              type="button"
+              variant="destructive"
+              mode="icon"
+              size="sm"
+              disabled={stopBusy}
+              onClick={onStop}
+              aria-label={stopBusy ? chatStrings.stoppingWork : chatStrings.stopWork}
+              title={stopBusy ? chatStrings.stoppingWork : chatStrings.stopWork}
+              className="size-8 shrink-0 rounded-xl"
+            >
+              {stopBusy ? (
+                <LoaderCircle className="size-4! animate-spin" />
+              ) : (
+                <Square className="size-3.5! fill-current" />
+              )}
+            </Button>
+          ) : (
           <Button
             type="button"
             variant={canSend ? 'primary' : 'secondary'}
@@ -305,6 +344,7 @@ export function Composer({
               <KeenIcon icon="paper-plane" />
             )}
           </Button>
+          )}
         </div>
       </div>
     </div>

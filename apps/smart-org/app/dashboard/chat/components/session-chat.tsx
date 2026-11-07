@@ -61,6 +61,7 @@ import { dedupeEventsAgainstMessages } from '../system-event'
 import { containsSystemTags } from '../system-tags'
 import { TaskListCard } from './task-list-card'
 import { SessionActions, type ConnStatus } from './session-actions'
+import { draftKey, usePersistentDraft, readQuestionDraft, writeQuestionDraft, writeDraft } from '../draft-storage'
 import { useSidePanelOpen } from './side-panel'
 
 // Not imported from '@/lib/console/auth' — that barrel pulls node crypto into
@@ -123,6 +124,8 @@ const TRANSCRIPT_POLL_MS = 6_000
 // is between turns and is actively waiting for a new message.
 // `failed` stays locked: the CLI may reject it and we cannot safely verify.
 const INPUT_LOCKED_STATES = new Set(['stopped', 'failed'])
+/** `pendingText` marker: the step-up was raised by the stop-in-send button. */
+const INTERRUPT_PENDING = '__interrupt__'
 
 // ── AskUserQuestion helpers (SMO-M29/6B) ─────────────────────────────────────
 
@@ -341,7 +344,6 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const [status, setStatus] = useState<ConnStatus>('connecting')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [sentMessages, setSentMessages] = useState<SentMessage[]>([])
-  const [draft, setDraft] = useState('')
   const [sendError, setSendError] = useState<string | null>(null)
   const [stepUp, setStepUp] = useState<ConsoleVerbClass | null>(null)
   const [pendingText, setPendingText] = useState<string | null>(null)
@@ -413,6 +415,9 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const station = row?.station
   const shortId = row?.id
   const instance = row?.instance
+  // SMO-M36/D2 item 1: the composer draft lives in localStorage per session.
+  const [draft, setDraft] = usePersistentDraft(draftKey('composer', station, shortId, instance))
+  const questionDraftKey = draftKey('question', station, shortId, instance)
 
   // SMO-M31/11d: نمایش اقدام‌ها — در موبایل در همین ستون (compact)؛ در دسکتاپ فقط
   // وقتی side panel بسته است (وگرنه اقدام‌ها در ستون کناری هستند).
@@ -885,10 +890,13 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           // reset to step 0 with a fresh selection.
           setQuestionResult((prev) => {
             if (prev?.snapshot !== result.snapshot) {
-              setQuestionStep(0)
-              setQuestionSelections(new Map())
-              setQuestionOtherSelected(new Set())
-              setQuestionFreeTexts(new Map())
+              // SMO-M36/D2 item 1: a question seen before (another manager was
+              // open, or the browser was closed) gets its stored answer back.
+              const saved = readQuestionDraft(questionDraftKey, result.snapshot)
+              setQuestionStep(saved ? clampStep(saved.step, result.questions.length) : 0)
+              setQuestionSelections(saved?.selections ?? new Map())
+              setQuestionOtherSelected(saved?.otherSelected ?? new Set())
+              setQuestionFreeTexts(saved?.freeTexts ?? new Map())
               setQuestionError(null)
             } else {
               // Snapshot unchanged: keep step, but clamp in case count changed.
@@ -920,7 +928,21 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       setQuestionFreeTexts(new Map())
       setQuestionError(null)
     }
-  }, [station, shortId, instance, isBlocked])
+  }, [station, shortId, instance, isBlocked, questionDraftKey])
+
+  // SMO-M36/D2 item 1: persist the open question card's answer. Only while a
+  // question is shown — the poll's cleanup resets the state when the session
+  // briefly leaves `blocked`, and that must not wipe the stored draft.
+  useEffect(() => {
+    if (!questionResult) return
+    writeQuestionDraft(questionDraftKey, {
+      snapshot: questionResult.snapshot,
+      step: questionStep,
+      selections: questionSelections,
+      otherSelected: questionOtherSelected,
+      freeTexts: questionFreeTexts,
+    })
+  }, [questionDraftKey, questionResult, questionStep, questionSelections, questionOtherSelected, questionFreeTexts])
 
   // SMO-M35/J: "پیام‌های قبلی" — load one step of older transcript history.
   // Saves scrollHeight before the fetch so the layout effect can restore the
@@ -996,7 +1018,13 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
    * `doSend(pendingText)` without any re-upload.
    */
   const doSend = useCallback(
-    (text: string, files?: { name: string; size: number }[], overrideMode?: 'wait' | 'urgent') => {
+    (
+      text: string,
+      files?: { name: string; size: number }[],
+      overrideMode?: 'wait' | 'urgent',
+      /** SMO-M36/D2: called when the send failed for good (not on step-up). */
+      onFailed?: () => void,
+    ) => {
       if (!station || !shortId || !text.trim()) return
       const id = `sent-${Date.now()}`
       setSentMessages((prev) => [
@@ -1045,6 +1073,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               prev.map((m) => m.id === id ? { ...m, tick: 'error' as TickStatus } : m),
             )
             setSendError(err instanceof Error ? err.message : consoleStrings.genericError)
+            onFailed?.()
           },
         },
       )
@@ -1129,7 +1158,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           }
           return
         }
-        // Success (or cancel accepted) — clear the question card.
+        // Success (or cancel accepted) — clear the question card and its draft.
+        writeDraft(questionDraftKey, null)
         setQuestionResult(null)
         setQuestionStep(0)
         setQuestionSelections(new Map())
@@ -1147,7 +1177,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         setQuestionError(errAny instanceof Error ? errAny.message : chatStrings.questionCardError)
       }
     },
-    [station, shortId, instance, questionResult, questionSelections, questionOtherSelected, questionFreeTexts],
+    [station, shortId, instance, questionResult, questionSelections, questionOtherSelected, questionFreeTexts, questionDraftKey],
   )
 
   /**
@@ -1159,6 +1189,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const send = useCallback(async () => {
     const text = draft.trim()
     const files = attachedFiles
+    // SMO-M36/D2 item 1: the draft is cleared as the message leaves; if the
+    // send then fails, the typed text comes back (unless something new was typed).
+    const typed = draft
+    const restoreDraft = () => setDraft((cur) => (cur.trim() ? cur : typed))
     if (!text && files.length === 0) return
     if (!station || !shortId) return
 
@@ -1184,13 +1218,13 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         ? `${text}\n\nپیوست‌ها:\n${pathLines}`
         : `پیوست‌ها:\n${pathLines}`
       setDraft('')
-      doSend(finalText, uploaded.map((u) => ({ name: u.name, size: u.size })))
+      doSend(finalText, uploaded.map((u) => ({ name: u.name, size: u.size })), undefined, restoreDraft)
       return
     }
 
     setDraft('')
-    doSend(text)
-  }, [draft, attachedFiles, station, shortId, instance, doSend, setUploadBusy, setUploadError, setAttachedFiles])
+    doSend(text, undefined, undefined, restoreDraft)
+  }, [draft, setDraft, attachedFiles, station, shortId, instance, doSend, setUploadBusy, setUploadError, setAttachedFiles])
 
   // SMO-M35/B: "توقف کار و ارسال پیام" — interrupt the session, then re-send.
   // `msgId` identifies the bubble so we can track its busy/error state without
@@ -1218,6 +1252,29 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     },
     [station, shortId, instance, interruptBusy, interruptMutation, doSend],
   )
+
+  // SMO-M36/D2 item 2: the composer's send button turns into «توقف» while the
+  // session works and the box is empty — the same `/interrupt` verb the queued
+  // bubble's «توقف کار و ارسال پیام» uses, without the re-send. A step-up 403
+  // goes through the same StepUpDialog as a send and retries after unlock.
+  const doInterrupt = useCallback(() => {
+    if (!station || !shortId || interruptMutation.isPending) return
+    setSendError(null)
+    interruptMutation.mutate(
+      { station, short: shortId, instance },
+      {
+        onSuccess: () => onSessionMutated?.(),
+        onError: (err) => {
+          if (err instanceof ConsoleStepUpRequiredError) {
+            setPendingText(INTERRUPT_PENDING)
+            setStepUp(err.verbClass)
+            return
+          }
+          setSendError(err instanceof Error ? err.message : queuedMessageStrings.interruptError)
+        },
+      },
+    )
+  }, [station, shortId, instance, interruptMutation, onSessionMutated])
 
   // Auto-grow for the "دیگر" free-text textarea in the question card.
   // `questionFreeTexts` is a new Map reference on every change (see the
@@ -1688,7 +1745,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             isQuestionAnswered(qi, questionSelections, questionOtherSelected, questionFreeTexts))
 
         return (
-          <div className="shrink-0 border-t border-border bg-background/95 px-4 py-3">
+          <div className="shrink-0 bg-background/95 px-4 py-3">
             {/* Header */}
             <div className="mb-2 flex items-center gap-2">
               {q.header && (
@@ -1903,6 +1960,9 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               setAttachedFiles((prev) => prev.filter((a) => a.key !== key))
             }
             uploadBusy={uploadBusy}
+            canStop={row.state === 'working' && !isBlocked}
+            onStop={doInterrupt}
+            stopBusy={interruptMutation.isPending}
           />
           {uploadError && (
             <p className="px-4 pb-2 text-xs text-destructive" role="alert">
@@ -1912,7 +1972,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         </div>
       )}
 
-      {/* دیالوگ‌های Stop/Successor/Wake/Transcript داخل SessionActions هستند (SMO-M31/11d). */}
+      {/* دیالوگ‌های Stop/Wake داخل SessionActions هستند (SMO-M31/11d، SMO-M36/D2). */}
 
       {/* Step-up for send: same pattern as MessageDialog */}
       <StepUpDialog
@@ -1931,6 +1991,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           if (text === '__question_answer__') {
             // The step-up was triggered by a question answer — retry.
             void doAnswerQuestion(false)
+          } else if (text === INTERRUPT_PENDING) {
+            doInterrupt()
           } else if (text) {
             doSend(text)
           }

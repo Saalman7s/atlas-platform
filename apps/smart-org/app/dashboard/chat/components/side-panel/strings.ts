@@ -29,9 +29,11 @@ export const sidePanelStrings = {
   subagentStatusRunning: 'در حال کار',
   subagentStatusCompleted: 'تمام',
   subagentStatusFailed: 'ناموفق',
-  // دکمه‌ی تاشو
-  hidePanel: 'پنهان کردن پنل',
-  showPanel: 'نمایش پنل',
+  // SMO-M36/D2: ردیف آیکونی سربرگ — جمع/پهن و فایل‌ها (فعلاً بی‌کار)
+  collapsePanel: 'جمع کردن پنل',
+  expandPanel: 'پهن کردن پنل',
+  filesLabel: 'فایل‌ها',
+  filesSoon: 'به‌زودی: فایل‌های این گفتگو',
   // موبایل
   openPanelSheet: 'نمایش پنل سشن',
 }

@@ -58,6 +58,9 @@ export const chatStrings = {
   composerHintDesktop: 'Ctrl+Enter برای ارسال',
   send: 'ارسال',
   sending: 'در حال ارسال…',
+  // SMO-M36/D2: the send button doubles as stop while the session works
+  stopWork: 'توقف کار',
+  stoppingWork: 'در حال توقف…',
   writing: 'در حال نوشتن…',
   stop: 'توقف',
   readOnlyNotice:
