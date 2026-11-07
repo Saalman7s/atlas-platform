@@ -369,9 +369,9 @@ export function agentNameFromSummary(summary: string): string {
 /**
  * Returns a short Persian label for a task-notification.
  * Examples:
- *   completed → «کارگر «Foo» تمام شد»
- *   stopped   → «کارگر «Foo» متوقف شد (حد نوبت)»
- *   failed    → «کارگر «Foo» شکست خورد»
+ *   completed → «دستیار «Foo» تمام شد»
+ *   stopped   → «دستیار «Foo» متوقف شد (حد نوبت)»
+ *   failed    → «دستیار «Foo» شکست خورد»
  */
 export function taskNotificationLabel(fields: TaskNotificationFields): string {
   const name = agentNameFromSummary(fields.summary)
@@ -379,11 +379,39 @@ export function taskNotificationLabel(fields: TaskNotificationFields): string {
     fields.status === 'stopped' ||
     fields.summary.includes('turn limit') ||
     fields.summary.includes('stopped at its')
-  if (isStopLimit) return `کارگر «${name}» متوقف شد (حد نوبت)`
+  if (isStopLimit) return `دستیار «${name}» متوقف شد (حد نوبت)`
   if (fields.status === 'failed' || fields.summary.includes('failed')) {
-    return `کارگر «${name}» شکست خورد`
+    return `دستیار «${name}» شکست خورد`
   }
-  return `کارگر «${name}» تمام شد`
+  return `دستیار «${name}» تمام شد`
+}
+
+/**
+ * Returns true when `text` contains at least one recognised system tag
+ * (task-notification, cross-session-message, system-reminder, or any
+ * command-* tag) that lies **outside** any `<pasted_content>` block.
+ *
+ * Content inside `<pasted_content …>…</pasted_content>` is verbatim user
+ * text — system-like tags inside it are intentionally ignored.  This is the
+ * guard for the transcript bubble routing in session-chat.tsx: a user turn
+ * whose only apparent system tags are inside a paste stays in the user (blue)
+ * bubble; a turn with real system tags outside the paste routes to
+ * SystemTagsView.
+ */
+export function containsSystemTags(text: string): boolean {
+  // Strip every <pasted_content …>…</pasted_content> region so their inner
+  // content is invisible to the tag scan that follows.
+  const stripped = text.replace(/<pasted_content[^>]*>[\s\S]*?<\/pasted_content>/g, '')
+  return TOP_TAGS.some(tag => {
+    const pat = `<${tag}`
+    const idx = stripped.indexOf(pat)
+    if (idx === -1) return false
+    // Confirm the character after the tag name is `>`, ` `, tab, newline or
+    // `/` — the same guard used in findNextTag — so partial prefix matches
+    // (e.g. `<task-notification-extra`) are not counted.
+    const ch = stripped[idx + pat.length]
+    return ch === '>' || ch === ' ' || ch === '\t' || ch === '\n' || ch === '/'
+  })
 }
 
 /**

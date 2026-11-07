@@ -39,6 +39,7 @@ import { resolveIsMulti, isShapeUnknown, snapshotUnchanged, isQuestionAnswered, 
 import { formatMessageTimeFa } from '../message-time'
 import { Markdown } from '../markdown'
 import { SystemTagsView } from './system-tag-card'
+import { containsSystemTags } from '../system-tags'
 import { TaskListCard } from './task-list-card'
 import { SessionActions, type ConnStatus } from './session-actions'
 import { useSidePanelOpen } from './side-panel'
@@ -1070,17 +1071,17 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                       }
                     >
                       {msg.text && (
-                        isUserTurn ? (
-                          // A panel-sent message, echoed back — plain text,
-                          // not system-tag/markdown parsing (that's for
-                          // the CLI's own replies, see `kind:'sent'` above).
+                        isUserTurn && !containsSystemTags(msg.text) ? (
+                          // SMO-M34/A: a panel-sent message echoed back — plain
+                          // text only.  `containsSystemTags` ignores tags inside
+                          // <pasted_content>, so a paste that happens to contain
+                          // a task-notification stays in the user (blue) bubble.
                           <p dir={textDir(msg.text)} className="whitespace-pre-wrap">{msg.text}</p>
                         ) : (
-                          // SMO-M30/5: transcript messages go through
-                          // SystemTagsView, which renders recognised system tags
-                          // (task-notification, cross-session-message, etc.) as
-                          // compact Persian cards and falls through to <Markdown>
-                          // for everything else.
+                          // SMO-M30/5: transcript messages (and user turns that
+                          // carry real system tags outside any paste) go through
+                          // SystemTagsView, which renders recognised tags as
+                          // compact Persian cards and falls through to <Markdown>.
                           <SystemTagsView text={msg.text} />
                         )
                       )}
