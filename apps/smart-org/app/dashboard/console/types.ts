@@ -9,6 +9,7 @@ export type {
   ConsoleTimelineLine,
   ConsoleTranscriptMessage,
   ConsoleTranscriptFile,
+  ConsoleTranscriptEvent,
   ConsoleTimelineSseEvent,
 } from '@/lib/console/types'
 
