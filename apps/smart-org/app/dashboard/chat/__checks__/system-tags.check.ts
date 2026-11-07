@@ -63,7 +63,7 @@ check(
     summary: 'Agent "Foo" finished', note: '', result: '', worktree: '',
     usage: { subagentTokens: null, toolUses: null, durationMs: null },
   }),
-  'کارگر «Foo» تمام شد',
+  'دستیار «Foo» تمام شد',
 )
 
 check(
@@ -73,7 +73,7 @@ check(
     summary: 'Agent "Bar" stopped at its 60-turn limit', note: '', result: '', worktree: '',
     usage: { subagentTokens: null, toolUses: null, durationMs: null },
   }),
-  'کارگر «Bar» متوقف شد (حد نوبت)',
+  'دستیار «Bar» متوقف شد (حد نوبت)',
 )
 
 check(
@@ -83,7 +83,7 @@ check(
     summary: 'Agent "Baz" failed: API error', note: '', result: '', worktree: '',
     usage: { subagentTokens: null, toolUses: null, durationMs: null },
   }),
-  'کارگر «Baz» شکست خورد',
+  'دستیار «Baz» شکست خورد',
 )
 
 // ── formatDurationFa ──────────────────────────────────────────────────────────
@@ -224,6 +224,23 @@ check('containsSystemTags: command-name → true',
 
 check('containsSystemTags: mixed text + tag → true',
   containsSystemTags('some text before <command-name>foo</command-name> after'), true)
+
+// SMO-M34/A bug: paste with task-notification inside must NOT count as a
+// system tag — the tags inside pasted_content are user text, not system events.
+const PASTE_WITH_TASK_NOTIF = `<pasted_content id="441f">متن فارسی کاربر\n<task-notification>\n<status>completed</status>\n</task-notification>\nادامه متن</pasted_content>`
+check(
+  'containsSystemTags: paste with task-notification inside → false',
+  containsSystemTags(PASTE_WITH_TASK_NOTIF),
+  false,
+)
+
+// Mix: pasted_content (with task-notification inside) + real cross-session-message outside.
+const MIXED_PASTE_AND_REAL = `${PASTE_WITH_TASK_NOTIF}\n${CSM}`
+check(
+  'containsSystemTags: paste + real csm outside → true',
+  containsSystemTags(MIXED_PASTE_AND_REAL),
+  true,
+)
 
 // ── result ────────────────────────────────────────────────────────────────────
 
