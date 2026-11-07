@@ -1,0 +1,30 @@
+{
+  "flows": [
+    {
+      "name": "identity-gate-personnel-no-loop",
+      "steps": [
+        { "goto": "/login" },
+        { "fill": ["#phone", "09120000019"] },
+        { "click": "text=ادامه" },
+        { "fill": ["#password", "Test@12345"] },
+        { "click": "text=ورود به سامانه" },
+        { "expectUrl": "/dashboard/my-shares/complete-profile$" },
+        { "goto": "/dashboard" },
+        { "expectUrl": "/dashboard/my-shares/complete-profile$" },
+        { "expectNoConsoleErrors": true }
+      ]
+    },
+    {
+      "name": "admin-not-gated",
+      "steps": [
+        { "goto": "/login" },
+        { "fill": ["#phone", "09154290363"] },
+        { "click": "text=ادامه" },
+        { "fill": ["#password", "123456"] },
+        { "click": "text=ورود به سامانه" },
+        { "expectUrl": "/dashboard$" },
+        { "expectNoConsoleErrors": true }
+      ]
+    }
+  ]
+}
