@@ -518,3 +518,12 @@
 {"date": "2026-10-19", "code": "ONB-M1", "app": "onboarding", "title": "مدیر — آنبوردینگ tech01 (ONB-M1)", "status": "open", "claimed_at": "2026-10-19T05:05:20+00:00"}
 {"date": "2026-10-19", "code": "ORG-M2", "app": "org", "status": "closed", "closed_at": "2026-10-19T05:06:32+00:00", "note": "ONB-M1: successor; session af7af29f stopped, onboarding moved to role ONB"}
 {"date": "2026-11-08", "code": "ETB-M16", "app": "etebar", "title": "احراز اجباری و deploy دهم", "status": "closed", "closed_at": "2026-11-07T21:11:13+00:00", "commits": ["bb197e25", "ba59470f", "b7485bea", "4ff4317b", "0af7fab6"], "note": "deploy دهم feae2301"}
+{"date": "2026-11-08", "code": "PMO-M34", "app": "pmo", "title": "کارسپاری", "status": "open", "claimed_at": "2026-11-07T21:15:44+00:00", "session": "PMO-M34"}
+{"date": "2026-11-08", "code": "PMO-M33", "app": "pmo", "status": "closed", "closed_at": "2026-11-07T21:20:33+00:00"}
+{"date": "2026-11-08", "code": "PMO-M32", "app": "pmo", "status": "closed", "closed_at": "2026-11-07T21:20:38+00:00"}
+{"date": "2026-11-08", "code": "PMO-M34", "app": "pmo", "title": "کارسپاری", "status": "closed", "closed_at": "2026-11-07T21:20:38+00:00", "commits": ["320d9ec"]}
+{"date": "2026-11-08", "code": "PMO-M35", "app": "pmo", "title": "کارسپاری (ادامه، منتظر پاسخ rm)", "status": "open", "claimed_at": "2026-11-07T21:20:43+00:00", "session": "PMO-M34"}
+{"date": "2026-11-08", "code": "PMO-M35", "app": "pmo", "status": "closed", "closed_at": "2026-11-07T21:20:47+00:00"}
+{"date": "2026-11-08", "code": "CORE-M62", "app": "core", "title": "reaper ها روی saeed و tech01", "status": "open", "claimed_at": "2026-11-07T21:59:04+00:00", "session": "CORE-M62"}
+{"date": "2026-11-08", "code": "CORE-M62", "app": "core", "title": "reaper ها روی saeed و tech01", "status": "closed", "closed_at": "2026-11-07T22:00:51+00:00", "commits": ["aatilis_ops:9c0686d"], "note": "dev-idle-reaper سه حساب؛ predecessor-reaper timer روی tech01"}
+{"date": "2026-11-08", "code": "SMO-M36", "app": "smart-org", "title": "چت پنل: AI Chat، Layout 4، ایستگاه‌ها", "status": "closed", "closed_at": "2026-11-07T22:05:36+00:00", "cards": "A,B,C,D1,D2,E1,E2,F,G", "commits": ["9e70c2cd", "344a68be", "281b1546", "6856c419", "f1dbf421", "1e35de93", "e2c334b7", "c00701ef", "e5eb31e3"], "note": "prod smo-prod-11; station-move pack 1b4145b4 ⇒ SMO-M37 at 09:35"}
