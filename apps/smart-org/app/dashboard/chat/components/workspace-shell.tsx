@@ -79,7 +79,9 @@ export function WorkspaceShell({ rail, children, sidePanel, banners, railOnMobil
   const threadClass = isMobile && railOnMobile ? 'hidden' : 'flex min-h-0 min-w-0 grow flex-col'
 
   return (
-    <div className="flex h-full min-h-0 w-full min-w-0 flex-col">
+    // SMO-M36/B: `grow` — در Layout 4 والد (`app/dashboard/chat/layout.tsx`)
+    // یک ستون flex است و ارتفاع را با flex می‌دهد، نه با `calc` ی ثابت.
+    <div className="flex h-full min-h-0 w-full min-w-0 grow flex-col">
       {banners ? <div className="shrink-0 space-y-3 px-4 pt-4">{banners}</div> : null}
 
       <div className="flex min-h-0 w-full min-w-0 grow">

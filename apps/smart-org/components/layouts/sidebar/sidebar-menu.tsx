@@ -1,3 +1,10 @@
+// SMO-M36/B: since Layout 4 this accordion is rendered nowhere — the old
+// mobile drawer was its last host, and the drawer now shows the same icon
+// column + secondary column as the desktop sidebar. Its links live in
+// `icon-nav.tsx` (پیشخوان، مدیرها، «بیشتر» ⇒ کاربران / چارت / درباره).
+// Kept, not deleted: it is the only place `config/menu.ts`'s `roles` /
+// `requires` gate is implemented, and demo4's secondary column renders a menu
+// of exactly this shape (`sidebar-menu-default.tsx`) if a section ever needs one.
 // Source: apps/mizban/components/layouts/sidebar/sidebar-menu.tsx
 // (که خودش از apps/etebar و در نهایت از
 //  vendor/metronic/metronic-tailwind-react-demos/app/components/partials/sidebar

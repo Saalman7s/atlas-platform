@@ -1,13 +1,23 @@
+// Source: vendor/metronic/metronic-tailwind-react-demos/app/components/layouts/demo4/components/sidebar.tsx
+//       + .../demo4/components/sidebar-secondary.tsx (9.3.4 — 9.5.0 ships no demo4 components/)
+//
+// SMO-M36/B — Layout 4. Replaces SMO-M27's ClickUp-style two-column graft
+// (which kept demo1's `.sidebar` hook class and a `dark` skin): this is
+// upstream's sidebar as-is, an icon column + a secondary column on `bg-muted`.
+//
+// Deliberate differences from upstream:
+//  1) The secondary column holds the smart managers (`SidebarChats`) on every
+//     route, not a per-section menu — Saeed's 08/14 decision (sessions are the
+//     centre of the app). Upstream also switches the secondary column by route
+//     (`pathname === '/' ? Dashboard : Default`); the section links upstream
+//     shows there live in the icon column here (`icon-nav.tsx`).
+//  2) Collapse (kept from before): the secondary column is not rendered and
+//     the layout narrows `--sidebar-width` to the icon column's 70px.
+//  3) The secondary column is a flex column (`min-h-0 grow`) instead of a
+//     `max-h-[calc(100vh-2rem)]` box, so its list scrolls inside a header that
+//     stays put (the «+ new session» button never scrolls away).
 'use client'
-// طرح دو‌ستونه‌ی ClickUp (SMO-M27) — الگو از demo4/components/sidebar.tsx.
-// تفاوت با الگو:
-//  ۱) کلاس `sidebar` حفظ شده تا demo1.css (width/collapse) همچنان کار کند.
-//  ۲) `breakpoint="md"`: موضع‌دهی از md+ (نه lg+) — مثل بقیه‌ی اپ.
-//  ۳) `dark`: پوسته‌ی تیره روی سایدبار (مثل CoreSidebar).
-//  ۴) CoreSidebar/SidebarMenu دیگر نیست — لوگو و آیتم‌ها در IconNav هستند.
-//  ۵) SidebarChats با forceShow={true}: کنترل نمایش/پنهان توسط والد است.
-//  ۶) روی موبایل (<768px): سایدبار مخفی است — header.tsx کشوی Sheet را مدیریت
-//     می‌کند (SidebarMenu + SidebarChats درون Sheet، دست‌نخورده).
+
 import { useSidebar } from '@/hooks/use-sidebar'
 import { IconNav } from './icon-nav'
 import { SidebarChats } from './sidebar-chats'
@@ -16,21 +26,18 @@ export function Sidebar() {
   const { isCollapsed } = useSidebar()
 
   return (
-    // کلاس `sidebar`: قلاب demo1.css برای width/collapse
-    // md:fixed … lg:top-0: موضع‌دهی تبلت (زیر هدر) و دسکتاپ (بالای صفحه)
-    // dark: پوسته‌ی تیره یکپارچه با بقیه‌ی سایدبارهای اپ
-    <div className="sidebar bg-background dark md:fixed md:bottom-0 md:z-20 md:flex md:top-[var(--header-height)] lg:top-0 items-stretch shrink-0">
-      {/* ستون باریک آیکن‌ها — RTL: اولین فرزند = راست‌ترین */}
+    <div className="fixed top-0 bottom-0 z-20 flex items-stretch shrink-0 w-(--sidebar-width) bg-muted">
       <IconNav />
+      {!isCollapsed && <SidebarSecondary />}
+    </div>
+  )
+}
 
-      {/* ستون ثانویه: فهرست مدیرهای هوشمند
-          در حالت collapse پنهان می‌شود (فقط ستون آیکن باقی می‌ماند).
-          border-e = border-inline-end: در RTL این خط در سمت چپ ستون است. */}
-      {!isCollapsed && (
-        <div className="flex min-h-0 flex-1 flex-col border-e border-border overflow-hidden">
-          <SidebarChats forceShow />
-        </div>
-      )}
+/** Upstream `SidebarSecondary` — also used by the mobile drawer in `header.tsx`. */
+export function SidebarSecondary() {
+  return (
+    <div className="flex min-h-0 min-w-0 grow flex-col ps-3.5 pe-1 my-5">
+      <SidebarChats forceShow />
     </div>
   )
 }
