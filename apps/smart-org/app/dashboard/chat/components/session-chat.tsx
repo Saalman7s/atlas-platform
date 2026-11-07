@@ -1,20 +1,28 @@
 'use client'
 
-// Chat-sheet-style session view for /dashboard/chat.
-// Bubble layout: vendor/metronic/metronic-tailwind-react-demos/app/components/partials/topbar/chat-sheet.tsx
+// Session view for /dashboard/chat — Metronic 9.5.0 AI Chat (SMO-M36/A).
+// Page shape: vendor/metronic/metronic-tailwind-react-concepts/app/ai/chat/page.tsx
+//   (Toolbar → thread `flex-1 overflow-y-auto px-6 py-4` → composer).
+// Bubbles: ./message-bubble.tsx `ChatMessageFrame`, copied from that package's
+//   app/ai/components/chat-message.tsx — every bubble below goes through it.
+// Toolbar: ./chat-toolbar.tsx (layout-38's copy; the concepts package lacks it).
 // SSE pattern: ../../console/components/session-detail.tsx (copied, not imported — different visual goal)
 // Send action: ../../console/_actions/hooks.ts → useSendConsoleMessageAction
 //
-// Differences from chat-sheet.tsx upstream:
-//  · timeline lines (ConsoleTimelineLine) are "in" bubbles (from Claude)
-//  · user-sent messages are "out" bubbles (optimistic local state)
-//  · state-only lines (no text/detail) are compact pill separators
+// Differences from the AI Chat page upstream:
+//  · timeline lines (ConsoleTimelineLine) and assistant transcript turns are
+//    assistant bubbles; user-sent messages are user bubbles (optimistic local
+//    state, with delivery ticks next to the time)
+//  · state-only lines (no text/detail) are compact pill separators; system
+//    events/tags are cards, not bubbles
 //  · no fabricated avatars — icon fallbacks only
-//  · Composer replaces the upstream's Input + inline send button
-//  · MessageDialog removed — composer is the send path
+//  · Composer replaces the upstream's ChatStarter (composer.tsx — not this card)
+//  · ShareDialog in the toolbar: TODO, no sharing model
+//  · ChatStarter's empty state (`messages.length === 0`): not used — an empty
+//    session shows `timelineEmpty` and the composer stays at the bottom
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Avatar, AvatarFallback, Badge, Button, KeenIcon, Textarea, useIsMobile } from '@atlas/ui'
+import { Badge, Button, KeenIcon, Textarea, useIsMobile } from '@atlas/ui'
 import { parseConsoleSse } from '@/lib/console/sse'
 import {
   consoleStrings,
@@ -45,6 +53,8 @@ import { nextOlderTail, hasMoreOlder, olderHistoryStrings, OLDER_HISTORY_INITIAL
 import { resolveIsMulti, isShapeUnknown, snapshotUnchanged, isQuestionAnswered, clampStep } from '../question-card'
 import { formatMessageTimeFa } from '../message-time'
 import { Markdown } from '../markdown'
+import { ChatMessageActions, ChatMessageFrame } from './message-bubble'
+import { ChatToolbar, ChatToolbarActions, ChatToolbarHeading } from './chat-toolbar'
 import { SystemTagsView } from './system-tag-card'
 import { SystemEventCard } from './system-event-card'
 import { dedupeEventsAgainstMessages } from '../system-event'
@@ -258,6 +268,48 @@ interface SentMessage {
   files?: { name: string; size: number }[]
   /** Delivery tick status — drives the indicator below the bubble. */
   tick: TickStatus
+}
+
+/**
+ * SMO-M36/A — the body of a user bubble the panel sent (timeline and pinned
+ * alike; the two used to carry identical hand-kept copies). Plain text with a
+ * per-paragraph direction (SMO-M30), then the attachment chips.
+ */
+function SentMessageBody({ msg }: { msg: SentMessage }) {
+  return (
+    <>
+      {msg.text && (
+        splitParagraphs(msg.text).length > 1 ? (
+          <div className="space-y-2">
+            {splitParagraphs(msg.text).map((para, pIdx) => (
+              <p key={pIdx} dir={textDir(para)} className="whitespace-pre-wrap">{para}</p>
+            ))}
+          </div>
+        ) : (
+          <p dir={textDir(msg.text)} className="whitespace-pre-wrap">{msg.text}</p>
+        )
+      )}
+      {Array.isArray(msg.files) && msg.files.length > 0 && (
+        <div className={`flex flex-wrap gap-1.5${msg.text ? ' mt-2' : ''}`}>
+          {msg.files.map((f, i) => (
+            <div
+              key={`${f.name}-${i}`}
+              className="flex items-center gap-1.5 rounded border border-primary-foreground/30 bg-primary-foreground/10 px-2 py-1"
+              title={f.name}
+            >
+              <KeenIcon icon="document" className="shrink-0 text-xs" />
+              <span className="max-w-[12rem] truncate text-xs">{f.name}</span>
+              {f.size > 0 && (
+                <span className="shrink-0 text-[0.6875rem] opacity-70">
+                  {formatFileSize(f.size)}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  )
 }
 
 /** One entry in the merged, time-sorted chat list. */
@@ -1197,9 +1249,32 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   // `question_open` 409 reads). When true the question card occupies the
   // bottom slot and the Composer is hidden.
   const hasOpenQuestion = row?.status === 'waiting' || Boolean(questionResult && questionResult.questions.length > 0)
+  // Same fallback chain session-actions.tsx uses for its dialogs.
+  const sessionTitle = row.name ?? row.sessionId ?? shortId
 
   return (
     <div className="flex h-full min-w-0 flex-col">
+
+      {/* ---- SMO-M36/A: سرصفحه‌ی گفتگو — the AI Chat page's `<Toolbar>`
+           (ToolbarHeading `text-lg font-semibold` + ToolbarActions). Not on
+           mobile: there the header breadcrumb already carries the name and the
+           compact action bar below is the only row the thread can spare. */}
+      {!isMobile && (
+        <ChatToolbar className="shrink-0 px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <ChatToolbarHeading>
+              <div dir={textDir(sessionTitle)} className="truncate text-lg font-semibold">
+                {sessionTitle}
+              </div>
+            </ChatToolbarHeading>
+          </div>
+
+          <ChatToolbarActions>
+            {/* TODO (Metronic): <ShareDialog /> — no model for sharing a
+                session with someone outside the panel. */}
+          </ChatToolbarActions>
+        </ChatToolbar>
+      )}
 
       {/* ---- SMO-M31/11d: نوار اقدام‌ها — در موبایل compact (منوی …)، در دسکتاپ با
            side panel بسته full، با side panel باز نمایش نمی‌شود (در ستون کناری است). */}
@@ -1213,12 +1288,13 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         />
       )}
 
-      {/* ---- Timeline: chat-sheet bubbles ---- */}
-      {/* SheetBody pattern from chat-sheet.tsx: `scrollable-y-auto grow space-y-3.5` */}
+      {/* ---- Timeline: AI Chat thread ---- */}
+      {/* app/ai/chat/page.tsx: `<ChatMessages className="flex-1 overflow-y-auto px-6 py-4">`,
+          whose own root is `flex flex-col h-full overflow-y-auto space-y-3.5`. */}
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className="kt-scrollable-y-auto min-h-0 grow overflow-x-hidden overflow-y-auto px-5 py-4"
+        className="kt-scrollable-y-auto min-h-0 grow overflow-x-hidden overflow-y-auto px-6 py-4"
       >
         <div className="space-y-3.5">
           {/* SMO-M35/J: "پیام‌های قبلی" — appears at the very top of the list.
@@ -1280,53 +1356,19 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               // SMO-M35/B: skip pinned bubbles — they are rendered after the list.
               if (pinQueuedMessage(msg)) return null
               return (
-                <div key={msg.id} className="flex items-end justify-end gap-3">
-                  <div className="flex min-w-0 max-w-[80%] flex-col items-end gap-1">
-                    <div className="max-w-full min-w-0 rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs">
-                      {msg.text && (
-                        // User-sent text: plain text, paragraph-by-paragraph direction.
-                        splitParagraphs(msg.text).length > 1 ? (
-                          <div className="space-y-2">
-                            {splitParagraphs(msg.text).map((para, pIdx) => (
-                              <p key={pIdx} dir={textDir(para)} className="whitespace-pre-wrap">{para}</p>
-                            ))}
-                          </div>
-                        ) : (
-                          <p dir={textDir(msg.text)} className="whitespace-pre-wrap">{msg.text}</p>
-                        )
-                      )}
-                      {Array.isArray(msg.files) && msg.files.length > 0 && (
-                        <div className={`flex flex-wrap gap-1.5${msg.text ? ' mt-2' : ''}`}>
-                          {msg.files.map((f, i) => (
-                            <div
-                              key={`${f.name}-${i}`}
-                              className="flex items-center gap-1.5 rounded border border-primary-foreground/30 bg-primary-foreground/10 px-2 py-1"
-                              title={f.name}
-                            >
-                              <KeenIcon icon="document" className="shrink-0 text-xs" />
-                              <span className="max-w-[12rem] truncate text-xs">{f.name}</span>
-                              {f.size > 0 && (
-                                <span className="shrink-0 text-[0.6875rem] opacity-70">
-                                  {formatFileSize(f.size)}
-                                </span>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    <span className="flex items-center gap-1 text-xs text-secondary-foreground">
+                <ChatMessageFrame
+                  key={msg.id}
+                  side="user"
+                  meta={
+                    <>
                       {formatMessageTimeFa(msg.at)}
                       {/* SMO-M34/C: transcript confirmation upgrades tick to 'delivered' */}
                       <DeliveryTick tick={transcriptConfirmedTexts.has(msg.text) ? 'delivered' : msg.tick} />
-                    </span>
-                  </div>
-                  <Avatar className="size-9 shrink-0">
-                    <AvatarFallback>
-                      <KeenIcon icon="user" className="text-sm" />
-                    </AvatarFallback>
-                  </Avatar>
-                </div>
+                    </>
+                  }
+                >
+                  <SentMessageBody msg={msg} />
+                </ChatMessageFrame>
               )
             }
 
@@ -1364,26 +1406,24 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               // `containsSystemTags` only when talking to an older server that
               // did not set the field.
               const renderAsUser = isUserTurn && (msg.systemInjected !== undefined ? !msg.systemInjected : !containsSystemTags(msg.text))
+              // SMO-M36/A: the copy bar belongs to genuine assistant text only —
+              // not to the user's echo, not to a CLI-injected system-tag turn.
+              const showActions = !isUserTurn && msg.text.trim().length > 0
               return (
-                <div
+                <ChatMessageFrame
                   key={`transcript-${tIdx}`}
-                  className={`flex items-end gap-3${renderAsUser ? ' justify-end' : ''}`}
+                  side={renderAsUser ? 'user' : 'assistant'}
+                  actions={showActions ? <ChatMessageActions text={msg.text} /> : undefined}
+                  meta={
+                    <>
+                      {timeStr}
+                      {/* SMO-M34/D: tick only on genuine user bubbles (renderAsUser),
+                           not on task-notification / system-tag turns that are
+                           type:'user' but rendered as assistant-style cards. */}
+                      {renderAsUser && <DeliveryTick tick="delivered" />}
+                    </>
+                  }
                 >
-                  {!renderAsUser && (
-                    <Avatar className="size-9 shrink-0">
-                      <AvatarFallback className="bg-primary/10 text-primary">
-                        <KeenIcon icon="technology-4" className="text-sm" />
-                      </AvatarFallback>
-                    </Avatar>
-                  )}
-                  <div className={`flex min-w-0 max-w-[80%] flex-col gap-1${renderAsUser ? ' items-end' : ''}`}>
-                    <div
-                      className={
-                        renderAsUser
-                          ? 'max-w-full min-w-0 rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs'
-                          : 'max-w-full min-w-0 rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs'
-                      }
-                    >
                       {msg.text && (
                         renderAsUser ? (
                           // Genuine user text, echoed back from the CLI's
@@ -1408,23 +1448,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                           instance={instance}
                         />
                       )}
-                    </div>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                      {timeStr}
-                      {/* SMO-M34/D: tick only on genuine user bubbles (renderAsUser),
-                           not on task-notification / system-tag turns that are
-                           type:'user' but rendered as assistant-style cards. */}
-                      {renderAsUser && <DeliveryTick tick="delivered" />}
-                    </span>
-                  </div>
-                  {renderAsUser && (
-                    <Avatar className="size-9 shrink-0">
-                      <AvatarFallback>
-                        <KeenIcon icon="user" className="text-sm" />
-                      </AvatarFallback>
-                    </Avatar>
-                  )}
-                </div>
+                </ChatMessageFrame>
               )
             }
 
@@ -1455,18 +1479,14 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             const bodyText = bubbleBodyText(line)
             const secondary = secondaryDetail(line)
 
-            // "in" bubble — same as chat-sheet.tsx's `message.in` branch
+            // Assistant bubble — AI Chat chat-message.tsx's `!isUser` branch.
             return (
               <FadeInMessage key={lineKey(line, index)} animate={isNewLine}>
-                <div className="flex items-end gap-3">
-                  {/* Avatar — no fabricated face, icon fallback instead */}
-                  <Avatar className="size-9 shrink-0">
-                    <AvatarFallback className="bg-primary/10 text-primary">
-                      <KeenIcon icon="technology-4" className="text-sm" />
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex min-w-0 max-w-[80%] flex-col gap-1">
-                    <div className="max-w-full min-w-0 rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs">
+                <ChatMessageFrame
+                  side="assistant"
+                  actions={bodyText.trim().length > 0 ? <ChatMessageActions text={bodyText} /> : undefined}
+                  meta={timeStr}
+                >
                       {line.state && (
                         <p className="mb-0.5 text-[0.6875rem] text-muted-foreground">
                           {stateLabelFa(line.state)}
@@ -1485,10 +1505,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                           {secondary.display}
                         </p>
                       )}
-                    </div>
-                    <span className="text-xs text-muted-foreground">{timeStr}</span>
-                  </div>
-                </div>
+                </ChatMessageFrame>
               </FadeInMessage>
             )
           })}
@@ -1508,42 +1525,19 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             const isBusy = interruptBusy === msg.id
             const errText = interruptError[msg.id]
             return (
-              <div key={msg.id} className="flex items-end justify-end gap-3">
-                <div className="flex min-w-0 max-w-[80%] flex-col items-end gap-1">
-                  <div className="max-w-full min-w-0 rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs">
-                    {msg.text && (
-                      splitParagraphs(msg.text).length > 1 ? (
-                        <div className="space-y-2">
-                          {splitParagraphs(msg.text).map((para, pIdx) => (
-                            <p key={pIdx} dir={textDir(para)} className="whitespace-pre-wrap">{para}</p>
-                          ))}
-                        </div>
-                      ) : (
-                        <p dir={textDir(msg.text)} className="whitespace-pre-wrap">{msg.text}</p>
-                      )
-                    )}
-                    {Array.isArray(msg.files) && msg.files.length > 0 && (
-                      <div className={`flex flex-wrap gap-1.5${msg.text ? ' mt-2' : ''}`}>
-                        {msg.files.map((f, i) => (
-                          <div
-                            key={`${f.name}-${i}`}
-                            className="flex items-center gap-1.5 rounded border border-primary-foreground/30 bg-primary-foreground/10 px-2 py-1"
-                            title={f.name}
-                          >
-                            <KeenIcon icon="document" className="shrink-0 text-xs" />
-                            <span className="max-w-[12rem] truncate text-xs">{f.name}</span>
-                            {f.size > 0 && (
-                              <span className="shrink-0 text-[0.6875rem] opacity-70">
-                                {formatFileSize(f.size)}
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {/* Interrupt toolbar — Metronic chat-message.tsx bubble toolbar pattern.
-                        Only shown when the interrupt action is available. */}
-                    {canInterrupt && (
+              <ChatMessageFrame
+                key={msg.id}
+                side="user"
+                meta={
+                  <>
+                    {formatMessageTimeFa(msg.at)}
+                    <DeliveryTick tick={effectiveTick} />
+                  </>
+                }
+                actions={
+                  // Interrupt toolbar — Metronic chat-message.tsx bubble toolbar pattern.
+                  // Only shown when the interrupt action is available.
+                  canInterrupt ? (
                       <div className="mt-3 flex items-center gap-1 border-t border-primary-foreground/20 pt-3">
                         <Button
                           type="button"
@@ -1571,19 +1565,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                           <span className="text-[0.6rem] text-warning/90">{errText}</span>
                         )}
                       </div>
-                    )}
-                  </div>
-                  <span className="flex items-center gap-1 text-xs text-secondary-foreground">
-                    {formatMessageTimeFa(msg.at)}
-                    <DeliveryTick tick={effectiveTick} />
-                  </span>
-                </div>
-                <Avatar className="size-9 shrink-0">
-                  <AvatarFallback>
-                    <KeenIcon icon="user" className="text-sm" />
-                  </AvatarFallback>
-                </Avatar>
-              </div>
+                  ) : undefined
+                }
+              >
+                <SentMessageBody msg={msg} />
+              </ChatMessageFrame>
             )
           })}
 
