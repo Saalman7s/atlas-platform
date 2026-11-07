@@ -26,9 +26,11 @@ import { classifySession, SESSION_CLASS_BADGE } from '@/app/dashboard/console/co
 import { stateLabelFa, relativeTimeFa, toPersianDigits } from '@/app/dashboard/console/strings'
 import { useConsoleTimeline, type TimelineStatus } from '@/lib/console/use-console-timeline'
 import { useConsoleTasks } from '@/lib/console/use-console-tasks'
+import { useConsoleSubagents } from '@/lib/console/use-console-subagents'
 import type { ConsoleSessionRow } from '@/app/dashboard/console/types'
 import { TaskListCard } from '../task-list-card'
 import { SessionActions, type ConnStatus } from '../session-actions'
+import { SubagentListCard } from './subagent-list-card'
 import { sidePanelStrings } from './strings'
 import { buildEnvironmentRows, orderTimeline, truncateTimelineText } from './utils'
 
@@ -158,6 +160,12 @@ export function WorkspaceSidePanel({ row, onClose, onSessionMutated }: Workspace
     row.instance,
     sessionActive,
   )
+  const { subagents, loading: subagentsLoading, errorMessage: subagentsError } = useConsoleSubagents(
+    row.station,
+    row.id,
+    row.instance,
+    sessionActive,
+  )
   const envRows = buildEnvironmentRows(row)
   const timelineRows = orderTimeline(lines, 50)
 
@@ -244,6 +252,9 @@ export function WorkspaceSidePanel({ row, onClose, onSessionMutated }: Workspace
               <TaskListCard tasks={tasks} loading={tasksLoading} errorMessage={tasksError} />
             </CardContent>
           </Card>
+
+          {/* ─── بخش «دستیارها» (کارت SMO-M35/F) ───── */}
+          <SubagentListCard subagents={subagents} loading={subagentsLoading} errorMessage={subagentsError} />
 
           {/* ─── بخش «تغییرات» ──────────────────────── */}
           <Card>

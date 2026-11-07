@@ -27,6 +27,7 @@ import type {
   ConsoleQuestionResult,
   ConsoleRoleRow,
   ConsoleSessionRow,
+  ConsoleSessionSubagent,
   ConsoleSessionTask,
   ConsoleTimelineLine,
   ConsoleTranscriptMessage,
@@ -316,6 +317,36 @@ export async function getTasks(
       typeof (t as ConsoleSessionTask).id === 'string' &&
       typeof (t as ConsoleSessionTask).text === 'string' &&
       typeof (t as ConsoleSessionTask).status === 'string',
+  )
+}
+
+// ── Subagent list (SMO-M35/F) ─────────────────────────────────────────────
+
+/**
+ * `GET /sessions/:station/:short/subagents` — فهرست دستیارهای یک سشن،
+ * از `services/session-console/lib/subagents.js`.
+ * همیشه `200 + {subagents: []}` وقتی transcript وجود ندارد.
+ */
+export async function getSubagents(
+  instance: ConsoleInstance | undefined,
+  station: string,
+  shortId: string,
+): Promise<ConsoleSessionSubagent[]> {
+  if (!isValidStation(station) || !isValidShortId(shortId)) {
+    throw new ConsoleUpstreamError(400, 'ورودی نامعتبر')
+  }
+  const res = await consoleFetch(instance, `/sessions/${station}/${shortId}/subagents`)
+  if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
+  const data = (await res.json().catch(() => null)) as { subagents?: unknown } | null
+  if (!Array.isArray(data?.subagents)) {
+    throw new ConsoleUpstreamError(502, 'پاسخ نامعتبر از کنسول')
+  }
+  return (data.subagents as unknown[]).filter(
+    (s): s is ConsoleSessionSubagent =>
+      typeof s === 'object' &&
+      s !== null &&
+      typeof (s as ConsoleSessionSubagent).title === 'string' &&
+      typeof (s as ConsoleSessionSubagent).status === 'string',
   )
 }
 

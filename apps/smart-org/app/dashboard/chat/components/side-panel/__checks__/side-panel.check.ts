@@ -47,8 +47,7 @@ assert(
   rows.some((r) => r.label === 'پوشه' && r.value === '/home/saeed/projects/atlas-platform' && r.ltr === true),
   'cwd row exists with ltr=true',
 )
-assert(rows.some((r) => r.label === 'نوع'), 'kind row exists')
-assert(rows.some((r) => r.label === 'وضعیت'), 'state row exists')
+// «نوع» و «وضعیت» حذف شدند (SMO-M35/D) — assertion ها برداشته شد.
 assert(rows.some((r) => r.label === 'شروع'), 'startedAt row exists')
 
 // ردیف بی cwd ⇒ سطر پوشه نیست
