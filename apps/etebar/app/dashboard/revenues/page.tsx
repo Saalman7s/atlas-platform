@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
-import { requireAuth } from '@/lib/current-user'
+import { requireRole } from '@/lib/current-user'
+import { FINANCE_ADMIN_ROLES } from '@/lib/authz/roles'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { Container } from '@atlas/ui'
@@ -28,9 +29,9 @@ async function getRevenueData(orgId: string) {
 }
 
 export default async function RevenuesPage() {
-  const user = await requireAuth().catch(() => null)
-  if (!user) redirect('/login')
-  if (!user.organizationId) redirect('/login')
+  const user = await requireRole(FINANCE_ADMIN_ROLES).catch(() => null)
+  if (!user) redirect('/dashboard')
+  if (!user.organizationId) redirect('/dashboard')
   const stats = await getRevenueData(user.organizationId)
 
   return (

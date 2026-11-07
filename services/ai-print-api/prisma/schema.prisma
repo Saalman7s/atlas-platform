@@ -47,6 +47,41 @@ enum FileType {
   PRINT_READY
 }
 
+/// Distinguishes the two things `Tenant` means today: an ai-print WordPress
+/// site (the pre-existing meaning — has domain/webhookUrl/webhookSecret), and
+/// an Atlas app's own workspace calling ai-hub for metering (smart-org and
+/// later apps). @default(WORDPRESS_SITE) is load-bearing: without it, `db
+/// push`/migrate would fail (or worse, silently misclassify) every existing
+/// WordPress-site row.
+enum TenantKind {
+  WORDPRESS_SITE
+  ATLAS_APP_WORKSPACE
+}
+
+/// One row per successful OR failed ai-hub call. Source of truth for usage
+/// and billing.
+enum UsageStatus {
+  OK
+  PROVIDER_ERROR
+  QUOTA_EXCEEDED
+  REJECTED
+}
+
+enum QuotaPeriod {
+  DAILY
+  MONTHLY // Jalali (Shamsi) month — boundary computed with @atlas/persian-date, not the Gregorian calendar
+  YEARLY
+}
+
+/// ai-hub route (CHAT_GATEWAY_PLAN.md §۲). Route 1 is Saeed's own Claude Code
+/// subscription (enforced in gateway code against AI_HUB_OWNER_SUBJECT, never
+/// a data row); route 2 is the Anthropic API; route 3 is Ollama.
+enum AiRoute {
+  CLAUDE_CODE_OWNER
+  ANTHROPIC_API
+  OLLAMA
+}
+
 // ────────────────────────────────────────────────────────────
 // Authentication Models
 // ────────────────────────────────────────────────────────────
@@ -107,12 +142,26 @@ model Tenant {
   marginPercent   Float?
   settings        Json          @default("{}")
   isActive        Boolean       @default(true)
+  /// See TenantKind. Defaults to the app's pre-existing meaning so `db push`
+  /// on an existing dev/prod database does not reclassify any WordPress-site
+  /// row as something else.
+  kind                TenantKind @default(WORDPRESS_SITE)
+  /// Consuming app's key when kind=ATLAS_APP_WORKSPACE — "smart-org" · "bazaar" · …
+  appKey              String?
+  /// Workspace id in that app's own database, when kind=ATLAS_APP_WORKSPACE
+  externalWorkspaceId String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   orders          Order[]
   pricingRules    PricingRule[]
   inputFiles      InputFile[]
   providerConfigs TenantProviderConfig[]
+  usageRecords    UsageRecord[]
+  quotas          AiQuota[]
+  quotaCounters   AiQuotaCounter[]
+  routeGrants     AiRouteGrant[]
+
+  @@unique([appKey, externalWorkspaceId])
 }
 
 model Order {
@@ -233,4 +282,209 @@ model ExchangeRate {
   source    String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ────────────────────────────────────────────────────────────
+// ai-hub metering (smart-org D5): usage records + quotas
+// ────────────────────────────────────────────────────────────
+
+/// One row per ai-hub call, successful or not. Source of truth for usage and
+/// billing — the metering gateway (services/ai-print-api) writes exactly one
+/// of these per request, before or regardless of provider outcome.
+model UsageRecord {
+  id       String @id @default(cuid())
+  tenantId String
+  /// Product-facing route — "proposal.draft" · "contract.clause" ·
+  /// "meeting.summary" · "lead.enrich" · "report.monthly". Cost breakdown per unit.
+  feature String
+  /// Consuming org unit — for "which unit spent how much" reporting
+  unit         String?
+  provider     String
+  model        String
+  modelTier    String      @default("standard")
+  inputTokens  Int         @default(0)
+  outputTokens Int         @default(0)
+  cachedTokens Int         @default(0)
+  imageCount   Int         @default(0)
+  /// Raw provider cost
+  costUsd Float @default(0)
+  /// Final customer price = costUsd × rate × (1 + marginPercent), in Rial
+  priceRial   BigInt @default(0)
+  usdRateUsed Int
+  latencyMs   Int?
+  status      UsageStatus @default(OK)
+  errorCode   String?
+  /// Caller-supplied idempotency key — prevents a retry from being counted twice
+  idempotencyKey String?
+  /// ai-hub route (CHAT_GATEWAY_PLAN.md §۲). Nullable with no @default on
+  /// purpose: existing rows are image generations with no route, and a
+  /// @default would silently relabel them. The gateway writes this on every
+  /// new row.
+  route AiRoute?
+  /// The caller's user id in the consuming app (e.g. smart-org). Proves route
+  /// 1 was only ever used by Saeed, and makes a per-user consumption report
+  /// possible later with no migration.
+  subjectRef String?
+  /// On-prem installation id. NULL = this installation (our cloud). Without
+  /// this, records from multiple on-prem installations can't be told apart
+  /// after sync.
+  installationId String?
+  /// When this record was synced to our cloud. NULL = not yet synced. Quota
+  /// enforcement never depends on this — it's for partner billing/reporting only.
+  syncedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  /// CASCADE: deleting a Tenant means its usage history goes with it — there
+  /// is no meaningful "orphaned usage record" once the tenant itself is gone.
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, feature, createdAt])
+  @@index([provider, model, createdAt])
+  @@index([syncedAt])
+  @@index([tenantId, subjectRef, createdAt])
+}
+
+/// Usage cap. Contractual commitment, not an optimization: "monthly usage cap
+/// with a fixed amount, auto-disabled after that" (sales contract wording).
+model AiQuota {
+  id       String      @id @default(cuid())
+  tenantId String
+  period   QuotaPeriod @default(MONTHLY)
+  /// Rial cap — contract says "fixed monthly Rial amount", so the cap is
+  /// Rial-denominated, not token-denominated.
+  limitRial BigInt
+  /// Percent at which a warning fires (default 80%)
+  warnAtPercent Int     @default(80)
+  /// true = service is actually cut off after the cap. The contract commits to this.
+  hardStop  Boolean     @default(true)
+  /// Plan name for reporting — "starter" · "growth" · … intentionally String?:
+  /// the mechanism ships before the plan tiers are priced (pattern:
+  /// Subscription.planKey in prisma/vakil-yar/schema.prisma:221).
+  planKey  String?
+  isActive Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// CASCADE: deleting a Tenant means its cap goes with it (mirrors UsageRecord).
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, period])
+}
+
+/// Rolling counter. Cap enforcement must be a single-row read, never a SUM
+/// over UsageRecord — @@unique([tenantId, period, periodStart]) exists
+/// precisely so an atomic `UPDATE … SET usedRial = usedRial + $1 …
+/// RETURNING` (or an advisory lock) can enforce the cap in one round trip.
+model AiQuotaCounter {
+  id          String    @id @default(cuid())
+  tenantId    String
+  period      QuotaPeriod
+  periodStart DateTime
+  periodEnd   DateTime
+  usedRial    BigInt    @default(0)
+  usedTokens  BigInt    @default(0)
+  callCount   Int       @default(0)
+  warnedAt    DateTime?
+  blockedAt   DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  /// CASCADE: deleting a Tenant means its counter goes with it (mirrors UsageRecord/AiQuota).
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, period, periodStart])
+  @@index([tenantId, periodEnd])
+}
+
+// ────────────────────────────────────────────────────────────
+// ai-hub route binding + per-token pricing (smart-org chat, SMO-M4 card ۲)
+// ────────────────────────────────────────────────────────────
+
+/// Binds a subject (a workspace, or one specific user in it) to the ai-hub
+/// route it is allowed to call. `subjectRef = NULL` means "the workspace
+/// default". 🔴 No row for a subject/route pair ⇒ 403 `route_not_allowed` —
+/// the gateway must NEVER fall through to a default route when a grant is
+/// missing. Every user is bound to an allowed route from day one
+/// (CHAT_GATEWAY_PLAN.md §۲); if a future session is tempted to add a
+/// fallback here "to fix" a 403, that is the bug, not this model.
+model AiRouteGrant {
+  id         String   @id @default(cuid())
+  tenantId   String
+  subjectRef String?
+  route      AiRoute
+  isDefault  Boolean  @default(false)
+  model      String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  /// CASCADE: deleting a Tenant means its route grants go with it (mirrors UsageRecord/AiQuota).
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  // ⚠️ NULL is not distinct in a Postgres unique index: this constraint alone
+  // does NOT stop two workspace-default rows for the same route (two rows
+  // with subjectRef=NULL, same tenantId+route, both satisfy a plain unique
+  // index because Postgres treats NULL <> NULL). The migration for this
+  // model hand-adds a partial unique index —
+  //   CREATE UNIQUE INDEX … ON "AiRouteGrant" ("tenantId", route) WHERE "subjectRef" IS NULL
+  // — because Prisma's schema language cannot express a partial index.
+  // Phase-0 card ۹ hit the identical NULL,NULL gap on [appKey, externalWorkspaceId].
+  @@unique([tenantId, subjectRef, route])
+}
+
+/// Per-token provider pricing, independent of Tenant/TenantProviderConfig.
+/// TenantProviderConfig.costUsdStandard is documented there as "USD cost …
+/// per generated image" and is per-tenant-per-provider — chat is metered in
+/// tokens, and a provider price change would otherwise mean updating every
+/// tenant row. Prices are data, not code: seed nothing here, hard-code no
+/// number in application code.
+model ModelPrice {
+  id                   String    @id @default(cuid())
+  provider             String
+  model                String
+  inputUsdPerMTok      Float
+  outputUsdPerMTok     Float
+  cacheWriteUsdPerMTok Float?
+  cacheReadUsdPerMTok  Float?
+  effectiveFrom        DateTime
+  effectiveTo          DateTime?
+  isActive             Boolean   @default(true)
+
+  @@unique([provider, model, effectiveFrom])
+  @@index([provider, model, isActive])
+}
+
+/// Station-pool bookkeeping (card ۳۵, station-pool/DESIGN.md). `station` is
+/// the pool entry's id from `AI_HUB_STATION_POOL` (gateway env) — this table
+/// is deliberately NOT keyed by `route`+`station`, because a station id is
+/// already globally unique across the one env registry that defines it
+/// (today's `saeed`/`redman`/`zeynali`, plus any future Ollama entry), and
+/// the same id can never appear twice with two different routes without the
+/// registry parser itself rejecting the duplicate.
+///
+/// Persisted, not in-memory: the gateway restarts (a deploy, a crash) and
+/// must not immediately re-try a station that is still mid-cooldown from
+/// before the restart (DESIGN.md §۱ decision ۴).
+model StationAvailability {
+  /// Pool entry id — "saeed" / "redman" / "zeynali" / a future Ollama entry.
+  station String @id
+  /// NULL = not in cooldown. In the future = currently excluded from
+  /// `StationPoolService.pick()`. In the past (a station that recovered on
+  /// its own, or a stale row) = treated as available, never specially reset
+  /// — `pick()`'s own `unavailableUntil > now` filter already handles it.
+  unavailableUntil DateTime?
+  /// Why the last cooldown was set — "quota_exhausted" today; room for a
+  /// future distinct reason without a schema change.
+  reason String?
+  /// Last time THIS station produced a quota/provider error that put it in
+  /// cooldown. Distinct from `unavailableUntil` (which can be bumped by a
+  /// resolved, in-the-future reset time) — this is purely "when did we last
+  /// hear bad news from this station", for `GET /v1/stations`/diagnostics.
+  lastErrorAt DateTime?
+  /// Anti-starvation ordering key (DESIGN.md §۵ trap): `pick()` sorts
+  /// candidates by this ascending, so the station that answered longest ago
+  /// (or never) goes first — never "always station A first".
+  lastUsedAt DateTime?
+  updatedAt  DateTime  @updatedAt
 }

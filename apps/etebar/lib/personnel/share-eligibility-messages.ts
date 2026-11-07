@@ -17,5 +17,7 @@ export function shareEligibilityMessage(
       return 'برای خرید سهم ابتدا احراز هویت کنید.'
     case 'IDENTITY_NEEDS_REVIEW':
       return `اطلاعات شما در حال بررسی توسط ${tenantName} است.`
+    case 'PROFILE_NOT_CONFIRMED':
+      return 'پیش از پرداخت، اطلاعات خود را مرور و تأیید کنید.'
   }
 }

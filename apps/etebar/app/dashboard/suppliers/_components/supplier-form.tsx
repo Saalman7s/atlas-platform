@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { supplierFormSchema, SupplierFormValues } from '@/lib/validations/supplier'
 import { useCreateSupplier, useUpdateSupplier } from '@/hooks/use-suppliers'
 import { SUPPLIER_CATEGORIES } from '@/lib/constants/supplier'
+import { withLatinDigits } from '@/lib/input-normalizers'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
 import { Button } from '@atlas/ui'
@@ -82,11 +83,11 @@ export function SupplierForm({ initialData }: SupplierFormProps) {
           </div>
           <div>
             <Label htmlFor="phone">تلفن</Label>
-            <Input id="phone" {...register('phone')} placeholder="۰۲۱XXXXXXXX" className="mt-1" dir="ltr" />
+            <Input id="phone" {...withLatinDigits(register('phone'))} placeholder="۰۲۱XXXXXXXX" className="mt-1" dir="ltr" inputMode="numeric" />
           </div>
           <div>
             <Label htmlFor="mobile">موبایل</Label>
-            <Input id="mobile" {...register('mobile')} placeholder="۰۹XXXXXXXXX" className="mt-1" dir="ltr" />
+            <Input id="mobile" {...withLatinDigits(register('mobile'))} placeholder="۰۹XXXXXXXXX" className="mt-1" dir="ltr" inputMode="numeric" />
           </div>
           <div>
             <Label htmlFor="commissionRate">نرخ کمیسیون (٪)</Label>

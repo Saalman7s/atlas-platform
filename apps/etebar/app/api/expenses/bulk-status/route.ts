@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
 import { EXPENSE_STATUS_TRANSITIONS } from '@/lib/constants/expense'
+import { FINANCE_ADMIN_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
 
 const bulkStatusSchema = z.object({
   ids: z.array(z.string()).min(1),
@@ -12,6 +14,7 @@ const bulkStatusSchema = z.object({
 export async function PATCH(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FINANCE_ADMIN_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
 
   const parsed = bulkStatusSchema.safeParse(await req.json())

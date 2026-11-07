@@ -1,0 +1,11 @@
+/* پنل گرادیانی بخش رزومه — به سبک پنل «All your work, all your people, all powered by AI» ی clickup.com:
+   یک قاب گرد روی زمینه‌ی سفید که رنگ‌ها در آن مثل مه درهم می‌روند. رنگ‌ها فقط از توکن‌های برند:
+   طلایی (بالا-راست، جای نارنجی ClickUp)، فیروزه‌ای (بالا-چپ، جای سرخابی) و سرمه‌ای (پایین، جای بنفش). */
+.panel {
+  background-color: var(--lk-navy);
+  background-image:
+    radial-gradient(70% 85% at 100% 0%, var(--lk-gold), transparent 70%),
+    radial-gradient(65% 90% at 0% 0%, var(--lk-teal), transparent 72%),
+    radial-gradient(80% 60% at 50% 100%, color-mix(in oklch, var(--lk-navy-elevated) 70%, var(--lk-teal)), transparent 80%),
+    linear-gradient(180deg, var(--lk-navy-elevated), var(--lk-navy));
+}

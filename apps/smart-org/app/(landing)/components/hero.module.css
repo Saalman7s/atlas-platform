@@ -1,0 +1,60 @@
+/*
+ * هیروی لندینگ سازمان هوشمند — فقط CSS، بی وابستگی (کارت ۰۷).
+ * رنگ‌ها از توکن‌های --so-* (layout.tsx). سبک ClickUp: گرادیان بنفش/صورتی + شبکه‌ی خطوط محو.
+ */
+
+/* زمینه: بنفش عمیق + هاله‌ی صورتی گرادیان سبک ClickUp + شبکه‌ی خطوط محو */
+.backdrop {
+  background:
+    radial-gradient(ellipse 60% 70% at 100% 0%, color-mix(in srgb, var(--so-pink) 40%, transparent), transparent 65%),
+    radial-gradient(ellipse 50% 60% at 0% 100%, color-mix(in srgb, var(--so-purple) 55%, transparent), transparent 65%),
+    var(--so-deep);
+}
+
+/* شبکه‌ی خطوط سبک ClickUp */
+.grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, black 25%, transparent 80%);
+}
+
+/* شناوری آرام عنصرهای تزئینی هیرو */
+.float {
+  animation: soFloat 7s ease-in-out infinite;
+}
+.floatSlow {
+  animation: soFloat 10s ease-in-out 1.5s infinite;
+}
+
+@keyframes soFloat {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-10px); }
+}
+
+/* نقطه‌ی نبض کنار badge هیرو */
+.pulse {
+  animation: soPulse 2.5s ease-in-out infinite;
+}
+@keyframes soPulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--so-pink) 60%, transparent); }
+  50%       { box-shadow: 0 0 0 7px color-mix(in srgb, var(--so-pink) 0%, transparent); }
+}
+
+/* موکاپ داشبورد — پس‌زمینه‌ی شیشه‌ای با گرادیان */
+.mockup {
+  background:
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--so-purple) 18%, transparent) 0%,
+      color-mix(in srgb, var(--so-deep) 85%, transparent) 50%,
+      color-mix(in srgb, var(--so-pink) 10%, transparent) 100%
+    );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float, .floatSlow, .pulse { animation: none; }
+}

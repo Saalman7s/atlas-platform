@@ -71,6 +71,13 @@ if [ "$APP_NAME" = "bazaar" ]; then
   BAZAAR_DATABASE_URL="$BAZAAR_DATABASE_URL" node ./prisma/bazaar/seed-prod.js
 fi
 
+if [ "$APP_NAME" = "vakil-yar" ]; then
+  resolve_failed_migrations ./prisma.config.vakil-yar.ts
+  echo "⏳ Running vakil-yar migrations..."
+  node_modules/.bin/prisma migrate deploy \
+    --config=./prisma.config.vakil-yar.ts
+fi
+
 echo "▶ Starting server..."
 cd /app/apps/${APP_NAME}
 exec node server.js

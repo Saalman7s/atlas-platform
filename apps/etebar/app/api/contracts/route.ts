@@ -2,12 +2,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { createContractSchema } from '@/lib/validations/contract'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
+import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import {
   buildSupplierRelationOr,
   buildTextFieldsOr,
   mergeSearchOr,
 } from '@/lib/search/prisma-search'
 import { ContractType, ContractStatus } from '@/lib/db'
+import { FINANCE_ADMIN_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
 
 function serialize(item: Record<string, unknown> & { fixedFee: any; variableRate: any; advertisingFee: any; maxMonthlyCredit: any }) {
   return {
@@ -22,6 +25,8 @@ function serialize(item: Record<string, unknown> & { fixedFee: any; variableRate
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
+  if (!FINANCE_ADMIN_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
 
   const { searchParams } = req.nextUrl
@@ -71,6 +76,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (await isCreditLocked(user)) return creditModuleDisabledResponse()
+  if (!FINANCE_ADMIN_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = requireOrganizationId(user)
   if (!organizationId) return jsonError('سازمان مشخص نشده', 400)
 

@@ -1,0 +1,53 @@
+/*
+ * هیروی لندینگ اعتبار — فقط CSS، بی وابستگی (سند §۲ تصمیم ۶). رنگ‌ها همه از توکن‌های --lk-* (layout.tsx).
+ */
+
+/* زمینه: سرمه‌ای لوگو + هاله‌ی گرم شعله در سمت کارت + شبکه‌ی خطوط محو که لبه‌ها محو می‌شود */
+.backdrop {
+  background:
+    radial-gradient(ellipse 55% 60% at 18% 30%, color-mix(in srgb, var(--lk-flame) 26%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 70% at 90% 110%, color-mix(in srgb, var(--lk-blue) 75%, transparent), transparent 70%),
+    var(--lk-blue-deep);
+}
+
+.grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, black 30%, transparent 80%);
+}
+
+/* شناوری آرام کارت عضویت و چیپ‌ها — هرکدام با تأخیر خودش */
+.float {
+  animation: float 7s ease-in-out infinite;
+}
+.floatSlow {
+  animation: float 9s ease-in-out 1.2s infinite;
+}
+.floatLate {
+  animation: float 8s ease-in-out 2.4s infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+/* شعله‌ی کوچک کنار نشان بالای تیتر */
+.pulse {
+  animation: pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--lk-flame) 55%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--lk-flame) 0%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float,
+  .floatSlow,
+  .floatLate,
+  .pulse {
+    animation: none;
+  }
+}

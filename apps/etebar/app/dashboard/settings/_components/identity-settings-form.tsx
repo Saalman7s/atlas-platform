@@ -14,6 +14,8 @@ import { settingFieldName, useSettingsForm, type SettingItem } from '@/hooks/use
 import { useTranslation } from '@/hooks/useTranslation'
 
 const BOOLEAN_KEYS = new Set(['roster_enforce_share_purchase'])
+// تنظیم احراز ثبت‌نام از ۱۴۰۵/۰۸/۰۹ بی‌اثر است — تصمیم ۵ (PACK.md)
+const DEPRECATED_KEYS = new Set(['identity_mode_registration'])
 
 function StatCard({ label, value }: { label: string; value: number }) {
   return (
@@ -53,44 +55,54 @@ export function IdentitySettingsForm({ items }: { items: SettingItem[] }) {
 
             <Table className="align-middle text-sm text-muted-foreground">
               <TableBody>
-                {items.map((item, index) => (
-                  <TableRow key={item.key}>
-                    <TableCell className="py-3 min-w-72 text-secondary-foreground font-normal">
-                      {item.label}
-                    </TableCell>
-                    <TableCell className="py-3 min-w-56">
-                      <FormField
-                        control={form.control}
-                        name={settingFieldName(index)}
-                        render={({ field }) =>
-                          BOOLEAN_KEYS.has(item.key) ? (
-                            <FormItem>
-                              <FormControl>
-                                <Switch checked={field.value === 'true'} onCheckedChange={(v) => field.onChange(v ? 'true' : 'false')} />
-                              </FormControl>
-                            </FormItem>
-                          ) : (
-                            <FormItem>
-                              <Select value={field.value} onValueChange={field.onChange}>
+                {items.map((item, index) => {
+                  const isDeprecated = DEPRECATED_KEYS.has(item.key)
+                  return (
+                    <TableRow key={item.key}>
+                      <TableCell className="py-3 min-w-72 font-normal">
+                        <span className={isDeprecated ? 'text-muted-foreground' : 'text-secondary-foreground'}>
+                          {item.label}
+                        </span>
+                        {isDeprecated && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            احراز هویت ثبت‌نام از ۱۴۰۵/۰۸/۰۹ همیشه الزامی است؛ این تنظیم دیگر اثری ندارد.
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-3 min-w-56">
+                        <FormField
+                          control={form.control}
+                          name={settingFieldName(index)}
+                          render={({ field }) =>
+                            BOOLEAN_KEYS.has(item.key) ? (
+                              <FormItem>
                                 <FormControl>
-                                  <SelectTrigger className="max-w-xs">
-                                    <SelectValue />
-                                  </SelectTrigger>
+                                  <Switch checked={field.value === 'true'} onCheckedChange={(v) => field.onChange(v ? 'true' : 'false')} />
                                 </FormControl>
-                                <SelectContent>
-                                  {(SETTINGS_SELECT_OPTIONS[item.key] ?? []).map((option) => (
-                                    <SelectItem key={option} value={option}>{option}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </FormItem>
-                          )
-                        }
-                      />
-                    </TableCell>
-                    <TableCell className="py-3 text-end text-xs">{item.key}</TableCell>
-                  </TableRow>
-                ))}
+                              </FormItem>
+                            ) : (
+                              <FormItem>
+                                <Select value={field.value} onValueChange={field.onChange} disabled={isDeprecated}>
+                                  <FormControl>
+                                    <SelectTrigger className="max-w-xs">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    {(SETTINGS_SELECT_OPTIONS[item.key] ?? []).map((option) => (
+                                      <SelectItem key={option} value={option}>{option}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </FormItem>
+                            )
+                          }
+                        />
+                      </TableCell>
+                      <TableCell className="py-3 text-end text-xs">{item.key}</TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           </CardContent>

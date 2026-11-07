@@ -13,7 +13,6 @@ import { getSiteUrl } from '@/lib/resume/site'
 import { LandingHeader } from './components/header'
 import { HeroSection } from './components/hero'
 import { AudienceSection } from './components/audience'
-import { FeaturesSection } from './components/features'
 import { ResumeShowcaseSection } from './components/resume-showcase'
 import { PlansSection } from './components/roles'
 import { FaqSection } from './components/faq'
@@ -55,7 +54,6 @@ export default async function LandingPage() {
       <LandingHeader />
       <HeroSection />
       <AudienceSection />
-      <FeaturesSection />
       <ResumeShowcaseSection />
       <PlansSection />
       <FaqSection />

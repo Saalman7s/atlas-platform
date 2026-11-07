@@ -1,0 +1,11 @@
+{
+  "name": "@atlas/transcriber",
+  "version": "0.0.1",
+  "description": "Card 19 (docs/smart-org/tasks/chat/PACK.md): localhost-only wrapper around aatilis_ops/tools/transcribe (faster-whisper). Spawns the unchanged CLI per request, concurrency 1 + FIFO waiters, memory gate, OOM/nice guards, temp cleanup. Dev-LXC only, loopback-only, shared-secret auth.",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

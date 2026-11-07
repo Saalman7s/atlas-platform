@@ -1,0 +1,47 @@
+{
+  "flows": [
+    {
+      "name": "sec01-station-and-pwd",
+      "steps": [
+        { "storageState": { "load": "../state/smo25-sec01.json" } },
+        { "goto": "http://localhost:3019/dashboard/chat" },
+        { "click": "text=گفتگوی تازه" },
+        { "expectText": "ایستگاه sec01" },
+        { "click": "text=ایستگاه sec01" },
+        { "fill": ["textarea[placeholder=\"پیام خود را بنویسید… (Enter برای ارسال، Shift+Enter برای خط تازه)\"]", "فقط خروجی pwd را بگو"] },
+        { "click": "xpath=//textarea[@placeholder=\"پیام خود را بنویسید… (Enter برای ارسال، Shift+Enter برای خط تازه)\"]/ancestor::div[1]//button[contains(., \"ارسال\")]" },
+        { "expectText": "/home/sec01/projects" },
+        { "screenshot": "../state/smo25-sec01-chat.png" }
+      ]
+    },
+    {
+      "name": "tech01-station-and-pwd",
+      "steps": [
+        { "storageState": { "load": "../state/smo25-tech01.json" } },
+        { "goto": "http://localhost:3019/dashboard/chat" },
+        { "click": "text=گفتگوی تازه" },
+        { "expectText": "ایستگاه tech01" },
+        { "click": "text=ایستگاه tech01" },
+        { "fill": ["textarea[placeholder=\"پیام خود را بنویسید… (Enter برای ارسال، Shift+Enter برای خط تازه)\"]", "فقط خروجی pwd را بگو"] },
+        { "click": "xpath=//textarea[@placeholder=\"پیام خود را بنویسید… (Enter برای ارسال، Shift+Enter برای خط تازه)\"]/ancestor::div[1]//button[contains(., \"ارسال\")]" },
+        { "expectText": "/home/tech01/projects" }
+      ]
+    },
+    {
+      "name": "sec01-console-section-visible",
+      "steps": [
+        { "storageState": { "load": "../state/smo25-sec01.json" } },
+        { "goto": "http://localhost:3019/dashboard/chat" },
+        { "expectText": "گفتگوها و سشن‌ها" }
+      ]
+    },
+    {
+      "name": "saeed-console-section-visible",
+      "steps": [
+        { "storageState": { "load": "../state/smo25-saeed.json" } },
+        { "goto": "http://localhost:3019/dashboard/chat" },
+        { "expectText": "گفتگوها و سشن‌ها" }
+      ]
+    }
+  ]
+}

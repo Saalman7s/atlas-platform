@@ -1,0 +1,33 @@
+/*
+ * برق طلایی روی نیمه‌ی دوم تیتر هیرو (۱۴۰۵/۰۷/۲۲، خواسته‌ی سعید: «انیمیشن جزئی به متن‌ها»).
+ * هم‌چرخه با مدار کارت‌ها (۷ ثانیه، hero-orbit.module.css): نواری از طلایی روشن برند آرام از
+ * روی متنِ `accent` رد می‌شود و بقیه‌ی چرخه ساکن است. رنگ‌ها از توکن‌های `--lk-*`.
+ */
+.shimmer {
+  background: linear-gradient(
+      100deg,
+      var(--lk-accent) 42%,
+      /* طلایی روشن — نه سبز (سعید: «سبز روی سرمه‌ای کلاً خوب نیست») */
+      color-mix(in srgb, var(--lk-gold) 55%, white) 50%,
+      var(--lk-accent) 58%
+    )
+    0 0 / 300% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 7s ease-in-out 1.2s infinite both;
+}
+
+/* RTL: نور از راست (شروع جمله) به چپ می‌رود */
+@keyframes shimmer {
+  0% { background-position: 0% 0; }
+  22%, 100% { background-position: 100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+    background: none;
+    color: var(--lk-accent);
+  }
+}

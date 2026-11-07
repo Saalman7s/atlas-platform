@@ -34,7 +34,11 @@ const db = new PrismaClient({ adapter })
 
 const PLAN_KEYS = ['trainee-basic', 'independent-basic', 'supervisor-basic', 'golden']
 const TENANT_SLUG = process.env.DEMO_TENANT_SLUG || 'demo'
-const TENANT_NAME = process.env.DEMO_TENANT_NAME || 'مؤسسه‌ی حقوقی نمونه (نمایشی)'
+const TENANT_NAME = process.env.DEMO_TENANT_NAME || 'مؤسسه‌ی حقوقی آوای عدالت'
+// نام قدیمی — برای بازنام‌گذاریِ ردیف‌های از قبل روی production (VKL-M9-3)، نه
+// برای ساخت تازه. محافظِ پایین اگر نام با این مقدار برابر بود هم اجازه‌ی عبور
+// می‌دهد و در پایین این تابع نام را به TENANT_NAME به‌روزرسانی می‌کند.
+const TENANT_NAME_LEGACY = ['مؤسسه‌ی حقوقی نمونه (نمایشی)']
 
 // سه نقشِ فروشی، هرکدام با طرح پیش‌فرضِ خودش — سرپرست روی «طلایی» تا کل سطح محصول
 // در نمایش دیده شود، آن دو روی طرح پایه‌ی خودشان تا تفاوت طرح‌ها هم معلوم باشد.
@@ -87,7 +91,7 @@ async function main() {
 
   // ── تنانت ────────────────────────────────────────────────────────────────
   let tenant = await db.tenant.findUnique({ where: { slug: TENANT_SLUG } })
-  if (tenant && tenant.name !== TENANT_NAME && !process.env.DEMO_ALLOW_EXISTING) {
+  if (tenant && tenant.name !== TENANT_NAME && !TENANT_NAME_LEGACY.includes(tenant.name) && !process.env.DEMO_ALLOW_EXISTING) {
     // محافظ در برابر برخورد با یک مؤسسه‌ی واقعی که اتفاقاً همین اسلاگ را گرفته —
     // ادامه یعنی پاک‌شدن داده‌ی عملیاتی‌اش.
     throw new Error(
@@ -106,6 +110,9 @@ async function main() {
       },
     })
     console.log(`🏢 مؤسسه ساخته شد — ${TENANT_NAME}`)
+  } else if (tenant.name !== TENANT_NAME) {
+    tenant = await db.tenant.update({ where: { id: tenant.id }, data: { name: TENANT_NAME } })
+    console.log(`🏢 نام مؤسسه بازنام‌گذاری شد — «${tenant.name}»`)
   } else {
     console.log(`🏢 مؤسسه از قبل بود — ${tenant.name}`)
   }
@@ -202,7 +209,7 @@ async function main() {
       {
         clientId: akbari.id, ownerMembershipId: ind.membershipId,
         caseNumber: '1404099873400789', branch: 'شعبه ۳', court: 'دادگاه خانواده مشهد',
-        caseType: 'FAMILY', opposingParty: 'همسر (خوانده)', subject: 'مطالبه‌ی مهریه و نفقه',
+        caseType: 'FAMILY', opposingParty: 'طناز کریمیان', subject: 'مطالبه‌ی مهریه و نفقه',
         status: 'CLOSED_SETTLED', filedAt: at(-400), closedAt: at(-120), result: 'ختم به سازش',
         city: 'مشهد', roleInCase: 'وکیل خواهان', entryYear: 1404, closureYear: 1405,
       },
@@ -315,10 +322,14 @@ async function main() {
     where: { key: { in: ['civil', 'real_estate', 'check_commercial_instruments'] } },
   })
   const slug = slugify(sup.fullName)
+  // متن ثابت — در update هم تکرار می‌شود تا رزومه‌ی از قبل ساخته‌شده روی production
+  // (با نام مؤسسه‌ی قدیمی داخل bio) هم با اجرای دوباره به نام تازه برسد (VKL-M9-3).
+  const SUP_BIO = `وکیل پایه یک دادگستری با تمرکز بر دعاوی حقوقی، ملکی و اسناد تجاری. مدیر ${TENANT_NAME} در مشهد و سرپرست تیمی از وکلای کارآموز.`
   const profile = await db.lawyerProfile.upsert({
     where: { userId: sup.userId },
     update: {
       slug,
+      bio: SUP_BIO,
       status: 'PUBLISHED',
       publishedAt: new Date(),
       specialties: { set: specialties.map((s) => ({ id: s.id })) },
@@ -326,7 +337,7 @@ async function main() {
     create: {
       userId: sup.userId,
       slug,
-      bio: 'وکیل پایه یک دادگستری با تمرکز بر دعاوی حقوقی، ملکی و اسناد تجاری. مدیر مؤسسه‌ی حقوقی نمونه در مشهد و سرپرست تیمی از وکلای کارآموز.',
+      bio: SUP_BIO,
       city: 'مشهد', province: 'خراسان رضوی',
       barAssociation: 'کانون وکلای دادگستری خراسان', licenseNumber: '12345', licenseVerified: true,
       practiceStartYear: 1391,
@@ -351,7 +362,7 @@ async function main() {
   })
   await db.lawyerWorkExperience.createMany({
     data: [
-      { profileId: profile.id, title: 'وکیل پایه یک دادگستری', organization: 'مؤسسه‌ی حقوقی نمونه', startYear: 1395, description: 'مدیریت پرونده‌های حقوقی و ملکی و سرپرستی وکلای کارآموز' },
+      { profileId: profile.id, title: 'وکیل پایه یک دادگستری', organization: TENANT_NAME, startYear: 1395, description: 'مدیریت پرونده‌های حقوقی و ملکی و سرپرستی وکلای کارآموز' },
       { profileId: profile.id, title: 'وکیل پایه دو', organization: 'دفتر وکالت مستقل', startYear: 1391, endYear: 1395 },
     ],
   })

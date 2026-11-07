@@ -19,7 +19,7 @@ export class ProductsService {
     // column (Image.barcode) — no Prisma relation exists, so we drop to
     // raw SQL for this branch only.
     if (query.hasImage === false) {
-      return this.listMissingImage(page, limit, skip, take, query.search);
+      return this.listMissingImage(page, limit, skip, take, query.search, query.store);
     }
 
     const where: Prisma.ProductWhereInput = query.search
@@ -57,6 +57,11 @@ export class ProductsService {
    * `isDuplicate` images are excluded from the "has an image" check: a
    * product whose only image was marked duplicate stays on the worklist
    * (it effectively has no usable image).
+   *
+   * `store` (optional, KPX-M8-1 / ۱۴۰۵/۰۷/۳۰): when supplied, restricts to
+   * products that have a store_products row on the site with this domain
+   * (e.g. `o2-market.ir` for the Oxygen Oxygen filter).  Always parameterised
+   * — never string-interpolated.
    */
   private async listMissingImage(
     page: number,
@@ -64,19 +69,46 @@ export class ProductsService {
     skip: number,
     take: number,
     search?: string,
+    store?: string,
   ) {
-    const searchClause = search
-      ? `AND (p.name ILIKE $3 OR p."nameNormalized" ILIKE $3 OR p.barcode ILIKE $3)`
-      : '';
-    const searchParam = search ? `%${search}%` : undefined;
+    // Build filter params and corresponding SQL clauses dynamically so that
+    // every combination (no filter / search only / store only / both) uses
+    // the same $queryRawUnsafe path and never interpolates user input.
+    const filterParams: (string | number)[] = [];
 
-    // Core filter: live on WC AND no usable image
-    const liveAndMissingBase = `
+    let searchClause = '';
+    if (search) {
+      filterParams.push(`%${search}%`);
+      const idx = filterParams.length;
+      searchClause = `AND (p.name ILIKE $${idx} OR p."nameNormalized" ILIKE $${idx} OR p.barcode ILIKE $${idx})`;
+    }
+
+    // When a store domain is requested, join sites into the liveness subquery
+    // and restrict by domain.  The join is inside EXISTS so it is never a
+    // cross-join; only store_products rows for the named site are considered.
+    let storeJoinSQL = '';
+    let storeDomainClause = '';
+    if (store) {
+      filterParams.push(store);
+      const idx = filterParams.length;
+      storeJoinSQL = `JOIN sites s ON s.id = sp."siteId"`;
+      storeDomainClause = `AND s.domain = $${idx}`;
+    }
+
+    // LIMIT / OFFSET come after the filter params so their indices are stable
+    // across count and rows queries.
+    const limitIdx = filterParams.length + 1;
+    const offsetIdx = filterParams.length + 2;
+
+    const baseSQL = `
       FROM products p
       WHERE EXISTS (
         SELECT 1 FROM store_products sp
+        ${storeJoinSQL}
         JOIN sync_statuses ss ON ss."storeProductId" = sp.id
-        WHERE sp.barcode = p.barcode AND ss.status <> 'not_in_wc'
+        WHERE sp.barcode = p.barcode
+          AND ss.status <> 'not_in_wc'
+          ${storeDomainClause}
       )
       AND NOT EXISTS (
         SELECT 1 FROM images i
@@ -100,45 +132,18 @@ export class ProductsService {
     };
     type CountRow = { count: bigint };
 
-    const [countRows, rows] = searchParam
-      ? await Promise.all([
-          this.prisma.$queryRawUnsafe<CountRow[]>(`SELECT COUNT(*) AS count ${liveAndMissingBase}`, searchParam),
-          this.prisma.$queryRawUnsafe<ProductRow[]>(
-            `SELECT p.id, p.barcode, p.name, p."nameNormalized", p."rawCategory", p."rawBrand", p.description, p."createdAt", p."updatedAt" ${liveAndMissingBase} ORDER BY p.id DESC LIMIT $1 OFFSET $2`,
-            take,
-            skip,
-            searchParam,
-          ),
-        ])
-      : await Promise.all([
-          this.prisma.$queryRaw<CountRow[]>`
-            SELECT COUNT(*) AS count
-            FROM products p
-            WHERE EXISTS (
-              SELECT 1 FROM store_products sp
-              JOIN sync_statuses ss ON ss."storeProductId" = sp.id
-              WHERE sp.barcode = p.barcode AND ss.status <> 'not_in_wc'
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM images i
-              WHERE i.barcode = p.barcode AND i."tenantId" = p."tenantId" AND i."isDuplicate" = false
-            )
-          `,
-          this.prisma.$queryRaw<ProductRow[]>`
-            SELECT p.id, p.barcode, p.name, p."nameNormalized", p."rawCategory", p."rawBrand", p.description, p."createdAt", p."updatedAt"
-            FROM products p
-            WHERE EXISTS (
-              SELECT 1 FROM store_products sp
-              JOIN sync_statuses ss ON ss."storeProductId" = sp.id
-              WHERE sp.barcode = p.barcode AND ss.status <> 'not_in_wc'
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM images i
-              WHERE i.barcode = p.barcode AND i."tenantId" = p."tenantId" AND i."isDuplicate" = false
-            )
-            ORDER BY p.id DESC LIMIT ${take} OFFSET ${skip}
-          `,
-        ]);
+    const [countRows, rows] = await Promise.all([
+      this.prisma.$queryRawUnsafe<CountRow[]>(
+        `SELECT COUNT(*) AS count ${baseSQL}`,
+        ...filterParams,
+      ),
+      this.prisma.$queryRawUnsafe<ProductRow[]>(
+        `SELECT p.id, p.barcode, p.name, p."nameNormalized", p."rawCategory", p."rawBrand", p.description, p."createdAt", p."updatedAt" ${baseSQL} ORDER BY p.id DESC LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+        ...filterParams,
+        take,
+        skip,
+      ),
+    ]);
 
     return {
       items: rows,

@@ -42,17 +42,21 @@ function deny(status: 404 | 401, reason: string): NextResponse {
       });
 }
 
-// A relative Location is valid (RFC 9110 §10.2.2) and cannot be wrong about the
-// origin the way a URL rebuilt from a proxied request can.
-function redirect(location: string, status: 307 | 308, reason: string): NextResponse {
-  return new NextResponse(null, {
-    status,
-    headers: { location, 'x-surface-deny': reason, 'cache-control': NO_STORE },
-  });
+// Next's middleware adapter parses the Location of any response with `new URL()`, so a
+// relative Location 500s. `target` is therefore always absolute (built from the request's
+// own origin for same-origin redirects, from PANEL_ORIGIN for public -> panel).
+function redirect(target: URL | string, status: 307 | 308, reason: string): NextResponse {
+  const res = NextResponse.redirect(target, status);
+  res.headers.set('x-surface-deny', reason);
+  res.headers.set('cache-control', NO_STORE);
+  return res;
 }
 
-function withSearch(path: string, search: string): string {
-  return search ? `${path}${search}` : path;
+function sameOrigin(request: NextRequest, pathname: string, search = ''): URL {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = search;
+  return url;
 }
 
 function handlePublic(request: NextRequest, pathname: string): NextResponse {
@@ -68,11 +72,11 @@ function handlePublic(request: NextRequest, pathname: string): NextResponse {
     return NextResponse.rewrite(target);
   }
   if (pathname === '/landing' || pathname === '/landing/') {
-    return redirect(withSearch('/', search), 308, 'public-landing');
+    return redirect(sameOrigin(request, '/', search), 308, 'public-landing');
   }
   if (pathname === '/signin' || pathname === '/signup') {
     // Old links keep working, but sign-in/up exist only on the panel origin.
-    return redirect(withSearch(`${getPanelOrigin()}${pathname}`, search), 308, 'public-auth');
+    return redirect(`${getPanelOrigin()}${pathname}${search}`, 308, 'public-auth');
   }
   if (isAllowed(PUBLIC_ALLOW, pathname)) return NextResponse.next();
   return deny(404, 'public');
@@ -104,18 +108,19 @@ async function handlePanel(request: NextRequest, pathname: string): Promise<Next
 
   if (anonymous) {
     // /signin, /signup: a signed-in user goes to the app instead.
-    if (token) return robots(redirect('/', 307, 'panel-guest-only'));
+    if (token) return robots(redirect(sameOrigin(request, '/'), 307, 'panel-guest-only'));
     return robots(NextResponse.next());
   }
 
   if (!token) {
     if (isApi) return robots(deny(401, 'panel-401'));
-    const loginUrl = `/signin?callbackUrl=${encodeURIComponent(withSearch(pathname, request.nextUrl.search))}`;
+    const loginUrl = sameOrigin(request, '/signin');
+    loginUrl.searchParams.set('callbackUrl', `${pathname}${request.nextUrl.search}`);
     return robots(redirect(loginUrl, 307, 'panel-signin'));
   }
 
   if (PANEL_ADMIN_PREFIXES.some((p) => matchesPrefix(pathname, p)) && token.role !== 'ADMIN') {
-    return robots(redirect('/', 307, 'panel-admin'));
+    return robots(redirect(sameOrigin(request, '/'), 307, 'panel-admin'));
   }
 
   return robots(NextResponse.next());

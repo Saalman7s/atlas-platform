@@ -1,0 +1,29 @@
+## Card SMO-M35/H — session-console: رویدادهای سیستمی transcript (`/transcript` ⇒ `{messages, events}`) + سه باگ شکل پیام
+agent: impl-build · اول در worktree `git merge main` بزن و `git merge-base --is-ancestor b62d269d HEAD` را بسنج.
+**موازی با همه** (هیچ فایلی در `apps/` را لمس نمی‌کند). ترتیب ادغام: **H اول از همه**؛ J و I و K روی قرارداد سیم زیر کار می‌کنند.
+مالک: `services/session-console/lib/transcript.js`، `services/session-console/config.js` (فقط `maxTranscriptTail`)، `services/session-console/server.js` (**فقط** `handleTranscript`، خط ۳۷۷–۴۳۸)، `services/session-console/README.md`. به `lib/messenger.js`، `lib/tasks.js`، `lib/subagents.js`، `lib/answer.js` دست نزن.
+
+ردیف‌های ۲، ۳، ۷، ۸، ۹، ۱۰، ۱۷، ۱۸، ۲۰، ۲۱ ی `FILTERS-SMO-M34.md` (+ سمت سرویس ردیف ۴).
+
+🔴 شکل‌های **سنجیده‌شده** روی transcript های واقعی ایستگاه zeynali (نه فرض — خودت یک فایل باز کن و تأیید کن؛ `~/.claude-zeynali/projects/-home-saeed-projects-atlas-platform/*.jsonl`):
+- هشدار هوک: `{type:'attachment', attachment:{type:'hook_system_message', content:'⚠️ کانتکس این سشن …', hookName:'PostToolUse:Bash', toolUseID:'toolu_…'}}`. همان هشدار **دو بار** هم به شکل `hook_additional_context` (با `content` ی **آرایه**) و `hook_success` (با `stdout` ی JSON) ثبت می‌شود ⇒ با `toolUseID` یکی کن و `hook_system_message` را ترجیح بده.
+- پرسش و پاسخ: `tool_use` ی `name:'AskUserQuestion'` با `input.questions[]` (`question`,`header`,`options`,`multiSelect`)، و جفتش turn ی `user` با `tool_result.content` ی رشته‌ای: `The user answered: "<سؤال>"="<جواب>". Read the answers carefully…` و `toolUseResult.questions` ی کامل. جفت‌کردن با `tool_use_id` — دقیقاً الگوی `lib/tasks.js` ی `extractTaskToolUses`.
+- پیام به سشن دیگر: `tool_use` ی `SendMessage` با `input:{to, summary, message}` که `isPanelSocket(to)` ی همین فایل **false** است (panel socket ها امروز متن دستیار می‌شوند — بی‌تغییر بماند).
+- ساخت دستیار: `tool_use` ی `Agent` با `input:{description, subagent_type, prompt}`.
+- دستور اسلش: `{type:'system', subtype:'local_command', content:'<command-name>/remote-control</command-name>…'}` و خط بعدی‌اش `content:'<local-command-stdout>…</local-command-stdout>'` با `commandRun:{command,args}` ⇒ **یک** رویداد از این دو بساز.
+- خلاصه‌ی «وقتی نبودی»: `{type:'system', subtype:'away_summary', content:'…'}` با دنباله‌ی `(disable recaps in /config)` که باید حذف شود.
+- خلاصه‌ی فشرده‌سازی: turn ی `user` با `isCompactSummary:true` و `isVisibleInTranscriptOnly:true`، متن با `This session is being continued from a previous conversation…` شروع می‌شود.
+- قطع شد: turn ی `user` با تنها بلوک متنی `[Request interrupted by user]` یا `[Request interrupted by user for tool use]`.
+
+۱. **`tailSystemEvents(transcriptPath, tail)` تازه در `transcript.js`** (export کن) — یک پاس stream مثل `tailMessages`، خروجی `[{kind, at, uuid, title, body?, meta?}]` با `kind` از این مجموعه‌ی بسته: `hook_warning | qa | message_out | agent_spawned | slash_command | away_summary | compact_summary | interrupted`. 🔴 `title` را **خام و کوتاه (≤۱۲۰ نویسه)** بده — نام دستور، `to`، `description`، سرخط هشدار — و هیچ رشته‌ی فارسی تازه‌ای در سرویس نساز؛ برچسب فارسی کار کارت I است.
+   سقف‌ها (پاسخ باید کوچک بماند): حداکثر ۶۰ رویداد، `body` ی هر رویداد ≤۱۰۰۰ نویسه، هر جواب `qa` ≤۵۰۰، `stdout` ی دستور ≤۸۰۰. 🔴 `input.prompt` ی `Agent` و `tool_result` ی طولانی **هرگز** در پاسخ نیاید (کیلوبایتی‌اند) — فقط `description`/`subagent_type`.
+   `isSidechain:true` را رد کن. منطق خالص (`deriveSystemEvents(entries)`) را از I/O جدا کن، مثل `lib/subagents.js`.
+۲. 🔴 **چیزهایی که باید همچنان نامرئی بمانند** (ردیف‌های ۱۱، ۱۲، ۱۴ — امروز درست کار می‌کند، خرابش نکن): `attachment` های `environment, date, instructions, skill_listing, agent_listing_delta, mcp_instructions_delta, deferred_tools_*, total_tokens_reminder, task_reminder, silent_turn_reminder, prompt_snapshot, session_context, credential_org, model, auto_mode, remote_session_change, edited_text_file` و `type` های `api-request*, cost-state, file-history-*, queue-operation, tools-used, custom-title, mode, …` و `system` ی `subtype` ی `turn_duration`/`bridge_status`/`informational`. هیچ رویدادی برای این‌ها نساز.
+۳. **ردیف ۲۰ و ۲۱:** `compact_summary` و `interrupted` را از `tailMessages` **بردار** (امروز حباب کاربر می‌شوند) و فقط به‌شکل رویداد بده. شرط را دقیق بگذار (`obj.isCompactSummary === true` یا شروع متن با آن جمله‌ی انگلیسی؛ برای interrupted تطبیق کامل متن، نه `includes`) تا پیام واقعی کاربر قربانی نشود.
+۴. **ردیف ۱۷ (باگ):** `tailMessages` خط ۱۹۷ چند بلوک متنی یک turn را با `join(' ')` می‌چسباند ⇒ پاراگراف گم می‌شود. `join('\n\n')` کن. 🔴 بسنج که `isCoveredBySseLines` ی پنل (لایه‌ی ۴ ی `working-status.ts`) همین `\n\n` را انتظار دارد — این تغییر تکراری‌زدایی را **بهتر** می‌کند، نه بدتر.
+۵. **ردیف ۱۸ (باگ):** `uuid` ی هر خط JSONL (روی `user`/`assistant` هست — سنجیده شد) را در entry ی `tailMessages` بیاور (`entry.uuid`). کلید پایدار سمت پنل کار کارت J است.
+۶. **ردیف ۴ (سمت سرویس):** `config.maxTranscriptTail` از ۵۰ به **۲۰۰**؛ `defaultTranscriptTail: 20` بی‌تغییر. `handleTranscript` پاسخ را `{messages, events}` بدهد (افزایشی — مصرف‌کننده‌های امروزی فقط `messages` می‌خوانند). `events` را به بازه‌ی زمانی همان `messages` محدود کن: رویداد قدیمی‌تر از `at` ی اولین پیامِ برگشتی را دور بریز (وگرنه با `tail=20` رویدادهای دوساعت پیش بالای چت می‌نشینند).
+۷. قرارداد سیم (`{messages, events}`، فهرست `kind` ها، سقف‌ها، و «این‌ها را نشان نده») را در `README.md` بنویس — کارت‌های J و I از همین می‌خوانند.
+
+test: `node --check <هر فایل .js ی لمس‌شده>` (این کارت فایل .ts/.tsx لمس نمی‌کند، پس tsc موضوع آن نیست). ‏check تازه **ننویس**، `__checks__` و eslint را **اجرا نکن**، مرورگر/dev نزن — سنجش را سعید خودش روی nightly (3019) انجام می‌دهد.
+commit: `feat(console): system events from transcript (hooks, Q&A, SendMessage, Agent, slash, away, compact, interrupt) + uuid, paragraph join, tail cap (SMO-M35/H)`

@@ -72,16 +72,20 @@ model User {
   fullName     String
   email        String?   @unique
   nationalCode String?
+  linuxUser    String? // کاربر لینوکسِ اجرای چت/کنسول این شخص؛ `null` = بی دستگاه
   passwordHash String? // ورود پیش‌فرض OTP است؛ رمز fallback
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  memberships   Membership[]
-  platformAdmin PlatformAdmin?
-  notifications Notification[]
-  accessLogs    AccessLog[]
+  memberships       Membership[]
+  platformAdmin     PlatformAdmin?
+  notifications     Notification[]
+  accessLogs        AccessLog[]
+  chatConversations ChatConversation[]
+  consoleDevices    ConsoleDevice[]
+  consoleAuditLogs  ConsoleAuditLog[]
 }
 
 model PlatformAdmin {
@@ -148,6 +152,7 @@ model Workspace {
   aiUsageLinks      WorkspaceAiTenantLink[]
   accessLogs        AccessLog[]
   expenses          Expense[]
+  chatConversations ChatConversation[]
 
   @@index([partnerId])
   @@index([businessCategoryId])
@@ -186,6 +191,8 @@ model Membership {
   opinions         DocumentOpinion[]
   editRequests     DocumentEditRequest[]
   recordedExpenses Expense[]
+  // کارت ۱۷ — انتساب ایستگاه/مسیر هوش مصنوعی (پایین‌تر در همین فایل، §۱۴)
+  staffAiAccess    StaffAiAccess[]
 
   @@unique([userId, workspaceId])
   @@unique([workspaceId, staffCode])
@@ -887,6 +894,82 @@ model AccessLog {
 }
 
 // ─────────────────────────────────────────────────────────
+// ۸-ب) کنسول سشن‌ها — کارت ۲۹، DESIGN.md §۱ تصمیم ۵–۷ و §۳ T2/T3/T7
+//      جانشین Remote Control: پنل به سشن‌های CLI دسترسی می‌دهد، با گیت عامل
+//      دوم پیامکی + pin دستگاه + لاگ ممیزی زنجیره‌ی هش append-only.
+// ─────────────────────────────────────────────────────────
+
+/// دستگاه pin‌شده برای کنسول — کد پیامکی به‌تنهایی روی دستگاه ناشناخته کار
+/// نمی‌کند (T2). هر دستگاه تازه با یک کد پیامکی + نام‌گذاری ثبت می‌شود.
+model ConsoleDevice {
+  id         String    @id @default(cuid())
+  userId     String
+  /// SHA-256 کوکی تصادفی دستگاه (نه User-Agent/IP) — یکتا در کل سیستم
+  deviceHash String    @unique
+  /// نام کاربرپسند («موبایل سعید»، «لپ‌تاپ») — کاربر هنگام ثبت می‌دهد
+  label      String
+  lastSeenAt DateTime  @default(now())
+  createdAt  DateTime  @default(now())
+  /// باطل‌شده‌ها حذف نمی‌شوند (قاعده‌ی isActive/خانگی) — رکورد برای ممیزی می‌ماند
+  revokedAt  DateTime?
+
+  // دستگاه بی کاربر معنا ندارد — حذف User یعنی دستگاه‌هایش هم بی‌فایده‌اند
+  // (مثل AccessLog بالا، همان توجیه).
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// لاگ ممیزی کنسول — append-only، سه لایه (DESIGN.md §۳ T7): این جدول +
+/// REVOKE UPDATE/DELETE + trigger در migration + آینه‌ی journald.
+/// rowHash = sha256(prevHash + canonicalJson(سطر بی hash))‌; سطر اول prevHash="genesis".
+/// 🔴 صادقانه: مالک جدول (نقش atlas) می‌تواند trigger/REVOKE را بردارد ⇒ ضمانت
+/// واقعی لایه‌ی سوم (journald + export شبانه) است، نه این دو لایه‌ی دیگر.
+/// سنجیده (کارت ۲۹، dev): `atlas` در این محیط `rolsuper=true` است ⇒ لایه‌ی ۱
+/// (REVOKE) عملاً بی‌اثر است چون superuser از هر ACL عبور می‌کند؛ لایه‌ی ۲
+/// (trigger) مستقل از superuser اجرا می‌شود و تنها کنترل واقعی دیتابیسی است
+/// تا کسی trigger را خاموش/حذف کند. در production اگر نقش کم‌دسترس‌تری وصل
+/// شود، لایه‌ی ۱ هم مؤثر می‌افتد.
+model ConsoleAuditLog {
+  id             String   @id @default(cuid())
+  /// ترتیب واقعی زنجیره — نه `at`. سنجیده (کارت ۲۹، تأییدکننده‌ی مستقل): با
+  /// `at = new Date()` بیرون از تراکنش/قفل، دو نویسنده‌ی هم‌زمان می‌توانند
+  /// هر دو همان prevHash را بخوانند چون ترتیب commit با ترتیب `at` یکی
+  /// نیست — زنجیره دوشاخه می‌شود. `seq` فقط داخل تراکنش قفل‌شده مقدار
+  /// می‌گیرد (autoincrement زیر pg_advisory_xact_lock)، پس ترتیبش همان
+  /// ترتیب واقعی acquire‌شدن قفل است؛ پیشینه با `ORDER BY seq` پیدا می‌شود،
+  /// نه `at`.
+  seq            BigInt   @unique @default(autoincrement())
+  at             DateTime @default(now())
+  actorUserId    String
+  actorIp        String?
+  userAgent      String?
+  /// ایستگاه CLI («saeed»، «redman»، «zeynali») — نال برای فعل‌های بی‌ایستگاه (مثل NONCE)
+  station        String?
+  /// شناسه‌ی کوتاه سشن (۸ رقمی) — فقط برای فعل‌های روی یک سشن مشخص
+  sessionShortId String?
+  sessionName    String?
+  /// UNLOCK_OK · UNLOCK_DENY · READ · MESSAGE · STOP · SUCCESSOR_REQUEST · ...
+  verb           String
+  /// JSON بی هیچ کد OTP/توکن — فقط آرگومان‌های بی‌خطر فعل
+  argv           String
+  payloadSha256  String?
+  payloadChars   Int?
+  /// OK · DENY · ERROR
+  result         String
+  prevHash       String
+  rowHash        String
+
+  // append-only عمدی: حذف User هرگز نباید سطر لاگ را پاک کند — Restrict،
+  // نه Cascade (برخلاف AccessLog بالا، که لاگ دسترسی معمول است و این لاگ
+  // ممیزی امنیتی است).
+  actor User @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([at])
+  @@index([actorUserId, at])
+}
+
+// ─────────────────────────────────────────────────────────
 // ۹) پل به ai-hub — جزئیات در بخش ۷
 // ─────────────────────────────────────────────────────────
 
@@ -1069,4 +1152,159 @@ model License {
   installation Installation @relation(fields: [installationId], references: [id], onDelete: Cascade)
 
   @@index([installationId, status])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۱۳) چت و درگاه مدل — `docs/smart-org/features/CHAT_GATEWAY_PLAN.md` §۲
+//     (تصمیم چ‌ت۲). ⚠️ گفتگو حالتِ اپ است، نه یک Document ن‌طرفه‌ی سرپرستی‌شده:
+//     دیده‌شدنش از روی مجموعهٔ طرف‌ها derive نمی‌شود، از workspaceId/ownerUserId
+//     مستقیم می‌آید — پس تلهٔ ۸ PLAN §۴ («Document نباید workspaceId داشته باشد»)
+//     این دو مدل را شامل نمی‌شود؛ این‌جا دربارهٔ جدول دیگری است.
+// ─────────────────────────────────────────────────────────
+
+/// سه مسیر درگاه مدل. 🔴 دقیقاً همین سه مقدار در `prisma/ai-print/schema.prisma`
+/// هم به‌صورت `enum AiRoute` جداگانه تعریف شده‌اند — دو پایگاه‌داده‌ی مستقل
+/// (`smart_org_db` و `aip_db`)، پس یک enum مشترک بین‌پایگاه‌داده‌ای ممکن نیست؛
+/// هر تغییر در این enum باید در هر دو فایل با هم اعمال شود.
+enum AiRoute {
+  CLAUDE_CODE_OWNER // مسیر ۱ — فقط سعید، agent کامل روی dev؛ قید اشتراک کد در درگاه است نه این‌جا
+  ANTHROPIC_API // مسیر ۲ — کلید مستقیم Anthropic، سنجش توکنی به ازای تعرفه
+  OLLAMA // مسیر ۳ — Ollama داخلی، فقط ثبت، بدون هزینه
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  TOOL // رویداد ابزار مسیر ۱ — متن آن در events نگه داشته می‌شود نه در content
+}
+
+enum ChatMessageStatus {
+  STREAMING // اگر بعد از کرش درگاه/اجراگر همین‌جا بماند، UI پیام را ناموفق نشان می‌دهد نه یک حباب خالی
+  DONE
+  ERROR
+}
+
+/// گفتگوی چت — داده‌ی اپ، نه سند ن‌طرفه (یادداشت بالای این بخش را ببین).
+model ChatConversation {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  // دیده‌شدن: فقط صاحب — چ‌ت۲ در PLAN §۲. دسترسیِ «+ مدیر محیط کاری» از
+  // Membership.role ∈ {OWNER, ADMIN} می‌آید (کارت ۹)، نه از ستونی این‌جا.
+  ownerUserId       String
+  title             String?
+  /// در لحظهٔ ساخت قفل می‌شود؛ بعدش دیگر قابل تغییر نیست (`CHAT_GATEWAY_PLAN.md` §۲).
+  route             AiRoute
+  model             String?
+  /// session_id برای `claude --resume`، فقط برای مسیر ۱ معنا دارد؛ مسیرهای ۲ و ۳
+  /// همیشه NULL می‌مانند.
+  providerSessionId String?
+  /// کارت ۴۹ — وقتی گفتگو به یک سشن کنسول چسبیده باشد: ایستگاه و شناسه‌ی کوتاه ۸ رقمی.
+  /// station/shortId با هم ست یا هر دو NULL — هیچ‌وقت یکی؛ instance همراهشان ست می‌شود
+  /// (کارت ۶۹). `route`/`model` این گفتگو دست‌نخورده می‌مانند؛ چسبیدن فقط مقصد پیام را
+  /// عوض می‌کند، نه نوع مسیرش. وقتی ست باشد، ارسال پیام اصلاً به درگاه
+  /// (`lib/ai/hub-client.ts`) نمی‌رود — `console-bridge.ts`.
+  consoleStation    String?
+  consoleShortId    String?
+  /// کلید نمونه‌ی کنسول (کاربر لینوکس، کارت ۶۱). `NULL` در ردیف‌های قدیمی = نمونه‌ی
+  /// پیش‌فرض.
+  consoleInstance   String?
+  archivedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // حذف Workspace یعنی گفتگوهای آن هم حذف می‌شوند — گفتگو بدون محیط کاری معنا ندارد.
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // حذف User مجاز نیست تا وقتی گفتگویی به او اشاره می‌کند (قاعدهٔ خانگی isActive
+  // به‌جای soft-delete؛ کاربر واقعی isActive=false می‌شود نه حذف) — Restrict فقط محافظ است.
+  ownerUser User      @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+
+  messages ChatMessage[]
+
+  // چ‌ت۲ — صاحب **و** مدیر محیط کاری (کارت ۹) در یک کوئری. عمداً بدون
+  // isPrivate/visibility یا جدول ACL جدا: یک مکانیسم دوم کنار Membership.role
+  // یعنی این دو دیر یا زود از هم واگرا می‌شوند.
+  @@index([workspaceId, ownerUserId, updatedAt])
+  // کارت ۴۹ — جست‌وجوی سریع «کدام گفتگو به این سشن چسبیده» (verify/detach/پل سرور).
+  // کارت ۶۹ — instance جلوی ستون‌ها آمد (station/shortId به‌تنهایی بین نمونه‌ها یکتا نیستند).
+  @@index([consoleInstance, consoleStation, consoleShortId])
+}
+
+/// پیام چت. محتوای مسیر ۱ شامل رویدادهای ابزار (events) هم می‌شود.
+model ChatMessage {
+  /// = Idempotency-Key فرستاده‌شده به درگاه هنگام ارسال این پیام — تکرار یک
+  /// ارسال (مثلاً به‌خاطر timeout شبکه) دوباره سنجش نمی‌شود؛ پس این ستون فقط
+  /// شناسهٔ ردیف نیست، تضمین idempotency هم هست.
+  id             String            @id @default(cuid())
+  conversationId String
+  role           ChatRole
+  content        String            @db.Text
+  /// رویدادهای ابزار مسیر ۱ (tool_use/tool_result از stream-json)، برای مسیرهای دیگر NULL
+  events         Json?
+  status         ChatMessageStatus @default(STREAMING)
+  /// UsageRecord.id در `aip_db` (پایگاه‌داده‌ی دیگر). عمداً FK نیست — `aip_db` و
+  /// `smart_org_db` دو پایگاه‌داده‌ی مستقل‌اند و FK بین‌پایگاه‌داده‌ای در Postgres ممکن نیست.
+  usageRecordId  String?
+  inputTokens    Int               @default(0)
+  outputTokens   Int               @default(0)
+  createdAt      DateTime          @default(now())
+
+  // حذف ChatConversation یعنی پیام‌های آن هم حذف می‌شوند — پیام بدون گفتگو معنا ندارد.
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۱۴) دسترسی کارمند به ایستگاه/مسیر هوش مصنوعی — کارت ۱۷،
+//     `staff-access/DESIGN.md` §۱ بند ۱–۳ و §۴ (S6–S8)، `station-pool/DESIGN.md` §۱ تصمیم ۲.
+//     معیار بریف: «سعید برای هر نفر سشن و دسترسی را از پنل تعیین می‌کند و آن
+//     نفر فقط همان را می‌بیند». اشتراک جدا برای کارمند نیست — کارمند روی همان
+//     سه ایستگاه (یا استخرشان) و همان مسیر ۱ می‌رود؛ این مدل فقط «کدام
+//     ایستگاه/مسیر برایش باز است» را ثبت می‌کند، نه یک حساب دوم.
+// ─────────────────────────────────────────────────────────
+
+/// چرا PermissionGrant (بالاتر در این فایل) کافی نبود و این مدل دومی نیست که
+/// بازبین بعدی باید «یکی‌اش کند»: PermissionGrant فقط یک `capability: String`
+/// تخت دارد — «می‌تواند سند حذف کند» یا نه، یک بیت بی‌ساختار. این‌جا سه چیز
+/// باهم لازم است که یک رشته نگه‌شان نمی‌دارد: **کدام ایستگاه** (`station`,
+/// از `env` می‌آید، نه enum)، **کدام مسیر** (`AiRoute`)، و **چه سقفی**
+/// (`maxDailyMessages`) — و `@@unique([membershipId, station])` خودش قاعده‌ای
+/// است که یک capability تخت نمی‌تواند بیان کند (یک عضو حداکثر یک ردیف فعال
+/// به‌ازای هر ایستگاه). دو مکانیسم برای دو چیز متفاوت‌اند: یکی قابلیت ساده،
+/// دیگری انتساب ساختاریافته‌ی منبع هوش مصنوعی با ردپای grant/revoke.
+model StaffAiAccess {
+  id           String  @id @default(cuid())
+  membershipId String
+  /// نام ایستگاه (`saeed`/`redman`/`zeynali` — `isKnownClaudeStation()`،
+  /// `lib/ai/stations.ts`) یا شناسه‌ی رزرو `"pool"` (استخر —
+  /// `station-pool/DESIGN.md` تصمیم ۲: درگاه خودش ایستگاه را انتخاب می‌کند و
+  /// در UI کارمند نام ایستگاه دیده نمی‌شود). عمداً `String` نه `enum`: فهرست
+  /// ایستگاه‌ها از `SMART_ORG_CLAUDE_STATIONS` (env) می‌آید و یک ایستگاه تازه
+  /// نباید migration بخواهد؛ اعتبارسنجی در API است (`isKnownClaudeStation`
+  /// یا دقیقاً `"pool"`)، نه این‌جا.
+  station String
+  /// مسیری که این انتساب برایش معتبر است. `CLAUDE_CODE_OWNER` برای کارمند
+  /// مجاز ثبت می‌شود (تصمیم `SMO-M11` بند ۱ — فقط برای سازمان خودِ سعید در
+  /// پایلوت)؛ اعمال واقعی‌اش در درگاه است (کارت ۳۳: `AI_HUB_HOME_TENANT_IDS`)
+  /// و تا آن env روی `services/ai-print-api/.env` تنظیم نشود، این ردیف ثبت
+  /// می‌شود ولی درگاه همچنان `403` می‌دهد — UI این را با یک جمله‌ی فارسی
+  /// می‌گوید (کارت ۱۷)، نه با خطای گنگ.
+  route AiRoute
+  /// سقف روزانه‌ی اختیاری پیام — کنترل S6 (سوزاندن سهمیه‌ی سعید توسط کارمند).
+  /// `null` یعنی بدون سقف.
+  maxDailyMessages Int?
+  /// `User.id` ی کسی که grant را ثبت/تغییر داده (همیشه OWNER|ADMIN همان محیط
+  /// کاری) — برای AccessLog و عیب‌یابی، نه یک رابطه‌ی FK (کاربرِ اعطاکننده
+  /// می‌تواند بعداً غیرفعال/حذف شود بی‌آنکه این ردپا را بشکند).
+  grantedByUserId String
+  createdAt       DateTime  @default(now())
+  /// لغو با این ستون، نه حذف ردیف — قاعده‌ی خانه «isActive به‌جای soft-delete»:
+  /// ردپای grant/revoke باید بماند (S6/S8 و AccessLog).
+  revokedAt DateTime?
+
+  // حذف Membership یعنی انتساب‌های آن هم حذف می‌شوند — انتساب بدون عضویت معنا ندارد.
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, station])
+  @@index([membershipId, revokedAt])
 }

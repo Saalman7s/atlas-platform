@@ -327,7 +327,10 @@ Request:
 }
 ```
 
-### 8.2 لاگین با OTP (بدون رمز)
+### 8.2 لاگین با OTP (بدون رمز) — ⚠️ حذف شد (registration-v2، ۱۴۰۵/۰۸/۰۹)
+
+> ورود حالا رمز-اول است؛ OTP فقط برای ثبت‌نام و `password/forgot/*`. دو endpoint زیر دیگر وجود ندارند و فقط برای تاریخچه مانده‌اند.
+
 ```typescript
 // مرحله 1: درخواست OTP
 POST /api/auth/login-otp/send
@@ -385,9 +388,9 @@ Request:
 - [x] `POST /api/auth/personnel/send-otp` - ارسال OTP
 - [x] `POST /api/auth/personnel/register` - ثبت‌نام نهایی
 - [x] `POST /api/auth/identify` - قدم اول ورود یکپارچه (بررسی وجود هر نوع کاربر با شماره موبایل)
-- [x] `POST /api/auth/login-otp/send` - لاگین با OTP (برای هر کاربری، نه فقط پرسنل)
-- [x] تایید OTP لاگین - مستقیم از طریق provider «otp» در `@atlas/auth` (نه یک endpoint جدا)
-- [x] `POST /api/auth/personnel/retired/create` + `.../retired/register` - ثبت‌نام بازنشسته
+- [~] `POST /api/auth/login-otp/send` - لاگین با OTP — **حذف شد** (registration-v2)
+- [~] تایید OTP لاگین - provider «otp» در هسته می‌ماند (vakil-yar) ولی در etebar فیلتر شد؛ در `@atlas/auth` (نه یک endpoint جدا)
+- [~] `POST /api/auth/personnel/retired/create` + `.../retired/register` - **حذف شد**؛ بازنشستهٔ در فهرست از فرم واحد ثبت‌نام می‌کند
 - [x] سرویس ارسال SMS - `@atlas/sms` (SMS.ir)
 - [x] Validation: کد ملی ایران
 - [ ] Rate limiting middleware - فقط rate limit ساده‌ی OTP (۵ در ساعت) در `lib/otp.ts` هست، middleware عمومی‌تر نه

@@ -1,0 +1,35 @@
+{
+  "flows": [
+    {
+      "name": "owner-login-rail",
+      "steps": [
+        { "goto": "http://localhost:3029/login" },
+        { "fill": ["input[name=mobile]", "09120000001"] },
+        { "fill": ["input[name=password]", "atlas1234"] },
+        { "click": "button[type=submit]" },
+        { "expectUrl": "/dashboard" },
+        { "storageState": { "save": "../state/owner.json" } },
+        { "goto": "http://localhost:3029/dashboard/chat" },
+        { "expectText": "گفتگوها" },
+        { "expectText": "سشن‌های کنسول" },
+        { "expectNoConsoleErrors": true },
+        { "screenshot": "../state/owner-chat.png" }
+      ]
+    },
+    {
+      "name": "member-login-rail",
+      "steps": [
+        { "goto": "http://localhost:3029/login" },
+        { "fill": ["input[name=mobile]", "09120090002"] },
+        { "fill": ["input[name=password]", "atlas1234"] },
+        { "click": "button[type=submit]" },
+        { "expectUrl": "/dashboard" },
+        { "storageState": { "save": "../state/member.json" } },
+        { "goto": "http://localhost:3029/dashboard/chat" },
+        { "expectText": "گفتگوها" },
+        { "expectNoConsoleErrors": true },
+        { "screenshot": "../state/member-chat.png" }
+      ]
+    }
+  ]
+}

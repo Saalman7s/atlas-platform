@@ -3,10 +3,13 @@ import { requireSession, getOrgFilter, jsonError } from '@/lib/api-helpers'
 import { buildTextFieldsOr, mergeSearchOr } from '@/lib/search/prisma-search'
 import { db } from '@/lib/db'
 import { ImportType, ImportStatus } from '@prisma/etebar-client'
+import { IMPORT_LOG_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!IMPORT_LOG_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   
   const organizationId = getOrgFilter(user)
   

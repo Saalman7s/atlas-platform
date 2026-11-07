@@ -1,0 +1,1310 @@
+// packages/core/database/prisma/smart-org/schema.prisma
+// Source: docs/smart-org/notes/data-model-extraction.md §۴-۲ (خطوط ۴۰۹–۱۳۴۰)
+// شش افزودهٔ فاز ۰ که در سند استخراج نیست، همه در همین فایل: Expense (ت۲۱)،
+// Installation/License (ت۲۲)، DocumentParty.externalDocumentRef/payloadFormat (ت۲۰)،
+// PlatformRole.SUPPORT خارج از AtlasRole (کامنت)، OrgUnit سیزده‌مقداری (ت۲۹).
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../../../../node_modules/@prisma/smart-org-client"
+}
+
+// Prisma 7: عمداً بدون url — آدرس در prisma.config.smart-org.ts است
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────
+// ۱) هویت سراسری، محیط کاری، عضویت و نقش
+//    مدل مرجع: ~/projects/shaback backend/app/models/{user,workspace}.py
+//    شکل Prisma مرجع: prisma/vakil-yar/schema.prisma (Tenant/Membership/PermissionGrant)
+// ─────────────────────────────────────────────────────────
+
+// ⚠️ برخلاف ادعای سند استخراج بخش ۳، مقادیر PlatformRole زیرمجموعهٔ AtlasRole
+// (packages/core/auth/lib/types.ts) نیستند: SUPPORT عمداً بیرون از AtlasRole
+// است — دسترسی به‌نیابتِ اپراتور ما، همیشه در AccessLog ثبت می‌شود. سابقه هست
+// و درست است: packages/core/database/prisma/vakil-yar/schema.prisma همین
+// PlatformRole سه‌مقداری با SUPPORT را از قبل دارد. نشست بعدی این را «اصلاح»
+// نکند.
+enum PlatformRole {
+  SUPER_ADMIN // فقط seed اولیه
+  ADMIN // مدیر سامانه
+  SUPPORT // اپراتور ما — دسترسی به‌نیابت، همیشه لاگ می‌شود؛ عمداً بیرون از AtlasRole
+}
+
+enum WorkspaceKind {
+  PERSONAL // کارگاه شخصی — «کارگاه دونفره» §۱ بریف
+  ORGANIZATION // سازمان
+}
+
+enum WorkspaceRole {
+  OWNER // مالک — دقیقاً یک نفر؛ «مالک» یک کوئری است، نه ستونی روی Workspace
+  ADMIN // مدیر محیط کاری
+  MANAGER // مدیر واحد — دامنه‌اش از MembershipUnit می‌آید
+  MEMBER // کارمند
+  VIEWER // فقط خواندن — حسابرس بیرونی
+}
+
+// واحدهای سازمان — §۴ بریف. مقدارها 🟡 و منتظر تأیید سعیدند (جدول §۴ هنوز تأیید نشده)،
+// به‌جز INFRASTRUCTURE که ت۲۹ همین امروز (۱۴۰۵/۰۷/۰۵) توسط سعید تأیید شد.
+enum OrgUnit {
+  MANAGEMENT // مدیریت و استراتژی
+  MARKETING // بازاریابی
+  SALES // فروش
+  LEGAL // حقوقی
+  FINANCE // مالی
+  HR // منابع انسانی
+  CUSTOMER // مشتریان و پشتیبانی
+  CONTENT // محتوا و شبکه اجتماعی
+  TECH // فنی و عملیات — نگه‌داری و اجرای سرویسی که از قبل بالاست
+  INFRASTRUCTURE // زیرساخت و سرور — چیدن و تحویل سرور و pool (ت۲۹، تأییدشدهٔ سعید
+  // ۱۴۰۵/۰۷/۰۵). جدا از TECH: TECH سرویسِ در حال اجرا را نگه می‌دارد،
+  // INFRASTRUCTURE زیرساخت را می‌چیند و تحویل می‌دهد — برای مشتری
+  // on-premise دقیقاً همین قابلیتی است که نصب را ممکن می‌کند (ت۸ + ت۱۲).
+  PROCUREMENT // خرید و تأمین
+  INVENTORY // انبار و موجودی
+  PRODUCTION // تولید — فاز ۱ فقط اتصال ERP
+}
+
+model User {
+  id           String    @id @default(cuid())
+  mobile       String    @unique
+  fullName     String
+  email        String?   @unique
+  nationalCode String?
+  linuxUser    String? // کاربر لینوکسِ اجرای چت/کنسول این شخص؛ `null` = بی دستگاه
+  passwordHash String? // ورود پیش‌فرض OTP است؛ رمز fallback
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  memberships       Membership[]
+  platformAdmin     PlatformAdmin?
+  notifications     Notification[]
+  accessLogs        AccessLog[]
+  chatConversations ChatConversation[]
+  consoleDevices    ConsoleDevice[]
+  consoleAuditLogs  ConsoleAuditLog[]
+}
+
+model PlatformAdmin {
+  id              String       @id @default(cuid())
+  userId          String       @unique
+  role            PlatformRole
+  grantedByUserId String?
+  createdAt       DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model OTP {
+  id        String   @id @default(cuid())
+  mobile    String
+  code      String
+  isUsed    Boolean  @default(false)
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([mobile])
+}
+
+/// «محیط کاری» — واژهٔ کاربرپسند تثبیت‌شده (شبک: fa.json کلید workspace.*).
+/// مرز داده برای هر چیزی جز Document است.
+model Workspace {
+  id                  String         @id @default(cuid())
+  name                String
+  slug                String         @unique
+  kind                WorkspaceKind  @default(ORGANIZATION)
+  logoUrl             String?
+  // رستهٔ شغلی — تعیین می‌کند کدام بستهٔ قالب مرکزی روی این محیط اعمال شده (§۶.۵)
+  businessCategoryId  String?
+  // D4 — انتساب فروش به شریک. فقط مدل، بدون UI در فاز ۱.
+  partnerId           String?
+  partnerAttributedAt DateTime?
+  partnerNote         String?
+  // D8 — on-premise از فاز ۱. یک استقرار on-prem معمولاً یک محیط کاری دارد
+  // ولی همان کد است؛ این فقط برای گزارش و لایسنس است.
+  deploymentKind      DeploymentKind @default(SAAS)
+  // ت۲۲ — نصبی که این محیط کاری روی آن اجرا می‌شود. SAAS معمولاً NULL می‌ماند؛
+  // ON_PREMISE همیشه پر است، چون نصب on-prem «همیشه متصل، لایسنس‌دار و شناسایی‌شده» است.
+  installationId      String?
+  isActive            Boolean        @default(true)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  businessCategory BusinessCategory? @relation(fields: [businessCategoryId], references: [id])
+  partner          Partner?          @relation(fields: [partnerId], references: [id])
+  // حذف Installation یعنی محیط‌های کاری متصل فقط ارتباطشان با آن نصب پاک می‌شود؛
+  // خودِ Workspace و داده‌هایش حذف نمی‌شوند (SetNull، پیش‌فرض یک FK اختیاری).
+  installation     Installation?     @relation(fields: [installationId], references: [id], onDelete: SetNull)
+
+  memberships       Membership[]
+  parties           Party[]                     @relation("PartyOwner")
+  linkedFromParty   Party[]                     @relation("PartyLinkedWorkspace")
+  documentParties   DocumentParty[]
+  stewardedDocs     Document[]                  @relation("DocumentSteward")
+  createdDocs       Document[]                  @relation("DocumentCreator")
+  numberSequences   DocumentNumberSequence[]
+  tasks             Task[]
+  templateOverrides WorkspaceTemplateOverride[]
+  aiUsageLinks      WorkspaceAiTenantLink[]
+  accessLogs        AccessLog[]
+  expenses          Expense[]
+  chatConversations ChatConversation[]
+
+  @@index([partnerId])
+  @@index([businessCategoryId])
+  @@index([installationId])
+}
+
+enum DeploymentKind {
+  SAAS
+  ON_PREMISE
+}
+
+model Membership {
+  id          String        @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        WorkspaceRole @default(MEMBER)
+  // کد پرسنلی — الگوی تیم/01..04 در aatilis_ops؛ یکتا در هر محیط کاری
+  staffCode   String?
+  jobTitle    String?
+  isActive    Boolean       @default(true)
+  joinedAt    DateTime      @default(now())
+
+  // حذف User فقط وقتی هیچ Membershipی به آن اشاره نکند: کاربر واقعی عملاً
+  // isActive=false می‌شود نه حذف (قاعدهٔ خانگی «isActive به‌جای soft-delete»)،
+  // پس Restrict یک محافظ است نه مسیر معمول کار.
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  // حذف Workspace یعنی همهٔ Membershipهای آن هم حذف می‌شوند — Membership بدون
+  // محیط کاری معنا ندارد.
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  units            MembershipUnit[]
+  permissionGrants PermissionGrant[]
+  authoredDocs     DocumentRevision[]
+  ownedTasks       Task[]                @relation("TaskAssignee")
+  createdTasks     Task[]                @relation("TaskCreator")
+  opinions         DocumentOpinion[]
+  editRequests     DocumentEditRequest[]
+  recordedExpenses Expense[]
+  // کارت ۱۷ — انتساب ایستگاه/مسیر هوش مصنوعی (پایین‌تر در همین فایل، §۱۴)
+  staffAiAccess    StaffAiAccess[]
+
+  @@unique([userId, workspaceId])
+  @@unique([workspaceId, staffCode])
+  @@index([workspaceId, role])
+}
+
+/// نقش per-واحد — چیزی که shaback ندارد (۳ نقش تخت) و ۱۲ واحد §۴ لازمش دارد.
+model MembershipUnit {
+  id           String  @id @default(cuid())
+  membershipId String
+  unit         OrgUnit
+  isLead       Boolean @default(false) // مسئول واحد
+
+  // حذف Membership یعنی MembershipUnitهای آن هم حذف می‌شوند — این جدول فقط
+  // یک ویژگی چندمقداری روی Membership است، هویت مستقل ندارد.
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, unit])
+  @@index([unit])
+}
+
+/// عمداً String است تا افزودن قابلیت نیازی به migration نداشته باشد —
+/// عیناً الگوی prisma/vakil-yar/schema.prisma:207. فهرست مجاز در lib/auth/capabilities.ts.
+model PermissionGrant {
+  id           String   @id @default(cuid())
+  membershipId String
+  capability   String
+  createdAt    DateTime @default(now())
+
+  // حذف Membership یعنی همهٔ PermissionGrantهای آن هم حذف می‌شوند — قابلیت
+  // بدون عضویت معنا ندارد.
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, capability])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۲) طرف — پروندهٔ CRM، و پلِ «ارتقا به محیط کاری» (§۸.۵)
+//    شاهد: اسناد/بازاریابی/وارش/پرونده-وارش.md (نوع: پرونده-مشتری)
+// ─────────────────────────────────────────────────────────
+
+enum PartyKind {
+  LEGAL_ENTITY // شخص حقوقی
+  NATURAL_PERSON // شخص حقیقی
+  GOVERNMENT // نهاد دولتی/عمومی — «شرکت گاز»، «دانشگاه بیرجند»
+}
+
+model Party {
+  id                  String      @id @default(cuid())
+  /// محیط کاری‌ای که این پرونده را در دفتر خودش دارد. پروندهٔ CRM همیشه مالک دارد.
+  ownerWorkspaceId    String
+  /// ← کلید §۸.۵. تا وقتی NULL است، این طرف پلهٔ ۲ یا ۳ است. لحظه‌ای که خودش
+  /// محیط کاری می‌شود این پر می‌شود و **تمام تاریخچهٔ اسناد با خودش می‌آید**،
+  /// چون DocumentParty به Party وصل بوده نه به Workspace.
+  linkedWorkspaceId   String?
+  kind                PartyKind
+  displayName         String
+  legalName           String? // «شرکت اندیشمندان نانو فن‌آور نوین صنعت وارش»
+  registrationNo      String? // شماره ثبت — ۸۳۴۹۲
+  nationalId          String? // شناسه ملی / کد ملی
+  economicCode        String? // کد اقتصادی — از بلاک «خریدار» پیش‌فاکتور
+  address             String?
+  postalCode          String?
+  website             String?
+  phone               String?
+  email               String?
+  /// کانال ارتباطی اصلی — در پروندهٔ وارش «گروه بله». قاعدهٔ CLAUDE.md:
+  /// ایتا/بله/روبیکا به‌جای تلگرام/واتساپ/اینستاگرام.
+  primaryChannel      String?
+  primaryContactName  String?
+  primaryContactPhone String?
+  sensitivity         Sensitivity @default(CONFIDENTIAL)
+  isActive            Boolean     @default(true)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  ownerWorkspace  Workspace  @relation("PartyOwner", fields: [ownerWorkspaceId], references: [id])
+  linkedWorkspace Workspace? @relation("PartyLinkedWorkspace", fields: [linkedWorkspaceId], references: [id])
+
+  documentParties DocumentParty[]
+  leads           Lead[]
+  attachments     Attachment[]
+  dossierNotes    PartyNote[]
+
+  @@unique([ownerWorkspaceId, nationalId])
+  @@index([ownerWorkspaceId])
+  @@index([linkedWorkspaceId])
+}
+
+/// «پروندهٔ داخلی — به مشتری داده نمی‌شود» (جملهٔ اول پرونده-وارش.md).
+/// عمداً جدا از Document: این هرگز طرف دومی ندارد و هرگز به بیرون نمی‌رود.
+model PartyNote {
+  id          String      @id @default(cuid())
+  partyId     String
+  section     String // شناسنامه · تحلیل فنی · ریسک‌ها · کارهای باز
+  body        String // مارک‌داون
+  sensitivity Sensitivity @default(INTERNAL)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  party Party @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@index([partyId])
+}
+
+enum Sensitivity {
+  PUBLIC // قابل نقل در اسناد بازاریابی
+  INTERNAL // داخل محیط کاری
+  CONFIDENTIAL // کد ملی، شماره حساب، مبلغ قرارداد — CLAUDE.md §محرمانگی
+}
+
+// ─────────────────────────────────────────────────────────
+// ۳) سند n‌طرفهٔ راهبری‌شده — قلب محصول (D3 + §۸.۵)
+// ─────────────────────────────────────────────────────────
+
+/// نوع سند **مرکزی** است، نه per-workspace (§۶.۵: «همهٔ قالب‌ها مرکزی‌اند»).
+/// مقادیر واقعی از دفتر-شماره-اسناد.md: پیشنهاد · قرارداد · پیوست · نامه ·
+/// پیش‌فاکتور · گزارش · تسویه‌حساب — به‌علاوهٔ صورتجلسه (لازمِ انتقال راهبری).
+model DocumentType {
+  id             String   @id @default(cuid())
+  key            String   @unique // PROPOSAL · CONTRACT · ADDENDUM · LETTER · PRE_INVOICE · REPORT · SETTLEMENT · MINUTES · INVOICE · PARTY_DOSSIER
+  nameFa         String // پیشنهاد · قرارداد · پیوست · …
+  unit           OrgUnit
+  /// نقش‌های مجاز طرف‌ها در این نوع سند — D3: نقش تایپ‌شدهٔ per-type.
+  /// [{ key:"CLIENT", nameFa:"کارفرما", min:1, max:1, mustApprove:true }, …]
+  partyRoles     Json
+  /// قالب رندر PDF — دو مقدار واقعی tools/md2pdf: "contract" | "sales"
+  renderTemplate String   @default("sales")
+  /// آیا سند شماره‌ی رسمی می‌گیرد. CLAUDE.md §۲: «هیچ سند امضاداری بدون شماره بیرون نمی‌رود»
+  requiresNumber Boolean  @default(true)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  documents Document[]
+  templates Template[]
+
+  @@index([unit])
+}
+
+enum DocumentStatus {
+  DRAFT // پیش‌نویس
+  IN_REVIEW // در جریان — دست کم یک طرف دعوت شده
+  FINALIZED // نهایی — همهٔ طرف‌های پلهٔ ۱ APPROVED
+  CANCELLED // باطل — سند هرگز حذف نمی‌شود
+  SUPERSEDED // با یک سند جدیدتر جایگزین شده (DocumentLink SUPERSEDES)
+}
+
+model Document {
+  id                   String         @id @default(cuid())
+  documentTypeId       String
+  /// ⚠️ عمداً هیچ ستون workspaceId ندارد (D3). رؤیت‌پذیری از DocumentParty می‌آید.
+  /// این دو فقط «چه کسی ساخت» و «چه کسی الان راهبر است»‌اند، نه مالکیت داده.
+  createdByWorkspaceId String
+  stewardWorkspaceId   String
+  /// شمارهٔ رسمی YYYYMMNNN — از DocumentNumberSequence. NULL تا وقتی پیش‌نویس است.
+  number               String?
+  title                String
+  status               DocumentStatus @default(DRAFT)
+  issuedOn             DateTime? // «تاریخ» front-matter
+  validUntil           DateTime? // «اعتبار: ۱۵ روز از تاریخ صدور» — پیش‌فاکتور وارش
+  /// بدنهٔ مارک‌داون نسخهٔ جاری. تاریخچه در DocumentRevision.
+  body                 String
+  /// front-matter باز — کلیدهایی که هنوز ستون نشده‌اند.
+  /// §۶.۵: «به‌مرور چیزهایی که هاردکدند متغیر می‌شوند» ⇒ این Json در جهت
+  /// عکس حرکت می‌کند: فیلدی که تکرار شد، ستون یا جدول می‌شود.
+  fields               Json           @default("{}")
+  /// مبالغ — BigInt چون قرارداد ۱٬۴۰۰٬۰۰۰٬۰۰۰ تومانی در نمونه هست. واحد: ریال.
+  totalAmount          BigInt?
+  currency             String         @default("IRR")
+  sensitivity          Sensitivity    @default(CONFIDENTIAL)
+  /// «فهرست جای‌های خالی» — CLAUDE.md §۷: «عدد از خودت نساز… فهرستشان را بیاور
+  /// تا قبل از امضا تکلیفشان روشن شود». قابلیت محصول است، نه یادداشت.
+  openBlanks           Json           @default("[]")
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  finalizedAt          DateTime?
+
+  documentType       DocumentType @relation(fields: [documentTypeId], references: [id])
+  createdByWorkspace Workspace    @relation("DocumentCreator", fields: [createdByWorkspaceId], references: [id])
+  stewardWorkspace   Workspace    @relation("DocumentSteward", fields: [stewardWorkspaceId], references: [id])
+
+  parties           DocumentParty[]
+  revisions         DocumentRevision[]
+  editRequests      DocumentEditRequest[]
+  opinions          DocumentOpinion[]
+  transfers         StewardshipTransfer[]
+  installments      Installment[]
+  lineItems         DocumentLineItem[]
+  attachments       Attachment[]
+  linksFrom         DocumentLink[]        @relation("LinkFrom")
+  linksTo           DocumentLink[]        @relation("LinkTo")
+  tasks             Task[]
+  basisForTransfers StewardshipTransfer[] @relation("TransferBasis")
+  leadConverted     Lead[]
+  expenses          Expense[]
+
+  @@unique([createdByWorkspaceId, number])
+  @@index([stewardWorkspaceId, status])
+  @@index([documentTypeId, status])
+  @@index([issuedOn])
+}
+
+/// پلهٔ طرف مقابل — §۸.۵ بریف، سه پله. مستقیماً یک ستون است، نه یک استنتاج.
+enum PartyTier {
+  PLATFORM // پلهٔ ۱ — طرف، محیط کاری ما است
+  EXTERNAL_SYSTEM // پلهٔ ۲ — سیستم خودش را دارد؛ سند به آن ارسال می‌شود
+  EXTERNAL_MINIMAL // پلهٔ ۳ — اتصالی نمی‌خواهد؛ ما واسط حداقلی‌ایم
+}
+
+/// D3: هر طرف تنها approve/reject ندارد — می‌تواند ویرایش بخواهد یا نظر بدهد.
+enum PartyDocumentState {
+  PENDING // دعوت شده، هنوز ندیده
+  VIEWED // دیده
+  EDIT_REQUESTED // درخواست ویرایش — DocumentEditRequest باز دارد
+  OPINION_REGISTERED // اعلام نظر — بدون بلوکه کردن
+  APPROVED // تأیید
+  REJECTED // رد
+  NOT_APPLICABLE // پلهٔ ۳ — تأییدش در سامانه معنا ندارد
+}
+
+/// طرف‌های یک سند. n تا، نه دو تا.
+/// دقیقاً یکی از workspaceId یا partyId پر است (قید در لایهٔ اپ + CHECK در اولین migration واقعی).
+model DocumentParty {
+  id                  String             @id @default(cuid())
+  documentId          String
+  workspaceId         String? // پلهٔ ۱
+  partyId             String? // پلهٔ ۲ و ۳ — و پلهٔ ۱ـهایی که هنوز ارتقا نیافته‌اند
+  /// نقش در **این** سند. مقدار باید یکی از کلیدهای DocumentType.partyRoles باشد.
+  /// کارفرما · مجری · سرمایه‌گذار · فروشنده · خریدار · دانشگاه · …
+  roleKey             String
+  tier                PartyTier
+  state               PartyDocumentState @default(PENDING)
+  /// آیا تأیید این طرف برای FINALIZED شدن لازم است. D3: «تأیید همهٔ طرف‌هایی که
+  /// محیط کاری دارند» ⇒ پیش‌فرض true وقتی tier=PLATFORM.
+  approvalRequired    Boolean            @default(false)
+  /// کانال ارسال برای پلهٔ ۲ و ۳ — webhook | email | bale | eitaa | manual
+  deliveryChannel     String?
+  deliveredAt         DateTime?
+  respondedAt         DateTime?
+  invitedAt           DateTime           @default(now())
+  /// ت۲۰ — شناسهٔ سند در سیستم طرف مقابل (adapter مؤدیان/قرارداد JSON نسخه‌دار
+  /// خودمان، از فاز ۱). ستون‌ها فاز ۰ هستند چون افزودنشان بعد از ورود دادهٔ
+  /// واقعی یک migration روی جدول داغ است.
+  externalDocumentRef String?
+  /// "atlas.v1" | "moadian.v1". قاعدهٔ ۹.۵-۴: پلهٔ ۱ فقط درون یک نصب معنا دارد؛
+  /// طرف مقابلی که روی نصب دیگری است همیشه EXTERNAL_SYSTEM است، حتی اگر آن
+  /// نصب هم مال ما باشد.
+  payloadFormat       String?
+
+  // حذف Document (به‌ندرت رخ می‌دهد؛ Document عملاً حذف نمی‌شود، به‌جایش
+  // status=CANCELLED) یعنی DocumentPartyهای آن هم حذف می‌شوند.
+  document  Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  // حذف Workspace فقط وقتی هیچ DocumentPartyای دیگر به آن اشاره نکند —
+  // وگرنه تاریخچهٔ رؤیت‌پذیری سند (که مستقیماً از همین ستون مشتق می‌شود، بند ۱
+  // کارت) یتیم می‌شود.
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  // همان استدلال: حذف Party فقط وقتی هیچ DocumentPartyای به آن اشاره نکند.
+  party     Party?     @relation(fields: [partyId], references: [id], onDelete: Restrict)
+
+  @@index([documentId])
+  @@index([workspaceId, state])
+  @@index([partyId])
+}
+
+/// «درخواست ویرایش» — D3. یک درخواست باز، سند را در IN_REVIEW نگه می‌دارد.
+model DocumentEditRequest {
+  id                      String            @id @default(cuid())
+  documentId              String
+  documentPartyId         String
+  requestedByMembershipId String?
+  /// لنگر در متن — شمارهٔ ماده/بند. مثال واقعی: «متن پیشنهادی مادهٔ ۱۴ و مادهٔ ۶
+  /// جهت ویرایش ۴» (سند ۱۴۰۵۰۶۱۳۲)
+  anchor                  String?
+  currentText             String?
+  proposedText            String?
+  rationale               String?
+  status                  EditRequestStatus @default(OPEN)
+  resolvedInRevisionId    String?
+  createdAt               DateTime          @default(now())
+  resolvedAt              DateTime?
+
+  document    Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  requestedBy Membership? @relation(fields: [requestedByMembershipId], references: [id])
+
+  @@index([documentId, status])
+}
+
+enum EditRequestStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+/// «اعلام نظر» — D3. عمداً جدا از EditRequest: نظر، سند را بلوکه نمی‌کند.
+model DocumentOpinion {
+  id                 String   @id @default(cuid())
+  documentId         String
+  documentPartyId    String
+  authorMembershipId String?
+  body               String
+  /// موافق | مخالف | مشروط | صرفاً اطلاع
+  stance             String   @default("NOTE")
+  createdAt          DateTime @default(now())
+
+  document Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  author   Membership? @relation(fields: [authorMembershipId], references: [id])
+
+  @@index([documentId])
+}
+
+/// انتقال راهبری — D3: «با درخواست و تأیید، یا با تصمیم یک صورتجلسه».
+model StewardshipTransfer {
+  id              String         @id @default(cuid())
+  documentId      String
+  fromWorkspaceId String
+  toWorkspaceId   String
+  /// REQUEST = سازمان دیگری درخواست راهبری داده و تأیید شده
+  /// MEETING_DECISION = با تصمیم صورتجلسه واگذار شده
+  basis           TransferBasis
+  /// صورتجلسه‌ای که مبنای واگذاری است — خودش یک Document از نوع MINUTES
+  basisDocumentId String?
+  status          TransferStatus @default(REQUESTED)
+  requestedAt     DateTime       @default(now())
+  decidedAt       DateTime?
+  note            String?
+
+  document      Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  basisDocument Document? @relation("TransferBasis", fields: [basisDocumentId], references: [id])
+
+  @@index([documentId, status])
+}
+
+enum TransferBasis {
+  REQUEST
+  MEETING_DECISION
+}
+
+enum TransferStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+/// تاریخچهٔ نسخه — جبران‌کنندهٔ چیزی که تصمیم «منبع حقیقت گیت» می‌خرید (بخش ۰-۳).
+model DocumentRevision {
+  id                 String   @id @default(cuid())
+  documentId         String
+  revisionNo         Int
+  body               String
+  fields             Json     @default("{}")
+  authorMembershipId String?
+  /// خلاصهٔ تغییر — «ویرایش ۴: مادهٔ ۱۴ و مادهٔ ۶»
+  summary            String?
+  createdAt          DateTime @default(now())
+
+  document Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  author   Membership? @relation(fields: [authorMembershipId], references: [id])
+
+  @@unique([documentId, revisionNo])
+  @@index([documentId])
+}
+
+/// ستون «مرتبط با» دفتر اسناد — ولی تایپ‌شده، چون داده دو الگوی متفاوت دارد (بخش ۱-۱).
+model DocumentLink {
+  id        String           @id @default(cuid())
+  fromId    String
+  toId      String
+  kind      DocumentLinkKind
+  createdAt DateTime         @default(now())
+
+  from Document @relation("LinkFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to   Document @relation("LinkTo", fields: [toId], references: [id])
+
+  @@unique([fromId, toId, kind])
+  @@index([toId])
+}
+
+enum DocumentLinkKind {
+  ATTACHMENT_OF // پیوست — 140505114 → 140505113
+  DERIVED_FROM // پیش‌فاکتور از پیشنهاد — 140506133 → 140506124
+  SUPERSEDES // ویرایش بعدی — 140506126 → 140506125
+  REPORTS_ON // گزارش پایان مرحله — 140506135 → 140505113
+  REFERENCES // «مستند به»
+}
+
+/// شمارندهٔ سند. شمارنده **سراسری** است و ماهانه ریست نمی‌شود — دلیلش در
+/// tools/contract-number/README.md و دفتر-شماره-اسناد.md ثبت است. از ۱۱۰ شروع شد.
+model DocumentNumberSequence {
+  id          String   @id @default(cuid())
+  workspaceId String   @unique
+  /// آخرین سه‌رقمیِ مصرف‌شده. فرمت نهایی: `${jYear}${jMonth}${seq.toString().padStart(3,'0')}`
+  lastSeq     Int      @default(109)
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id])
+}
+
+/// اقساط — از داشبورد-عملیات.md بند ۴ و «جدول اقساط» پیش‌فاکتور وارش.
+/// عمداً جدول است نه Json: داشبورد BI فاز ۱ روی «سررسید بعدی / معوق / مجموع دریافتی» است.
+model Installment {
+  id         String            @id @default(cuid())
+  documentId String
+  seq        Int
+  amount     BigInt // ریال
+  dueOn      DateTime
+  /// «بابت» — «۵۰٪ بستهٔ گرافیک + ۴۰٪ سایت»
+  reason     String?
+  /// رویدادِ گرهی — «تحویل فایل چاپی کارت ویزیت». اقساط نمونه به **تحویل** گره خورده‌اند نه به تاریخ خالص.
+  milestone  String?
+  status     InstallmentStatus @default(PENDING)
+  paidOn     DateTime?
+  paidAmount BigInt?
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, seq])
+  @@index([status, dueOn])
+}
+
+enum InstallmentStatus {
+  PENDING // در-انتظار
+  PAID // پرداخت-شده
+  OVERDUE // معوق
+  WAIVED
+}
+
+/// ردیف‌های سند مالی — پیش‌فاکتور/فاکتور. ستون‌ها از پیش‌فاکتور وارش:
+/// «قیمت اصلی» (نرخ فهرست) در برابر «قیمت توافقی» (نرخ این قرارداد) — تخفیف مشتق می‌شود.
+model DocumentLineItem {
+  id                 String  @id @default(cuid())
+  documentId         String
+  seq                Int
+  title              String
+  description        String?
+  quantity           Int     @default(1)
+  listPrice          BigInt? // قیمت اصلی
+  agreedPrice        BigInt // قیمت توافقی
+  /// ONE_TIME (اقلام پروژه‌ای) | MONTHLY (خدمات مستمر) — تفکیک صریح پیش‌فاکتور وارش
+  billing            String  @default("ONE_TIME")
+  /// آیا این ردیف بیرون از بستهٔ استاندارد است — «تفکیک بسته از سفارشی»،
+  /// مهم‌ترین بند راهنمای-تولید-قرارداد.md. کد ماژول: M1, M2, M4 …
+  moduleCode         String?
+  isCustom           Boolean @default(false)
+  acceptanceCriteria String? // «هر ماژول باید معیار پذیرش عینی داشته باشد»
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, seq])
+}
+
+/// پیوست — الگوی اسناد/مشتریان/<نام>/ (اسکن و عکس) و «اسناد دریافتی» پروندهٔ وارش.
+model Attachment {
+  id          String      @id @default(cuid())
+  documentId  String?
+  partyId     String?
+  fileName    String
+  mimeType    String
+  sizeBytes   Int
+  bucket      String
+  objectKey   String
+  sha256      String
+  sensitivity Sensitivity @default(CONFIDENTIAL)
+  /// الگوی داده/مشتریان.md — دارایی سنگینی که داخل سامانه نیست، فقط اشاره‌گر دارد
+  externalRef String?
+  note        String? // «کاتالوگ ۱۴۰۲ — ۷ صفحه A4، تصویری (بدون متن)»
+  createdAt   DateTime    @default(now())
+
+  document Document? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  party    Party?    @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@index([partyId])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۴) کار — از تیم/_قالب‌ها/قالب-برنامه-هفتگی.md و قالب-گزارش-روزانه.md
+// ─────────────────────────────────────────────────────────
+
+enum TaskStatus {
+  OPEN // ⬜ باز
+  IN_PROGRESS // 🟡 در جریان
+  BLOCKED // ⛔ مسدود — «🚧 گیر کردم روی» گزارش روزانه
+  DONE // ✅
+  DROPPED // «کاری که حذف شد» — قالب هفتگی: دو هفته انجام نشده ⇒ حذف، نه تکرار
+}
+
+model Task {
+  id                    String     @id @default(cuid())
+  workspaceId           String
+  title                 String
+  description           String?
+  unit                  OrgUnit?
+  status                TaskStatus @default(OPEN)
+  /// سه فیلد الزامیِ قالب برنامهٔ هفتگی: «عدد هدف + مهلت + خروجی مشخص».
+  /// قالب صریح می‌گوید بدون این سه، «هنوز فکر نشده».
+  targetValue           String?
+  dueAt                 DateTime?
+  expectedOutput        String?
+  assigneeMembershipId  String?
+  createdByMembershipId String?
+  /// سند مرتبط — «کارهای باز» انتهای پروندهٔ وارش به همان پرونده گره خورده‌اند
+  documentId            String?
+  projectId             String?
+  blockerNote           String?
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+  doneAt                DateTime?
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id])
+  assignee  Membership? @relation("TaskAssignee", fields: [assigneeMembershipId], references: [id])
+  createdBy Membership? @relation("TaskCreator", fields: [createdByMembershipId], references: [id])
+  document  Document?   @relation(fields: [documentId], references: [id])
+
+  @@index([workspaceId, status])
+  @@index([assigneeMembershipId, status])
+  @@index([dueAt])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۵) اعلان — شکل از prisma/etebar/schema.prisma:899، با افزودن workspaceId
+// ─────────────────────────────────────────────────────────
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+model Notification {
+  id           String               @id @default(cuid())
+  userId       String
+  /// شبک این را ندارد و fa.json‌اش هم اعتراف کرده: «در حال حاضر تنظیمات اعلان برای
+  /// تمام محیط‌های کاری یکسان است». برای smart-org از روز اول per-workspace است.
+  workspaceId  String?
+  type         String // DOCUMENT_INVITED · EDIT_REQUESTED · INSTALLMENT_DUE · TASK_ASSIGNED · AI_QUOTA_WARNING
+  title        String
+  message      String
+  link         String?
+  priority     NotificationPriority @default(NORMAL)
+  isRead       Boolean              @default(false)
+  /// کانال‌هایی که واقعاً ارسال شد — in-app | sms | bale | eitaa
+  deliveredVia Json                 @default("[]")
+  createdAt    DateTime             @default(now())
+  readAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([workspaceId, type])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۶) قالب مرکزی و رستهٔ شغلی — §۶.۵ بریف
+// ─────────────────────────────────────────────────────────
+
+/// قالب **مرکزی** است. هیچ کپی per-workspace وجود ندارد — فقط WorkspaceTemplateOverride
+/// که یک **وصله** است نه یک کپی.
+model Template {
+  id             String   @id @default(cuid())
+  key            String   @unique
+  documentTypeId String
+  nameFa         String
+  /// بدنهٔ مارک‌داون با جای‌گیرها. قالب پروپوزال نمونه: «۸۰٪ ثابت،
+  /// فقط بخش‌های 🔸 را عوض کن» ⇒ جای‌گیر یک مفهوم صریح است.
+  body           String
+  /// شِمای فیلدهای متغیر — «به‌مرور چیزهایی که هاردکدند متغیر می‌شوند» §۶.۵.
+  /// [{ key:"clientName", label:"نام مشتری", type:"text", required:true }, …]
+  fieldsSchema   Json     @default("[]")
+  version        Int      @default(1)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  documentType DocumentType                @relation(fields: [documentTypeId], references: [id])
+  versions     TemplateVersion[]
+  overrides    WorkspaceTemplateOverride[]
+  bundleItems  BusinessCategoryTemplate[]
+
+  @@index([documentTypeId])
+}
+
+model TemplateVersion {
+  id           String   @id @default(cuid())
+  templateId   String
+  version      Int
+  body         String
+  fieldsSchema Json     @default("[]")
+  changeNote   String?
+  createdAt    DateTime @default(now())
+
+  template Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, version])
+}
+
+/// ⚠️ عمداً **وصله**، نه کپی. فقط بخش‌های بازنویسی‌شده و مقادیر پیش‌فرض را نگه می‌دارد،
+/// تا ارتقای قالب مرکزی به محیط کاری برسد (§۶.۵: «هسته را رشد می‌دهند»).
+model WorkspaceTemplateOverride {
+  id          String   @id @default(cuid())
+  workspaceId String
+  templateId  String
+  /// { "sections": { "۴": "متن جایگزین …" }, "defaults": { "paymentTerms": "۴۰/۳۰/۳۰" } }
+  patch       Json     @default("{}")
+  /// نسخهٔ مرکزی‌ای که این وصله رویش نوشته شده — برای هشدار وقتی مرکزی جلو رفت
+  baseVersion Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  template  Template  @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, templateId])
+}
+
+/// «رستهٔ شغلی و نوع کسب‌وکار» §۶.۵ — بستهٔ راه‌اندازی مشتری جدید.
+model BusinessCategory {
+  id           String   @id @default(cuid())
+  key          String   @unique // WEB_AGENCY · NANO_INDUSTRY · LAW_FIRM · TRADITIONAL_MEDICINE
+  nameFa       String
+  /// صنف کلان §۴ بریف — SERVICE (خدماتی) · TRADE (بازرگانی) · MANUFACTURING (تولیدی)
+  sector       String
+  /// واحدهای فعال برای این رسته — §۴ می‌گوید ۱ تا ۷ برای هر سه صنف لازم‌اند
+  enabledUnits Json     @default("[]")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  templates  BusinessCategoryTemplate[]
+  workspaces Workspace[]
+}
+
+model BusinessCategoryTemplate {
+  id                 String  @id @default(cuid())
+  businessCategoryId String
+  templateId         String
+  sortOrder          Int     @default(0)
+  /// آیا با راه‌اندازی محیط کاری، یک نمونهٔ خالی از این قالب ساخته شود
+  seedOnOnboarding   Boolean @default(false)
+
+  businessCategory BusinessCategory @relation(fields: [businessCategoryId], references: [id], onDelete: Cascade)
+  template         Template         @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([businessCategoryId, templateId])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۷) شریک (D4) — فقط مدل، بدون UI در فاز ۱
+// ─────────────────────────────────────────────────────────
+
+/// §۸ بریف: «شریف والدِ محیط‌های کاری نیست» — پس هیچ سلسله‌مراتبی اینجا نیست،
+/// فقط انتساب + دامنهٔ گزارش.
+model Partner {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  contactName  String?
+  contactPhone String?
+  note         String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workspaces Workspace[]
+  leads      Lead[]
+  expenses   Expense[]
+}
+
+// ─────────────────────────────────────────────────────────
+// ۸) لاگ دسترسی — §۸ بریف: «تیم ما به‌نیابت از مشتری وارد می‌شود»
+//    شکل پایه از prisma/etebar/schema.prisma:930 (ActivityLog)
+// ─────────────────────────────────────────────────────────
+
+model AccessLog {
+  id          String       @id @default(cuid())
+  userId      String
+  /// محیط کاری‌ای که داده‌اش دیده شد
+  workspaceId String?
+  /// true یعنی اپراتور ما به‌نیابت از مشتری وارد شده بود — چیزی که shaback ندارد
+  onBehalfOf  Boolean      @default(false)
+  action      String // VIEW · CREATE · UPDATE · EXPORT · IMPERSONATE_START · IMPERSONATE_END
+  entity      String // Document · Party · Membership · Attachment
+  entityId    String?
+  /// آیا رکوردِ دیده‌شده محرمانه بود — CLAUDE.md §محرمانگی
+  sensitivity Sensitivity?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime     @default(now())
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id])
+
+  @@index([workspaceId, createdAt])
+  @@index([userId, createdAt])
+  @@index([entity, entityId])
+  @@index([onBehalfOf, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۸-ب) کنسول سشن‌ها — کارت ۲۹، DESIGN.md §۱ تصمیم ۵–۷ و §۳ T2/T3/T7
+//      جانشین Remote Control: پنل به سشن‌های CLI دسترسی می‌دهد، با گیت عامل
+//      دوم پیامکی + pin دستگاه + لاگ ممیزی زنجیره‌ی هش append-only.
+// ─────────────────────────────────────────────────────────
+
+/// دستگاه pin‌شده برای کنسول — کد پیامکی به‌تنهایی روی دستگاه ناشناخته کار
+/// نمی‌کند (T2). هر دستگاه تازه با یک کد پیامکی + نام‌گذاری ثبت می‌شود.
+model ConsoleDevice {
+  id         String    @id @default(cuid())
+  userId     String
+  /// SHA-256 کوکی تصادفی دستگاه (نه User-Agent/IP) — یکتا در کل سیستم
+  deviceHash String    @unique
+  /// نام کاربرپسند («موبایل سعید»، «لپ‌تاپ») — کاربر هنگام ثبت می‌دهد
+  label      String
+  lastSeenAt DateTime  @default(now())
+  createdAt  DateTime  @default(now())
+  /// باطل‌شده‌ها حذف نمی‌شوند (قاعده‌ی isActive/خانگی) — رکورد برای ممیزی می‌ماند
+  revokedAt  DateTime?
+
+  // دستگاه بی کاربر معنا ندارد — حذف User یعنی دستگاه‌هایش هم بی‌فایده‌اند
+  // (مثل AccessLog بالا، همان توجیه).
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// لاگ ممیزی کنسول — append-only، سه لایه (DESIGN.md §۳ T7): این جدول +
+/// REVOKE UPDATE/DELETE + trigger در migration + آینه‌ی journald.
+/// rowHash = sha256(prevHash + canonicalJson(سطر بی hash))‌; سطر اول prevHash="genesis".
+/// 🔴 صادقانه: مالک جدول (نقش atlas) می‌تواند trigger/REVOKE را بردارد ⇒ ضمانت
+/// واقعی لایه‌ی سوم (journald + export شبانه) است، نه این دو لایه‌ی دیگر.
+/// سنجیده (کارت ۲۹، dev): `atlas` در این محیط `rolsuper=true` است ⇒ لایه‌ی ۱
+/// (REVOKE) عملاً بی‌اثر است چون superuser از هر ACL عبور می‌کند؛ لایه‌ی ۲
+/// (trigger) مستقل از superuser اجرا می‌شود و تنها کنترل واقعی دیتابیسی است
+/// تا کسی trigger را خاموش/حذف کند. در production اگر نقش کم‌دسترس‌تری وصل
+/// شود، لایه‌ی ۱ هم مؤثر می‌افتد.
+model ConsoleAuditLog {
+  id             String   @id @default(cuid())
+  /// ترتیب واقعی زنجیره — نه `at`. سنجیده (کارت ۲۹، تأییدکننده‌ی مستقل): با
+  /// `at = new Date()` بیرون از تراکنش/قفل، دو نویسنده‌ی هم‌زمان می‌توانند
+  /// هر دو همان prevHash را بخوانند چون ترتیب commit با ترتیب `at` یکی
+  /// نیست — زنجیره دوشاخه می‌شود. `seq` فقط داخل تراکنش قفل‌شده مقدار
+  /// می‌گیرد (autoincrement زیر pg_advisory_xact_lock)، پس ترتیبش همان
+  /// ترتیب واقعی acquire‌شدن قفل است؛ پیشینه با `ORDER BY seq` پیدا می‌شود،
+  /// نه `at`.
+  seq            BigInt   @unique @default(autoincrement())
+  at             DateTime @default(now())
+  actorUserId    String
+  actorIp        String?
+  userAgent      String?
+  /// ایستگاه CLI («saeed»، «redman»، «zeynali») — نال برای فعل‌های بی‌ایستگاه (مثل NONCE)
+  station        String?
+  /// شناسه‌ی کوتاه سشن (۸ رقمی) — فقط برای فعل‌های روی یک سشن مشخص
+  sessionShortId String?
+  sessionName    String?
+  /// UNLOCK_OK · UNLOCK_DENY · READ · MESSAGE · STOP · SUCCESSOR_REQUEST · ...
+  verb           String
+  /// JSON بی هیچ کد OTP/توکن — فقط آرگومان‌های بی‌خطر فعل
+  argv           String
+  payloadSha256  String?
+  payloadChars   Int?
+  /// OK · DENY · ERROR
+  result         String
+  prevHash       String
+  rowHash        String
+
+  // append-only عمدی: حذف User هرگز نباید سطر لاگ را پاک کند — Restrict،
+  // نه Cascade (برخلاف AccessLog بالا، که لاگ دسترسی معمول است و این لاگ
+  // ممیزی امنیتی است).
+  actor User @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([at])
+  @@index([actorUserId, at])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۹) پل به ai-hub — جزئیات در بخش ۷
+// ─────────────────────────────────────────────────────────
+
+/// نگاشت محیط کاری به Tenant در ai-hub. هیچ کلید مدلی در این اپ نیست (D5).
+model WorkspaceAiTenantLink {
+  id          String   @id @default(cuid())
+  workspaceId String   @unique
+  /// شناسهٔ Tenant در پایگاه دادهٔ ai-print/ai-hub
+  aiTenantId  String
+  /// توکن API همان Tenant — رمزنگاری‌شده، هرگز خام برنگردد
+  apiTokenEnc String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────────────────
+// ۱۰) برش فاز ۱: سرنخ → پروپوزال → قرارداد — جزئیات در بخش ۶
+// ─────────────────────────────────────────────────────────
+
+enum LeadStage {
+  NEW // لید جدید — شمارندهٔ گزارش روزانه
+  CONTACTED // تماس خروجی انجام شد
+  QUALIFIED // «لید واجد شرایط تحویل‌شده به دفتر» — KPI پروفایل ۰۱
+  PROPOSED // پیشنهاد ارسال شد
+  NEGOTIATING
+  WON
+  LOST
+}
+
+model Lead {
+  id                  String    @id @default(cuid())
+  workspaceId         String
+  partyId             String?
+  /// وقتی هنوز Party ساخته نشده — لید خام از دیوار/کانال/نمایشگاه
+  rawName             String?
+  rawPhone            String?
+  /// منبع — مقادیر واقعی نمونه: divar · eitaa_channel · rubika_channel ·
+  /// referral · exhibition · inbound_call · partner
+  source              String
+  sourceDetail        String?
+  /// شریکی که این لید را آورد (D4) — ارث‌بری به Workspace موقع تبدیل
+  partnerId           String?
+  unit                OrgUnit   @default(MARKETING)
+  stage               LeadStage @default(NEW)
+  estimatedValue      BigInt?
+  ownerMembershipId   String?
+  /// سندی که این لید به آن تبدیل شد (پیشنهاد یا قرارداد)
+  convertedDocumentId String?
+  lostReason          String?
+  note                String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  party             Party?    @relation(fields: [partyId], references: [id])
+  partner           Partner?  @relation(fields: [partnerId], references: [id])
+  convertedDocument Document? @relation(fields: [convertedDocumentId], references: [id])
+
+  @@index([workspaceId, stage])
+  @@index([workspaceId, source])
+  @@index([partnerId])
+}
+
+/// فهرست قیمت — اسناد/فروش/لیست-قیمت.md و ۸ سند پلن کنار آن.
+/// «این سند مبنای فروش است» (CLAUDE.md). مرکزی نیست: per-workspace.
+model PriceListItem {
+  id                 String   @id @default(cuid())
+  workspaceId        String
+  unit               OrgUnit  @default(SALES)
+  /// خانوادهٔ پلن — seo · website_corporate · website_shop · social_media · hosting · print
+  family             String
+  planKey            String // basic · growth · enterprise
+  title              String
+  description        String?
+  listPrice          BigInt
+  billing            String   @default("ONE_TIME") // ONE_TIME | MONTHLY | YEARLY
+  /// سرفصل‌های بسته — مبنای «تفکیک بسته از سفارشی»
+  features           Json     @default("[]")
+  /// «سقف تخفیف مجاز بدون اجازهٔ سعید» — در نمونه هنوز جای خالی است (CLAUDE.md §نکات باز)
+  maxDiscountPercent Int?
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([workspaceId, family, planKey])
+  @@index([workspaceId, family])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۱۱) هزینه — ت۲۱، در سند استخراج نیست. سهم شریف بر سود خالص وصول‌شده است:
+//     کمیسیون روی «وصول‌شده − هزینهٔ ثبت‌شده»، نه روی Installment.paidAmount
+//     تنها و نه روی Document.totalAmount. مدل کمیسیون خودش اینجا ساخته نمی‌شود
+//     (ش۷ هنوز عدد ندارد) — فقط ورودی‌هایش (وصول + هزینه) ثبت‌شدنی می‌شوند.
+// ─────────────────────────────────────────────────────────
+
+enum ExpenseCategory {
+  DEVELOPMENT // توسعهٔ سامانه
+  INFRASTRUCTURE // زیرساخت و سرور
+  AI_USAGE // مصرف هوش مصنوعی (ai-hub)
+  THIRD_PARTY // سرویس/پیمانکار بیرونی
+  OTHER
+}
+
+model Expense {
+  id                     String          @id @default(cuid())
+  workspaceId            String
+  partnerId              String?
+  documentId             String?
+  category               ExpenseCategory
+  title                  String
+  /// ریال — BigInt چون قرارداد ۱٬۴۰۰٬۰۰۰٬۰۰۰ تومانی در نمونه هست و جمع سالانه از Int رد می‌شود.
+  amount                 BigInt
+  incurredOn             DateTime
+  recordedByMembershipId String?
+  note                   String?
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  // حذف Workspace فقط وقتی هیچ Expenseای دیگر به آن اشاره نکند — هزینهٔ ثبت‌شده
+  // یک رکورد مالی است، نباید بی‌صدا با محیط کاری‌اش حذف شود.
+  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  partner    Partner?    @relation(fields: [partnerId], references: [id])
+  document   Document?   @relation(fields: [documentId], references: [id])
+  recordedBy Membership? @relation(fields: [recordedByMembershipId], references: [id])
+
+  @@index([workspaceId, incurredOn])
+  @@index([partnerId])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۱۲) نصب و لایسنس — ت۲۲، در سند استخراج نیست. نصب on-prem همیشه متصل،
+//     لایسنس‌دار و شناسایی‌شده است (برای مدیریت شبکهٔ اجتماعی/سایت به‌هرحال
+//     اینترنت لازم دارد). هیچ فراخوان تأیید آنلاین لایسنسی در این فاز ساخته
+//     نمی‌شود — فقط مدل؛ تلهٔ ۹ PLAN §۴: هیچ چیز نباید فرض کند ابر ما در دسترس است.
+// ─────────────────────────────────────────────────────────
+
+enum LicenseStatus {
+  ACTIVE
+  SUSPENDED
+  EXPIRED
+}
+
+model Installation {
+  id                String         @id @default(cuid())
+  /// همان مقداری که در .env نصب می‌نشیند — کارت ۱۱ تولیدش می‌کند.
+  installationKey   String         @unique
+  deploymentKind    DeploymentKind
+  orgLegalName      String
+  orgNationalId     String // شناسهٔ ملی
+  orgRegistrationNo String // شماره ثبت
+  orgEconomicCode   String?
+  contactName       String?
+  contactPhone      String?
+  version           String?
+  lastSeenAt        DateTime?
+  isActive          Boolean        @default(true)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  workspaces Workspace[]
+  licenses   License[]
+}
+
+model License {
+  id             String        @id @default(cuid())
+  installationId String
+  /// ت۲۴: عدد کانفیگ است نه کد.
+  planKey        String?
+  seats          Int?
+  issuedOn       DateTime
+  expiresOn      DateTime?
+  status         LicenseStatus @default(ACTIVE)
+  signature      String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  // حذف Installation یعنی همهٔ License‌های آن هم حذف می‌شوند — License بدون
+  // نصب هویت مستقل ندارد.
+  installation Installation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+
+  @@index([installationId, status])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۱۳) چت و درگاه مدل — `docs/smart-org/features/CHAT_GATEWAY_PLAN.md` §۲
+//     (تصمیم چ‌ت۲). ⚠️ گفتگو حالتِ اپ است، نه یک Document ن‌طرفه‌ی سرپرستی‌شده:
+//     دیده‌شدنش از روی مجموعهٔ طرف‌ها derive نمی‌شود، از workspaceId/ownerUserId
+//     مستقیم می‌آید — پس تلهٔ ۸ PLAN §۴ («Document نباید workspaceId داشته باشد»)
+//     این دو مدل را شامل نمی‌شود؛ این‌جا دربارهٔ جدول دیگری است.
+// ─────────────────────────────────────────────────────────
+
+/// سه مسیر درگاه مدل. 🔴 دقیقاً همین سه مقدار در `prisma/ai-print/schema.prisma`
+/// هم به‌صورت `enum AiRoute` جداگانه تعریف شده‌اند — دو پایگاه‌داده‌ی مستقل
+/// (`smart_org_db` و `aip_db`)، پس یک enum مشترک بین‌پایگاه‌داده‌ای ممکن نیست؛
+/// هر تغییر در این enum باید در هر دو فایل با هم اعمال شود.
+enum AiRoute {
+  CLAUDE_CODE_OWNER // مسیر ۱ — فقط سعید، agent کامل روی dev؛ قید اشتراک کد در درگاه است نه این‌جا
+  ANTHROPIC_API // مسیر ۲ — کلید مستقیم Anthropic، سنجش توکنی به ازای تعرفه
+  OLLAMA // مسیر ۳ — Ollama داخلی، فقط ثبت، بدون هزینه
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  TOOL // رویداد ابزار مسیر ۱ — متن آن در events نگه داشته می‌شود نه در content
+}
+
+enum ChatMessageStatus {
+  STREAMING // اگر بعد از کرش درگاه/اجراگر همین‌جا بماند، UI پیام را ناموفق نشان می‌دهد نه یک حباب خالی
+  DONE
+  ERROR
+}
+
+/// گفتگوی چت — داده‌ی اپ، نه سند ن‌طرفه (یادداشت بالای این بخش را ببین).
+model ChatConversation {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  // دیده‌شدن: فقط صاحب — چ‌ت۲ در PLAN §۲. دسترسیِ «+ مدیر محیط کاری» از
+  // Membership.role ∈ {OWNER, ADMIN} می‌آید (کارت ۹)، نه از ستونی این‌جا.
+  ownerUserId       String
+  title             String?
+  /// در لحظهٔ ساخت قفل می‌شود؛ بعدش دیگر قابل تغییر نیست (`CHAT_GATEWAY_PLAN.md` §۲).
+  route             AiRoute
+  model             String?
+  /// session_id برای `claude --resume`، فقط برای مسیر ۱ معنا دارد؛ مسیرهای ۲ و ۳
+  /// همیشه NULL می‌مانند.
+  providerSessionId String?
+  /// کارت ۴۹ — وقتی گفتگو به یک سشن کنسول چسبیده باشد: ایستگاه و شناسه‌ی کوتاه ۸ رقمی.
+  /// station/shortId با هم ست یا هر دو NULL — هیچ‌وقت یکی؛ instance همراهشان ست می‌شود
+  /// (کارت ۶۹). `route`/`model` این گفتگو دست‌نخورده می‌مانند؛ چسبیدن فقط مقصد پیام را
+  /// عوض می‌کند، نه نوع مسیرش. وقتی ست باشد، ارسال پیام اصلاً به درگاه
+  /// (`lib/ai/hub-client.ts`) نمی‌رود — `console-bridge.ts`.
+  consoleStation    String?
+  consoleShortId    String?
+  /// کلید نمونه‌ی کنسول (کاربر لینوکس، کارت ۶۱). `NULL` در ردیف‌های قدیمی = نمونه‌ی
+  /// پیش‌فرض.
+  consoleInstance   String?
+  archivedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // حذف Workspace یعنی گفتگوهای آن هم حذف می‌شوند — گفتگو بدون محیط کاری معنا ندارد.
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // حذف User مجاز نیست تا وقتی گفتگویی به او اشاره می‌کند (قاعدهٔ خانگی isActive
+  // به‌جای soft-delete؛ کاربر واقعی isActive=false می‌شود نه حذف) — Restrict فقط محافظ است.
+  ownerUser User      @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+
+  messages ChatMessage[]
+
+  // چ‌ت۲ — صاحب **و** مدیر محیط کاری (کارت ۹) در یک کوئری. عمداً بدون
+  // isPrivate/visibility یا جدول ACL جدا: یک مکانیسم دوم کنار Membership.role
+  // یعنی این دو دیر یا زود از هم واگرا می‌شوند.
+  @@index([workspaceId, ownerUserId, updatedAt])
+  // کارت ۴۹ — جست‌وجوی سریع «کدام گفتگو به این سشن چسبیده» (verify/detach/پل سرور).
+  // کارت ۶۹ — instance جلوی ستون‌ها آمد (station/shortId به‌تنهایی بین نمونه‌ها یکتا نیستند).
+  @@index([consoleInstance, consoleStation, consoleShortId])
+}
+
+/// پیام چت. محتوای مسیر ۱ شامل رویدادهای ابزار (events) هم می‌شود.
+model ChatMessage {
+  /// = Idempotency-Key فرستاده‌شده به درگاه هنگام ارسال این پیام — تکرار یک
+  /// ارسال (مثلاً به‌خاطر timeout شبکه) دوباره سنجش نمی‌شود؛ پس این ستون فقط
+  /// شناسهٔ ردیف نیست، تضمین idempotency هم هست.
+  id             String            @id @default(cuid())
+  conversationId String
+  role           ChatRole
+  content        String            @db.Text
+  /// رویدادهای ابزار مسیر ۱ (tool_use/tool_result از stream-json)، برای مسیرهای دیگر NULL
+  events         Json?
+  status         ChatMessageStatus @default(STREAMING)
+  /// UsageRecord.id در `aip_db` (پایگاه‌داده‌ی دیگر). عمداً FK نیست — `aip_db` و
+  /// `smart_org_db` دو پایگاه‌داده‌ی مستقل‌اند و FK بین‌پایگاه‌داده‌ای در Postgres ممکن نیست.
+  usageRecordId  String?
+  inputTokens    Int               @default(0)
+  outputTokens   Int               @default(0)
+  createdAt      DateTime          @default(now())
+
+  // حذف ChatConversation یعنی پیام‌های آن هم حذف می‌شوند — پیام بدون گفتگو معنا ندارد.
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۱۴) دسترسی کارمند به ایستگاه/مسیر هوش مصنوعی — کارت ۱۷،
+//     `staff-access/DESIGN.md` §۱ بند ۱–۳ و §۴ (S6–S8)، `station-pool/DESIGN.md` §۱ تصمیم ۲.
+//     معیار بریف: «سعید برای هر نفر سشن و دسترسی را از پنل تعیین می‌کند و آن
+//     نفر فقط همان را می‌بیند». اشتراک جدا برای کارمند نیست — کارمند روی همان
+//     سه ایستگاه (یا استخرشان) و همان مسیر ۱ می‌رود؛ این مدل فقط «کدام
+//     ایستگاه/مسیر برایش باز است» را ثبت می‌کند، نه یک حساب دوم.
+// ─────────────────────────────────────────────────────────
+
+/// چرا PermissionGrant (بالاتر در این فایل) کافی نبود و این مدل دومی نیست که
+/// بازبین بعدی باید «یکی‌اش کند»: PermissionGrant فقط یک `capability: String`
+/// تخت دارد — «می‌تواند سند حذف کند» یا نه، یک بیت بی‌ساختار. این‌جا سه چیز
+/// باهم لازم است که یک رشته نگه‌شان نمی‌دارد: **کدام ایستگاه** (`station`,
+/// از `env` می‌آید، نه enum)، **کدام مسیر** (`AiRoute`)، و **چه سقفی**
+/// (`maxDailyMessages`) — و `@@unique([membershipId, station])` خودش قاعده‌ای
+/// است که یک capability تخت نمی‌تواند بیان کند (یک عضو حداکثر یک ردیف فعال
+/// به‌ازای هر ایستگاه). دو مکانیسم برای دو چیز متفاوت‌اند: یکی قابلیت ساده،
+/// دیگری انتساب ساختاریافته‌ی منبع هوش مصنوعی با ردپای grant/revoke.
+model StaffAiAccess {
+  id           String  @id @default(cuid())
+  membershipId String
+  /// نام ایستگاه (`saeed`/`redman`/`zeynali` — `isKnownClaudeStation()`،
+  /// `lib/ai/stations.ts`) یا شناسه‌ی رزرو `"pool"` (استخر —
+  /// `station-pool/DESIGN.md` تصمیم ۲: درگاه خودش ایستگاه را انتخاب می‌کند و
+  /// در UI کارمند نام ایستگاه دیده نمی‌شود). عمداً `String` نه `enum`: فهرست
+  /// ایستگاه‌ها از `SMART_ORG_CLAUDE_STATIONS` (env) می‌آید و یک ایستگاه تازه
+  /// نباید migration بخواهد؛ اعتبارسنجی در API است (`isKnownClaudeStation`
+  /// یا دقیقاً `"pool"`)، نه این‌جا.
+  station String
+  /// مسیری که این انتساب برایش معتبر است. `CLAUDE_CODE_OWNER` برای کارمند
+  /// مجاز ثبت می‌شود (تصمیم `SMO-M11` بند ۱ — فقط برای سازمان خودِ سعید در
+  /// پایلوت)؛ اعمال واقعی‌اش در درگاه است (کارت ۳۳: `AI_HUB_HOME_TENANT_IDS`)
+  /// و تا آن env روی `services/ai-print-api/.env` تنظیم نشود، این ردیف ثبت
+  /// می‌شود ولی درگاه همچنان `403` می‌دهد — UI این را با یک جمله‌ی فارسی
+  /// می‌گوید (کارت ۱۷)، نه با خطای گنگ.
+  route AiRoute
+  /// سقف روزانه‌ی اختیاری پیام — کنترل S6 (سوزاندن سهمیه‌ی سعید توسط کارمند).
+  /// `null` یعنی بدون سقف.
+  maxDailyMessages Int?
+  /// `User.id` ی کسی که grant را ثبت/تغییر داده (همیشه OWNER|ADMIN همان محیط
+  /// کاری) — برای AccessLog و عیب‌یابی، نه یک رابطه‌ی FK (کاربرِ اعطاکننده
+  /// می‌تواند بعداً غیرفعال/حذف شود بی‌آنکه این ردپا را بشکند).
+  grantedByUserId String
+  createdAt       DateTime  @default(now())
+  /// لغو با این ستون، نه حذف ردیف — قاعده‌ی خانه «isActive به‌جای soft-delete»:
+  /// ردپای grant/revoke باید بماند (S6/S8 و AccessLog).
+  revokedAt DateTime?
+
+  // حذف Membership یعنی انتساب‌های آن هم حذف می‌شوند — انتساب بدون عضویت معنا ندارد.
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, station])
+  @@index([membershipId, revokedAt])
+}

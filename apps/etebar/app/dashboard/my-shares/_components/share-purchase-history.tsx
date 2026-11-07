@@ -1,7 +1,10 @@
 // Source: pattern from ~/projects/shaback/frontend/app/(protected)/workspace/billing/basic/components/invoicing.tsx
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
+import { ImageDown, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Badge } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
@@ -67,8 +70,38 @@ function isFeeRow(p: Purchase) {
   return p.quantity === 0 && p.paymentMethod === 'ZIBAL'
 }
 
+/** آیا این ردیف دکمه‌ی دانلود فیش دارد؟ (Security rule: PACK.md §"Security rule") */
+function hasReceipt(p: Purchase) {
+  return !isFeeRow(p) && p.paymentMethod === 'ZIBAL' && (p.status === 'PAID' || p.status === 'AWAITING_APPROVAL')
+}
+
 export function SharePurchaseHistory({ purchases, limit, showViewAllLink }: SharePurchaseHistoryProps) {
   const rows = limit ? purchases.slice(0, limit) : purchases
+  // شناسه‌ی ردیفی که دانلودش در حال انجام است (null = هیچ‌کدام)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
+
+  async function downloadReceipt(p: Purchase) {
+    if (downloadingId) return
+    setDownloadingId(p.id)
+    try {
+      const res = await fetch(`/api/shares/purchases/${p.id}/receipt`)
+      if (!res.ok) {
+        toast.error('فیش این تراکنش در دسترس نیست')
+        return
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `فیش-پرداختی-${p.id}.png`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      toast.error('فیش این تراکنش در دسترس نیست')
+    } finally {
+      setDownloadingId(null)
+    }
+  }
 
   return (
     <Card>
@@ -89,11 +122,14 @@ export function SharePurchaseHistory({ purchases, limit, showViewAllLink }: Shar
               <TableHead className="min-w-32 h-10">روش پرداخت</TableHead>
               <TableHead className="min-w-24 text-end h-10">وضعیت</TableHead>
               <TableHead className="min-w-32 text-end h-10">تاریخ</TableHead>
+              <TableHead className="w-10 h-10" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((p) => {
               const fee = isFeeRow(p)
+              const receipt = hasReceipt(p)
+              const loading = downloadingId === p.id
               return (
                 <TableRow key={p.id}>
                   <TableCell className="text-sm text-foreground font-normal">
@@ -116,12 +152,30 @@ export function SharePurchaseHistory({ purchases, limit, showViewAllLink }: Shar
                   <TableCell className="text-sm text-secondary-foreground font-normal lg:text-end">
                     {toJalaliDateTime(p.createdAt)}
                   </TableCell>
+                  <TableCell className="text-end">
+                    {receipt && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!!downloadingId}
+                        onClick={() => downloadReceipt(p)}
+                        aria-label="دانلود فیش پرداختی"
+                        title="دانلود فیش پرداختی"
+                        className="size-8 p-0"
+                      >
+                        {loading
+                          ? <Loader2 className="size-4 animate-spin" />
+                          : <ImageDown className="size-4" />
+                        }
+                      </Button>
+                    )}
+                  </TableCell>
                 </TableRow>
               )
             })}
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="text-center text-sm text-secondary-foreground py-8">
+                <TableCell colSpan={6} className="text-center text-sm text-secondary-foreground py-8">
                   هنوز تراکنشی ثبت نشده است
                 </TableCell>
               </TableRow>

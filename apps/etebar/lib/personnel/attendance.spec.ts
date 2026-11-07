@@ -26,7 +26,12 @@ describe('canSignIn اعتبار (گیت غیبت)', () => {
     expect(decision).toEqual({ ok: false, code: 423, message: expect.stringContaining('1405/06/11') })
     expect(findFirst).toHaveBeenCalledWith({
       where: { userId: 'user-1', deletedAt: null },
-      select: { attendanceStatus: true, attendanceListDate: true },
+      select: {
+        attendanceStatus: true,
+        attendanceListDate: true,
+        registrationApprovalStatus: true,
+        registrationReviewNote: true,
+      },
     })
   })
 
@@ -55,5 +60,71 @@ describe('canSignIn اعتبار (گیت غیبت)', () => {
     const block = await getSignInBlock({ id: 'user-1', role: 'PERSONNEL' })
     expect(block).toMatchObject({ reason: 'ABSENT', code: 423, attendanceListDate: null })
     expect(block?.message).not.toContain('{{date}}')
+  })
+})
+
+describe('canSignIn اعتبار (گیت تأیید ثبت‌نام خارج از فهرست — registration-v2)', () => {
+  beforeEach(() => findFirst.mockReset())
+
+  it('registrationApprovalStatus=PENDING → 423 با reason: PENDING_APPROVAL', async () => {
+    findFirst.mockResolvedValue({ attendanceStatus: 'PRESENT', attendanceListDate: null, registrationApprovalStatus: 'PENDING', registrationReviewNote: null })
+    const decision = await personnelCanSignIn(user('PERSONNEL'))
+    expect(decision).toEqual({ ok: false, code: 423, message: expect.any(String) })
+    const block = await getSignInBlock({ id: 'user-1', role: 'PERSONNEL' })
+    expect(block).toMatchObject({ reason: 'PENDING_APPROVAL', code: 423, attendanceListDate: null })
+  })
+
+  it('PENDING و ABSENT هم‌زمان → PENDING_APPROVAL اولویت دارد', async () => {
+    findFirst.mockResolvedValue({
+      attendanceStatus: 'ABSENT',
+      attendanceListDate: '1405/06/11',
+      registrationApprovalStatus: 'PENDING',
+      registrationReviewNote: null,
+    })
+    const block = await getSignInBlock({ id: 'user-1', role: 'PERSONNEL' })
+    expect(block?.reason).toBe('PENDING_APPROVAL')
+  })
+
+  it('APPROVED + ABSENT → ABSENT (گیت تأیید مانع گیت غیبت نمی‌شود)', async () => {
+    findFirst.mockResolvedValue({
+      attendanceStatus: 'ABSENT',
+      attendanceListDate: '1405/06/11',
+      registrationApprovalStatus: 'APPROVED',
+      registrationReviewNote: null,
+    })
+    const block = await getSignInBlock({ id: 'user-1', role: 'PERSONNEL' })
+    expect(block?.reason).toBe('ABSENT')
+  })
+
+  it('REJECTED با یادداشت مدیر → پیام شامل یادداشت', async () => {
+    findFirst.mockResolvedValue({
+      attendanceStatus: 'PRESENT',
+      attendanceListDate: null,
+      registrationApprovalStatus: 'REJECTED',
+      registrationReviewNote: 'مدارک ناقص است',
+    })
+    const block = await getSignInBlock({ id: 'user-1', role: 'PERSONNEL' })
+    expect(block).toMatchObject({ reason: 'REJECTED', code: 423 })
+    expect(block?.message).toContain('مدارک ناقص است')
+  })
+
+  it('REJECTED بی یادداشت مدیر → پیام عمومی بی {{note}}', async () => {
+    findFirst.mockResolvedValue({
+      attendanceStatus: 'PRESENT',
+      attendanceListDate: null,
+      registrationApprovalStatus: 'REJECTED',
+      registrationReviewNote: null,
+    })
+    const block = await getSignInBlock({ id: 'user-1', role: 'PERSONNEL' })
+    expect(block?.reason).toBe('REJECTED')
+    expect(block?.message).not.toContain('{{note}}')
+  })
+
+  it('نقش غیر PERSONNEL → null (دیتابیس اصلاً خوانده نمی‌شود)', async () => {
+    findFirst.mockResolvedValue({ attendanceStatus: 'PRESENT', attendanceListDate: null, registrationApprovalStatus: 'PENDING', registrationReviewNote: null })
+    for (const role of ['ADMIN', 'SUPER_ADMIN', 'ORGANIZATION_ADMIN', 'OPERATOR', 'SUPPLIER']) {
+      expect(await getSignInBlock({ id: 'user-1', role })).toBeNull()
+    }
+    expect(findFirst).not.toHaveBeenCalled()
   })
 })

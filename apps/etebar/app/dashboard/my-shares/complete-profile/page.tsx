@@ -1,15 +1,16 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Container } from '@atlas/ui'
-import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
-import { Textarea } from '@atlas/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { FileUpload } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
@@ -20,11 +21,13 @@ import { IdentityVerificationCard } from './_components/identity-verification-ca
 import { MobileChangeDialog } from './_components/mobile-change-dialog'
 import { IdentityProblemsBanner, type IdentityProblem } from '@/components/shared/identity-problems-banner'
 import type { IdentityStatus } from '@/lib/identity/status'
+import { IRAN_PROVINCES, citiesOfProvince, withCurrent } from '@/lib/constants/iran-geo'
 
 interface ProfileData {
   firstName: string
   lastName: string
   nationalCode: string | null
+  nationalCodeLocked: boolean
   mobile: string | null
   fatherName: string | null
   birthDate: string | null
@@ -35,6 +38,8 @@ interface ProfileData {
   phone: string | null
   emergencyPhone: string | null
   address: string | null
+  province: string | null
+  city: string | null
   postalCode: string | null
   idBookletImageUrl: string | null
   nationalCardImageUrl: string | null
@@ -62,6 +67,8 @@ export default function CompleteProfilePage() {
   const [phone, setPhone] = useState('')
   const [emergencyPhone, setEmergencyPhone] = useState('')
   const [address, setAddress] = useState('')
+  const [province, setProvince] = useState('')
+  const [city, setCity] = useState('')
   const [postalCode, setPostalCode] = useState('')
   const [idBookletImageUrl, setIdBookletImageUrl] = useState('')
   const [nationalCardImageUrl, setNationalCardImageUrl] = useState('')
@@ -82,6 +89,8 @@ export default function CompleteProfilePage() {
         setPhone(d.phone ?? '')
         setEmergencyPhone(d.emergencyPhone ?? '')
         setAddress(d.address ?? '')
+        setProvince(d.province ?? '')
+        setCity(d.city ?? '')
         setPostalCode(d.postalCode ?? '')
         setIdBookletImageUrl(d.idBookletImageUrl ?? '')
         setNationalCardImageUrl(d.nationalCardImageUrl ?? '')
@@ -95,10 +104,18 @@ export default function CompleteProfilePage() {
 
   const birthDateLocked = profile?.identityStatus === 'VERIFIED'
   // SHAREHOLDER_REGISTER.md §۵.۳: نام پدر هم مثل تاریخ تولد از ثبت احوال می‌آید — بعد از احراز فقط‌خواندنی
-  const fatherNameLocked = profile?.identityStatus === 'VERIFIED'
+  const fatherNameLocked = profile?.identityStatus === 'VERIFIED' && !!profile.fatherName?.trim()
+
+  const provinceOptions = withCurrent(IRAN_PROVINCES, profile?.province)
+  const cityOptions = withCurrent(citiesOfProvince(province), profile?.province === province ? profile?.city : null)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    // فرم تازه: استان و شهر الزامی است (در `isProfileComplete` نیست تا اعضای قدیمی ناقص نشوند)
+    if (!province || !city) {
+      toast.error(t('shares.completeProfile.provinceCityRequired'))
+      return
+    }
     setSaving(true)
     try {
       const res = await fetch('/api/personnel/me', {
@@ -113,6 +130,8 @@ export default function CompleteProfilePage() {
           phone: phone || null,
           emergencyPhone,
           address,
+          province,
+          city,
           postalCode,
           idBookletImageUrl: idBookletImageUrl || null,
           nationalCardImageUrl: nationalCardImageUrl || null,
@@ -122,8 +141,14 @@ export default function CompleteProfilePage() {
       if (!res.ok || !data.success) throw new Error(data.error || 'خطا در ذخیره اطلاعات')
 
       if (data.data.profileComplete) {
-        toast.success('اطلاعات شما تکمیل شد — اکنون می‌توانید سهم خریداری کنید')
-        router.push('/dashboard/my-shares')
+        // جریان واحد: پروفایل کامل و احرازشده ⇒ بازگشت به سهام من برای خرید و تأیید نهایی
+        if (profile?.identityStatus === 'VERIFIED') {
+          toast.success(t('shares.completeProfile.readyToBuy'))
+          router.push('/dashboard/my-shares')
+        } else {
+          toast.success('اطلاعات شما تکمیل شد — برای ادامه احراز هویت را انجام دهید')
+          loadProfile()
+        }
       } else {
         toast.success('اطلاعات ذخیره شد')
         toast.info(`فیلدهای باقی‌مانده: ${data.data.missingFields.join('، ')}`)
@@ -141,6 +166,14 @@ export default function CompleteProfilePage() {
         <ToolbarHeading>
           <ToolbarTitle>تکمیل اطلاعات عضویت تعاونی</ToolbarTitle>
         </ToolbarHeading>
+        <ToolbarActions>
+          <Button variant="outline" size="sm" asChild data-testid="complete-profile-back">
+            <Link href="/dashboard/my-shares">
+              <KeenIcon icon="arrow-right" />
+              {t('shares.completeProfile.back')}
+            </Link>
+          </Button>
+        </ToolbarActions>
       </Toolbar>
 
       <Container className="max-w-3xl">
@@ -155,9 +188,10 @@ export default function CompleteProfilePage() {
           </Alert>
         ) : (
           <>
-            {profile.identityProblems.length > 0 && (
+            {/* «اطلاعات ناقص است» همین صفحه است — بنرش اینجا تکرار نمی‌شود */}
+            {profile.identityProblems.some((p) => p.code !== 'PROFILE_FIELDS_MISSING') && (
               <div className="mb-5">
-                <IdentityProblemsBanner problems={profile.identityProblems} />
+                <IdentityProblemsBanner problems={profile.identityProblems.filter((p) => p.code !== 'PROFILE_FIELDS_MISSING')} />
               </div>
             )}
 
@@ -174,6 +208,7 @@ export default function CompleteProfilePage() {
               nationalCode={profile.nationalCode}
               birthDate={birthDate}
               mobile={profile.mobile}
+              nationalCodeLocked={profile.nationalCodeLocked}
               onVerified={loadProfile}
             />
 
@@ -231,19 +266,19 @@ export default function CompleteProfilePage() {
                         </p>
                       )}
                     </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="idBookletNumber" variant="primary">شماره شناسنامه</Label>
-                      <Input id="idBookletNumber" value={idBookletNumber} onChange={(e) => setIdBookletNumber(e.target.value)} dir="ltr" className="text-left" />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5" data-testid="complete-profile-birth-date">
                       <Label variant="primary">تاریخ تولد</Label>
                       <JalaliDatePicker value={birthDate} onChange={setBirthDate} disabled={birthDateLocked} />
                       {birthDateLocked && (
                         <p className="text-xs text-muted-foreground">{t('identity.editWarning.title')}</p>
                       )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="idBookletNumber" variant="primary">شماره شناسنامه</Label>
+                      <Input id="idBookletNumber" value={idBookletNumber} onChange={(e) => setIdBookletNumber(e.target.value)} dir="ltr" className="text-left" />
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="idIssuePlace" variant="primary">{t('shares.completeProfile.idIssuePlace')}</Label>
@@ -269,9 +304,50 @@ export default function CompleteProfilePage() {
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label variant="primary">{t('shares.completeProfile.province')}</Label>
+                      <Select
+                        value={province}
+                        onValueChange={(v) => {
+                          setProvince(v)
+                          setCity('')
+                        }}
+                      >
+                        <SelectTrigger data-testid="complete-profile-province">
+                          <SelectValue placeholder={t('shares.completeProfile.selectProvince')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {provinceOptions.map((p) => (
+                            <SelectItem key={p} value={p}>{p}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label variant="primary">{t('shares.completeProfile.city')}</Label>
+                      <Select value={city} onValueChange={setCity} disabled={!province}>
+                        <SelectTrigger data-testid="complete-profile-city">
+                          <SelectValue placeholder={province ? t('shares.completeProfile.selectCity') : t('shares.completeProfile.selectProvinceFirst')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {cityOptions.map((c) => (
+                            <SelectItem key={c} value={c}>{c}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
                   <div className="space-y-1.5">
-                    <Label htmlFor="address" variant="primary">آدرس منزل</Label>
-                    <Textarea id="address" value={address} onChange={(e) => setAddress(e.target.value)} rows={3} />
+                    <Label htmlFor="address" variant="primary">{t('shares.completeProfile.address')}</Label>
+                    <Input
+                      id="address"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder={t('shares.completeProfile.addressPlaceholder')}
+                      data-testid="complete-profile-address"
+                    />
                   </div>
 
                   <div className="space-y-1.5 max-w-56">

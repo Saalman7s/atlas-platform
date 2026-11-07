@@ -1,0 +1,15 @@
+{
+  "flows": [
+    {
+      "name": "home-form",
+      "steps": [
+        { "goto": "index.html" },
+        { "fill": ["#username", "alice"] },
+        { "fill": ["#password", "secret"] },
+        { "click": "#submitBtn" },
+        { "expectText": "Welcome, alice" },
+        { "expectNoConsoleErrors": true }
+      ]
+    }
+  ]
+}

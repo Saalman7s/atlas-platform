@@ -14,10 +14,27 @@ import {
   Input,
   KeenIcon,
   Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Skeleton,
 } from '@atlas/ui'
 import { kalapixRequest } from '@/lib/kalapix-client'
 import type { KalapixCreateImageResult, KalapixMissingImageProduct, PaginatedResult } from '@/lib/types'
+
+// ---------------------------------------------------------------------------
+// Store selector options  (KPX-M8-1 / ۱۴۰۵/۰۷/۳۰)
+// ---------------------------------------------------------------------------
+
+/** Sites available as filters; "all" means no domain filter. */
+const STORE_OPTIONS = [
+  { value: 'o2-market.ir', label: 'اکسیژن مارکت (o2-market.ir)' },
+  { value: 'all', label: 'همه سایت‌ها' },
+] as const
+
+const DEFAULT_STORE = 'o2-market.ir'
 
 const PAGE_SIZE = 20
 
@@ -26,6 +43,9 @@ const PAGE_SIZE = 20
 // ---------------------------------------------------------------------------
 
 type PendingFile = { blob: Blob; previewUrl: string; filename: string }
+
+/** State after a successful save: holds the created image id so we can verify it. */
+type SavedImage = { id: number; barcode: string; verified: boolean }
 
 function ProductImageForm({
   product,
@@ -36,6 +56,7 @@ function ProductImageForm({
 }) {
   const [urlInput, setUrlInput] = useState('')
   const [pending, setPending] = useState<PendingFile | null>(null)
+  const [saved, setSaved] = useState<SavedImage | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const setPendingBlob = (blob: Blob, filename: string) => {
@@ -78,10 +99,35 @@ function ProductImageForm({
       }
       return payload as KalapixCreateImageResult
     },
-    onSuccess: () => {
-      toast.success('تصویر با موفقیت ثبت شد — منتظر تأیید')
+    onSuccess: (result) => {
+      toast.success('تصویر با موفقیت ثبت شد — می‌توانید آن را تأیید کنید')
       if (pending) URL.revokeObjectURL(pending.previewUrl)
       setPending(null)
+      // Show verify button instead of immediately removing from list
+      setSaved({ id: result.image.id, barcode: result.image.barcode, verified: result.image.verified })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  // Verify the just-uploaded image (KPX-M8-1 / ۱۴۰۵/۰۷/۳۰)
+  const verifyMutation = useMutation({
+    mutationFn: async () => {
+      if (!saved) throw new Error('ابتدا تصویر را ذخیره کنید')
+      const response = await fetch(`/api/kalapix/images/${saved.id}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'verify', barcode: saved.barcode }),
+      })
+      const payload = (await response.json()) as { ok: boolean; undoLogId?: number } | { message?: string; error?: string }
+      if (!response.ok || !('ok' in payload) || !payload.ok) {
+        const message = 'message' in payload ? payload.message : 'error' in payload ? payload.error : undefined
+        throw new Error(message ?? 'تأیید ناموفق بود')
+      }
+      return payload
+    },
+    onSuccess: () => {
+      toast.success('تصویر تأیید شد و در صف انتقال به WooCommerce قرار گرفت')
+      setSaved(null)
       onDone()
     },
     onError: (error: Error) => toast.error(error.message),
@@ -189,24 +235,62 @@ function ProductImageForm({
           )}
         </div>
 
-        {/* Save button */}
-        <Button
-          variant="primary"
-          disabled={!pending || saveMutation.isPending}
-          onClick={() => saveMutation.mutate()}
-        >
-          {saveMutation.isPending ? (
-            <>
-              <KeenIcon icon="spinner" className="me-1.5 animate-spin" />
-              در حال ذخیره…
-            </>
-          ) : (
-            <>
-              <KeenIcon icon="check" className="me-1.5" />
-              ثبت تصویر
-            </>
-          )}
-        </Button>
+        {/* Save button — hidden once the image has been saved */}
+        {!saved && (
+          <Button
+            variant="primary"
+            disabled={!pending || saveMutation.isPending}
+            onClick={() => saveMutation.mutate()}
+          >
+            {saveMutation.isPending ? (
+              <>
+                <KeenIcon icon="spinner" className="me-1.5 animate-spin" />
+                در حال ذخیره…
+              </>
+            ) : (
+              <>
+                <KeenIcon icon="check" className="me-1.5" />
+                ثبت تصویر
+              </>
+            )}
+          </Button>
+        )}
+
+        {/* Verify button — shown after a successful save (KPX-M8-1 / ۱۴۰۵/۰۷/۳۰) */}
+        {saved && (
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-muted-foreground">
+              تصویر ثبت شد. برای ارسال به WooCommerce آن را تأیید کنید.
+            </p>
+            <div className="flex gap-2">
+              <Button
+                variant="primary"
+                disabled={verifyMutation.isPending}
+                onClick={() => verifyMutation.mutate()}
+                className="flex-1"
+              >
+                {verifyMutation.isPending ? (
+                  <>
+                    <KeenIcon icon="spinner" className="me-1.5 animate-spin" />
+                    در حال تأیید…
+                  </>
+                ) : (
+                  <>
+                    <KeenIcon icon="check-circle" className="me-1.5" />
+                    تأیید
+                  </>
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => { setSaved(null); onDone() }}
+              >
+                بعداً
+              </Button>
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   )
@@ -220,6 +304,7 @@ export default function MissingImagesPage() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [store, setStore] = useState<string>(DEFAULT_STORE)
   const queryClient = useQueryClient()
 
   // Debounce search input
@@ -232,11 +317,17 @@ export default function MissingImagesPage() {
     }, 400)
   }
 
+  const handleStoreChange = (value: string) => {
+    setStore(value)
+    setPage(1)
+  }
+
   const query = useQuery({
-    queryKey: ['kalapix', 'missing-images', page, debouncedSearch],
+    queryKey: ['kalapix', 'missing-images', page, debouncedSearch, store],
     queryFn: () => {
       const params = new URLSearchParams({ hasImage: 'false', page: String(page), limit: String(PAGE_SIZE) })
       if (debouncedSearch) params.set('search', debouncedSearch)
+      if (store !== 'all') params.set('store', store)
       return kalapixRequest<PaginatedResult<KalapixMissingImageProduct>>(`products?${params.toString()}`)
     },
     placeholderData: keepPreviousData,
@@ -264,7 +355,7 @@ export default function MissingImagesPage() {
         </p>
       </div>
 
-      {/* Search + stats */}
+      {/* Search + store filter + stats */}
       <Card>
         <CardContent className="flex flex-wrap items-center gap-3 pt-4">
           <div className="flex-1 min-w-48">
@@ -274,6 +365,19 @@ export default function MissingImagesPage() {
               onChange={(e) => handleSearchChange(e.target.value)}
             />
           </div>
+          {/* Store selector — defaults to Oxygen (KPX-M8-1 / ۱۴۰۵/۰۷/۳۰) */}
+          <Select value={store} onValueChange={handleStoreChange}>
+            <SelectTrigger className="w-52 shrink-0">
+              <SelectValue placeholder="فیلتر سایت" />
+            </SelectTrigger>
+            <SelectContent>
+              {STORE_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Badge variant="secondary" className="text-sm shrink-0">
             {total.toLocaleString('fa-IR')} کالا
           </Badge>

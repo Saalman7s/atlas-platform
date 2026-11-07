@@ -397,3 +397,69 @@ Property 'job' does not exist on type 'PrismaService'.
 ---
 
 **نکته نهایی:** این checklist را همیشه هنگام اضافه کردن package جدید مرور کنید تا از build موفق Docker اطمینان حاصل کنید.
+
+---
+
+## منتقل از `AGENTS.md` ریشه — نکات عملیاتی ساخت/دیپلوی مشترک (۱۴۰۵/۰۸/۰۵، کارت A2 در EXC-M2)
+
+> این بخش عیناً از بخش «Docker & Production» ریشه‌ی `AGENTS.md` منتقل شد تا آن فایل زیر
+> ۱۵ کیلوبایت بماند؛ هیچ قاعده‌ای حذف نشده. متن اصلی انگلیسی بود و دست‌نخورده مانده.
+> قواعد ایمنی («فقط stack اپ خودت را بالا بیاور»، جدول dependency closure، استثنای
+> always-on) در خودِ `AGENTS.md` ماندند — این‌جا فقط جزئیات ابزار/ساخت/رجیستری است.
+
+> Host-level tooling for this lives in the ops repo:
+> `aatilis_ops/tools/dev-stack/dev_stack.py`. It reads this compose file's
+> `depends_on` graph live, so it always matches the monorepo. The stack list is
+> per-machine, in `~/.config/dev-stack.toml` — copy `dev-stack.toml.example` once:
+>
+> ```bash
+> dev_stack.py status atlas          # per-app, with memory and always-on markers
+> dev_stack.py only vakil-yar        # keep this app + its deps + always-on, stop the rest
+> dev_stack.py up etebar payroll     # add apps
+> dev_stack.py gc                    # stop infra nothing depends on any more
+> ```
+>
+> It refuses to stop `kalapix`/`bazaar` or any service they depend on. Add
+> `--dry-run` to any of these to see the plan without touching anything.
+>
+> ⚠️ **That refusal list is now out of date for `kalapix`** (see the exception
+> above). The list is hard-coded in `dev_stack.py`, which lives in `aatilis_ops`
+> — a different repo, so it is not this repo's to change. Until someone updates
+> it there, the tool will still refuse to stop `kalapix`; that is the tool being
+> stale, not a rule you have to honour.
+
+**Prisma engines:** Binary engines are not downloaded at build time. The pre-downloaded binaries live in `.prisma-engines/` and are COPY'd into images at build time. Both `schema-engine` (for `migrate deploy`/`generate`) and `libquery_engine` (for runtime queries) are needed — though with Prisma 7's driver adapters (see `AGENTS.md`'s "Prisma 7 conventions"), the query engine is no longer actually used at app runtime; it's kept around because the CLI/schema engine path still wants it configured.
+
+**Dockerfiles:**
+- `docker/prod/Dockerfile` — Next.js apps (etebar, payroll, ai-print, mizban, aatilis-panel), selected via `--build-arg APP_NAME=<app>`. Rewritten 2026-07-20 to use `turbo prune --docker` (same pattern as `Dockerfile.api` below) — each app installs/builds only its own real dependency closure, not the whole monorepo. aatilis-panel also needs `--build-arg PRISMA_APP=aatilis` (its Prisma schema dir is `packages/core/database/prisma/aatilis`, not `.../aatilis-panel`; every other app's schema dir matches `APP_NAME` exactly, so `PRISMA_APP` defaults to `APP_NAME`). See `docs/core/docker/DOCKER_BUILD_CHECKLIST.md` for the full rationale and what this did/didn't fix.
+- `docker/prod/Dockerfile.api` — NestJS ai-print-api service (uses `turbo prune --docker`)
+- `docker/core/Dockerfile` — Shared dev base image (`atlas-core:dev`)
+- Builds are driven through `docker/docker-bake.hcl` + `scripts/deploy/turbo-build.sh <app|all>` (wraps `docker buildx bake`), not raw `docker build` — this is what sets per-target tags/build-args consistently. When editing `turbo-build.sh`'s tag handling, never use `--set "*.tags=..."`: the `*` wildcard applies to every target, so building `all` collapses every app's tags onto whichever image finishes last (this actually happened — an "etebar"-tagged image ended up containing payroll's build). Override the `TAG`/`REGISTRY` HCL *variables* instead (via matching env vars, since `--set` is for target attributes, not variables), and let each target's own `tags = [...]` in the bake file do the rest.
+
+**Production image naming** follows the standard OCI registry format for push to the private registry:
+```
+registry.aatilis.ir/atlas/<service>:latest
+# e.g. registry.aatilis.ir/atlas/ai-print-api:latest
+#      registry.aatilis.ir/atlas/etebar:latest
+```
+Push with: `docker compose -f docker-compose.prod.yml --env-file .env.production push`
+
+**npm registry:** Switchable between a local Nexus mirror (`localhost:8081` on the host) and `https://registry.npmjs.org/` — single source of truth is `./scripts/dev/set-npm-registry.sh <url>`, which updates `.npmrc`, `docker/.npmrc`, `docker-bake.hcl`, and the Dockerfiles' `ARG NPM_REGISTRY` defaults together. Never hand-edit the registry in just one of those files — they'll drift. The bake default is `http://localhost:8081/...`, **not** `host.docker.internal`: bake builds with `network=host` and drops `add-hosts` under it, so `host.docker.internal` only resolved on the laptop by accident (systemd-resolved serving `/etc/hosts`) and was `ENOTFOUND` on the office build server (1405-07-13). Bridge-network consumers (`docker/.npmrc` in dev containers, Dockerfile ARG defaults for plain `docker build --add-host`) keep `host.docker.internal`. A build host without a local Nexus overrides with `NPM_REGISTRY=<url>` in the environment. Nexus is faster on a fast connection close to the host but is itself a resource-constrained local JVM process; under heavy concurrent load (e.g. building all 6 apps at once) it can be just as slow as the public registry, so switching registries doesn't reliably fix concurrency-related timeouts — see the BuildKit cache mounts below for what actually helps. **The Nexus mirror is a hard infrastructure dependency of every `pnpm` run on the host** — the repo `.npmrc` points at `http://localhost:8081/repository/npm/`, so a host `pnpm install` fails or stalls when the `nexus` container is down. It is deliberately outside `docker-compose.dev.yml` (verified: `grep -n nexus docker-compose.dev.yml` returns nothing), so it is not part of `dev_stack.py` and not in the per-app dependency table — and since nothing auto-starts after a reboot, a card that touches `pnpm install` will silently stall with no useful error. **Steady state, settled by Saeed 1405/07/07:** Nexus stays, and the mirror is the registry — the repo `.npmrc` and `docker/.npmrc` already say so, so nothing in this repo changes. The `~/.npmrc` pointed at `registry.npmjs.org` that `docs/core/ops/BROWSER_TESTING.md` §۶ recorded is a host-level leftover outside this repo and is not the repo's business. The one operational consequence: **start the `nexus` container before any host `pnpm` run** — it is not in `docker-compose.dev.yml` and nothing auto-starts it after a reboot.
+
+🟢 **Correction, 1405/07/21 (2026-10-13), later the same day: the mirror works — do NOT start a `nexus` container on dev, and there is nothing blocked here.** An earlier version of this note (session `SMO-M5`) said the container "does not exist" and that every host `pnpm` run therefore fails. The first half was a true local observation and the second half was a wrong inference from it. **What was actually measured** (`CORE-M13` on the office-server side, relayed by `PMO-M1`, plus an independent check by `SMO-M6`): the `nexus` container runs on **LXC 102 (infra)**, not on dev; on dev, `socat` forwards `localhost:8081` / `:5000` / `:5001` to `192.168.2.10`. `curl http://localhost:8081/repository/npm/is-odd` returns **200**, and `pnpm add is-odd` with this repo's `.npmrc` succeeded in **0.9 s**. So the instruction above ("start the nexus container before a host `pnpm` run") is simply **not needed on dev** — the mirror is already reachable; `docker start nexus` failing on dev is expected and means nothing. ⚠️ The repository path is **`npm`**, not `npm-group` — the latter 404s. If a host `pnpm` run does fail, send the exact error text, repo path and user to «مدیر — سرور دفتر / فاز ۰ (ادامه ۹)» rather than switching registries. Calling binaries directly (`packages/core/database/node_modules/.bin/prisma … --config …`, `node_modules/.bin/next`, `node_modules/.bin/eslint`) is still a fine habit — it skips pnpm's auto-install entirely — but it is a preference now, not a workaround.
+
+🔴 **A `NO_MATCHING_VERSION` error is not a mirror outage — pin down, do not switch registries.** (1405/07/08, shaback A0 card 3.) `pnpm dlx knip` unpinned failed with `ERR_PNPM_NO_MATCHING_VERSION` for `@oxc-project/types@^0.150.0`. The cause is that two packages' proxy caches in Nexus are **out of sync with each other** — `@oxc-project/types` tops out at `0.147.0` while `oxc-parser` goes to `0.152.0` — so a tool whose latest release spans both is unresolvable inside the mirror while each package individually looks fine. The fix is to **pin the tool down to a version the mirror already has** (`knip@6.34.0`, whose `oxc-parser@^0.147.0` resolves exactly), not to point at `registry.npmjs.org`. The paragraph above covers mirror *timeouts*; this is a different failure mode with a different fix, and they look nothing alike: a timeout stalls, this one fails immediately with a version range in the message.
+
+**BuildKit cache mounts (persist on this daemon across builds, wiped by `docker builder prune`/`docker system prune` but NOT by `docker image prune -a`/`docker container prune`):**
+- `pnpm-store` — pnpm's content-addressable package store (`--store-dir`). Populated incrementally; content is reused across all 6 apps regardless of which app downloads a given package first.
+- `corepack-cache`, `node-gyp-cache` — avoid re-fetching the pnpm binary / native-module Node headers on every layer.
+- `pnpm-metadata` (mounted with `sharing=locked`, target `/root/.cache/pnpm`) — pnpm's own registry-metadata cache. Required specifically because `pnpm deploy` (used to produce the Prisma CLI runtime closure) does **not** honor `--trust-lockfile`/`npm_config_trust_lockfile` at all and always re-verifies every lockfile entry's publish date against the registry; without this shared, serialized cache, all 6 apps' concurrent `pnpm deploy` steps stampede the registry at once (this caused a real ~85-minute failure, `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`). Plain `pnpm install` **does** honor `--trust-lockfile`, but pnpm silently ignores that same setting when placed in `.npmrc` and run as root (every RUN step here) — it has to be passed as the `--trust-lockfile` CLI flag or `npm_config_trust_lockfile` env var, never via `.npmrc`.
+- **(Obsolete as of 2026-07-20, kept here for history)** The `sms`/`ai-print/core` sub-package builds used to call `tsc` directly instead of `pnpm build`, to dodge a ~150s full node_modules recreate that happened because only a partial package.json subset was copied in before `COPY . .` ran. Since the `turbo prune` rewrite gives each app a complete, self-consistent closure from the start (not a partial subset filled in later), that workaround is gone — a normal `pnpm turbo run build --filter=@atlas/${APP_NAME}...` (same as `Dockerfile.api`) now builds `@atlas/sms`/`@aipp/core` and the app itself in correct dependency order without issue.
+
+`.dockerignore` excludes `.buildcache/` (the local `docker-bake.hcl` layer-cache dir) — if it's ever missing from there, every build's context transfer silently balloons by several GB.
+
+**Sanity check:** `pnpm install`/`pnpm-lock.yaml`/`pnpm-workspace.yaml` are fragile — `pnpm-workspace.yaml`'s `packages:` glob is what makes this a **49**-project workspace at all (10 `apps` + 24 `packages/core` + 7 `packages/aatilis` + 4 `packages/ai-print` + 3 `services` + the root — measured 1405/07/09, when shaback became the 10th app; the number this paragraph carried before that was `27` and had gone stale, which is worse than useless here: a real clobber down to ~30 still reads as "fine" against a threshold of 27). If any `pnpm install` output ever says `Scope: all N workspace projects` with N far below that (or `turbo prune`/`pnpm --filter` can't find a package that's clearly on disk), suspect `pnpm-workspace.yaml` or `pnpm-lock.yaml` got overwritten rather than a real dependency bug — `git diff pnpm-workspace.yaml pnpm-lock.yaml` first, `git checkout` to restore if so, then `pnpm install --frozen-lockfile` to confirm it's clean before doing anything else.
+
+**Workspace packages in Docker:** `@aipp/*` and `@atlas/*` packages are pnpm workspace symlinks. In production images, they are copied as full directories into `node_modules/` — not as symlinks — because symlink targets don't exist in the runner stage.
+
+**`turbo prune` only sees real `package.json` dependencies, not tsconfig path aliases.** Several packages used to be wired into an app only via `tsconfig.json`'s `compilerOptions.paths` + `next.config.ts`'s `transpilePackages`, without a matching `"@atlas/x": "workspace:*"` entry in that app's `package.json` — this worked fine locally and under the old whole-repo `COPY . .` Dockerfile, but `turbo prune @atlas/<app> --docker` silently drops anything not in the real dependency graph. `@atlas/database` hit this for etebar/payroll/ai-print/mizban (only aatilis-panel had it as a real dep) and was added as an explicit `workspace:*` dependency to all four during the 2026-07-20 rewrite — it's genuinely a build-time dependency (Prisma schema/migrations/seed scripts + the CLI closure `pnpm --filter=@atlas/database deploy` needs), so declaring it is the correct fix, not a workaround. When adding a new workspace package to an app, always add the real dependency entry — see `docs/core/docker/DOCKER_BUILD_CHECKLIST.md` §0 for the detection script.

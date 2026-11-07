@@ -1,15 +1,15 @@
 // Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/components/demo1/light-sidebar/demo1-light-sidebar-page.tsx
 import { Fragment, type ReactNode } from 'react'
-import Link from 'next/link'
 import { Container } from '@atlas/ui'
-import { Users, Building2, FileText, CreditCard, Lock } from 'lucide-react'
+import { Users, Building2, FileText, CreditCard } from 'lucide-react'
 import { RiBankLine, RiFacebookCircleLine, RiStore2Line } from '@remixicon/react'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
-import { Button } from '@atlas/ui'
 import { requireAuth } from '@/lib/current-user'
 import { getDashboardData } from '@/lib/dashboard/get-dashboard-data'
 import { getPersonnelDashboardData } from '@/lib/dashboard/get-personnel-dashboard-data'
 import { db } from '@/lib/db'
+import { isCreditLocked } from '@/lib/credit-module'
+import { SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 import {
   ChannelStats,
   EarningsChart,
@@ -17,6 +17,8 @@ import {
   Highlights,
   TeamMeeting,
   Teams,
+  ComingSoonCover,
+  ShareSummaryCard,
   type IHighlightsRows,
   type IHighlightsItems,
 } from './_components'
@@ -28,6 +30,8 @@ export default async function DashboardPage() {
   const data = await getDashboardData(user)
 
   const isPersonnelView = user.role === 'PERSONNEL'
+  const creditLocked = await isCreditLocked(user)
+  let shareQuantity = 0
 
   // در «پنل شخصی» (پرسنل واقعی یا مدیری که سوییچ کرده)، تمام دیتای این
   // صفحه scoped به خودِ همین پرسنل می‌شه — layout/کامپوننت‌ها بدون تغییر
@@ -48,7 +52,6 @@ export default async function DashboardPage() {
   // نمودار «تراز مالی ماهانه» برای پرسنل فقط برای سهامداران تعاونی نشون داده
   // می‌شه؛ بقیه یک کاور با پیام «مخصوص سهامداران» می‌بینن. برای مدیر (دید
   // سازمانی) همیشه باز است.
-  let showEarningsCover = false
   let identityProblems: IdentityProblem[] = []
 
   if (personnelRecord) {
@@ -72,7 +75,7 @@ export default async function DashboardPage() {
     teamsData = personnelData.teamsData
     installmentsCount = personnelData.installmentsCount
     remainingAmount = personnelData.remainingAmount
-    showEarningsCover = !personnelData.isShareholder
+    shareQuantity = Math.round(personnelData.shareValue / SHARE_UNIT_PRICE_RIAL)
     identityProblems = personnelData.identityProblems
   } else {
     const organizationId = user.role === 'SUPER_ADMIN' ? undefined : user.organizationId ?? undefined
@@ -155,6 +158,7 @@ export default async function DashboardPage() {
       return { id: c.id, name: `${c.personnel.firstName} ${c.personnel.lastName}`, amount: Number(c.monthlyLimit), status: st.label, statusVariant: st.variant, date: c.createdAt }
     })
 
+    shareQuantity = Number((await db.share.aggregate({ where, _sum: { quantity: true } }))._sum.quantity ?? 0)
     installmentsCount = data.kpis.installments.count
     remainingAmount = data.kpis.installments.remainingAmount
   }
@@ -175,11 +179,15 @@ export default async function DashboardPage() {
       <Container>
         <div className="grid gap-5 lg:gap-7.5">
           {identityProblems.length > 0 && <IdentityProblemsBanner problems={identityProblems} />}
-          <div className="grid lg:grid-cols-3 gap-y-5 lg:gap-7.5 items-stretch">
+          <div className="grid lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
             <div className="lg:col-span-1">
-              <div className="grid grid-cols-2 gap-5 lg:gap-7.5 h-full items-stretch">
-                <ChannelStats items={channelStatsItems} />
-              </div>
+              <ShareSummaryCard
+                title={personnelRecord ? 'سهام شما در تعاونی' : 'کل سهام تعاونی'}
+                quantity={shareQuantity}
+                valueRial={personnelRecord ? shareQuantity * SHARE_UNIT_PRICE_RIAL : undefined}
+                href={personnelRecord ? '/dashboard/my-shares' : '/dashboard/shares'}
+                footerLabel={personnelRecord ? 'مدیریت سهام' : 'مشاهده سهامداران'}
+              />
             </div>
             <div className="lg:col-span-2">
               <EntryCallout
@@ -191,12 +199,11 @@ export default async function DashboardPage() {
                   ? {
                       description: (
                         <>
-                          از همین‌جا اعتبار ماهانه، خریدهای اعتباری و اقساط خودتون رو پیگیری کنید. <br />
-                          اگه عضو تعاونی هستید، می‌تونید سهام خودتون رو مدیریت کنید یا سهم جدید بخرید.
+                          از همین‌جا سهام خودتون رو مدیریت کنید یا سهم جدید بخرید. <br />
+                          اعتبار ماهانه، خریدهای اعتباری و اقساط هم با راه‌اندازی سامانه اعتبار اینجا در دسترس خواهد بود.
                         </>
                       ),
-                      footerLabel: 'مدیریت و خرید سهام',
-                      footerHref: '/dashboard/my-shares',
+                      primaryAction: { label: 'خرید سهام', href: '/dashboard/my-shares' },
                     }
                   : {})}
               />
@@ -204,34 +211,29 @@ export default async function DashboardPage() {
           </div>
           <div className="grid lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
             <div className="lg:col-span-1">
-              <Highlights rows={highlightsRows} items={highlightsItems} />
-            </div>
-            <div className="lg:col-span-2 relative">
-              <EarningsChart monthsData={monthsData} />
-              {showEarningsCover && (
-                <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/80 backdrop-blur-sm">
-                  <div className="flex flex-col items-center gap-2 text-center px-6">
-                    <Lock className="size-6 text-muted-foreground" />
-                    <p className="text-sm font-medium text-foreground">این بخش مخصوص سهامداران تعاونی می‌باشد</p>
-                    <Button mode="link" underlined="dashed" asChild>
-                      <Link href="/dashboard/my-shares">عضویت در سهام تعاونی</Link>
-                    </Button>
-                  </div>
+              <ComingSoonCover active={creditLocked} title="آمار سامانه اعتبار">
+                <div className="grid grid-cols-2 gap-5 lg:gap-7.5 h-full items-stretch">
+                  <ChannelStats items={channelStatsItems} />
                 </div>
-              )}
-            </div>
-          </div>
-          <div className="grid lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
-            <div className="lg:col-span-1">
-              <TeamMeeting
-                installmentsCount={installmentsCount}
-                remainingAmount={remainingAmount}
-              />
+              </ComingSoonCover>
             </div>
             <div className="lg:col-span-2">
-              <Teams data={teamsData} />
+              <ComingSoonCover title="نمودار تراز مالی — ترازنامه">
+                <EarningsChart monthsData={monthsData} />
+              </ComingSoonCover>
             </div>
           </div>
+          <div className="grid lg:grid-cols-2 gap-5 lg:gap-7.5 items-stretch">
+            <ComingSoonCover active={creditLocked} title="خلاصه‌ی سامانه اعتبار">
+              <Highlights rows={highlightsRows} items={highlightsItems} />
+            </ComingSoonCover>
+            <ComingSoonCover active={creditLocked} title="اقساط">
+              <TeamMeeting installmentsCount={installmentsCount} remainingAmount={remainingAmount} />
+            </ComingSoonCover>
+          </div>
+          <ComingSoonCover active={creditLocked} title="آخرین اعتبارها">
+            <Teams data={teamsData} />
+          </ComingSoonCover>
         </div>
       </Container>
     </Fragment>

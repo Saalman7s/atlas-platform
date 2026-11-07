@@ -30,6 +30,9 @@ const nextConfig: NextConfig = {
     // بدون این، هر گیت دسترسی به کاربر «A server error occurred» نشان می‌داد.
     authInterrupts: true,
   },
+  // dev server روی سرور دفتر از لپ‌تاپ داخل شبکه باز می‌شود؛ بی این، HMR از IP شبکه
+  // بی‌صدا رد می‌شود. همان الگوی apps/bazaar — فقط روی dev اثر دارد.
+  allowedDevOrigins: ['192.168.*.*', '10.*.*.*', '172.*.*.*'],
   turbopack: {
     // بدون این، Turbopack وقتی این اپ داخل یک git worktree اجرا می‌شود چون هم worktree و هم
     // چک‌اوت اصلی pnpm-lock.yaml دارند، به‌اشتباه چک‌اوت اصلی را به‌عنوان workspace root انتخاب

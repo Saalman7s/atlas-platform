@@ -5,9 +5,21 @@
  * claude-runner — route 1 of the ai-hub gateway (CHAT_GATEWAY_PLAN.md §1).
  *
  * Spawns `claude -p <prompt> --output-format stream-json --verbose
- * [--resume <sessionId>]` and streams its stdout lines back verbatim over
- * HTTP, so the gateway (and the caller) sees the `result` event's
- * `session_id` / `total_cost_usd` exactly as the binary emits them.
+ * --include-partial-messages [--resume <sessionId>]` and streams its stdout
+ * lines back verbatim over HTTP, so the gateway (and the caller) sees the
+ * `result` event's `session_id` / `total_cost_usd`, and every `stream_event`
+ * partial-message chunk, exactly as the binary emits them. `--include-
+ * partial-messages` is card 18's fix for "the answer isn't live" — without
+ * it the CLI only emits one whole `assistant` message at the very end.
+ *
+ * One runner process = one Claude Code account. `CLAUDE_CONFIG_DIR` says
+ * which, is REQUIRED (refuse to start without it, same as the two vars
+ * below), and is re-asserted explicitly on the spawned child's own `env` —
+ * never left to implicit inheritance from the launching shell, which may
+ * have its own `CLAUDE_CONFIG_DIR` exported for something unrelated (see the
+ * check's own comment). Two stations on this machine run as two separate
+ * instances of this same file, each with its own `CLAUDE_CONFIG_DIR` and
+ * `CLAUDE_RUNNER_PORT` — see `scripts/start-stations.sh`.
  *
  * This binary shares ONE subscription quota with the manager/worker agent
  * farm on this machine — on 1405/07/18 three farm workers died with HTTP 429
@@ -33,7 +45,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 
 const { loadEnvironmentVariables } = require('./env-loader');
-const config = require('./config');
+const { resolveProfile } = require('./profiles');
 
 loadEnvironmentVariables();
 
@@ -68,6 +80,36 @@ const CLAUDE_RUNNER_TOKEN = process.env.CLAUDE_RUNNER_TOKEN;
 if (!CLAUDE_RUNNER_TOKEN) {
   fail('CLAUDE_RUNNER_TOKEN is not set. Refusing to start without a shared secret.');
 }
+
+// 🔴 Card 18 (two stations, one code path): which account the spawned
+// `claude` process logs in as follows ENTIRELY from its own `CLAUDE_CONFIG_DIR`
+// — and this machine's own shell profile (`~/.bashrc`/`~/.profile`) already
+// exports a *global* `CLAUDE_CONFIG_DIR` for the agent farm's own CLI calls
+// (currently pointed at the `redman` account — see HANDOFF_TO_OFFICE_SERVER.md).
+// Letting the child inherit `process.env` implicitly would make EVERY runner
+// instance silently log in as whichever account happens to be ambient in the
+// parent shell at the moment it was started — exactly the Saeed-subscription
+// mix-up this card exists to prevent. So this is required, like
+// CLAUDE_RUNNER_BIN/TOKEN above (refuse to start, not "start and guess"), and
+// is re-asserted explicitly on the child's own `env` at spawn time below
+// rather than relied on via inheritance.
+const CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
+if (!CLAUDE_CONFIG_DIR) {
+  fail(
+    'CLAUDE_CONFIG_DIR is not set. Each runner instance must name its own station ' +
+      '(e.g. /home/saeed/.claude or /home/saeed/.claude-redman) explicitly — ' +
+      'refusing to start and silently inherit whatever the launching shell has set.'
+  );
+}
+
+// Card 32: which profile this instance runs as (`owner`, the default, or
+// `readonly`), and the `cwd`/extra CLI args that follow from it. Resolved
+// once at startup, same timing and the same "fail() and exit, never start
+// and guess" contract as the required-env checks above — see
+// `profiles.js` for why this is a separate module rather than a branch in
+// `config.js`.
+const { profile: CLAUDE_RUNNER_PROFILE, cwd: RUNNER_CWD, extraArgs: PROFILE_EXTRA_ARGS } =
+  resolveProfile(fail);
 
 const HOST = process.env.CLAUDE_RUNNER_HOST || '127.0.0.1';
 // Not in the card's env-var list (only HOST is), but the manager needs to run
@@ -177,22 +219,40 @@ const server = http.createServer((req, res) => {
       const sessionId =
         body && typeof body.sessionId === 'string' && body.sessionId ? body.sessionId : null;
 
-      const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose'];
+      // 🔴 Card 18's whole point: without `--include-partial-messages`, a
+      // whole assistant message arrives in one `assistant` line at the end
+      // of generation — "not live". With it, the CLI additionally emits
+      // `stream_event` lines (raw Anthropic Messages-API streaming events,
+      // `content_block_delta`/`text_delta` among them) as text is produced,
+      // and the adapter (`stream-json.ts`) maps those, not the later whole
+      // message, to `text_delta`.
+      const args = [
+        '-p',
+        prompt,
+        '--output-format',
+        'stream-json',
+        '--verbose',
+        '--include-partial-messages',
+      ];
       if (sessionId) {
         args.push('--resume', sessionId);
       }
-      if (config.permissionMode) {
-        args.push('--permission-mode', config.permissionMode);
-      }
-      if (Array.isArray(config.allowedTools) && config.allowedTools.length > 0) {
-        args.push('--allowedTools', config.allowedTools.join(','));
-      }
+      // Profile-specific flags (card 32): `owner` appends exactly the two
+      // conditional flags this instance always appended before this card
+      // (from `config.js`, via `profiles.js`); `readonly` appends
+      // `--restricted`/`--tools`/… instead. See `profiles.js`.
+      args.push(...PROFILE_EXTRA_ARGS);
 
       let child;
       try {
         child = spawn(CLAUDE_RUNNER_BIN, args, {
-          cwd: config.cwd,
+          cwd: RUNNER_CWD,
           stdio: ['ignore', 'pipe', 'pipe'],
+          // Explicit, not inherited — see the CLAUDE_CONFIG_DIR check above.
+          // `...process.env` still carries everything else (PATH, HOME,
+          // etc.); only this one key is forced to this instance's own,
+          // required value, overriding whatever the launching shell had.
+          env: { ...process.env, CLAUDE_CONFIG_DIR },
         });
       } catch (err) {
         release();
@@ -215,8 +275,28 @@ const server = http.createServer((req, res) => {
       child.stdout.on('data', (chunk) => {
         if (!res.writableEnded) res.write(chunk);
       });
+
+      // 🔴 Card 21: measured on redman, 1405/07/22 — a quota/session-limit
+      // failure prints ONLY here, never as a stdout `result` line, so until
+      // now the adapter saw nothing at all for it and reported a bare
+      // "stream ended without a result event". Buffered (not forwarded
+      // chunk-by-chunk) so a message split across two `data` events still
+      // arrives as one well-formed line, and written as ONE synthetic
+      // NDJSON line at the very end (child.on('close') below) — its own
+      // type (`claude_runner_stderr`), never merged into/mistaken for a
+      // real stream-json line, so this stays a dumb pipe: the adapter
+      // (stream-json.ts), not this file, decides what the text means.
+      // Capped so a runaway/chatty child cannot grow this unboundedly.
+      let stderrBuffer = '';
+      const STDERR_CAP_BYTES = 8_000;
       child.stderr.on('data', (chunk) => {
         process.stderr.write(`[claude-runner] child stderr: ${chunk}`);
+        if (stderrBuffer.length < STDERR_CAP_BYTES) {
+          stderrBuffer += chunk.toString('utf8');
+          if (stderrBuffer.length > STDERR_CAP_BYTES) {
+            stderrBuffer = stderrBuffer.slice(0, STDERR_CAP_BYTES);
+          }
+        }
       });
 
       child.on('error', (err) => {
@@ -230,9 +310,21 @@ const server = http.createServer((req, res) => {
         if (code !== 0) {
           console.error(`[claude-runner] child exited with code ${code}`);
         }
+        // 🔴 Busy flag release — unconditional, regardless of `code`. This
+        // is the one thing card 21 asks us to re-verify is really true (the
+        // false "busy" symptom it reports): it always has been, in every
+        // path that ends the request (here, and in the `error` handler
+        // above) — see services/claude-runner/__checks__/busy-release.check.sh
+        // for the forced-failure repro that proves it, run on every change
+        // to this file from now on.
         release();
         req.removeListener('close', onClientClose);
-        if (!res.writableEnded) res.end();
+        if (!res.writableEnded) {
+          if (stderrBuffer) {
+            res.write(JSON.stringify({ type: 'claude_runner_stderr', text: stderrBuffer }) + '\n');
+          }
+          res.end();
+        }
       });
     })
     .catch((err) => {
@@ -246,6 +338,6 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(
     `[claude-runner] listening on http://${HOST}:${PORT} ` +
-      `(cwd=${config.cwd}, permissionMode=${config.permissionMode}, bin=${CLAUDE_RUNNER_BIN})`
+      `(profile=${CLAUDE_RUNNER_PROFILE}, cwd=${RUNNER_CWD}, bin=${CLAUDE_RUNNER_BIN})`
   );
 });

@@ -26,6 +26,10 @@ import { isWithinRateLimit } from './rate-limit'
 import { CONFIG_ERROR_CODES, notifyAdminsOfConfigError } from './notify-admin'
 import { maskNationalCode } from './mask'
 
+// ETB-M15-06 تصمیم ۴ — «انتقال حساب» (پرسنلِ از قبل ثبت‌نام‌کرده که موبایل/سیم‌کارت قبلی را از
+// دست داده و با شماره‌ی تازه دوباره از step-1 وارد می‌شود) از همین context=REGISTER رد می‌شود؛
+// enum دیتابیسِ `IdentityCheckContext` مقدار جدا برایش ندارد (از migration بی‌دلیل پرهیز شد —
+// ردیف `IdentityCheck` با همان `personnelId` در لاگ کافی برای ممیزی ردگیری این رویداد است).
 export type IdentityCheckContextValue = 'REGISTER' | 'REGISTER_RETIRED' | 'PROFILE' | 'MOBILE_CHANGE' | 'SHARE_PURCHASE' | 'ADMIN' | 'BATCH'
 export type IdentityCheckKind = 'MOBILE_OWNERSHIP' | 'NATIONAL_IDENTITY'
 

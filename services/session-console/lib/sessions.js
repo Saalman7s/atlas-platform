@@ -1,0 +1,59 @@
+'use strict';
+
+const { listAgents } = require('./claude-cli');
+const { readJobState } = require('./session-state');
+
+/**
+ * `GET /sessions`'s logic: for every station, `claude agents --json --all`
+ * + enrich each `background` row with `jobs/<id>/state.json`'s `state`,
+ * `detail`, `tokens` (DESIGN.md §۴). A station that errors becomes ONE
+ * `{station, error}` row and does NOT stop the others — card 21's lesson,
+ * carried over from start-stations.sh's `|| overall_rc=1` fix into this
+ * service's own `must:` list.
+ *
+ * `claudeBin` is the already-X_OK-checked `CLAUDE_RUNNER_BIN` value;
+ * `stations` is the `Map<key, dir>` from lib/stations.js.
+ */
+async function listAllSessions(claudeBin, stations) {
+  const rows = [];
+  const results = await Promise.all(
+    Array.from(stations.entries()).map(async ([station, dir]) => {
+      const result = await listAgents(claudeBin, dir);
+      return { station, dir, result };
+    })
+  );
+
+  for (const { station, dir, result } of results) {
+    if (!result.ok) {
+      rows.push({ station, error: result.error });
+      continue;
+    }
+    for (const agent of result.agents) {
+      const row = { ...agent, station };
+      // Only `background` sessions have an `id` / job directory
+      // (DESIGN.md §۲: "id/state فقط برای background"); `interactive`
+      // sessions have nothing under jobs/ to enrich from.
+      if (agent.kind === 'background' && typeof agent.id === 'string') {
+        try {
+          const state = readJobState(dir, agent.id);
+          if (state) {
+            if (state.state !== undefined) row.state = state.state;
+            if (state.detail !== undefined) row.detail = state.detail;
+            if (state.tokens !== undefined) row.tokens = state.tokens;
+          }
+        } catch (err) {
+          // Enrichment failing (corrupt/oversized state.json for ONE job)
+          // must not take the whole station's row list down — same
+          // isolation principle as a whole station erroring, just scoped
+          // to one row. The row still carries whatever `claude agents`
+          // itself gave us, plus a note of what enrichment failed.
+          row.enrichError = err.message;
+        }
+      }
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
+module.exports = { listAllSessions };

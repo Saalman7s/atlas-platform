@@ -1,0 +1,202 @@
+/*
+ * مدار کارت‌های هیرو — اقتباس از riff «Artificial Design» ی Hijrat در فیگما (۱۴۰۵/۰۷/۲۲):
+ * کارت‌ها روی هم شروع می‌کنند، به مدار باز می‌شوند و گوشه‌شان گردتر می‌شود، آیکون هر کارت
+ * تکه‌تکه کشیده می‌شود، نور شیشه‌ای در لحظه‌های پراکنده از رویشان رد می‌شود و همه در یک
+ * حلقه‌ی بی‌درز ۷ ثانیه‌ای جمع می‌شوند. فقط CSS — بی وابستگی و بی 'use client'.
+ * رنگ‌ها از توکن‌های `--lk-*` ی layout.tsx (یعنی config/branding.ts) می‌آیند.
+ *
+ * سبک کارت‌ها تخت است، مثل خود الگو (خواسته‌ی سعید ۱۴۰۵/۰۷/۲۲: «کمتر 3D، دقیقاً سبک الگو»):
+ * رنگ توپُر، یک سایه‌ی نرم و گوشه‌ی گرد. شیشه، برجستگی و هاله نداریم.
+ *
+ * همه‌ی انیمیشن‌ها یک مدت (--cycle) دارند تا هم‌گام بمانند؛ تأخیرهای کوچک فقط فاز را جابه‌جا می‌کنند.
+ */
+
+.stage {
+  --cycle: 7s;
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 34rem;
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
+
+/* حلقه کل مدار را آرام می‌چرخاند؛ کارت‌ها برعکس می‌چرخند تا صاف بمانند */
+.ring {
+  position: absolute;
+  inset: 0;
+  animation: ring-spin var(--cycle) linear infinite;
+}
+
+.slot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24cqw;
+  height: 24cqw;
+  margin: -12cqw 0 0 -12cqw;
+  animation: burst var(--cycle) cubic-bezier(0.65, 0, 0.35, 1) infinite both;
+  animation-delay: var(--burst-delay, 0s);
+}
+
+.card {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6cqw;
+  overflow: hidden;
+  padding: 2cqw;
+  text-align: center;
+  animation:
+    counter-spin var(--cycle) linear infinite,
+    radius var(--cycle) cubic-bezier(0.65, 0, 0.35, 1) infinite both;
+  animation-delay: 0s, var(--burst-delay, 0s);
+}
+
+.navy {
+  color: var(--lk-gold);
+  background: var(--lk-navy);
+  box-shadow:
+    0 10px 24px -10px rgb(10 22 40 / 0.35),
+    inset 0 0 0 1px var(--lk-edge, transparent);
+}
+
+/* کارت روشن: طلایی با آیکون سرمه‌ای (سعید ۱۴۰۵/۰۷/۲۲: «یکی طلایی با داخل سرمه‌ای؛ سبز رنگ سوم
+   تکمیلی ماست و نباید جای طلایی را بگیرد»). نام کلاس از دوره‌ی کرم مانده. */
+.cream {
+  color: var(--lk-navy);
+  background: var(--lk-gold);
+  box-shadow: 0 10px 24px -10px rgb(10 22 40 / 0.22);
+}
+
+/* برق کم‌رنگی که در لحظه‌ی خود هر کارت از رویش رد می‌شود (در الگو هم هست) */
+.shine {
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.18) 50%, transparent 65%);
+  transform: translateX(-130%);
+  pointer-events: none;
+  animation: shine var(--cycle) ease-in-out infinite both;
+  animation-delay: var(--shine-delay, 0s);
+}
+
+.icon {
+  width: 9cqw;
+  height: 9cqw;
+}
+
+/* آیکون تکه‌به‌تکه کشیده می‌شود — هر path/rect/circle ی lucide با کمی تأخیر */
+.icon > * {
+  stroke-dasharray: 100;
+  animation: draw var(--cycle) ease-out infinite both;
+  animation-delay: calc(var(--burst-delay, 0s) + var(--part-delay, 0s));
+}
+.icon > :nth-child(2) { --part-delay: 0.12s; }
+.icon > :nth-child(3) { --part-delay: 0.24s; }
+.icon > :nth-child(4) { --part-delay: 0.36s; }
+.icon > :nth-child(5) { --part-delay: 0.48s; }
+.icon > :nth-child(n + 6) { --part-delay: 0.6s; }
+
+.label {
+  font-size: clamp(0.62rem, 2.5cqw, 0.85rem);
+  font-weight: 700;
+  line-height: 1.35;
+  animation: label var(--cycle) ease-out infinite both;
+  animation-delay: calc(var(--burst-delay, 0s) + 0.3s);
+}
+
+.center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-size: clamp(1.1rem, 5.5cqw, 1.75rem);
+  font-weight: 800;
+  color: var(--lk-ink);
+  animation: center var(--cycle) ease-out infinite both;
+}
+
+/* روی کارتِ بالای دسته: نام برند تا وقتی کارت‌ها جمع‌اند؛ با شروع پخش شدن محو می‌شود */
+.brandFace {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: inherit;
+  font-size: clamp(0.85rem, 4.2cqw, 1.35rem);
+  font-weight: 800;
+  white-space: nowrap;
+  animation: brand-face var(--cycle) ease-out infinite both;
+  animation-delay: var(--burst-delay, 0s);
+}
+
+@keyframes ring-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(30deg); }
+}
+
+@keyframes counter-spin {
+  from { rotate: 0deg; }
+  to { rotate: -30deg; }
+}
+
+/* ۰–۱۰٪ روی هم · ۱۰–۲۴٪ انفجار به مدار · ۲۴–۸۴٪ در مدار · ۸۴–۹۸٪ جمع‌شدن */
+@keyframes burst {
+  0%, 10% { transform: translate(var(--sx), var(--sy)) scale(0.82); }
+  24%, 84% { transform: translate(var(--x), var(--y)) scale(1); }
+  98%, 100% { transform: translate(var(--sx), var(--sy)) scale(0.82); }
+}
+
+/* گوشه‌ی کارت: مثل آیکون‌های الگو، از گوشه‌ی کم به squircle ی حدود ۳۰٪ */
+@keyframes radius {
+  0%, 10% { border-radius: 13%; }
+  30%, 80% { border-radius: 30%; }
+  98%, 100% { border-radius: 13%; }
+}
+
+@keyframes draw {
+  0%, 16% { stroke-dashoffset: 100; opacity: 0; }
+  18% { opacity: 1; }
+  34%, 82% { stroke-dashoffset: 0; opacity: 1; }
+  94%, 100% { stroke-dashoffset: 100; opacity: 0; }
+}
+
+@keyframes label {
+  0%, 22% { opacity: 0; transform: translateY(4px); }
+  32%, 82% { opacity: 1; transform: none; }
+  92%, 100% { opacity: 0; transform: translateY(4px); }
+}
+
+@keyframes shine {
+  0%, 40% { transform: translateX(-130%); }
+  52%, 100% { transform: translateX(130%); }
+}
+
+@keyframes center {
+  0%, 20% { opacity: 0; }
+  30%, 80% { opacity: 1; }
+  90%, 100% { opacity: 0; }
+}
+
+@keyframes brand-face {
+  0%, 11% { opacity: 1; }
+  15%, 94% { opacity: 0; }
+  98%, 100% { opacity: 1; }
+}
+
+/* بی‌حرکت: همان حالت باز مدار، بدون چرخش و نور */
+@media (prefers-reduced-motion: reduce) {
+  .ring, .slot, .card, .shine, .icon > *, .label, .center {
+    animation: none;
+  }
+  .brandFace { display: none; }
+  .slot { transform: translate(var(--x), var(--y)); }
+  .card { border-radius: 30%; }
+  .shine { display: none; }
+}
