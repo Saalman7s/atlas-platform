@@ -162,6 +162,18 @@ export const chatStrings = {
   // Card SMO-M31/10c — "دیگر" free-text option
   questionCardOtherOption: 'دیگر…',
   questionCardOtherPlaceholder: 'متن خود را بنویسید…',
+
+  // SMO-M35/I: transcript system-event labels (kind → Persian)
+  eventHookWarning: 'هشدار سیستم',
+  eventQa: 'پرسش و پاسخ',
+  eventMessageOut: 'پیام به',
+  eventAgentSpawned: 'دستیار ساخته شد',
+  eventSlashCommand: 'دستور',
+  eventAwaySummary: 'خلاصه‌ی وقتی نبودید',
+  eventCompactSummary: 'خلاصه‌ی فشرده‌سازی گفتگو',
+  eventInterrupted: 'قطع شد',
+  eventQaQuestion: 'سؤال',
+  eventQaAnswer: 'جواب شما',
 } as const
 
 /**

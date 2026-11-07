@@ -46,6 +46,8 @@ import { resolveIsMulti, isShapeUnknown, snapshotUnchanged, isQuestionAnswered, 
 import { formatMessageTimeFa } from '../message-time'
 import { Markdown } from '../markdown'
 import { SystemTagsView } from './system-tag-card'
+import { SystemEventCard } from './system-event-card'
+import { dedupeEventsAgainstMessages } from '../system-event'
 import { containsSystemTags } from '../system-tags'
 import { TaskListCard } from './task-list-card'
 import { SessionActions, type ConnStatus } from './session-actions'
@@ -266,6 +268,9 @@ type MergedItem =
    * files from `SendUserFile`. Kept separate from `'line'` so we can render
    * the `files` array without widening `ConsoleTimelineLine`. */
   | { kind: 'transcript'; msg: ConsoleTranscriptMessage; index: number }
+  /** A system event from `transcriptEvents` (SMO-M35/I) — hook warnings,
+   * qa, agent spawns, slash commands, summaries, interrupts. */
+  | { kind: 'event'; ev: ConsoleTranscriptEvent }
 
 /** An extended display item — working-status-only lines are filtered out before
  * this list is built; the animated indicator is rendered separately after the
@@ -438,6 +443,15 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       }
     }
 
+    // SMO-M35/I: inject transcript system events, deduped against messages
+    // already in `result` so a command that appears as both a system tag and
+    // an event does not render twice.
+    const displayedMessages = transcriptMessages.map((m) => ({ uuid: m.uuid, text: m.text }))
+    const dedupedEvents = dedupeEventsAgainstMessages(transcriptEvents, displayedMessages)
+    for (const ev of dedupedEvents) {
+      result.push({ kind: 'event', ev })
+    }
+
     // Sort ascending by ISO timestamp (string comparison is correct for ISO-8601).
     result.sort((a, b) => {
       let ta: string
@@ -448,17 +462,19 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         // truncated `timestamp` with appended seconds for backward compatibility.
         if (a.msg.at) ta = a.msg.at
         else ta = a.msg.timestamp.length >= 16 ? a.msg.timestamp + ':00.000Z' : a.msg.timestamp
-      } else ta = a.msg.at
+      } else if (a.kind === 'event') ta = a.ev.at
+      else ta = a.msg.at
       if (b.kind === 'line') tb = b.line.at
       else if (b.kind === 'transcript') {
         if (b.msg.at) tb = b.msg.at
         else tb = b.msg.timestamp.length >= 16 ? b.msg.timestamp + ':00.000Z' : b.msg.timestamp
-      } else tb = b.msg.at
+      } else if (b.kind === 'event') tb = b.ev.at
+      else tb = b.msg.at
       return ta < tb ? -1 : ta > tb ? 1 : 0
     })
 
     return result
-  }, [lines, sentMessages, transcriptMessages])
+  }, [lines, sentMessages, transcriptMessages, transcriptEvents])
 
   // Filter out state-only heartbeat lines (working/blocked/done with no text).
   // These are session-console state transitions, not user-facing messages.
@@ -1311,6 +1327,14 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                     </AvatarFallback>
                   </Avatar>
                 </div>
+              )
+            }
+
+            // SMO-M35/I: system event from transcriptEvents — hook warnings,
+            // qa, agent spawns, slash commands, summaries, interrupts.
+            if (item.kind === 'event') {
+              return (
+                <SystemEventCard key={`event-${item.ev.uuid ?? item.ev.at}-${item.ev.kind}`} ev={item.ev} />
               )
             }
 
