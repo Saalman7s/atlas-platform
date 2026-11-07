@@ -36,6 +36,7 @@ import { chatStrings, questionAnswerErrorFor } from '../strings'
 import { statusPlaceholder } from '../status-placeholder'
 import { outcomeToTickStatus, type TickStatus } from '../delivery-tick'
 import { pinQueuedMessage, getCurrentSendMode, queuedMessageStrings } from '../queued-message'
+import { activityStatus, type ActivityStatus } from '../activity-status'
 import { textDir, splitParagraphs } from '../text-dir'
 import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa, isCoveredBySseLines } from '../working-status'
 import { resolveIsMulti, isShapeUnknown, snapshotUnchanged, isQuestionAnswered, clampStep } from '../question-card'
@@ -475,6 +476,20 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     if (!lines.length) return null
     const last = lines[lines.length - 1]!
     return isStatusOnlyLine(last) ? (last.state ?? null) : null
+  }, [lines])
+
+  // SMO-M35/C: derive the user-facing activity label from the last status line.
+  // Uses activityStatus() so raw tool detail is never shown; Persian notes are.
+  const currentActivity = useMemo((): ActivityStatus | null => {
+    if (!lines.length) return null
+    const last = lines[lines.length - 1]!
+    if (!isStatusOnlyLine(last)) return null
+    return activityStatus(last, {
+      tools: chatStrings.activityTools,
+      thinking: chatStrings.activityThinking,
+      blocked: stateLabelFa('blocked'),
+      done: stateLabelFa('done'),
+    })
   }, [lines])
 
   // Find the timestamp of the FIRST line in the current working run so we can
@@ -1405,12 +1420,17 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                auto-scroll picks it up when it appears. Shown for working,
                blocked, and done state-only lines (no text). Spinner + elapsed
                time are shown for the working state only. */}
-          {currentStatusState !== null && (
+          {/* SMO-M35/C: label comes from activityStatus() — raw tool detail is
+               never shown; Persian notes pass through; working+empty → thinking. */}
+          {currentStatusState !== null && currentActivity !== null && (
             <div className="flex justify-center py-2">
-              <div className="flex items-center gap-2.5 rounded-full bg-primary/5 px-4 py-1.5 ring-1 ring-primary/15">
+              <div
+                className="flex items-center gap-2.5 rounded-full bg-primary/5 px-4 py-1.5 ring-1 ring-primary/15"
+                title={currentActivity.fullLabel}
+              >
                 {currentStatusState === 'working' && <WorkingSpinnerSvg />}
                 <span className="text-xs font-medium text-primary">
-                  {stateLabelFa(currentStatusState)}
+                  {currentActivity.label}
                 </span>
                 {currentStatusState === 'working' && elapsedSeconds > 0 && (
                   <span dir="ltr" className="text-xs text-muted-foreground">
