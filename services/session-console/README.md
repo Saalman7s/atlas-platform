@@ -61,6 +61,24 @@ per-station `~/.claude*/jobs/*/state.json` + `timeline.jsonl` +
   (`lib/chains.js`) instead of reimplementing the grouping**, per the
   card's `must:`.
 
+## `GET /sessions/:station/:short/subagents` (card SMO-M35/E)
+
+🔴 Measured: `claude agents --json --all` never lists subagents (157 real
+rows surveyed, all `kind: "background"`, no parent field) — the only
+source is the session's own transcript. Same posture as `GET .../tasks`:
+no unlock header, generic read rate bucket, always `200`.
+
+`{"subagents": [{"id", "agentId", "title", "type", "model", "status", "summary", "at"}]}`.
+`id` is `agentId` when known, else the `Agent` tool_use's own id (never
+dropped). `title` is always the tool call's `description` — **never**
+`prompt` (kilobyte-sized, must never reach the response). `status` is
+`"running" | "completed" | "failed"` (default `"running"`; a `tool_result`
+with `is_error: true` or a `<task-notification>`'s own `<status>` decide
+otherwise). `summary` truncated to ~200 chars. Capped at the last ~50
+entries, oldest first. See `lib/subagents.js`'s own header for the exact
+measured transcript shapes (`Agent` tool_use, its `toolUseResult`, and the
+`<task-notification>` turn) this is derived from.
+
 ## Write verb: `interrupt`, and `message`'s `mode` (card SMO-M35/A)
 
 `POST /sessions/:station/:short/interrupt`, no required body. Unlock class
