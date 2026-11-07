@@ -36,10 +36,24 @@ export async function POST(req: NextRequest) {
 
   const { mobile, nationalCode, birthDate, consent } = parsed.data
 
-  const personnel = await db.personnel.findFirst({
+  let personnel = await db.personnel.findFirst({
     where: { nationalCode, deletedAt: null },
     include: { organization: { select: { name: true } } },
   })
+
+  // ETB-M15-03: سازگاری با داده‌ی قدیمی — کد ملی‌هایی که بدون padding ذخیره شده‌اند
+  // (مثلاً «123456789» به‌جای «0123456789»). اگر با کد نرمال‌شده پیدا نشد، با شکل
+  // بی‌صفرِ ابتدایی هم جستجو می‌شود.
+  // TODO: بعد از اجرای migration نرمال‌سازی کد ملی روی همهٔ رکوردها، این fallback حذف شود.
+  if (!personnel && nationalCode.startsWith('0')) {
+    const withoutLeadingZeros = nationalCode.replace(/^0+/, '')
+    if (withoutLeadingZeros) {
+      personnel = await db.personnel.findFirst({
+        where: { nationalCode: withoutLeadingZeros, deletedAt: null },
+        include: { organization: { select: { name: true } } },
+      })
+    }
+  }
 
   if (!personnel) {
     // registration-v2 PACK.md تصمیم ۳ — کد ملی در فهرست نیست: اگر تنظیم خاموش است، رفتار

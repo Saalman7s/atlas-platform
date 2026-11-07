@@ -6,11 +6,14 @@ import { importAndValidateExcelData, normalizePersianText, type ColumnMapping } 
 import { parseJalaliDateString } from '@/lib/utils/parse-jalali-date'
 import { z } from 'zod'
 import { EmploymentType, PermanentType, EmploymentStatus, Gender, ImportStatus } from '@prisma/etebar-client'
+import { normalizeNationalCode } from '@atlas/kyc/utils'
 
 // فیلدهای عددی/شناسه‌ای — نباید حروفشون نرمال بشه (چون اصلاً حرف ندارن، فقط رقم لاتین
 // که باید همون‌طور بمونه تا با regex/unique-constraint‌های موجود سازگار باشه)
 const textPreprocess = (val: unknown) => val != null ? normalizePersianText(String(val)) : null
 const idPreprocess = (val: unknown) => val != null ? String(val).trim() : null
+// ETB-M15-03: کد ملی از اکسل — ارقام فارسی/عربی و padding ۸/۹ رقمی → ۱۰ رقم لاتین
+const nationalCodePreprocess = (val: unknown) => val != null ? normalizeNationalCode(String(val).trim()) : null
 
 const MOBILE_REGEX = /^09\d{9}$/
 
@@ -28,7 +31,7 @@ const mobilePreprocess = (val: unknown): string | null => {
 
 const personnelImportSchema = z.object({
   personnelCode: z.preprocess(idPreprocess, z.string().optional().nullable()),
-  nationalCode: z.preprocess(idPreprocess, z.string().optional().nullable()),
+  nationalCode: z.preprocess(nationalCodePreprocess, z.string().optional().nullable()),
   serialNumber: z.preprocess(textPreprocess, z.string().optional().nullable()),
   membershipNumber: z.preprocess(idPreprocess, z.string().optional().nullable()),
   idBookletNumber: z.preprocess(idPreprocess, z.string().optional().nullable()),

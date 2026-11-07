@@ -1,26 +1,31 @@
 import { z } from 'zod'
-import { isValidNationalCode } from '@atlas/kyc/utils'
+import { isValidNationalCode, normalizeNationalCode, normalizeIranMobile } from '@atlas/kyc/utils'
 
 export const personnelFormSchema = z.object({
   // فقط نام و نام خانوادگی ضروری
   firstName: z.string().min(2, 'نام حداقل ۲ کاراکتر').max(50, 'نام حداکثر ۵۰ کاراکتر'),
   lastName: z.string().min(2, 'نام خانوادگی حداقل ۲ کاراکتر').max(50, 'نام خانوادگی حداکثر ۵۰ کاراکتر'),
-  
+
   // یکی از کد پرسنلی یا کد ملی باید پر باشه
   personnelCode: z.string().max(20, 'کد پرسنلی حداکثر ۲۰ کاراکتر').optional().or(z.literal('')),
-  nationalCode: z
-    .string()
-    .optional()
-    .or(z.literal(''))
-    .refine((val) => {
+  // ETB-M15-03: normalizeNationalCode پیش از validation اجرا می‌شود — ارقام فارسی/عربی
+  // به لاتین تبدیل و padding صفر از چپ انجام می‌شود، پس کدهای ۸/۹ رقمی هم پذیرفته می‌شوند.
+  nationalCode: z.preprocess(
+    (val) => typeof val === 'string' && val ? normalizeNationalCode(val) : val,
+    z.string().optional().or(z.literal('')).refine((val) => {
       if (!val || val === '') return true
       return isValidNationalCode(val)
     }, 'کد ملی نامعتبر است'),
-  
+  ),
+
   fatherName: z.string().max(50).optional().or(z.literal('')),
   birthDate: z.string().optional().or(z.literal('')),
   gender: z.enum(['MALE', 'FEMALE', '']).optional().or(z.literal('')),
-  mobile: z.string().regex(/^09\d{9}$/, 'شماره موبایل نامعتبر است (09xxxxxxxxx)').optional().or(z.literal('')),
+  // ETB-M15-03: normalizeIranMobile پیش از validation — ارقام فارسی/عربی و پیشوند +98/0098 → 09xxxxxxxxx
+  mobile: z.preprocess(
+    (val) => typeof val === 'string' && val ? normalizeIranMobile(val) : val,
+    z.string().regex(/^09\d{9}$/, 'شماره موبایل نامعتبر است (09xxxxxxxxx)').optional().or(z.literal('')),
+  ),
   phone: z.string().optional().or(z.literal('')),
   email: z.string().email('ایمیل نامعتبر است').optional().or(z.literal('')),
   organizationalUnitId: z.string().optional().or(z.literal('')),

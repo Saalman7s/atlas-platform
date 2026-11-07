@@ -144,27 +144,21 @@ export async function POST(req: NextRequest) {
         createdById,
       },
     })
-  } catch (error: any) {
-    // Handle unique constraint violation
-    if (error.code === 'P2002') {
-      const target = error.meta?.target
-      if (Array.isArray(target) && target.includes('nationalCode')) {
-        return jsonError('کد ملی تکراری است. این کد ملی قبلاً ثبت شده است.', 409)
-      }
-      if (Array.isArray(target) && target.includes('personnelCode')) {
-        return jsonError('کد پرسنلی تکراری است. این کد قبلاً استفاده شده است.', 409)
-      }
+  } catch (error: unknown) {
+    // ETB-M15-03: P2002 → ۴۰۹ با پیام فارسی خوانا (mobile اضافه شد)
+    if (error && typeof error === 'object' && 'code' in error && (error as { code: unknown }).code === 'P2002') {
+      const target = (error as { meta?: { target?: unknown } }).meta?.target
+      const fields = Array.isArray(target) ? target : typeof target === 'string' ? [target] : []
+      if (fields.some((f) => String(f).includes('mobile'))) return jsonError('این شماره موبایل برای فرد دیگری در همین سازمان ثبت شده', 409)
+      if (fields.some((f) => String(f).includes('nationalCode'))) return jsonError('این کد ملی برای فرد دیگری در همین سازمان ثبت شده', 409)
+      if (fields.some((f) => String(f).includes('personnelCode'))) return jsonError('این کد پرسنلی برای فرد دیگری در همین سازمان ثبت شده', 409)
       return jsonError('اطلاعات تکراری است', 409)
     }
     // Handle foreign key constraint violation
-    if (error.code === 'P2003') {
-      const field = error.meta?.field_name
-      if (field === 'organizationId') {
-        return jsonError('سازمان معتبر نیست', 400)
-      }
-      if (field === 'organizationalUnitId') {
-        return jsonError('واحد سازمانی معتبر نیست', 400)
-      }
+    if (error && typeof error === 'object' && 'code' in error && (error as { code: unknown }).code === 'P2003') {
+      const field = (error as { meta?: { field_name?: unknown } }).meta?.field_name
+      if (field === 'organizationId') return jsonError('سازمان معتبر نیست', 400)
+      if (field === 'organizationalUnitId') return jsonError('واحد سازمانی معتبر نیست', 400)
       return jsonError('خطا در ارتباط با داده‌های مرتبط', 400)
     }
     console.error('Error creating personnel:', error)
