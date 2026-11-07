@@ -206,11 +206,13 @@ check('isCovered: at match wins even if text mismatches → true',
   isCoveredBySseLines('different text', new Set(), new Set(),
     new Set(['2026-11-07T10:30:00.000Z']), '2026-11-07T10:30:00.000Z'), true)
 
-// ── isCoveredBySseLines — paragraph-segment layer (SMO-M34/F) ────────────────
+// ── isCoveredBySseLines — contiguous paragraph-run layer (SMO-M34/F) ─────────
 // Real example: timeline line at 04:33:06 joins 4 transcript blocks with \n\n.
-// Each block must be covered by confirmedParagraphs; the joined text itself
-// must also be covered (by exact/trimmed); a text absent from every timeline
-// line must NOT be covered.
+// Each block (single-paragraph chunk) must be covered; the joined text itself
+// must also be covered (by trimmed layer); a multi-paragraph chunk that spans
+// several blocks must be covered; a chunk that only matches half a paragraph
+// must NOT be covered; a message absent from every timeline line must NOT be
+// covered.
 
 const chunk1 = 'سه کارت برگشت. diff ها را بازبینی می‌کنم.'
 const chunk2 = 'worktree ها از یک base قدیمی‌تر ساخته شده‌اند. merge-base را می‌سنجم.'
@@ -218,39 +220,81 @@ const chunk3 = 'Now the B and C diffs.'
 const chunk4 = 'کارت D نوشته شد (`6a0f8328`). چون D به نتیجه‌ی A روی `renderAsUser` وابسته است، بعد از برگشت A اجرایش می‌کنم.'
 const joinedTimeline = [chunk1, chunk2, chunk3, chunk4].join('\n\n')
 
-// Build the confirmedParagraphs set the same way session-chat.tsx does
-const paraSet = new Set<string>()
-for (const para of joinedTimeline.split('\n\n')) {
-  const p = para.trim()
-  if (p) paraSet.add(p)
-}
+// confirmedTrimmed contains the joined line; layer 4 iterates it directly
+const ctSet = new Set([joinedTimeline])
 
-check('para: chunk1 covered by paraSet',
-  isCoveredBySseLines(chunk1, new Set(), new Set(), undefined, undefined, paraSet), true)
+check('para: chunk1 (single-para) covered via contiguous-run check',
+  isCoveredBySseLines(chunk1, new Set(), ctSet), true)
 
-check('para: chunk2 covered by paraSet',
-  isCoveredBySseLines(chunk2, new Set(), new Set(), undefined, undefined, paraSet), true)
+check('para: chunk2 (single-para) covered via contiguous-run check',
+  isCoveredBySseLines(chunk2, new Set(), ctSet), true)
 
-check('para: chunk3 (English) covered by paraSet',
-  isCoveredBySseLines(chunk3, new Set(), new Set(), undefined, undefined, paraSet), true)
+check('para: chunk3 (English single-para) covered via contiguous-run check',
+  isCoveredBySseLines(chunk3, new Set(), ctSet), true)
 
-check('para: chunk4 covered by paraSet',
-  isCoveredBySseLines(chunk4, new Set(), new Set(), undefined, undefined, paraSet), true)
+check('para: chunk4 (single-para) covered via contiguous-run check',
+  isCoveredBySseLines(chunk4, new Set(), ctSet), true)
 
-check('para: joined timeline line covered by confirmedTrimmed',
+check('para: joined timeline line itself covered by trimmed layer',
   isCoveredBySseLines(joinedTimeline, new Set(), new Set([joinedTimeline])), true)
 
 check('para: message absent from timeline → not covered',
-  isCoveredBySseLines('SendUserFile نوشته‌ام', new Set(), new Set(), undefined, undefined, paraSet), false)
+  isCoveredBySseLines('SendUserFile نوشته‌ام', new Set(), ctSet), false)
 
-check('para: empty confirmedParagraphs → not covered',
-  isCoveredBySseLines(chunk1, new Set(), new Set(), undefined, undefined, new Set()), false)
-
-check('para: undefined confirmedParagraphs → not covered (layer skipped)',
+check('para: empty confirmedTrimmed → not covered',
   isCoveredBySseLines(chunk1, new Set(), new Set()), false)
 
-check('para: chunk with trailing whitespace covered by paraSet (trimmed)',
-  isCoveredBySseLines(chunk1 + '  ', new Set(), new Set(), undefined, undefined, paraSet), true)
+check('para: chunk with trailing whitespace covered (trimmed before lookup)',
+  isCoveredBySseLines(chunk1 + '  ', new Set(), ctSet), true)
+
+// ── Multi-paragraph chunk (the gap the follow-up fixed) ──────────────────────
+// A 3-paragraph chunk that is a contiguous run inside a 5-paragraph timeline
+// line must be covered; a chunk that only matches half of one paragraph must not.
+
+const p1 = 'First paragraph.'
+const p2 = 'Second paragraph with more text here.'
+const p3 = 'Third paragraph.'
+const p4 = 'Fourth paragraph.'
+const p5 = 'Fifth paragraph with a closing sentence.'
+const fivePara = [p1, p2, p3, p4, p5].join('\n\n')
+const fiveParaSet = new Set([fivePara])
+
+// 3-para chunk at middle → covered
+const threeParaChunk = [p2, p3, p4].join('\n\n')
+check('multi-para: 3-para chunk inside 5-para line → covered',
+  isCoveredBySseLines(threeParaChunk, new Set(), fiveParaSet), true)
+
+// 3-para chunk at start → covered
+const threeParaStart = [p1, p2, p3].join('\n\n')
+check('multi-para: 3-para chunk at start of 5-para line → covered',
+  isCoveredBySseLines(threeParaStart, new Set(), fiveParaSet), true)
+
+// 3-para chunk at end → covered
+const threeParaEnd = [p3, p4, p5].join('\n\n')
+check('multi-para: 3-para chunk at end of 5-para line → covered',
+  isCoveredBySseLines(threeParaEnd, new Set(), fiveParaSet), true)
+
+// Half of one paragraph → not covered
+const halfPara = p2.slice(0, 10)
+check('multi-para: half-paragraph → not covered',
+  isCoveredBySseLines(halfPara, new Set(), fiveParaSet), false)
+
+// A chunk that straddles a paragraph boundary (not a clean split) → not covered
+const straddle = p2.slice(-5) + '\n\n' + p3.slice(0, 5)
+check('multi-para: chunk straddling a paragraph boundary → not covered',
+  isCoveredBySseLines(straddle, new Set(), fiveParaSet), false)
+
+// \r\n normalisation: same chunk with \r\n line endings in the timeline line
+const fiveParaCRLF = fivePara.replace(/\n/g, '\r\n')
+const fiveParaCRLFSet = new Set([fiveParaCRLF])
+check('multi-para: \\r\\n in timeline line normalised → covered',
+  isCoveredBySseLines(threeParaChunk, new Set(), fiveParaCRLFSet), true)
+
+// 3+ newlines collapsed: same as double-newline separator
+const fiveParaTriple = fivePara.replace(/\n\n/g, '\n\n\n')
+const fiveParaTripleSet = new Set([fiveParaTriple])
+check('multi-para: 3-newline sep in timeline line normalised → covered',
+  isCoveredBySseLines(threeParaChunk, new Set(), fiveParaTripleSet), true)
 
 // ── result ────────────────────────────────────────────────────────────────────
 

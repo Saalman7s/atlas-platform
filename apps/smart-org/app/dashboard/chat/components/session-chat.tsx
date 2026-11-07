@@ -350,38 +350,22 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   // appears verbatim in a timeline line is dropped.  Transcript messages
   // that duplicate a timeline line are also dropped — confirmedTexts covers both.
   const mergedItems = useMemo<MergedItem[]>(() => {
-    // Collect SSE line texts in three forms for robust deduplication:
-    //  confirmedExact      — exact match (original behaviour)
-    //  confirmedTrimmed    — trimmed match (handles trailing-whitespace differences
-    //                        between timeline.jsonl and transcript representations)
-    //  confirmedParagraphs — per-paragraph match: the CLI emits each assistant
-    //                        text block as a separate transcript entry, but the
-    //                        timeline joins all blocks of the same turn with \n\n.
-    //                        Each trimmed paragraph of a timeline line is added here
-    //                        so individual transcript chunks are suppressed correctly.
+    // Collect SSE line texts in two forms for robust deduplication:
+    //  confirmedExact   — exact match (original behaviour)
+    //  confirmedTrimmed — trimmed match; also used by layer 4 (contiguous
+    //                     paragraph-run check) in isCoveredBySseLines — no extra
+    //                     set needed, the function iterates it directly.
     // sseLineAts collects full ISO timestamps from SSE lines; when a transcript
     // message carries the same `at`, they are definitively the same event.
     const confirmedExact = new Set<string>()
     const confirmedTrimmed = new Set<string>()
-    const confirmedParagraphs = new Set<string>()
     const sseLineAts = new Set<string>()
     for (const line of lines) {
       const t = line.text ?? line.detail ?? ''
       if (t) {
         confirmedExact.add(t)
         const trimmed = t.trim()
-        if (trimmed) {
-          confirmedTrimmed.add(trimmed)
-          // Split on paragraph separators and register each non-empty paragraph.
-          // This covers the case where the timeline joins multiple transcript
-          // blocks with \n\n into one line; each individual block is then covered.
-          if (trimmed.includes('\n\n')) {
-            for (const para of trimmed.split('\n\n')) {
-              const p = para.trim()
-              if (p) confirmedParagraphs.add(p)
-            }
-          }
-        }
+        if (trimmed) confirmedTrimmed.add(trimmed)
       }
       if (line.at) sseLineAts.add(line.at)
     }
@@ -409,11 +393,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       // not new — it is the CLI's own echo of what we already rendered.
       const isDuplicateOfSent = m.type === 'user' && !!m.text && sentTexts.has(m.text)
       // isCoveredBySseLines uses four layers: exact text, trimmed text,
-      // ISO timestamp, and paragraph-segment match — to suppress transcript
-      // entries already shown by the SSE timeline, even when the texts differ
-      // in whitespace or when the timeline joined multiple blocks with \n\n.
+      // ISO timestamp, and contiguous paragraph-run match — to suppress
+      // transcript entries already shown by the SSE timeline, even when texts
+      // differ in whitespace or when the timeline joined multiple blocks with \n\n.
       const hasNewText = !!m.text
-        && !isCoveredBySseLines(m.text, confirmedExact, confirmedTrimmed, sseLineAts, m.at, confirmedParagraphs)
+        && !isCoveredBySseLines(m.text, confirmedExact, confirmedTrimmed, sseLineAts, m.at)
         && !isDuplicateOfSent
       const hasFiles = Array.isArray(m.files) && m.files.length > 0
       if (hasNewText || hasFiles) {
