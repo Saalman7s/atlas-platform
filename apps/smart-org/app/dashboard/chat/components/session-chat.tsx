@@ -1173,6 +1173,9 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                         renderAsUser ? (
                           // Genuine user text, echoed back from the CLI's
                           // transcript — plain text, no system-tag parsing.
+                          // SMO-M34/A: containsSystemTags ignores tags inside
+                          // <pasted_content>, so a paste with a task-notification
+                          // stays in the user (blue) bubble.
                           <p dir={textDir(msg.text)} className="whitespace-pre-wrap">{msg.text}</p>
                         ) : (
                           // SMO-M30/5 / SMO-M33/12: assistant turns AND
