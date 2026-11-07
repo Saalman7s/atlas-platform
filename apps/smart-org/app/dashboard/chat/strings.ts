@@ -74,6 +74,9 @@ export const chatStrings = {
   unfinishedMessage: 'این پاسخ نیمه‌کاره ماند (ارتباط قطع شد).',
   copyCode: 'کپی کد',
   copied: 'کپی شد',
+  // SMO-M36/A — Metronic AI Chat bubble action bar (chat-message.tsx).
+  copyMessage: 'کپی پیام',
+  copyFailed: 'کپی نشد',
   tokens: 'توکن',
   // Card 42 (row 3 — station display in chat bubble) — small muted badge
   // below the assistant reply, shows the station that actually answered.
