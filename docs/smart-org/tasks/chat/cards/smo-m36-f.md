@@ -1,0 +1,9 @@
+## Card SMO-M36/F — ریزه‌کاری دوم پنل (سعید ۰۸/۱۸)
+agent: impl-metronic · روی main؛ اول `git merge-base --is-ancestor e2c334b7 HEAD`. فقط `git add <مسیرهای خودت>`. مالک: `apps/smart-org/app/dashboard/chat/**`، `apps/smart-org/components/layouts/sidebar/**`، `apps/smart-org/lib/console/use-console-timeline.ts`. test: فقط tsc.
+۱. **separator ی مانده** بین نوار کناری (side-panel) و رشته‌ی چت حذف (border/Separator ی ستون).
+۲. **آیکون‌ها:** آیکون «فایل‌ها» ی بالای نوار کناری مثل «کپی» است ⇒ آیکون پوشه/فایل. همه‌ی آیکون‌های سایدبار اصلی و سرنوار کناری را به **KeenIcons ی Metronic** (`KeenIcon`/`ki-*` که پروژه دارد — اول بسنج که هست و کجا استفاده شده) ببر، اگر الان lucide ی ساده‌اند.
+۳. **آیکون اعلان** بالای تصویر کاربر در سایدبار (`sidebar-user-menu.tsx`)، با badge ی تعداد خوانده‌نشده از مدل `Notification` ی smart-org (اگر API ی شمارش نیست، کمترین route ی `GET /api/notifications/unread-count`؛ الگو: `apps/etebar/app/api/notifications`). کلیک ⇒ dropdown ی ساده‌ی Metronic با ۱۰ اعلان آخر.
+۴. **کارت‌های نوار کناری:** عنوان کارت تسک‌ها در `CardHeader` (مثل بقیه). در کارت «محیط»: دکمه‌ی «توقف» از منوی «…» به `CardFooter` ی همان کارت. ردیف‌های داخل همه‌ی کارت‌های نوار کناری با الگوی جداکننده‌ی Metronic (مثلاً `divide-y divide-border` / الگوی list در کارت‌های demo) جدا شوند، یکسان.
+۵. **کارت «تغییرات»:** ۲۰ مورد آخر + دکمه‌ی «بیشتر» برای بقیه.
+۶. 🔴 **badge ی «خطای غیرمنتظره.» / «قطع شد — تلاش دوباره…»** روی کارت محیط و تغییرات (`side-panel/strings.ts:21,24`، `use-console-timeline.ts`): علت را پیدا کن (احتمالاً SSE ی timeline با مهلت/proxy بسته می‌شود یا خطای HTTP ی واقعی). اگر علت واقعی است رفعش کن؛ reconnect ی بی‌صدا را badge نکن — فقط وقتی چند تلاش پشت هم شکست خورد یک نشانگر کوچک بماند. علت را در گزارش یک خط بنویس.
+commit: `fix(chat): side-panel polish — keen icons, notifications bell, card dividers, changes paging, silent reconnect (SMO-M36/F)`
