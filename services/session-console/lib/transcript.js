@@ -274,6 +274,85 @@ function tailMessages(transcriptPath, tail) {
   });
 }
 
+// --- tailQueuedPrompts --------------------------------------------------------
+
+/**
+ * SMO-M35/A — measured finding (not an assumption): a message typed into a
+ * session's pty while it is mid-turn NEVER becomes a `type: "user"` turn
+ * `tailMessages` above can see. The CLI surfaces it as two different line
+ * shapes instead, confirmed by reading a real transcript (station
+ * zeynali, `…tmp-smo-m31-9b-test-b/9cf123d1-….jsonl`):
+ *
+ *   line 40: `{"type":"queue-operation","operation":"enqueue",
+ *             "content":"<text>", …}`
+ *   line 41: `{"type":"queue-operation","operation":"remove",
+ *             "content":"<text>","reason":"absorbed_mid_turn",
+ *             "deliveryId":"…", …}`
+ *   line 46: `{"type":"attachment","attachment":{"type":"queued_command",
+ *             "prompt":"<text>","delivery_id":"…","timestamp":"…",
+ *             "humanTurn":true}, "timestamp":"…", …}`
+ *
+ * `"absorbed_mid_turn"` means the CLI folded the text into the RUNNING turn
+ * as a system-reminder — it will never arrive as a separate `type: "user"`
+ * turn, ever, so `pollForDeliveryEvidence`'s `message_matched` check was
+ * structurally unable to see it land. This gives that poll a second signal
+ * to check: did the text show up here at all (queued/attached), regardless
+ * of whether it ever becomes its own turn.
+ *
+ * Only reads `type==='attachment'` with `attachment.type==='queued_command'`
+ * (text from `attachment.prompt`) and `type==='queue-operation'` (text from
+ * `content`) lines — everything else is skipped, unlike `tailMessages`
+ * above, whose shape this function deliberately does NOT touch (other
+ * consumers of `tailMessages` must never see this new shape).
+ *
+ * Resolves to `[{text, at, deliveryId}]`, oldest first, length ≤ `tail`.
+ * `text` is `.trim()`ed the same way `tailMessages` trims its own text.
+ * `deliveryId` is `attachment.delivery_id` or the queue-operation's own
+ * `deliveryId`, or `null` when neither is present.
+ */
+function tailQueuedPrompts(transcriptPath, tail) {
+  return new Promise((resolve, reject) => {
+    let kept = [];
+    const stream = fs.createReadStream(transcriptPath, { encoding: 'utf8' });
+    const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
+
+    rl.on('line', (line) => {
+      const trimmedLine = line.trim();
+      if (!trimmedLine) return;
+      let obj;
+      try {
+        obj = JSON.parse(trimmedLine);
+      } catch {
+        return;
+      }
+
+      let rawText;
+      let deliveryId = null;
+      if (obj.type === 'attachment' && obj.attachment && obj.attachment.type === 'queued_command') {
+        rawText = obj.attachment.prompt;
+        deliveryId = obj.attachment.delivery_id || null;
+      } else if (obj.type === 'queue-operation') {
+        rawText = obj.content;
+        deliveryId = obj.deliveryId || null;
+      } else {
+        return;
+      }
+
+      const text = typeof rawText === 'string' ? rawText.trim() : '';
+      if (!text) return;
+
+      kept.push({ text, at: obj.timestamp || '', deliveryId });
+      if (kept.length > tail * 2) {
+        kept = kept.slice(-tail);
+      }
+    });
+
+    rl.on('close', () => resolve(kept.slice(-tail)));
+    rl.on('error', reject);
+    stream.on('error', reject);
+  });
+}
+
 // --- extractSendUserFilePaths ------------------------------------------------
 
 /**
@@ -406,6 +485,7 @@ function findPendingAskUserQuestion(transcriptPath) {
 
 module.exports = {
   tailMessages,
+  tailQueuedPrompts,
   extractSendUserFilePaths,
   mimeFromExtension,
   findPendingAskUserQuestion,
