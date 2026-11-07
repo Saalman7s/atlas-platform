@@ -40,3 +40,5 @@ updated: ۱۴۰۵/۰۸/۱۶
 
 <!-- یک سطر به ازای هر موج: تاریخ، موج، ok/failed، sha -->
 - ۱۴۰۵/۰۸/۱۶ موج ۱۶ (ETB-M16): admin-not-gated=ok، identity-gate-personnel=FAILED (پرسنل تازه‌ثبت‌نام‌شده به complete-profile ریدایرکت نشد، به /dashboard/overview رفت)؛ سناریو ۴ (ارقام فارسی) دستی سبز؛ ۲/۳/۵ تست‌نشده (هزینه‌ی راه‌اندازی داده بیش از حد). gate ابزار exit 3 (محدودیت docker-proxy)، با تأیید دستی git رد شد.
+
+- ETB-M16: «قرمز» گیت کاذب بود — ثبت‌نام با KYC mock بلافاصله identityVerifiedAt را پر می‌کند. پیش از flow ی گیت: `UPDATE "Personnel" p SET "identityVerifiedAt"=NULL FROM "User" u WHERE u.id=p."userId" AND u.phone='09120000019';` روی dev ⇒ هر دو flow سبز.
