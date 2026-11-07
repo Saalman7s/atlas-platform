@@ -34,7 +34,7 @@ import { useConsoleTasks } from '@/lib/console/use-console-tasks'
 import { Composer, type PendingAttachment } from './composer'
 import { chatStrings, questionAnswerErrorFor } from '../strings'
 import { textDir, splitParagraphs } from '../text-dir'
-import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa } from '../working-status'
+import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa, isCoveredBySseLines } from '../working-status'
 import { resolveIsMulti, isShapeUnknown, snapshotUnchanged, isQuestionAnswered, clampStep } from '../question-card'
 import { formatMessageTimeFa } from '../message-time'
 import { Markdown } from '../markdown'
@@ -256,8 +256,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const atBottomRef = useRef(true)
   /** Set to true after the first SSE `offset` event — marks transition to live edge. */
   const initialLoadDoneRef = useRef(false)
-  /** Keys of timeline lines that arrived after the initial load (animate on render). */
-  const newLineIdsRef = useRef(new Set<string>())
+  /** Keys of timeline lines that arrived after the initial load (animate on render).
+   * Stored as state (not a ref) so the render reads a stable snapshot; refs
+   * must not be read during render (react-hooks/refs). */
+  const [newLineIds, setNewLineIds] = useState(() => new Set<string>())
   // ISO timestamp of the last successful send; transcript polling only surfaces
   // assistant messages that appeared at or after this minute (string prefix
   // compare works for ISO-8601, transcript.js truncates to 16 chars).
@@ -292,12 +294,26 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   // appears verbatim in a timeline line is dropped.  Transcript messages
   // that duplicate a timeline line are also dropped — confirmedTexts covers both.
   const mergedItems = useMemo<MergedItem[]>(() => {
-    // Collect all timeline texts that could "confirm" a sent message.
-    const confirmedTexts = new Set<string>()
+    // Collect SSE line texts in two forms for robust deduplication:
+    //  confirmedExact   — exact match (original behaviour)
+    //  confirmedTrimmed — trimmed match (handles trailing-whitespace differences
+    //                     between timeline.jsonl and transcript representations)
+    // sseLineAts collects full ISO timestamps from SSE lines; when a transcript
+    // message carries the same `at`, they are definitively the same event.
+    const confirmedExact = new Set<string>()
+    const confirmedTrimmed = new Set<string>()
+    const sseLineAts = new Set<string>()
     for (const line of lines) {
       const t = line.text ?? line.detail ?? ''
-      if (t) confirmedTexts.add(t)
+      if (t) {
+        confirmedExact.add(t)
+        const trimmed = t.trim()
+        if (trimmed) confirmedTrimmed.add(trimmed)
+      }
+      if (line.at) sseLineAts.add(line.at)
     }
+    // Keep confirmedTexts as an alias so other references below are unchanged.
+    const confirmedTexts = confirmedExact
 
     const result: MergedItem[] = []
     for (let i = 0; i < lines.length; i++) {
@@ -319,7 +335,12 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       // turn whose text is already shown as a 'sent' optimistic bubble is
       // not new — it is the CLI's own echo of what we already rendered.
       const isDuplicateOfSent = m.type === 'user' && !!m.text && sentTexts.has(m.text)
-      const hasNewText = m.text && !confirmedTexts.has(m.text) && !isDuplicateOfSent
+      // isCoveredBySseLines uses three layers: exact text, trimmed text, and
+      // ISO timestamp — to suppress transcript entries already shown by the SSE
+      // timeline, even when the texts differ in whitespace.
+      const hasNewText = !!m.text
+        && !isCoveredBySseLines(m.text, confirmedExact, confirmedTrimmed, sseLineAts, m.at)
+        && !isDuplicateOfSent
       const hasFiles = Array.isArray(m.files) && m.files.length > 0
       if (hasNewText || hasFiles) {
         result.push({ kind: 'transcript', msg: m, index: i })
@@ -397,17 +418,24 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   }, [isCurrentlyWorking, lines])
 
   // Live elapsed-time counter — ticks every second while the session is working.
+  // `setElapsedSeconds(0)` is called only in the cleanup function (not in the
+  // effect body) to satisfy react-hooks/set-state-in-effect. All other calls
+  // are inside async setTimeout/setInterval callbacks, never synchronously.
+  // `Date.now()` is never called during render (react-hooks/purity rule).
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   useEffect(() => {
-    if (!workingRunStartedAt) {
-      setElapsedSeconds(0)
-      return
-    }
+    if (!workingRunStartedAt) return
     const startMs = new Date(workingRunStartedAt).getTime()
-    const tick = () => setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startMs) / 1000)))
-    tick()
-    const id = setInterval(tick, 1000)
-    return () => clearInterval(id)
+    const computeElapsed = () => Math.max(0, Math.floor((Date.now() - startMs) / 1000))
+    // Initial value: schedule via setTimeout so setState is in a callback,
+    // never in the synchronous effect body (a 0ms delay is imperceptible).
+    const initTimer = setTimeout(() => { setElapsedSeconds(computeElapsed()) }, 0)
+    const intervalId = setInterval(() => { setElapsedSeconds(computeElapsed()) }, 1000)
+    return () => {
+      clearTimeout(initTimer)
+      clearInterval(intervalId)
+      setElapsedSeconds(0)
+    }
   }, [workingRunStartedAt])
 
   // ---- SSE connection — same logic as session-detail.tsx ----
@@ -418,12 +446,6 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     let attempt = 0
     let controller: AbortController | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
-
-    setLines([])
-    setErrorMessage(null)
-    setStatus('connecting')
-    initialLoadDoneRef.current = false
-    newLineIdsRef.current = new Set()
 
     function scheduleReconnect() {
       if (cancelled) return
@@ -462,9 +484,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             setStatus('live')
             if (initialLoadDoneRef.current) {
               // Mark this line as "new" so it gets typed/faded in.
-              newLineIdsRef.current.add(
-                `${event.line.at}:${event.line.text ?? event.line.detail ?? event.line.state ?? ''}`,
-              )
+              const lineId = `${event.line.at}:${event.line.text ?? event.line.detail ?? event.line.state ?? ''}`
+              setNewLineIds((prev) => new Set([...prev, lineId]))
             }
             setLines((prev) => [...prev, event.line])
           } else if (event.type === 'offset') {
@@ -502,6 +523,15 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       cancelled = true
       controller?.abort()
       if (reconnectTimer) clearTimeout(reconnectTimer)
+      // Reset to initial state so the next session (or remount) starts clean.
+      // Placed in cleanup — not in the effect body — to satisfy the
+      // react-hooks/set-state-in-effect rule (synchronous setState in an
+      // effect body can cause cascading renders).
+      setLines([])
+      setErrorMessage(null)
+      setStatus('connecting')
+      setNewLineIds(new Set())
+      initialLoadDoneRef.current = false
     }
   }, [station, shortId, instance])
 
@@ -634,20 +664,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   // NOT state='blocked'. Both shapes must start the question poll.
   const isBlocked = row?.state === 'blocked' || row?.status === 'waiting'
   useEffect(() => {
-    if (!station || !shortId || !isBlocked) {
-      // Session not blocked — clear any pending question card and stop polling.
-      if (questionPollRef.current) {
-        clearInterval(questionPollRef.current)
-        questionPollRef.current = null
-      }
-      setQuestionResult(null)
-      setQuestionStep(0)
-      setQuestionSelections(new Map())
-      setQuestionOtherSelected(new Set())
-      setQuestionFreeTexts(new Map())
-      setQuestionError(null)
-      return
-    }
+    // When not blocked (or no session selected) the cleanup below resets all
+    // question state. No synchronous setState in the body — that pattern
+    // triggers the react-hooks/set-state-in-effect rule.
+    if (!station || !shortId || !isBlocked) return
 
     let cancelled = false
 
@@ -692,8 +712,15 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         clearInterval(questionPollRef.current)
         questionPollRef.current = null
       }
+      // Reset question state when no longer blocked or when the session changes.
+      // Runs in cleanup (not effect body) to avoid react-hooks/set-state-in-effect.
+      setQuestionResult(null)
+      setQuestionStep(0)
+      setQuestionSelections(new Map())
+      setQuestionOtherSelected(new Set())
+      setQuestionFreeTexts(new Map())
+      setQuestionError(null)
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [station, shortId, instance, isBlocked])
 
   // Auto-scroll: keep the viewport at the bottom while new content arrives,
@@ -711,7 +738,6 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     if (atBottomRef.current) node.scrollTop = node.scrollHeight
   // currentStatusState drives the indicator that is part of the scrollable
   // content; scroll when it appears or disappears so the user sees it.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [displayItems.length, currentStatusState])
 
   // ---- Send ----
@@ -881,7 +907,6 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       const uploaded: { path: string; name: string; size: number }[] = []
       try {
         for (const att of files) {
-          // eslint-disable-next-line no-await-in-loop
           const result = await uploadFile(station, shortId, instance, att.file)
           uploaded.push(result)
         }
@@ -1009,7 +1034,6 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                         <div className={`flex flex-wrap gap-1.5${msg.text ? ' mt-2' : ''}`}>
                           {msg.files.map((f, i) => (
                             <div
-                              // eslint-disable-next-line react/no-array-index-key
                               key={`${f.name}-${i}`}
                               className="flex items-center gap-1.5 rounded border border-primary-foreground/30 bg-primary-foreground/10 px-2 py-1"
                               title={f.name}
@@ -1043,45 +1067,56 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             // SMO-M33/4 (#1): a transcript turn can be `type:'user'` (the
             // panel's own message, echoed back from the CLI's transcript —
             // see `stripPastedContent` in transcript.js) — render that as an
-            // "out" bubble, same visual language as `kind:'sent'`, never as
-            // an incoming assistant reply.
+            // "out" bubble, same visual language as `kind:'sent'`.
+            //
+            // SMO-M33/12 (#2): `type:'user'` turns can also carry CLI-injected
+            // system tags (task-notification, system-reminder,
+            // cross-session-message, …) rather than user-typed text. These are
+            // NOT user messages — showing them in a right-aligned user bubble
+            // exposes raw XML to the user. When the content is (or contains) a
+            // recognised system tag, route it through SystemTagsView like an
+            // assistant turn. Only genuine user text becomes a user bubble.
             if (item.kind === 'transcript') {
               const { msg, index: tIdx } = item
-              const at = msg.timestamp.length >= 16 ? msg.timestamp + ':00.000Z' : msg.timestamp
+              const at = msg.at ?? (msg.timestamp.length >= 16 ? msg.timestamp + ':00.000Z' : msg.timestamp)
               const timeStr = formatMessageTimeFa(at)
               const isUserTurn = msg.type === 'user'
+              // A `type:'user'` turn that is actually CLI-injected XML should
+              // be rendered as an assistant-style bubble, not a user bubble.
+              const renderAsUser = isUserTurn && (!msg.text || !containsSystemTags(msg.text))
               return (
                 <div
                   key={`transcript-${tIdx}`}
-                  className={`flex items-end gap-3${isUserTurn ? ' justify-end' : ''}`}
+                  className={`flex items-end gap-3${renderAsUser ? ' justify-end' : ''}`}
                 >
-                  {!isUserTurn && (
+                  {!renderAsUser && (
                     <Avatar className="size-9 shrink-0">
                       <AvatarFallback className="bg-primary/10 text-primary">
                         <KeenIcon icon="technology-4" className="text-sm" />
                       </AvatarFallback>
                     </Avatar>
                   )}
-                  <div className={`flex min-w-0 max-w-[80%] flex-col gap-1${isUserTurn ? ' items-end' : ''}`}>
+                  <div className={`flex min-w-0 max-w-[80%] flex-col gap-1${renderAsUser ? ' items-end' : ''}`}>
                     <div
                       className={
-                        isUserTurn
+                        renderAsUser
                           ? 'max-w-full min-w-0 rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground shadow-xs'
                           : 'max-w-full min-w-0 rounded-lg bg-accent/50 px-3.5 py-2.5 text-sm font-medium text-secondary-foreground shadow-xs'
                       }
                     >
                       {msg.text && (
-                        isUserTurn && !containsSystemTags(msg.text) ? (
-                          // SMO-M34/A: a panel-sent message echoed back — plain
-                          // text only.  `containsSystemTags` ignores tags inside
-                          // <pasted_content>, so a paste that happens to contain
-                          // a task-notification stays in the user (blue) bubble.
+                        renderAsUser ? (
+                          // Genuine user text, echoed back from the CLI's
+                          // transcript — plain text, no system-tag parsing.
+                          // SMO-M34/A: containsSystemTags ignores tags inside
+                          // <pasted_content>, so a paste with a task-notification
+                          // stays in the user (blue) bubble.
                           <p dir={textDir(msg.text)} className="whitespace-pre-wrap">{msg.text}</p>
                         ) : (
-                          // SMO-M30/5: transcript messages (and user turns that
-                          // carry real system tags outside any paste) go through
-                          // SystemTagsView, which renders recognised tags as
-                          // compact Persian cards and falls through to <Markdown>.
+                          // SMO-M30/5 / SMO-M33/12: assistant turns AND
+                          // system-tag user turns go through SystemTagsView,
+                          // which renders recognised tags as compact Persian
+                          // cards and falls through to <Markdown> for plain text.
                           <SystemTagsView text={msg.text} />
                         )
                       )}
@@ -1096,7 +1131,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                     </div>
                     <span className="text-xs text-muted-foreground">{timeStr}</span>
                   </div>
-                  {isUserTurn && (
+                  {renderAsUser && (
                     <Avatar className="size-9 shrink-0">
                       <AvatarFallback>
                         <KeenIcon icon="user" className="text-sm" />
@@ -1111,7 +1146,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             const hasContent = !!(line.text || line.detail)
             const timeStr = formatMessageTimeFa(line.at)
             const lineId = `${line.at}:${line.text ?? line.detail ?? line.state ?? ''}`
-            const isNewLine = newLineIdsRef.current.has(lineId)
+            const isNewLine = newLineIds.has(lineId)
 
             if (!hasContent) {
               // State-only line — compact pill separator (not working: those are collapsed above)
@@ -1634,13 +1669,14 @@ function WorkingSpinnerSvg({ size = 18 }: { size?: number }) {
 function TypedMessage({ text, animate }: { text: string; animate: boolean }) {
   const prefersReduced = usePrefersReducedMotion()
   const shouldAnimate = animate && !prefersReduced
-  const [displayedText, setDisplayedText] = useState(shouldAnimate ? '' : text)
+  // `animatedText` is only meaningful during animation (shouldAnimate=true).
+  // When shouldAnimate is false, the prop `text` is rendered directly — no
+  // state sync required, so there is no synchronous setState in the effect
+  // body (which react-hooks/set-state-in-effect flags).
+  const [animatedText, setAnimatedText] = useState(shouldAnimate ? '' : text)
 
   useEffect(() => {
-    if (!shouldAnimate) {
-      setDisplayedText(text)
-      return
-    }
+    if (!shouldAnimate) return
     const STEPS = 36
     // Scale duration with length (8ms/char), capped at 1200ms, min 300ms.
     const duration = Math.min(1200, Math.max(300, text.length * 8))
@@ -1649,16 +1685,17 @@ function TypedMessage({ text, animate }: { text: string; animate: boolean }) {
     const id = setInterval(() => {
       step++
       const show = Math.round((step / STEPS) * text.length)
-      setDisplayedText(text.slice(0, Math.min(show, text.length)))
+      setAnimatedText(text.slice(0, Math.min(show, text.length)))
       if (step >= STEPS || show >= text.length) {
         clearInterval(id)
-        setDisplayedText(text)
+        setAnimatedText(text)
       }
     }, intervalMs)
     return () => clearInterval(id)
   }, [text, shouldAnimate])
 
-  return <Markdown text={displayedText} />
+  // When not animating, show the full prop text directly (never reads state).
+  return <Markdown text={shouldAnimate ? animatedText : text} />
 }
 
 // ── Fade-in entry animation ───────────────────────────────────────────────────
