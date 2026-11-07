@@ -50,6 +50,10 @@ export const chatStrings = {
   loadingMessages: 'در حال خواندن پیام‌ها…',
 
   composerPlaceholder: 'پیام خود را بنویسید…',
+  /** Shown as the composer placeholder when the session is in a blocked/waiting
+   *  state (ordinary "waiting for a user message" — no open question card).
+   *  Replaces the banner that was previously shown above the timeline. */
+  composerStatusPlaceholder: 'منتظر پیام شما…',
   /** Shown below the input row on desktop only (hidden on touch devices). */
   composerHintDesktop: 'Ctrl+Enter برای ارسال',
   send: 'ارسال',
