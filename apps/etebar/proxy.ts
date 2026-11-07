@@ -27,12 +27,17 @@ export function middleware(req: NextRequest) {
   if (isApiRoute && !isApiAuth && !isApiHealth && !isPaymentCallback && !isLoggedIn)
     return new NextResponse(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } })
 
+  // `x-pathname` را روی درخواست می‌گذاریم تا app/dashboard/layout.tsx (Server Component، بدون
+  // دسترسی مستقیم به URL درخواست) بتواند مسیر را برای گیت احراز اجباری (ETB-M16-01) بخواند.
+  const requestHeaders = new Headers(req.headers)
+  requestHeaders.set('x-pathname', pathname)
+
   // Apply no-cache headers to auth pages
-  const response = NextResponse.next()
+  const response = NextResponse.next({ request: { headers: requestHeaders } })
   if (isAuthPage) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0')
   }
-  
+
   return response
 }
 
