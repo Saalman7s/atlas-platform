@@ -8,7 +8,7 @@ const path = require('node:path');
 const { writeSecretTempFile, removeTempFile } = require('./tempfile');
 const { readJobState, jobDir } = require('./session-state');
 const { detectQuotaExhaustion } = require('./quota');
-const { tailMessages } = require('./transcript');
+const { tailMessages, tailQueuedPrompts } = require('./transcript');
 const config = require('../config');
 
 /**
@@ -164,9 +164,15 @@ function normalizeForDeliveryMatch(text) {
  * (read once more only when `signal` is `'timeout'`), used only to tell
  * the caller "still queued, not lost" instead of a flat, indistinguishable
  * failure.
+ *
+ * SMO-M35/A: `'queued_seen'` is a THIRD accepted evidence kind, alongside
+ * `state_working`/`message_matched` -- `tailQueuedPrompts` found the sent
+ * text as a `queued_command` attachment or `queue-operation` line. This is
+ * real delivery evidence even though the text will never become its own
+ * `type: "user"` turn (see `tailQueuedPrompts`'s own docstring for why).
  */
 function decideDeliveryOutcome(signal, queuedCount) {
-  if (signal === 'state_working' || signal === 'message_matched') {
+  if (signal === 'state_working' || signal === 'message_matched' || signal === 'queued_seen') {
     return { delivered: true, evidence: signal };
   }
   return {
@@ -236,6 +242,20 @@ async function pollForDeliveryEvidence(stationDir, short, timelineBaselineBytes,
         const recent = await tailMessages(transcriptPath, 6);
         if (recent.some((m) => m.type === 'user' && m.text === wantedText)) {
           return decideDeliveryOutcome('message_matched', null);
+        }
+      } catch {
+        // transcript unreadable this tick — keep polling, try again next tick
+      }
+
+      // SMO-M35/A: `tailMessages` alone never sees a message absorbed
+      // mid-turn (`"reason":"absorbed_mid_turn"` — see `tailQueuedPrompts`'s
+      // own docstring for the measured transcript lines) — it structurally
+      // never becomes a `type: "user"` turn. Check the queued/attachment
+      // shape too before looping again.
+      try {
+        const queued = await tailQueuedPrompts(transcriptPath, 6);
+        if (queued.some((q) => normalizeForDeliveryMatch(q.text) === wantedText)) {
+          return decideDeliveryOutcome('queued_seen', null);
         }
       } catch {
         // transcript unreadable this tick — keep polling, try again next tick

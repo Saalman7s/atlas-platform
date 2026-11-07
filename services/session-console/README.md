@@ -61,6 +61,43 @@ per-station `~/.claude*/jobs/*/state.json` + `timeline.jsonl` +
   (`lib/chains.js`) instead of reimplementing the grouping**, per the
   card's `must:`.
 
+## Write verb: `interrupt`, and `message`'s `mode` (card SMO-M35/A)
+
+`POST /sessions/:station/:short/interrupt`, no required body. Unlock class
+`write` (same as `message`), same `validateStationAndShort` + write
+rate-limit guards as `stop`, and the SAME `${station}/${short}` attach lock
+`message`/`answer` already share. Sends `esc` into the target's own
+`claude attach` pty (`lib/interrupt.js`'s `interruptSession`) to stop the
+CURRENT turn WITHOUT ending the session — unlike `stop`. Refuses `409
+question_open` if an `AskUserQuestion` is open (untested there, and there is
+no running turn to interrupt in the first place). Response:
+`{"ok": boolean, "evidence": "state_left_working"|"interrupt_turn"|"no_evidence", "error"?}`.
+
+🔴 Whether a single `esc` is enough to interrupt a turn (vs. needing two) is
+flagged, not measured — this card's worker could not drive a live session
+(no-live-flow rule); `lib/interrupt.js`'s own header has the detail and the
+one line to change if Saeed's nightly run on 3019 finds it insufficient.
+
+`POST /sessions/.../message` gains an optional body field `mode: "wait" |
+"urgent"` (default/invalid → `"wait"`, today's behaviour, unchanged).
+`"urgent"` calls `interruptSession` first (same lock, before typing); a
+successful interrupt narrows `pollForDeliveryEvidence`'s window back to the
+normal one (the target is no longer mid-turn); a FAILED interrupt does not
+block the send — the text is still typed and the response's `interrupt`
+field reports the failure, never a `502`. Wire contract:
+`{"delivered": boolean, "evidence": string, "queued": boolean, "interrupt"?: {"ok": boolean, "evidence": string}}`
+— `interrupt` is present only when `mode: "urgent"` was requested.
+
+Also new: `pollForDeliveryEvidence` (`lib/messenger.js`) now accepts a
+THIRD evidence kind, `"queued_seen"` (`lib/transcript.js`'s
+`tailQueuedPrompts`) — a message typed while the target is mid-turn can be
+absorbed into the running turn as a system-reminder and never becomes its
+own `type: "user"` transcript line (`"reason":"absorbed_mid_turn"`,
+confirmed on a real transcript); `tailQueuedPrompts` reads the
+`queued_command` attachment / `queue-operation` lines the CLI writes
+instead, so that case is still provable delivery, not a 30-second timeout
+followed by a guess.
+
 ## Write verb: `wake` (card 47)
 
 `POST /sessions/:station/:short/wake`, body `{ "confirmNoProcess"?: boolean }`

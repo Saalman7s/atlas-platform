@@ -181,6 +181,14 @@ module.exports = {
   // `lib/messenger.js`'s `decideDeliveryOutcome`), never a guess.
   deliveryPollQueuedTimeoutMs: 30_000,
 
+  // SMO-M35/A: `lib/interrupt.js`'s `interruptSession` poll window after
+  // sending `esc` — same cadence as the delivery poll above (1s ticks),
+  // bounded separately because the two mechanisms watch for different
+  // evidence (`state !== 'working'` or an `[Request interrupted by user]`
+  // turn, not a matching message).
+  interruptPollTimeoutMs: 15_000,
+  interruptPollIntervalMs: 1_000,
+
   // Successor (`POST /chains/:code/successor`): the fixed preamble DESIGN.md
   // §۴-۱ step ۵ requires, ported from AGENT_ORG §۴-۴'s own wording ("گزارش
   // تحویل سلف را اول و کامل بخوان"). The user's own first-turn text is
