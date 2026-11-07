@@ -50,6 +50,7 @@ const { readJobState, jobDir } = require('./lib/session-state');
 const { safeJoin, assertContains } = require('./lib/path-guard');
 const { tailMessages, extractSendUserFilePaths, mimeFromExtension, findPendingAskUserQuestion } = require('./lib/transcript');
 const { extractTasks } = require('./lib/tasks');
+const { extractSubagents } = require('./lib/subagents');
 const {
   hashQuestionBlock,
   computeAnswerKeys,
@@ -770,6 +771,64 @@ async function handleTasks(req, res, station, short) {
   }
 
   sendJson(res, 200, { tasks });
+}
+
+/**
+ * `GET /sessions/:station/:short/subagents` (SMO-M35/E). Same posture as
+ * `handleTasks` above: GET, no unlock header, the generic read rate
+ * bucket, always `200` with `{subagents: []}` when there is nothing yet —
+ * a session with no `Agent` tool calls is not an error. Derived purely
+ * from the transcript (`lib/subagents.js`); no `state.json` field used.
+ */
+async function handleSubagents(req, res, station, short) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    return;
+  }
+
+  const dir = STATIONS.get(station);
+  let state;
+  try {
+    state = readJobState(dir, short);
+  } catch (err) {
+    console.error(`[session-console] state.json read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'state_read_failed' });
+    return;
+  }
+  if (!state) {
+    sendJson(res, 404, { error: 'session_not_found' });
+    return;
+  }
+
+  const transcriptPath = state.linkScanPath;
+  if (!transcriptPath || typeof transcriptPath !== 'string') {
+    sendJson(res, 200, { subagents: [] });
+    return;
+  }
+
+  let safeTranscriptPath;
+  try {
+    safeTranscriptPath = assertContains(dir, transcriptPath);
+  } catch {
+    sendJson(res, 502, { error: 'transcript_path_outside_station' });
+    return;
+  }
+
+  let subagents;
+  try {
+    subagents = await extractSubagents(safeTranscriptPath);
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      sendJson(res, 200, { subagents: [] });
+      return;
+    }
+    console.error(`[session-console] subagents read error for ${station}/${short}: ${err.message}`);
+    sendJson(res, 502, { error: 'subagents_read_failed' });
+    return;
+  }
+
+  sendJson(res, 200, { subagents });
 }
 
 // --- Write verbs (card 30) ---------------------------------------------------
@@ -1925,6 +1984,8 @@ const server = http.createServer((req, res) => {
       route = { name: 'question', station: segments[1], short: segments[2] };
     } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'tasks') {
       route = { name: 'tasks', station: segments[1], short: segments[2] };
+    } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'subagents') {
+      route = { name: 'subagents', station: segments[1], short: segments[2] };
     }
   } else if (req.method === 'POST') {
     if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'message') {
@@ -1956,7 +2017,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'roles', 'timeline', 'transcript', 'file', 'question', 'tasks']);
+  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'roles', 'timeline', 'transcript', 'file', 'question', 'tasks', 'subagents']);
   if (READ_ROUTES.has(route.name)) {
     // Unchanged from card 27: the 60/minute-per-token read bucket, and the
     // request carries no body worth reading.
@@ -1985,6 +2046,7 @@ const server = http.createServer((req, res) => {
     file: () => handleFile(req, res, route.station, route.short, url.searchParams),
     question: () => handleQuestion(req, res, route.station, route.short),
     tasks: () => handleTasks(req, res, route.station, route.short),
+    subagents: () => handleSubagents(req, res, route.station, route.short),
     message: () => handleMessage(req, res, route.station, route.short),
     stop: () => handleStop(req, res, route.station, route.short),
     interrupt: () => handleInterrupt(req, res, route.station, route.short),
