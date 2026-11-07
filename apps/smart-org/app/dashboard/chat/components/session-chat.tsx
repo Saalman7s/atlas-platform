@@ -352,8 +352,9 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   const mergedItems = useMemo<MergedItem[]>(() => {
     // Collect SSE line texts in two forms for robust deduplication:
     //  confirmedExact   — exact match (original behaviour)
-    //  confirmedTrimmed — trimmed match (handles trailing-whitespace differences
-    //                     between timeline.jsonl and transcript representations)
+    //  confirmedTrimmed — trimmed match; also used by layer 4 (contiguous
+    //                     paragraph-run check) in isCoveredBySseLines — no extra
+    //                     set needed, the function iterates it directly.
     // sseLineAts collects full ISO timestamps from SSE lines; when a transcript
     // message carries the same `at`, they are definitively the same event.
     const confirmedExact = new Set<string>()
@@ -391,9 +392,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       // turn whose text is already shown as a 'sent' optimistic bubble is
       // not new — it is the CLI's own echo of what we already rendered.
       const isDuplicateOfSent = m.type === 'user' && !!m.text && sentTexts.has(m.text)
-      // isCoveredBySseLines uses three layers: exact text, trimmed text, and
-      // ISO timestamp — to suppress transcript entries already shown by the SSE
-      // timeline, even when the texts differ in whitespace.
+      // isCoveredBySseLines uses four layers: exact text, trimmed text,
+      // ISO timestamp, and contiguous paragraph-run match — to suppress
+      // transcript entries already shown by the SSE timeline, even when texts
+      // differ in whitespace or when the timeline joined multiple blocks with \n\n.
       const hasNewText = !!m.text
         && !isCoveredBySseLines(m.text, confirmedExact, confirmedTrimmed, sseLineAts, m.at)
         && !isDuplicateOfSent
