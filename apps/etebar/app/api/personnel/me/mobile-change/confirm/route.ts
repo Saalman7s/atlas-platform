@@ -5,6 +5,7 @@ import { mobileChangeConfirmSchema } from '@/lib/validations/personnel-auth'
 import { verifyOTP } from '@/lib/otp'
 import { wasRecentlyVerified } from '@/lib/identity/verify-personnel'
 import { normalizeNationalCode } from '@atlas/kyc/utils'
+import { resolveMobileConflicts, IdentityMobileConflictError } from '@/lib/identity/mobile-conflict'
 
 /**
  * POST /api/personnel/me/mobile-change/confirm (IDENTITY_VERIFICATION.md §۷.۶)
@@ -40,36 +41,43 @@ export async function POST(req: NextRequest) {
   })
   if (!recent.verified) return jsonError('احراز مالکیت شماره منقضی شده — از ابتدا شروع کنید', 400)
 
-  const [dupUser, dupPersonnel] = await Promise.all([
-    db.user.findFirst({ where: { phone: newMobile } }),
-    db.personnel.findFirst({ where: { mobile: newMobile, deletedAt: null, id: { not: personnel.id } } }),
-  ])
-  if (dupUser || dupPersonnel) return jsonError('این شماره موبایل قبلاً برای حساب دیگری ثبت شده است', 409)
-
   const previousMobile = personnel.mobile
 
-  await db.$transaction(async (tx) => {
-    if (personnel.userId) await tx.user.update({ where: { id: personnel.userId }, data: { phone: newMobile } })
-    await tx.personnel.update({
-      where: { id: personnel.id },
-      data: {
+  try {
+    await db.$transaction(async (tx) => {
+      // ETB-M15-06 تصمیم ۱ — پیش‌پر تأییدنشدهٔ رکورد دیگری پاک می‌شود (مرجع نبود)؛ تداخل واقعی
+      // (تأییدشده یا روی User دیگر) همین‌جا به‌صورت اتمیک با تراکنش رد می‌شود
+      await resolveMobileConflicts(tx, {
+        organizationId: personnel.organizationId,
         mobile: newMobile,
-        mobileVerifiedAt: new Date(),
-        mobileVerifiedNumber: newMobile,
-        mobileVerifiedNationalCode: normalizeNationalCode(personnel.nationalCode!),
-      },
+        excludePersonnelId: personnel.id,
+        excludeUserId: personnel.userId ?? undefined,
+      })
+      if (personnel.userId) await tx.user.update({ where: { id: personnel.userId }, data: { phone: newMobile } })
+      await tx.personnel.update({
+        where: { id: personnel.id },
+        data: {
+          mobile: newMobile,
+          mobileVerifiedAt: new Date(),
+          mobileVerifiedNumber: newMobile,
+          mobileVerifiedNationalCode: normalizeNationalCode(personnel.nationalCode!),
+        },
+      })
+      await tx.activityLog.create({
+        data: {
+          userId: user.id,
+          userEmail: user.email ?? '',
+          action: 'UPDATE',
+          entity: 'Personnel',
+          entityId: personnel.id,
+          description: `تغییر شمارهٔ موبایل حساب (شمارهٔ قبلی: ${previousMobile ? `***${previousMobile.slice(-4)}` : 'نامشخص'})`,
+        },
+      })
     })
-    await tx.activityLog.create({
-      data: {
-        userId: user.id,
-        userEmail: user.email ?? '',
-        action: 'UPDATE',
-        entity: 'Personnel',
-        entityId: personnel.id,
-        description: `تغییر شمارهٔ موبایل حساب (شمارهٔ قبلی: ${previousMobile ? `***${previousMobile.slice(-4)}` : 'نامشخص'})`,
-      },
-    })
-  })
+  } catch (err: unknown) {
+    if (err instanceof IdentityMobileConflictError) return jsonError(err.message, 409)
+    throw err
+  }
 
   return NextResponse.json({ success: true, requireReLogin: true })
 }

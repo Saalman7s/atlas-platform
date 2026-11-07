@@ -10,6 +10,7 @@ import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
 import { getTenantName } from '@/lib/organization/tenant-name'
 import { verifiedPersonnelData, normalizedRegistryNames, type RegistryNames } from '@/lib/identity/apply-verification'
+import { resolveMobileConflicts, IdentityMobileConflictError } from '@/lib/identity/mobile-conflict'
 import type { Prisma } from '@prisma/etebar-client'
 
 /**
@@ -72,14 +73,18 @@ export async function POST(req: NextRequest) {
   if (personnel.status === 'INACTIVE') {
     return NextResponse.json({ success: false, error: 'PERSONNEL_INACTIVE' }, { status: 403 })
   }
-  if (personnel.userId) {
+  // ETB-M15-06 تصمیم ۱/۴ — موبایلِ روی رکورد («پیش‌پر» ادمین، یا حتی موبایل تأییدشدهٔ قبلی) دیگر
+  // مرجع نیست و این‌جا مانع نمی‌شود؛ شاهکار+ثبت‌احوال (پایین‌تر) تصمیم واقعی می‌گیرند. تنها حالتی
+  // که زودتر بسته می‌شود: پرسنلِ از قبل ثبت‌نام‌کرده‌ای که دقیقاً همان موبایلِ فعلی‌اش را دوباره
+  // تایپ کرده — برای او این فرم بی‌معناست، باید وارد شود، نه ثبت‌نام دوباره.
+  if (personnel.userId && personnel.mobile === mobile) {
     return NextResponse.json({ success: false, error: 'ALREADY_REGISTERED' }, { status: 409 })
   }
-  // اگر رکورد از قبل موبایل ثبت‌شده دارد، باید با موبایل واردشده یکسان باشد — کسی نمی‌تواند
-  // صرفاً با دانستن کد ملی، موبایل رکورد یک نفر دیگر را overwrite کند
-  if (personnel.mobile && personnel.mobile !== mobile) {
-    return NextResponse.json({ success: false, error: 'MOBILE_MISMATCH' }, { status: 409 })
-  }
+  // از این‌جا به بعد دو حالت ممکن است: پرسنل هنوز ثبت‌نام نکرده (userId خالی)، یا پرسنلِ
+  // ثبت‌نام‌کرده‌ای که موبایل تازه‌ای تایپ کرده — «انتقال حساب» چون موبایل قبلی/سیم‌کارت را از
+  // دست داده (تصمیم ۴). هر دو از همین مسیر شاهکار+ثبت‌احوال رد می‌شوند؛ `register` (بعد از OTP)
+  // بر اساس `personnel.userId` تصمیم می‌گیرد رکورد تازه بسازد یا حساب موجود را منتقل کند.
+  const isAccountRecovery = !!personnel.userId
 
   // احراز هویت در ثبت‌نام همیشه enforce است (PACK.md تصمیم ۵) — getIdentityModeRegistration
   // دیگر 'off' برنمی‌گرداند، پس شرط‌های قبلی به فراخوانی بی‌قیدوشرط تبدیل شدند.
@@ -114,6 +119,8 @@ export async function POST(req: NextRequest) {
     // برای UI فاز ۵ — پیام غیبت پیشاپیش در مرحلهٔ ۳ نشان داده می‌شود (§۷.۳)؛ منبع مرجع همچنان
     // پاسخ `register` (`signInBlocked`) است، این فیلد فقط برای اطلاع‌رسانی زودهنگام است.
     attendanceStatus: personnel.attendanceStatus,
+    // ETB-M15-06 تصمیم ۴ — فقط برای پیام/متن UI؛ `register` خودش از `personnel.userId` تشخیص می‌دهد
+    accountRecovery: isAccountRecovery,
   })
 }
 
@@ -181,8 +188,11 @@ async function registerOffRosterPersonnel(
     const verifiedData = verifiedPersonnelData({ nationalCode, birthDate, mobile, registry }) as Partial<Prisma.PersonnelUncheckedCreateInput>
     const normalizedName = normalizedRegistryNames(registry)
 
-    const created = await db.$transaction(async (tx) =>
-      tx.personnel.create({
+    const created = await db.$transaction(async (tx) => {
+      // ETB-M15-06 تصمیم ۱ — موبایل تازه‌تأییدشده ممکن است به‌عنوان پیش‌پر روی رکورد دیگری در
+      // همین سازمان نشسته باشد؛ قبل از `create` حل می‌شود (پاک می‌شود اگر تأییدنشده، وگرنه خطا)
+      await resolveMobileConflicts(tx, { organizationId: organization.id, mobile })
+      return tx.personnel.create({
         data: {
           ...verifiedData,
           organizationId: organization.id,
@@ -196,8 +206,8 @@ async function registerOffRosterPersonnel(
           registrationRequestedAt: new Date(),
           registrationApprovalStatus: approvalMode === 'ADMIN' ? 'PENDING' : 'NONE',
         },
-      }),
-    )
+      })
+    })
 
     return NextResponse.json({
       success: true,
@@ -206,6 +216,7 @@ async function registerOffRosterPersonnel(
       attendanceStatus: created.attendanceStatus,
     })
   } catch (err: unknown) {
+    if (err instanceof IdentityMobileConflictError) return jsonError(err.message, 409)
     if (err && typeof err === 'object' && 'code' in err && err.code === 'P2002') {
       return jsonError('این کد ملی یا شماره موبایل قبلاً ثبت شده است', 409)
     }

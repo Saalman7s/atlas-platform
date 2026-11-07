@@ -12,7 +12,7 @@ import { Checkbox } from '@atlas/ui'
 import { JalaliDatePicker } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
 import { useTranslation } from '@/hooks/useTranslation'
-import { toJalaliBirthDate } from '@atlas/kyc/utils'
+import { toJalaliBirthDate, toLatinDigits } from '@atlas/kyc/utils'
 import { useEnrollmentStatus } from '@/hooks/use-enrollment-status'
 
 const STORAGE_KEY = 'etebar-personnel-signup'
@@ -72,8 +72,9 @@ function PersonnelSignupStep1Content() {
         const messages: Record<string, string> = {
           NOT_IN_ROSTER: 'شما در فهرست پرسنل سامانه نیستید — با مدیریت تماس بگیرید.',
           PERSONNEL_INACTIVE: 'حساب پرسنلی شما غیرفعال است — با مدیریت تماس بگیرید',
+          // همان موبایلِ قبلی — برای موبایل تازه، MOBILE_MISMATCH دیگر برگردانده نمی‌شود؛ شاهکار
+          // + ثبت احوال تصمیم می‌گیرند (ETB-M15-06 تصمیم ۱/۴؛ کد زیر برای همان‌مسیر قدیمی حفظ شد)
           ALREADY_REGISTERED: 'قبلاً برای این پرسنل ثبت‌نام انجام شده — وارد شوید',
-          MOBILE_MISMATCH: 'این کد قبلاً با شماره موبایل دیگری ثبت شده — با مدیریت تماس بگیرید',
         }
         setError(verifyData.message || messages[verifyData.error] || t('identity.outcomes.GENERIC'))
         setLoading(false)
@@ -158,7 +159,7 @@ function PersonnelSignupStep1Content() {
             <Input
               id="nationalCode"
               value={nationalCode}
-              onChange={(e) => setNationalCode(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              onChange={(e) => setNationalCode(toLatinDigits(e.target.value).replace(/\D/g, '').slice(0, 10))}
               maxLength={10}
               placeholder="کد ملی ۱۰ رقمی"
               dir="ltr"
