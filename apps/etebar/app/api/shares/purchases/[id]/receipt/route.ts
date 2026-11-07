@@ -44,9 +44,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         headers: {
           'Content-Type': 'image/png',
           'Content-Disposition': `attachment; filename="receipt-${filename}.png"`,
-          // Immutable: the MinIO key already includes the template version, so
-          // this URL's content never changes for a given purchase+template pair.
-          'Cache-Control': 'private, max-age=31536000, immutable',
+          // 1 day: the MinIO key is versioned but the browser URL is not, so
+          // bumping RECEIPT_TEMPLATE_VERSION must not leave old layouts pinned.
+          'Cache-Control': 'private, max-age=86400',
           'X-Receipt-Cache': 'HIT',
         },
       })
@@ -67,8 +67,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       'Content-Type': 'image/png',
       'Content-Disposition': `attachment; filename="receipt-${filename}.png"`,
       'Cache-Control': isFinal
-        ? 'private, max-age=31536000, immutable'  // safe: template version in MinIO key
-        : 'private, no-store',                    // AWAITING_APPROVAL: content still mutable
+        ? 'private, max-age=86400'  // 1 day: URL has no version token; must re-validate after template bumps
+        : 'private, no-store',      // AWAITING_APPROVAL: content still mutable
       'X-Receipt-Cache': isFinal ? 'MISS' : 'SKIP',
     },
   })
