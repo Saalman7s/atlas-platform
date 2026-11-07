@@ -1149,7 +1149,12 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               const isUserTurn = msg.type === 'user'
               // A `type:'user'` turn that is actually CLI-injected XML should
               // be rendered as an assistant-style bubble, not a user bubble.
-              const renderAsUser = isUserTurn && (!msg.text || !containsSystemTags(msg.text))
+              // Prefer the server-computed `systemInjected` flag (SMO-M34/E):
+              // the server decides BEFORE stripping paste wrappers, so it has
+              // the correct raw data.  Fall back to the client-side
+              // `containsSystemTags` only when talking to an older server that
+              // did not set the field.
+              const renderAsUser = isUserTurn && (msg.systemInjected !== undefined ? !msg.systemInjected : !containsSystemTags(msg.text))
               return (
                 <div
                   key={`transcript-${tIdx}`}

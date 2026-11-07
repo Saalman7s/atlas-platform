@@ -65,6 +65,52 @@ function mimeFromExtension(filename) {
   return MIME_MAP[ext] || 'application/octet-stream';
 }
 
+// --- System-tag detection (server-side, before paste strip) -----------------
+
+/**
+ * The same set of top-level system-XML tags that `system-tags.ts`'s `TOP_TAGS`
+ * recognises, duplicated here because `transcript.js` is plain Node.js and
+ * cannot import TS modules.  Keep in sync with `TOP_TAGS` in system-tags.ts.
+ */
+const SYSTEM_TAG_NAMES = [
+  'task-notification',
+  'cross-session-message',
+  'system-reminder',
+  'command-name',
+  'command-message',
+  'command-args',
+  'local-command-stdout',
+];
+
+/**
+ * Returns true when `text` contains at least one recognised system tag
+ * **outside** any `<pasted_content …>…</pasted_content …>` block.
+ *
+ * Must be called BEFORE `stripPastedContent` so the original paste wrappers
+ * are still present and can be used to mask their contents.  After stripping
+ * the information "this was inside a paste" is lost.
+ *
+ * The closing-tag regex matches the real form used by the CLI's bracketed-paste
+ * mode: `</pasted_content id="…">` (id attribute present) as well as the plain
+ * `</pasted_content>` form (for resilience).
+ */
+function hasSystemTagsOutsidePaste(text) {
+  if (!text) return false;
+  // Erase every <pasted_content …>…</pasted_content …> region so their inner
+  // content is invisible to the tag scan that follows.
+  const stripped = text.replace(/<pasted_content[^>]*>[\s\S]*?<\/pasted_content[^>]*>/g, '');
+  return SYSTEM_TAG_NAMES.some((tag) => {
+    const pat = `<${tag}`;
+    const idx = stripped.indexOf(pat);
+    if (idx === -1) return false;
+    // Confirm the character after the tag name is `>`, ` `, tab, newline or
+    // `/` — the same guard used in system-tags.ts's findNextTag — so partial
+    // prefix matches (e.g. `<task-notification-extra`) are not counted.
+    const ch = stripped[idx + pat.length];
+    return ch === '>' || ch === ' ' || ch === '\t' || ch === '\n' || ch === '/';
+  });
+}
+
 // --- Bracketed-paste unwrap --------------------------------------------------
 
 /**
@@ -194,6 +240,13 @@ function tailMessages(transcriptPath, tail) {
         text = '';
       }
 
+      // SMO-M34/E: for `user` turns, detect system injection BEFORE stripping
+      // paste wrappers — once the wrapper is gone the information "this tag was
+      // inside a paste" is lost.  `systemInjected: true` means the turn carries
+      // at least one real system-XML tag OUTSIDE any pasted_content region, so
+      // the client must render it as an assistant-style bubble, not a user one.
+      const systemInjected = type === 'user' ? hasSystemTagsOutsidePaste(text) : undefined;
+
       text = stripPastedContent(text).trim();
 
       // Drop empty-text turns that have no file attachments and are not
@@ -205,6 +258,7 @@ function tailMessages(transcriptPath, tail) {
 
       const fullTimestamp = obj.timestamp || '';
       const entry = { type, timestamp: fullTimestamp.slice(0, 16), text, at: fullTimestamp };
+      if (type === 'user') entry.systemInjected = systemInjected;
       if (files.length > 0) entry.files = files;
       kept.push(entry);
       if (kept.length > tail * 2) {
@@ -356,4 +410,5 @@ module.exports = {
   mimeFromExtension,
   findPendingAskUserQuestion,
   stripPastedContent,
+  hasSystemTagsOutsidePaste,
 };
