@@ -12,6 +12,7 @@ import {
   agentNameFromSummary,
   taskNotificationLabel,
   formatDurationFa,
+  containsSystemTags,
 } from '../system-tags'
 
 let failures = 0
@@ -200,6 +201,29 @@ try {
 if (!unclosedError) {
   check('unclosed tag: no throw', true, true)
 }
+
+// ── containsSystemTags ────────────────────────────────────────────────────────
+
+check('containsSystemTags: empty → false',
+  containsSystemTags(''), false)
+
+check('containsSystemTags: plain text → false',
+  containsSystemTags('سلام، کار تمام شد.'), false)
+
+check('containsSystemTags: task-notification → true',
+  containsSystemTags('<task-notification><status>completed</status><summary>Agent "foo" finished</summary><note></note><result></result><task-id>x</task-id><tool-use-id>y</tool-use-id><output-file></output-file><usage></usage><worktree></worktree></task-notification>'), true)
+
+check('containsSystemTags: cross-session-message → true',
+  containsSystemTags('<cross-session-message from="abc" from-name="Test" from-mode="bg">hello</cross-session-message>'), true)
+
+check('containsSystemTags: system-reminder → true',
+  containsSystemTags('<system-reminder>some reminder</system-reminder>'), true)
+
+check('containsSystemTags: command-name → true',
+  containsSystemTags('<command-name>impl-worker-contract</command-name>'), true)
+
+check('containsSystemTags: mixed text + tag → true',
+  containsSystemTags('some text before <command-name>foo</command-name> after'), true)
 
 // ── result ────────────────────────────────────────────────────────────────────
 

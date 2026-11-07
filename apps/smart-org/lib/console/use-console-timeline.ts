@@ -92,7 +92,16 @@ export function useConsoleTimeline(
             setStatus('live')
             offset = event.offset
           } else if (event.type === 'closed') {
-            setStatus(event.reason === 'stopped' ? 'closed-stopped' : 'closed-done')
+            if (event.reason === 'stopped') {
+              // Session truly terminated — do not reconnect.
+              setStatus('closed-stopped')
+              return
+            }
+            // 'done' or 'max-duration': the session is between turns (or the
+            // 1-hour stream cap fired). The process is still alive and waiting
+            // for input; reconnect so lines from the next turn arrive.
+            setStatus('closed-done')
+            scheduleReconnect()
             return
           } else if (event.type === 'retry') {
             // شکست گذرای upstream — جریان ادامه دارد، فقط نشان قطع شد.
