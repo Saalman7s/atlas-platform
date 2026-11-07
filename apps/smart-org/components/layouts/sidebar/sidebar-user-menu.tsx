@@ -18,6 +18,7 @@ import { signOut } from 'next-auth/react'
 import { DropdownMenuItem, HeaderUserMenu, KeenIcon } from '@atlas/ui'
 import { useCurrentUser } from '@/hooks/use-current-user'
 import { useConsoleAccess } from '@/components/layouts/console-access-context'
+import { SidebarNotifications } from './sidebar-notifications'
 
 /** `WorkspaceRole` ی `packages/core/database/prisma/smart-org/schema.prisma` */
 const ROLE_LABELS: Record<string, string> = {
@@ -46,8 +47,9 @@ export function SidebarUserMenu() {
   return (
     // TODO: HeaderOrganizationSwitcher — سوییچ محیط کاری وقتی کاربر چند
     // Membership داشت؛ lib/auth.ts فعلاً فقط اولین عضویت را در سشن می‌گذارد (take: 1).
-    // TODO: NotificationBell — مدل Notification در اسکیما هست ولی API و صفحه‌اش هنوز نه
-    // (جایش در demo4 همین ستون است: `ChatSheet`/`AppsDropdownMenu` بالای آواتار).
+    // SMO-M36/F: زنگ اعلان بالای آواتار (demo6 `sidebar-footer.tsx`).
+    <>
+    <SidebarNotifications className="size-9 hover:bg-background hover:[&_i]:text-primary" />
     <HeaderUserMenu
       user={{
         name: user?.name,
@@ -68,5 +70,6 @@ export function SidebarUserMenu() {
         ) : undefined
       }
     />
+    </>
   )
 }

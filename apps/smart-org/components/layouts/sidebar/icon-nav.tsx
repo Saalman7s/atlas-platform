@@ -27,7 +27,6 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ChevronFirst } from 'lucide-react'
 import {
   Button,
   DropdownMenu,
@@ -201,7 +200,8 @@ export function IconNav() {
                 aria-label={isCollapsed ? 'باز کردن سایدبار' : 'بستن سایدبار'}
                 className={cn(FOOT_BUTTON, 'hidden lg:inline-flex')}
               >
-                <ChevronFirst className={cn('size-4.5! transition-transform', !isCollapsed && 'rotate-180')} />
+                {/* SMO-M36/F: KeenIcon (Metronic HTML demo1's sidebar toggle `ki-black-left-line`) */}
+                <KeenIcon icon="black-left-line" className={cn('text-base transition-transform', !isCollapsed && 'rotate-180')} />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="left">{isCollapsed ? 'باز کردن سایدبار' : 'بستن سایدبار'}</TooltipContent>

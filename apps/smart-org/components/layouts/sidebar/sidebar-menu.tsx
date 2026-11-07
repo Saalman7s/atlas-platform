@@ -22,7 +22,6 @@
 import { JSX, useCallback, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Info } from 'lucide-react'
 import {
   AccordionMenu,
   AccordionMenuClassNames,
@@ -104,7 +103,7 @@ export function SidebarMenu() {
             className="flex items-center grow gap-2 w-full text-right"
             onClick={() => setAboutOpen(true)}
           >
-            <Info className="text-base shrink-0 h-[1em] w-[1em]" />
+            <KeenIcon icon="information-2" className="text-base shrink-0" />
             <span data-slot="accordion-menu-title" className="grow">
               {item.title}
             </span>

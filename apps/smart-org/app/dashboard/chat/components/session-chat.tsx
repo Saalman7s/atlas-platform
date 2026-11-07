@@ -24,6 +24,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Badge, Button, KeenIcon, Textarea, useIsMobile } from '@atlas/ui'
 import { parseConsoleSse } from '@/lib/console/sse'
+import { SILENT_RECONNECT_FAILURES, isDefinitiveTimelineReply, reconnectDelayMs } from '@/lib/console/use-console-timeline'
 import {
   consoleStrings,
   stateLabelFa,
@@ -624,49 +625,65 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   }, [workingRunStartedAt])
 
   // ---- SSE connection — same logic as session-detail.tsx ----
+  // SMO-M36/F item 6: same silent-reconnect policy as `useConsoleTimeline`
+  // (its header comment has the cause) — planned stream ends reconnect
+  // without a badge; only SILENT_RECONNECT_FAILURES failed attempts in a row
+  // show `disconnected`; only a reply a retry cannot fix is `error`.
   useEffect(() => {
     if (!station || !shortId) return
     let cancelled = false
     let offset = 0
-    let attempt = 0
+    let failures = 0
     let controller: AbortController | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
-    function scheduleReconnect() {
+    function scheduleReconnect(failed: boolean) {
       if (cancelled) return
-      setStatus('disconnected')
-      attempt += 1
-      const delay = Math.min(30_000, 1_000 * 2 ** attempt)
-      reconnectTimer = setTimeout(() => void connectOnce(), delay)
+      if (failed) {
+        failures += 1
+        if (failures >= SILENT_RECONNECT_FAILURES) setStatus('disconnected')
+      }
+      reconnectTimer = setTimeout(() => void connectOnce(), reconnectDelayMs(failed ? failures : 0))
     }
 
     async function connectOnce() {
       controller = new AbortController()
+      let res: Response
       try {
         const instanceParam = instance ? `&instance=${encodeURIComponent(instance)}` : ''
-        const res = await fetch(
+        res = await fetch(
           `/api/console/sessions/${station}/${shortId}/timeline?offset=${offset}${instanceParam}`,
           { signal: controller.signal, cache: 'no-store' },
         )
-        const contentType = res.headers.get('content-type') ?? ''
-        if (!contentType.includes('text/event-stream')) {
-          const data = (await res.json().catch(() => null)) as { error?: string } | null
-          if (cancelled) return
+      } catch {
+        scheduleReconnect(true)
+        return
+      }
+      if (cancelled) return
+      const contentType = res.headers.get('content-type') ?? ''
+      if (!contentType.includes('text/event-stream') || !res.body) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null
+        if (cancelled) return
+        if (isDefinitiveTimelineReply(res.status) && data?.error) {
           setStatus('error')
-          setErrorMessage(data?.error ?? consoleStrings.genericError)
+          setErrorMessage(data.error)
           return
         }
-        if (!res.body) {
-          setStatus('error')
-          setErrorMessage(consoleStrings.genericError)
-          return
-        }
-        setStatus('live')
-        attempt = 0
+        scheduleReconnect(true)
+        return
+      }
+      if (failures < SILENT_RECONNECT_FAILURES) setStatus('live')
+      const openedAt = Date.now()
+      let received = false
+      try {
         for await (const event of parseConsoleSse(res.body, controller.signal)) {
           if (cancelled) return
-          if (event.type === 'line') {
+          if (!received && event.type !== 'retry' && event.type !== 'error') {
+            received = true
+            failures = 0
             setStatus('live')
+          }
+          if (event.type === 'line') {
             if (initialLoadDoneRef.current) {
               // Mark this line as "new" so it gets typed/faded in.
               const lineId = `${event.line.at}:${event.line.text ?? event.line.detail ?? event.line.state ?? ''}`
@@ -674,7 +691,6 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             }
             setLines((prev) => [...prev, event.line])
           } else if (event.type === 'offset') {
-            setStatus('live')
             offset = event.offset
             initialLoadDoneRef.current = true
           } else if (event.type === 'closed') {
@@ -685,20 +701,27 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             }
             // reason is 'done' or 'max-duration': the session is between
             // turns (or the stream hit its time cap). The process is still
-            // alive and waiting for a new message, so reconnect to pick up
-            // any lines that arrive during the next turn.
-            setStatus('closed-done')
-            scheduleReconnect()
+            // alive and waiting for a new message, so reconnect (silently)
+            // to pick up any lines that arrive during the next turn.
+            scheduleReconnect(false)
             return
-          } else if (event.type === 'retry') {
-            setStatus('disconnected')
           } else if (event.type === 'error') {
-            throw new Error(event.message)
+            scheduleReconnect(true)
+            return
           }
+          // 'retry' — the server retries upstream inside the stream; silent.
         }
-        if (!cancelled) scheduleReconnect()
+        if (cancelled) return
+        // Ended without `closed` — the proxy's idle cut (silent), unless it
+        // died at once and empty.
+        const healthy = received || Date.now() - openedAt >= 5_000
+        if (healthy) {
+          failures = 0
+          setStatus('live')
+        }
+        scheduleReconnect(!healthy)
       } catch {
-        if (!cancelled) scheduleReconnect()
+        if (!cancelled) scheduleReconnect(true)
       }
     }
 
