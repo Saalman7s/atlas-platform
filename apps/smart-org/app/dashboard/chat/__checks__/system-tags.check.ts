@@ -242,6 +242,25 @@ check(
   true,
 )
 
+// SMO-M34/E: the CLI's bracketed-paste mode emits `</pasted_content id="…">`
+// (the closing tag ALSO carries the id attribute).  The M34/A bug was that the
+// old regex only matched `</pasted_content>`, so a paste with the real closing
+// form would not be stripped and the inner task-notification would be visible.
+const PASTE_WITH_REAL_CLOSING = `<pasted_content id="441f">متن فارسی کاربر\n<task-notification>\n<status>completed</status>\n</task-notification>\nادامه متن</pasted_content id="441f">`
+check(
+  'containsSystemTags: real paste (closing id attr) with task-notification inside → false',
+  containsSystemTags(PASTE_WITH_REAL_CLOSING),
+  false,
+)
+
+// Same but with a real system tag outside the paste — must still be true.
+const MIXED_REAL_CLOSING_AND_REAL = `${PASTE_WITH_REAL_CLOSING}\n${CSM}`
+check(
+  'containsSystemTags: real paste (closing id attr) + real csm outside → true',
+  containsSystemTags(MIXED_REAL_CLOSING_AND_REAL),
+  true,
+)
+
 // ── result ────────────────────────────────────────────────────────────────────
 
 if (failures === 0) {
