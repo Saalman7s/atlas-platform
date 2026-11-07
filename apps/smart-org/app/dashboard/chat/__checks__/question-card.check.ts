@@ -3,11 +3,12 @@
  *   /home/saeed/projects/atlas-platform/node_modules/.bin/tsx \
  *     apps/smart-org/app/dashboard/chat/__checks__/question-card.check.ts
  *
- * Verifies resolveIsMulti(), isShapeUnknown(), parse409ErrorCode(), and
- * snapshotUnchanged() from question-card.ts.
+ * Verifies resolveIsMulti(), isShapeUnknown(), parse409ErrorCode(),
+ * snapshotUnchanged(), isQuestionAnswered(), and clampStep() from
+ * question-card.ts.
  * Exits 1 on any failure, 0 on all pass.
  */
-import { resolveIsMulti, isShapeUnknown, parse409ErrorCode, snapshotUnchanged } from '../question-card'
+import { resolveIsMulti, isShapeUnknown, parse409ErrorCode, snapshotUnchanged, isQuestionAnswered, clampStep } from '../question-card'
 
 let failures = 0
 
@@ -98,6 +99,64 @@ check('snapshotUnchanged — both empty → keep',
 
 check('snapshotUnchanged — one empty → reset',
   snapshotUnchanged('abc123', ''), false)
+
+// ── isQuestionAnswered ────────────────────────────────────────────────────────
+
+// Real option chosen → answered
+check('isQuestionAnswered — real option chosen',
+  isQuestionAnswered(0, new Map([[0, new Set([1])]]), new Set(), new Map()), true)
+
+// No selection → not answered
+check('isQuestionAnswered — no selection',
+  isQuestionAnswered(0, new Map(), new Set(), new Map()), false)
+
+// Empty Set → not answered
+check('isQuestionAnswered — empty Set',
+  isQuestionAnswered(0, new Map([[0, new Set()]]), new Set(), new Map()), false)
+
+// «دیگر» chosen with non-empty text → answered
+check('isQuestionAnswered — other chosen with text',
+  isQuestionAnswered(0, new Map(), new Set([0]), new Map([[0, 'some text']])), true)
+
+// «دیگر» chosen but empty text → not answered
+check('isQuestionAnswered — other chosen empty text',
+  isQuestionAnswered(0, new Map(), new Set([0]), new Map([[0, '']])), false)
+
+// «دیگر» chosen whitespace-only text → not answered
+check('isQuestionAnswered — other chosen whitespace text',
+  isQuestionAnswered(0, new Map(), new Set([0]), new Map([[0, '   ']])), false)
+
+// Different qi — real option on qi=1 does not answer qi=0
+check('isQuestionAnswered — different qi',
+  isQuestionAnswered(0, new Map([[1, new Set([0])]]), new Set(), new Map()), false)
+
+// «دیگر» on qi=1 does not affect qi=0
+check('isQuestionAnswered — other on different qi',
+  isQuestionAnswered(0, new Map(), new Set([1]), new Map([[1, 'text']])), false)
+
+// ── clampStep ─────────────────────────────────────────────────────────────────
+
+// Step within range → unchanged
+check('clampStep — in range', clampStep(1, 3), 1)
+
+// Step at zero → unchanged
+check('clampStep — at 0', clampStep(0, 3), 0)
+
+// Step at last index → unchanged
+check('clampStep — at last', clampStep(2, 3), 2)
+
+// Step exceeds total → clamped to last
+check('clampStep — over last', clampStep(5, 3), 2)
+
+// Step negative → clamped to 0
+check('clampStep — negative', clampStep(-1, 3), 0)
+
+// Total zero → always 0
+check('clampStep — total 0', clampStep(2, 0), 0)
+
+// Total 1 → only valid step is 0
+check('clampStep — total 1', clampStep(0, 1), 0)
+check('clampStep — total 1 over', clampStep(3, 1), 0)
 
 // ── done ─────────────────────────────────────────────────────────────────────
 
