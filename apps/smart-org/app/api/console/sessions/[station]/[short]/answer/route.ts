@@ -15,7 +15,8 @@
 //   { cancel: true, snapshot: string }           — user cancelled the dialog
 //
 // `freeTexts[i]` (SMO-M31/10c) is the "دیگر" option's typed text for question
-// i — non-empty, ≤500 chars, or null/absent when that question didn't use it.
+// i — non-empty, ≤4000 chars, or null/absent when that question didn't use it.
+// SMO-M34/D: cap raised from 500 → 4000 to match config.maxFreeTextChars.
 // Validated here (mirrors session-console's own `handleAnswer` check) so a
 // malformed body never even reaches the upstream pty attach.
 //
@@ -46,8 +47,8 @@ function clientIp(req: NextRequest): string | null {
   return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null
 }
 
-/** Same ceiling as session-console's own `config.maxFreeTextChars`. */
-const MAX_FREE_TEXT_CHARS = 500
+/** Same ceiling as session-console's own `config.maxFreeTextChars`. SMO-M34/D: 500 → 4000. */
+const MAX_FREE_TEXT_CHARS = 4000
 
 interface AnswerBody {
   answers?: number[][]
