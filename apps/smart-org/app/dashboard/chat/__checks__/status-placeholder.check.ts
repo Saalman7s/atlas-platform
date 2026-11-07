@@ -32,53 +32,53 @@ check('undefined row → plain default',
   'منتظر پیام شما…')
 
 check('row with no detail → plain default',
-  statusPlaceholder({ name: 'x', sessionId: 'abc12345' }),
+  statusPlaceholder({ station: 'zeynali', name: 'x', sessionId: 'abc12345' }),
   'منتظر پیام شما…')
 
 check('row with empty-string detail → plain default',
-  statusPlaceholder({ name: 'x', sessionId: 'abc12345', detail: '' }),
+  statusPlaceholder({ station: 'zeynali', name: 'x', sessionId: 'abc12345', detail: '' }),
   'منتظر پیام شما…')
 
 // ── Persian detail (rule 1) ────────────────────────────────────────────────────
 
 check('Persian detail from agent → "منتظر پیام شما — <detail>"',
-  statusPlaceholder({ name: 'x', sessionId: 'abc12345', detail: 'SMO-M33/1 روی 3019؛ منتظر تأیید smo-prod-10 برای prod' }),
+  statusPlaceholder({ station: 'zeynali', name: 'x', sessionId: 'abc12345', detail: 'SMO-M33/1 روی 3019؛ منتظر تأیید smo-prod-10 برای prod' }),
   'منتظر پیام شما — SMO-M33/1 روی 3019؛ منتظر تأیید smo-prod-10 برای prod')
 
 check('pure-Persian detail → appended',
-  statusPlaceholder({ name: 'x', sessionId: 'abc12345', detail: 'در حال بررسی' }),
+  statusPlaceholder({ station: 'zeynali', name: 'x', sessionId: 'abc12345', detail: 'در حال بررسی' }),
   'منتظر پیام شما — در حال بررسی')
 
 // ── known English CLI strings (rule 2) ────────────────────────────────────────
 
 check('"You hit your limit" → Persian limit message',
-  statusPlaceholder({ name: 'x', sessionId: 'abc12345', detail: 'You hit your limit' }),
+  statusPlaceholder({ station: 'zeynali', name: 'x', sessionId: 'abc12345', detail: 'You hit your limit' }),
   'منتظر پیام شما — سقف مصرف سشن پر شده است')
 
 check('"You have hit your limit for this week." → Persian limit message',
-  statusPlaceholder({ name: 'x', sessionId: 'abc12345', detail: 'You have hit your limit for this week.' }),
+  statusPlaceholder({ station: 'zeynali', name: 'x', sessionId: 'abc12345', detail: 'You have hit your limit for this week.' }),
   'منتظر پیام شما — سقف مصرف سشن پر شده است')
 
 check('"session limit reached" → Persian limit message',
-  statusPlaceholder({ name: 'x', sessionId: 'abc12345', detail: 'session limit reached' }),
+  statusPlaceholder({ station: 'zeynali', name: 'x', sessionId: 'abc12345', detail: 'session limit reached' }),
   'منتظر پیام شما — سقف مصرف سشن پر شده است')
 
 check('"retired due to low memory" → Persian memory message',
-  statusPlaceholder({ name: 'x', sessionId: 'abc12345', detail: 'retired due to low memory' }),
+  statusPlaceholder({ station: 'zeynali', name: 'x', sessionId: 'abc12345', detail: 'retired due to low memory' }),
   'منتظر پیام شما — حافظه‌ی دستگاه کم بود')
 
 check('"low memory" → Persian memory message',
-  statusPlaceholder({ name: 'x', sessionId: 'abc12345', detail: 'low memory' }),
+  statusPlaceholder({ station: 'zeynali', name: 'x', sessionId: 'abc12345', detail: 'low memory' }),
   'منتظر پیام شما — حافظه‌ی دستگاه کم بود')
 
 // ── unknown English (rule 3) ───────────────────────────────────────────────────
 
 check('unknown English detail → plain default (no raw ASCII on screen)',
-  statusPlaceholder({ name: 'x', sessionId: 'abc12345', detail: 'waiting for approval from smo-prod-10' }),
+  statusPlaceholder({ station: 'zeynali', name: 'x', sessionId: 'abc12345', detail: 'waiting for approval from smo-prod-10' }),
   'منتظر پیام شما…')
 
 check('mixed English detail not matching patterns → plain default',
-  statusPlaceholder({ name: 'x', sessionId: 'abc12345', detail: 'some unknown cli status' }),
+  statusPlaceholder({ station: 'zeynali', name: 'x', sessionId: 'abc12345', detail: 'some unknown cli status' }),
   'منتظر پیام شما…')
 
 // ── result ────────────────────────────────────────────────────────────────────
