@@ -91,12 +91,17 @@ function transcriptMessageKey(m: TranscriptMessageLike): string {
  * Returns true when a transcript message's text is already covered by an SSE
  * timeline line, so the transcript entry should NOT render as an extra bubble.
  *
- * Three deduplication layers (each sufficient alone):
+ * Four deduplication layers (each sufficient alone):
  *  1. Exact text match against confirmed SSE line texts.
  *  2. Trimmed text match — handles trailing-whitespace differences between
  *     the transcript and timeline representations of the same content.
  *  3. Full-ISO timestamp match — when the transcript message carries `at`
  *     and an SSE line has the same `at`, they are definitively the same event.
+ *  4. Paragraph-segment match — the CLI emits each assistant text block as a
+ *     separate transcript entry, but the timeline joins all blocks of the same
+ *     turn with `\n\n` into one line.  When a transcript chunk's trimmed text
+ *     matches any trimmed `\n\n`-paragraph of a timeline line the chunk is
+ *     already represented by that combined bubble and must not render again.
  *
  * Pure (no side-effects, no React) — testable in check scripts.
  */
@@ -106,12 +111,14 @@ export function isCoveredBySseLines(
   confirmedTrimmed: ReadonlySet<string>,
   sseLineAts?: ReadonlySet<string>,
   mAt?: string,
+  confirmedParagraphs?: ReadonlySet<string>,
 ): boolean {
   if (!mText) return false
   if (confirmedExact.has(mText)) return true
   const trimmed = mText.trim()
   if (trimmed && confirmedTrimmed.has(trimmed)) return true
   if (mAt && sseLineAts && sseLineAts.has(mAt)) return true
+  if (trimmed && confirmedParagraphs && confirmedParagraphs.has(trimmed)) return true
   return false
 }
 
