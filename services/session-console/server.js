@@ -48,7 +48,13 @@ const { listAllSessions } = require('./lib/sessions');
 const { buildChains } = require('./lib/chains');
 const { readJobState, jobDir } = require('./lib/session-state');
 const { safeJoin, assertContains } = require('./lib/path-guard');
-const { tailMessages, extractSendUserFilePaths, mimeFromExtension, findPendingAskUserQuestion } = require('./lib/transcript');
+const {
+  tailMessages,
+  tailSystemEvents,
+  extractSendUserFilePaths,
+  mimeFromExtension,
+  findPendingAskUserQuestion,
+} = require('./lib/transcript');
 const { extractTasks } = require('./lib/tasks');
 const { extractSubagents } = require('./lib/subagents');
 const {
@@ -435,7 +441,26 @@ async function handleTranscript(req, res, station, short, query) {
     return;
   }
 
-  sendJson(res, 200, { messages });
+  // SMO-M35/H: additive — `events` is a second, independent extraction
+  // pass over the same transcript. A failure here must not fail the whole
+  // request (today's consumers only read `messages`), so it degrades to an
+  // empty array rather than a 502.
+  let events = [];
+  try {
+    events = await tailSystemEvents(safeTranscriptPath, 60);
+    if (messages.length > 0) {
+      // Clip to the same window `messages` covers — otherwise, with a
+      // small `tail`, events from hours before the oldest returned
+      // message would sit at the top of the chat (card's own warning).
+      const cutoff = messages[0].at;
+      if (cutoff) events = events.filter((e) => !e.at || e.at >= cutoff);
+    }
+  } catch (err) {
+    console.error(`[session-console] system-events read error for ${station}/${short}: ${err.message}`);
+    events = [];
+  }
+
+  sendJson(res, 200, { messages, events });
 }
 
 /** Maximum file size (bytes) the /file endpoint will serve. */
