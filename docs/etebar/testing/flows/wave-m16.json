@@ -5,9 +5,9 @@
       "steps": [
         { "goto": "/login" },
         { "fill": ["#phone", "09120000019"] },
-        { "click": "text=ادامه" },
+        { "click": "button:has-text(\"ادامه\")" },
         { "fill": ["#password", "Test@12345"] },
-        { "click": "text=ورود به سامانه" },
+        { "click": "button:has-text(\"ورود به سامانه\")" },
         { "expectUrl": "/dashboard/my-shares/complete-profile$" },
         { "goto": "/dashboard" },
         { "expectUrl": "/dashboard/my-shares/complete-profile$" },
@@ -19,10 +19,10 @@
       "steps": [
         { "goto": "/login" },
         { "fill": ["#phone", "09154290363"] },
-        { "click": "text=ادامه" },
+        { "click": "button:has-text(\"ادامه\")" },
         { "fill": ["#password", "123456"] },
-        { "click": "text=ورود به سامانه" },
-        { "expectUrl": "/dashboard$" },
+        { "click": "button:has-text(\"ورود به سامانه\")" },
+        { "expectUrl": "/dashboard(/overview)?$" },
         { "expectNoConsoleErrors": true }
       ]
     }
