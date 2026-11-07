@@ -1,4 +1,12 @@
 /**
+ * Template version — bump this string whenever the receipt layout changes.
+ * Receipt-cache keys include this value, so old cached PNGs are automatically
+ * bypassed (they become orphan objects in MinIO and can be pruned with a
+ * lifecycle rule). ETB-M15-02.
+ */
+export const RECEIPT_TEMPLATE_VERSION = 'v1'
+
+/**
  * Builds the «فیش پرداختی» receipt PNG for a Zibal share purchase (PACK.md §"Receipt
  * layout spec", §"Decision", card 4). Pure rendering module — no `db`, no auth, no
  * `next/server`. Takes a `ReceiptData` (see `./receipt.ts`) and produces pixels.
