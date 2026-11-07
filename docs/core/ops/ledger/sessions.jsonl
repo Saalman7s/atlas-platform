@@ -474,3 +474,7 @@
 {"date": "2026-11-07", "code": "EXC-M6", "app": "exc", "title": "سنجش هزینه‌ی پیام‌های چت مدیرها", "status": "open", "claimed_at": "2026-11-07T14:39:44+00:00", "session": "EXC-M6"}
 {"date": "2026-11-07", "code": "SMO-M36", "app": "smart-org", "title": "چت پنل: AI Chat، Layout 4، ایستگاه‌ها", "status": "open", "claimed_at": "2026-11-07T14:39:52+00:00", "session": "SMO-M36"}
 {"date": "2026-11-07", "code": "EXC-M6", "app": "exc", "status": "closed", "closed_at": "2026-11-07T14:47:06+00:00", "note": "سنجش چت مدیر: متن چت ۲٫۳٪ هزینه‌ی درخت M35؛ پایه‌ی ثابت ۳۱٪؛ TOKEN_ECONOMY §۸"}
+{"date": "2026-11-07", "code": "ETB-M16", "app": "etebar", "title": "احراز اجباری و deploy دهم", "status": "open", "claimed_at": "2026-11-07T15:02:01+00:00", "session": "ETB-M16"}
+{"date": "2026-11-07", "code": "EXC-M6", "app": "exc", "status": "closed", "closed_at": "2026-11-07T15:27:16+00:00", "note": "فاز ۲: پایه‌ی ثابت −۶۰٪ (60.3k→24k)؛ جانشین EXC-M7 = 46c45cb7"}
+{"date": "2026-11-07", "code": "EXC-M7", "app": "exc", "title": "ادغام قواعد پایه و بستن اتصال‌ها", "status": "open", "claimed_at": "2026-11-07T15:27:17+00:00", "session": "EXC-M7"}
+{"date": "2026-11-07", "code": "EXC-M7", "app": "exc", "title": "ادغام قواعد پایه و بستن اتصال‌ها", "status": "closed", "closed_at": "2026-11-07T15:33:42+00:00", "commits": ["a3fbc317", "ops:cf6e6be"], "note": "connectors off؛ پایه‌ی متنی ۳۹٫۶k→۲۷٫۵k"}
