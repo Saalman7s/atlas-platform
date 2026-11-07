@@ -1,22 +1,19 @@
-// تصمیم سعید ۱۴۰۵/۰۸/۱۴: پوسته‌ی اصلی (Demo1Shell با سایدبار و هدر) همه‌جا.
+// تصمیم سعید ۱۴۰۵/۰۸/۱۴: پوسته‌ی اصلی همه‌جا. SMO-M36/B: آن پوسته حالا Layout 4 است.
 //
-// این فایل ناحیه‌ی محتوای demo1 را برای کارگاه چت قالب می‌دهد:
-//   • `-mt-5`           — `pt-5` ی `<main>` در `Demo1Shell` را خنثی می‌کند تا
-//                         چت از لبه‌ی پایینِ هدر شروع شود نه ۲۰px پایین‌تر.
-//   • `height: calc(…)` — ارتفاع دقیق = viewport منهای ارتفاعِ هدر (متغیر CSS
-//                         `--header-height` روی body از طریق کلاسِ `.demo1`
-//                         تعریف شده: ۷۰px روی دسکتاپ، ۶۰px روی موبایل <lg).
-//   • `overflow-hidden` — مانع اسکرول دوگانه می‌شود؛ ستون‌های داخلی
-//                         (`WorkspaceShell`) هر کدام اسکرول خودشان را دارند.
+// این فایل ناحیه‌ی محتوای Layout 4 را برای کارگاه چت پر می‌کند. در Layout 4
+// (`components/layouts/dashboard-layout.tsx`) مسیر چت قاب محتوایی دارد که
+// ارتفاعش از خود چیدمان flex می‌آید (`h-dvh` روی ریشه، `min-h-0` تا پایین)،
+// پس اینجا دیگر `calc(100dvh - var(--header-height))` و `-mt-5` لازم نیست —
+// هر دو به هدر ثابت دمو۱ بسته بودند که روی دسکتاپ دیگر وجود ندارد.
+//   • `min-h-0 grow`     — همه‌ی ارتفاع باقی‌مانده‌ی قاب را بگیر، نه بیشتر.
+//   • `overflow-hidden`  — مانع اسکرول دوگانه؛ ستون‌های داخلی
+//                          (`WorkspaceShell`) هر کدام اسکرول خودشان را دارند.
 //
 // 🔴 اینجا route group نیست و نباید بشود: `app/dashboard/layout.tsx` روی هر
 // route group هم می‌نشیند، پس گروه‌بندی پوسته را عوض نمی‌کند.
 export default function ChatWorkshopLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div
-      className="-mt-5 flex w-full min-w-0 max-w-full flex-col overflow-hidden"
-      style={{ height: 'calc(100dvh - var(--header-height, 70px))' }}
-    >
+    <div className="flex min-h-0 w-full min-w-0 max-w-full grow flex-col overflow-hidden">
       {children}
     </div>
   )
