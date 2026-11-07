@@ -53,6 +53,7 @@ const { extractTasks } = require('./lib/tasks');
 const {
   hashQuestionBlock,
   computeAnswerKeys,
+  computeAnswerSubmitTimeoutMs,
   resolveQuestionShapes,
   peekQuestionShapes,
   runAttachAnswer,
@@ -1727,7 +1728,7 @@ async function handleAnswer(req, res, station, short) {
       keys,
       freeTexts: rawFreeTexts,
       snapshotExpected,
-      submitTimeoutMs: config.answerSubprocessTimeoutMsFor(block.questions.length),
+      submitTimeoutMs: computeAnswerSubmitTimeoutMs({ questionCount: block.questions.length, freeTexts: rawFreeTexts }, config),
       pollTimeoutMs: config.answerPollTimeoutMs,
       pollIntervalMs: config.answerPollIntervalMs,
     });

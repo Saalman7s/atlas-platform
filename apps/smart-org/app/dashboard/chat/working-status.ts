@@ -88,15 +88,32 @@ function transcriptMessageKey(m: TranscriptMessageLike): string {
 }
 
 /**
+ * Normalise paragraph separators so that `\r\n` line endings and accidental
+ * runs of 3+ newlines (which some tool outputs produce) don't prevent a
+ * contiguous-paragraph match in `isCoveredBySseLines`.
+ */
+function normaliseParaSep(text: string): string {
+  return text.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n')
+}
+
+/**
  * Returns true when a transcript message's text is already covered by an SSE
  * timeline line, so the transcript entry should NOT render as an extra bubble.
  *
- * Three deduplication layers (each sufficient alone):
+ * Four deduplication layers (each sufficient alone):
  *  1. Exact text match against confirmed SSE line texts.
  *  2. Trimmed text match — handles trailing-whitespace differences between
  *     the transcript and timeline representations of the same content.
  *  3. Full-ISO timestamp match — when the transcript message carries `at`
  *     and an SSE line has the same `at`, they are definitively the same event.
+ *  4. Contiguous paragraph-run match — the CLI emits each assistant text block
+ *     as a separate transcript entry, but the timeline joins all blocks of the
+ *     same turn with `\n\n` into one line.  A chunk that equals a contiguous
+ *     run of one or more `\n\n`-separated paragraphs within a timeline line is
+ *     already represented by that combined bubble and must not render again.
+ *     Implementation: `('\n\n' + lineTrim + '\n\n').includes('\n\n' + chunkTrim + '\n\n')`
+ *     after normalising `\r\n` and collapsing runs of 3+ newlines.
+ *     Reuses `confirmedTrimmed` — no extra set needed.
  *
  * Pure (no side-effects, no React) — testable in check scripts.
  */
@@ -109,9 +126,22 @@ export function isCoveredBySseLines(
 ): boolean {
   if (!mText) return false
   if (confirmedExact.has(mText)) return true
-  const trimmed = mText.trim()
-  if (trimmed && confirmedTrimmed.has(trimmed)) return true
+  const chunkTrim = mText.trim()
+  if (chunkTrim && confirmedTrimmed.has(chunkTrim)) return true
   if (mAt && sseLineAts && sseLineAts.has(mAt)) return true
+  // Layer 4: contiguous paragraph-run check.
+  // Only fire for chunks that are non-empty and for lines that contain \n\n
+  // (single-paragraph lines are already covered by layer 2 above).
+  if (chunkTrim) {
+    const needle = '\n\n' + normaliseParaSep(chunkTrim) + '\n\n'
+    for (const line of confirmedTrimmed) {
+      // Skip single-paragraph lines (covered by layer 2) — but must check for
+      // both \n\n and \r\n variants before normalisation.
+      if (!line.includes('\n\n') && !line.includes('\r\n')) continue
+      const haystack = '\n\n' + normaliseParaSep(line) + '\n\n'
+      if (haystack.includes(needle)) return true
+    }
+  }
   return false
 }
 
