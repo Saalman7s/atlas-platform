@@ -32,6 +32,7 @@ import { chatStrings } from '../strings'
 import { VoiceInput } from './voice-input'
 import { textDir } from '../text-dir'
 import { composerKeyAction } from './composer-key'
+import { useSendMode, queuedMessageStrings } from '../queued-message'
 
 /** A File that has been selected but not yet uploaded. */
 export interface PendingAttachment {
@@ -103,6 +104,7 @@ export function Composer({
   uploadBusy = false,
   placeholder,
 }: ComposerProps) {
+  const [sendMode, setSendMode] = useSendMode()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const isTouchDevice = useIsTouchDevice()
@@ -230,6 +232,24 @@ export function Composer({
               {chatStrings.composerHintDesktop}
             </span>
           )}
+
+          {/* SMO-M35/B: Send mode toggle — 'wait' (default) or 'urgent'.
+              Stored in localStorage so the choice persists across sessions.
+              Idiom: chat-starter-input.tsx model-selector toggle. */}
+          <button
+            type="button"
+            onClick={() => setSendMode(sendMode === 'wait' ? 'urgent' : 'wait')}
+            title={sendMode === 'wait' ? queuedMessageStrings.sendModeWaitTitle : queuedMessageStrings.sendModeUrgentTitle}
+            aria-label={sendMode === 'wait' ? queuedMessageStrings.sendModeWaitTitle : queuedMessageStrings.sendModeUrgentTitle}
+            className={[
+              'shrink-0 rounded px-1.5 py-0.5 text-[0.65rem] font-medium transition-colors select-none',
+              sendMode === 'urgent'
+                ? 'bg-warning/15 text-warning'
+                : 'text-muted-foreground/60 hover:text-muted-foreground',
+            ].join(' ')}
+          >
+            {sendMode === 'urgent' ? queuedMessageStrings.sendModeUrgent : queuedMessageStrings.sendModeWait}
+          </button>
 
           <div className="ms-auto flex shrink-0 items-center gap-1">
             {/* Card ۲۰ — mic button */}

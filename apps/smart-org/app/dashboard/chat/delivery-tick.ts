@@ -33,6 +33,9 @@ export interface DeliveryOutcome {
  */
 export function outcomeToTickStatus(outcome: DeliveryOutcome): TickStatus {
   if (outcome.evidence === 'message_matched') return 'delivered'
+  // SMO-M35/B: 'queued_seen' — the manager's work-loop picked up the queued
+  // message and is now processing it. Treat as delivered (two ticks).
+  if (outcome.evidence === 'queued_seen') return 'delivered'
   if (outcome.delivered) return 'sent'
   if (outcome.evidence === 'no_evidence_within_timeout') {
     return outcome.queued ? 'queued' : 'error'
