@@ -517,3 +517,4 @@
 {"date": "2026-10-17", "code": "CRM-M1", "app": "crm", "title": "مدیر — bazaar CRM / دموی مشتریان (CRM-M1)", "status": "open", "claimed_at": "2026-10-17T05:49:34+00:00"}
 {"date": "2026-10-19", "code": "ONB-M1", "app": "onboarding", "title": "مدیر — آنبوردینگ tech01 (ONB-M1)", "status": "open", "claimed_at": "2026-10-19T05:05:20+00:00"}
 {"date": "2026-10-19", "code": "ORG-M2", "app": "org", "status": "closed", "closed_at": "2026-10-19T05:06:32+00:00", "note": "ONB-M1: successor; session af7af29f stopped, onboarding moved to role ONB"}
+{"date": "2026-11-08", "code": "ETB-M16", "app": "etebar", "title": "احراز اجباری و deploy دهم", "status": "closed", "closed_at": "2026-11-07T21:11:13+00:00", "commits": ["bb197e25", "ba59470f", "b7485bea", "4ff4317b", "0af7fab6"], "note": "deploy دهم feae2301"}
