@@ -4,6 +4,26 @@ import { personnelFormSchema } from '@/lib/validations/personnel'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession, toDecimalString } from '@/lib/api-helpers'
 import { getIdentityStatus, type IdentitySnapshotPersonnel } from '@/lib/identity/status'
 import { deriveSerialNumber, formatMembershipNumber } from '@/lib/utils/shares'
+import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
+import type { AtlasRole } from '@atlas/auth'
+import { syncUserPhone, PhoneConflictError } from '@/lib/personnel/sync-user-phone'
+import { normalizeNationalCode, normalizeIranMobile, toLatinDigits } from '@atlas/kyc/utils'
+
+/** پیام فارسی برای P2002 روی فیلدهای unique پرسنل (ETB-M15-03) */
+function personnelP2002Message(err: unknown): string {
+  if (err && typeof err === 'object' && 'meta' in err) {
+    const target = (err as { meta?: { target?: unknown } }).meta?.target
+    const fields = Array.isArray(target) ? target : typeof target === 'string' ? [target] : []
+    if (fields.some((f) => String(f).includes('mobile'))) return 'این شماره موبایل برای فرد دیگری در همین سازمان ثبت شده'
+    if (fields.some((f) => String(f).includes('nationalCode'))) return 'این کد ملی برای فرد دیگری در همین سازمان ثبت شده'
+    if (fields.some((f) => String(f).includes('personnelCode'))) return 'این کد پرسنلی برای فرد دیگری در همین سازمان ثبت شده'
+  }
+  return 'اطلاعات تکراری است'
+}
+
+function isP2002(err: unknown): boolean {
+  return !!(err && typeof err === 'object' && 'code' in err && (err as { code: unknown }).code === 'P2002')
+}
 
 function serialize(item: { monthlyLimit: { toString(): string }; currentDebt: { toString(): string } } & Record<string, unknown>) {
   return { ...item, monthlyLimit: toDecimalString(item.monthlyLimit), currentDebt: toDecimalString(item.currentDebt) }
@@ -12,6 +32,7 @@ function serialize(item: { monthlyLimit: { toString(): string }; currentDebt: { 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
@@ -68,6 +89,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
@@ -78,44 +100,63 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!item) return jsonError('پرسنل یافت نشد', 404)
 
   const data = parsed.data
-  const updated = await db.personnel.update({
-    where: { id },
-    data: {
-      personnelCode: data.personnelCode || null,
-      nationalCode: data.nationalCode || null,
-      firstName: data.firstName,
-      lastName: data.lastName,
-      fatherName: data.fatherName || null,
-      birthDate: data.birthDate ? new Date(data.birthDate) : null,
-      gender: data.gender || null,
-      mobile: data.mobile || null,
-      phone: data.phone || null,
-      email: data.email || null,
-      position: data.position || null,
-      employmentType: data.employmentType || null,
-      employmentDate: data.employmentDate ? new Date(data.employmentDate) : null,
-      permanentType: data.permanentType || null,
-      employmentStatus: data.employmentStatus || 'ACTIVE',
-      workCity: data.workCity || null,
-      pxdCode: data.pxdCode || null,
-      bankName: data.bankName || null,
-      bankAccount: data.bankAccount || null,
-      cardNumber: data.cardNumber || null,
-      shebaNumber: data.shebaNumber || null,
-      address: data.address || null,
-      postalCode: data.postalCode || null,
-      city: data.city || null,
-      province: data.province || null,
-      status: data.status || 'ACTIVE',
-    },
-  })
+  // ETB-M15-03: schema preprocess نرمال‌سازی کرده؛ مقادیر falsy → null
+  const newMobile: string | null = data.mobile || null
+  const mobileChanged = newMobile !== item.mobile
 
-  return NextResponse.json({ success: true, data: serialize(updated) })
+  try {
+    const updated = await db.$transaction(async (tx) => {
+      const result = await tx.personnel.update({
+        where: { id },
+        data: {
+          // ویرایش صریح مدیر، تأیید پروفایل عضو را می‌پراند (my-shares-v2 §۱.۲-ب)
+          profileConfirmedAt: null,
+          personnelCode: data.personnelCode || null,
+          nationalCode: data.nationalCode || null,
+          firstName: data.firstName,
+          lastName: data.lastName,
+          fatherName: data.fatherName || null,
+          birthDate: data.birthDate ? new Date(data.birthDate) : null,
+          gender: data.gender || null,
+          mobile: newMobile,
+          phone: data.phone || null,
+          email: data.email || null,
+          position: data.position || null,
+          employmentType: data.employmentType || null,
+          employmentDate: data.employmentDate ? new Date(data.employmentDate) : null,
+          permanentType: data.permanentType || null,
+          employmentStatus: data.employmentStatus || 'ACTIVE',
+          workCity: data.workCity || null,
+          pxdCode: data.pxdCode || null,
+          bankName: data.bankName || null,
+          bankAccount: data.bankAccount || null,
+          cardNumber: data.cardNumber || null,
+          shebaNumber: data.shebaNumber || null,
+          address: data.address || null,
+          postalCode: data.postalCode || null,
+          city: data.city || null,
+          province: data.province || null,
+          status: data.status || 'ACTIVE',
+        },
+      })
+      // ETB-M15-03: سینک User.phone هم‌زمان در همان transaction
+      if (mobileChanged && item.userId) {
+        await syncUserPhone(tx, item.userId, newMobile)
+      }
+      return result
+    })
+    return NextResponse.json({ success: true, data: serialize(updated) })
+  } catch (err) {
+    if (err instanceof PhoneConflictError) return jsonError('این شماره موبایل برای کاربر دیگری ثبت شده است', 409)
+    if (isP2002(err)) return jsonError(personnelP2002Message(err), 409)
+    throw err
+  }
 }
 
 export async function DELETE(_req2: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
@@ -128,6 +169,7 @@ export async function DELETE(_req2: NextRequest, { params }: { params: Promise<{
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
   if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  if (!FULL_ACCESS_ROLES.includes(user.role as AtlasRole)) return jsonError('دسترسی غیرمجاز', 403)
   const organizationId = getOrgFilter(user)
   const { id } = await params
 
@@ -144,7 +186,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     // ساخته نشد (انحراف فاز ۴)؛ طبق همان یادداشت از همین PATCH عمومی پوشش داده می‌شود
     'identityReviewStatus', 'identityReviewNote']
 
-  const updateData: Record<string, unknown> = {}
+  // ویرایش صریح مدیر، تأیید پروفایل عضو را می‌پراند (my-shares-v2 §۱.۲-ب)
+  const updateData: Record<string, unknown> = { profileConfirmedAt: null }
   for (const key of allowed) {
     if (key in body) {
       if ((key === 'birthDate' || key === 'employmentDate') && body[key]) {
@@ -157,19 +200,49 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
 
-  // اگر مدیر موبایل پرسنل متصل به حساب کاربری را عوض کند، User.phone هم هم‌زمان عوض شود —
-  // وگرنه کاربر با شمارهٔ جدید نمی‌تواند وارد شود (باگ پنهان قبلی؛ IDENTITY_VERIFICATION.md §۷.۶).
-  // احراز هویت این رکورد به‌طور خودکار «تأییدنشده» می‌شود چون isIdentityCurrent/isMobileCurrent
-  // snapshot را با مقدار تازهٔ رکورد مقایسه می‌کنند — نیازی به ریست دستی نیست.
-  const newMobile = typeof updateData.mobile === 'string' ? updateData.mobile : undefined
-  const mobileChanged = newMobile !== undefined && newMobile !== item.mobile
+  // ETB-M15-03: نرمال‌سازی کد ملی و موبایل — ارقام فارسی/عربی و padding کد ملی ۸/۹ رقمی
+  if (typeof updateData.nationalCode === 'string' && updateData.nationalCode) {
+    updateData.nationalCode = normalizeNationalCode(updateData.nationalCode)
+  }
+  if (typeof updateData.mobile === 'string' && updateData.mobile) {
+    updateData.mobile = normalizeIranMobile(updateData.mobile)
+  }
+  // ETB-M15-07: ارقام لاتین برای سایر کلیدهای عددی (کد پرسنلی، کارت، شبا، کد پستی، حساب)
+  if (typeof updateData.personnelCode === 'string' && updateData.personnelCode) {
+    updateData.personnelCode = toLatinDigits(updateData.personnelCode).replace(/[\s-]/g, '')
+  }
+  if (typeof updateData.cardNumber === 'string' && updateData.cardNumber) {
+    updateData.cardNumber = toLatinDigits(updateData.cardNumber).replace(/[\s-]/g, '')
+  }
+  if (typeof updateData.shebaNumber === 'string' && updateData.shebaNumber) {
+    updateData.shebaNumber = toLatinDigits(updateData.shebaNumber).replace(/[\s-]/g, '')
+  }
+  if (typeof updateData.postalCode === 'string' && updateData.postalCode) {
+    updateData.postalCode = toLatinDigits(updateData.postalCode).replace(/[\s-]/g, '')
+  }
+  if (typeof updateData.bankAccount === 'string' && updateData.bankAccount) {
+    updateData.bankAccount = toLatinDigits(updateData.bankAccount)
+  }
 
-  const updated = await db.$transaction(async (tx) => {
-    const result = await tx.personnel.update({ where: { id }, data: updateData })
-    if (mobileChanged && item.userId) {
-      await tx.user.update({ where: { id: item.userId }, data: { phone: newMobile } })
-    }
-    return result
-  })
-  return NextResponse.json({ success: true, data: serialize(updated) })
+  // ETB-M15-03: سینک User.phone — اگر مدیر موبایل پرسنل متصل به حساب کاربری را عوض کند،
+  // User.phone هم هم‌زمان در همان transaction عوض می‌شود؛ وگرنه کاربر با شمارهٔ جدید
+  // نمی‌تواند وارد شود. احراز هویت به‌طور خودکار «تأییدنشده» می‌شود (isMobileCurrent snapshot).
+  // از syncUserPhone مشترک با PUT استفاده می‌شود — منطق تعارض هم آنجاست (PhoneConflictError → ۴۰۹).
+  const newMobile: string | null = typeof updateData.mobile === 'string' ? (updateData.mobile || null) : (updateData.mobile as string | null | undefined) ?? null
+  const mobileChangedInPatch = 'mobile' in body && newMobile !== item.mobile
+
+  try {
+    const updated = await db.$transaction(async (tx) => {
+      const result = await tx.personnel.update({ where: { id }, data: updateData })
+      if (mobileChangedInPatch && item.userId) {
+        await syncUserPhone(tx, item.userId, newMobile)
+      }
+      return result
+    })
+    return NextResponse.json({ success: true, data: serialize(updated) })
+  } catch (err) {
+    if (err instanceof PhoneConflictError) return jsonError('این شماره موبایل برای کاربر دیگری ثبت شده است', 409)
+    if (isP2002(err)) return jsonError(personnelP2002Message(err), 409)
+    throw err
+  }
 }

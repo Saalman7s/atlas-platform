@@ -1,0 +1,16 @@
+{
+  "flows": [
+    {
+      "name": "tech01-send-safe-message",
+      "steps": [
+        { "storageState": { "load": "../state/peruser-tech01.json" } },
+        { "goto": "http://localhost:3019/dashboard/chat" },
+        { "click": "text=گفتگوی تازه" },
+        { "fill": ["xpath=//textarea[contains(@placeholder,\"پیام خود را بنویسید\")]", "فقط بنویس: سلام"] },
+        { "click": "xpath=//textarea[contains(@placeholder,\"پیام خود را بنویسید\")]/ancestor::div[1]//button[contains(., \"ارسال\")]" },
+        { "expectText": "سلام" },
+        { "screenshot": "../state/peruser-tech01-reply.png" }
+      ]
+    }
+  ]
+}

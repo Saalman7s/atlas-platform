@@ -1,4 +1,4 @@
-// صفحه‌ی فرود عمومی — پالت سرمه‌ای/طلایی/کرم مخصوص همین route group است (بند ۳ سند
+// صفحه‌ی فرود عمومی — تم روشن (۱۴۰۵/۰۷/۲۲) و پالت سرمه‌ای/طلایی/کرم مخصوص همین route group است (بند ۳ سند
 // docs/vakil-yar/features/landing-and-mobile-nav.md). داشبورد (app/dashboard/**) روی
 // توکن‌های Metronic در globals.css سوار است و از این‌جا هیچ‌چیز نمی‌خواند.
 //
@@ -17,13 +17,13 @@ export default function LandingLayout({ children }: { children: ReactNode }) {
     //   `w-full`     — بدون آن، عرض از max-content می‌آید (۱۱۵۲px = همان max-w-6xl داخلی) و
     //                  چون margin خودکار ندارد به ابتدای ردیف یعنی **سمت راست** می‌چسبد.
     //   `self-start` — بدون آن، align-items: stretch ارتفاع را روی ارتفاع خط (۹۰۰px) قطعی
-    //                  می‌کند و محتوای ۴۵۰۰ پیکسلی بیرون می‌زند؛ آن‌وقت پس‌زمینه‌ی سرمه‌ای فقط
+    //                  می‌کند و محتوای ۴۵۰۰ پیکسلی بیرون می‌زند؛ آن‌وقت پس‌زمینه‌ی لندینگ فقط
     //                  یک صفحه را می‌پوشاند و زیر سکشن‌هایی که پس‌زمینه‌ی خودشان را ندارند،
     //                  `bg-background` سفیدِ body دیده می‌شود.
     //   `min-h-dvh`  — `min-h-full` به ارتفاع body گره می‌خورد که ۹۰۰px است؛ این مستقل است.
     // `auth-layout` و `dashboard-layout` همین مسئله را با `grow` حل کرده‌اند.
     <div
-      className="w-full self-start min-h-dvh bg-[var(--lk-navy)] text-[var(--lk-cream)]"
+      className="w-full self-start min-h-dvh bg-[var(--lk-paper)] text-[var(--lk-ink)]"
       style={
         {
           '--lk-navy': branding.colors.navy,
@@ -31,6 +31,12 @@ export default function LandingLayout({ children }: { children: ReactNode }) {
           '--lk-gold': branding.colors.gold,
           '--lk-cream': branding.colors.cream,
           '--lk-teal': branding.colors.teal,
+          '--lk-paper': branding.colors.paper,
+          '--lk-paper-alt': branding.colors.paperAlt,
+          '--lk-ink': branding.colors.ink,
+          '--lk-ink-muted': branding.colors.inkMuted,
+          '--lk-line': branding.colors.line,
+          '--lk-accent': branding.colors.accent,
         } as React.CSSProperties
       }
     >

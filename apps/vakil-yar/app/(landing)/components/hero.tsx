@@ -1,120 +1,95 @@
 // قهرمان (Hero) — Server Component؛ انیمیشن ورود با `tw-animate-css` (از قبل در
 // globals.css ایمپورت شده، `@import "tw-animate-css"`) پیاده شده، نه با `motion` —
 // رجوع به تصمیم وابستگی `motion` در انتهای page.tsx نوار پایین (bottom-nav.tsx).
-// نمای سمت چپ یک ماکت تصویری از پیشخوان واقعی است (نه اسکرین‌شات) — چون هیچ عکس واقعی
-// در دسترس این نشست نبود؛ ستون‌ها و برچسب‌ها با فیلدهای واقعی پرونده (بند ۴ اسکیمای
-// S1-H) مطابقت دارند تا گمراه‌کننده نباشد.
+// سمت چپ: مدار کارت‌های hero-orbit.tsx (۱۴۰۵/۰۷/۲۲)؛ ماکت قبلی پرونده‌ها در
+// _archive/case-list-mockup.tsx بایگانی شد.
+// تم روشن (۱۴۰۵/۰۷/۲۲، سبک clickup.com): تیتر بزرگ دورنگ (نیمه‌ی دوم خاکستری)، دکمه‌ی
+// اصلی سرمه‌ای تیره با یادداشت کوچک کنارش، چیپ‌ها به‌صورت متن با تیک.
+// هم‌خوان با مدار کارت‌ها (۱۴۰۵/۰۷/۲۲، خواسته‌ی سعید): همان زبان کارت‌ها روی متن هم می‌آید،
+// یعنی سرمه‌ای و کرم توپُر، سایه‌ی نرم کارت‌ها و گوشه‌ی گرد. نیمه‌ی دوم تیتر طلایی است.
+// سه نشان اعتماد زیر دکمه‌ها در _archive/hero-trust-chips.tsx است.
 import Link from 'next/link'
+import { Scale } from 'lucide-react'
 import { branding } from '@/config/branding'
+import { HeroHorizon } from './hero-horizon'
+import { HeroOrbit } from './hero-orbit'
+import { LightBeam, NightBackdrop } from './night-backdrop'
+import styles from './hero.module.css'
+import { HERO_NIGHT, NIGHT_TOKENS } from './night-tokens'
 
-const TRUST_CHIPS = ['سرور داخل ایران', 'تقویم شمسی', 'چندمستأجری امن']
+// ورود پله‌پله‌ی ستون متن (tw-animate-css)؛ هر بلوک با تأخیر خودش. بی‌حرکت ⇒ بی انیمیشن.
+const ENTER = 'animate-in fade-in slide-in-from-bottom-3 duration-700 ease-out fill-mode-both motion-reduce:animate-none'
 
-const MOCK_CASES = [
-  { number: '۱۴۰۴۰۲۱۱۸', client: 'شرکت آریا صنعت', status: 'در جریان', statusColor: 'var(--lk-gold)' },
-  { number: '۱۴۰۴۰۱۰۹۲', client: 'خانم رحیمی', status: 'مختومه', statusColor: 'var(--lk-teal)' },
-  { number: '۱۴۰۳۱۲۰۴۵', client: 'آقای نوروزی', status: 'در جریان', statusColor: 'var(--lk-gold)' },
+// سایه‌ی کارت‌های مدار (hero-orbit.module.css)، با رنگ سرمه‌ای برند
+const CARD_SHADOW = 'shadow-[0_10px_24px_-10px_color-mix(in_srgb,var(--lk-navy)_35%,transparent)]'
+
+const HERO_SPARKS = [
+  { top: '14%', right: '6%', size: 5 }, { top: '22%', right: '46%', size: 3 }, { top: '70%', right: '52%', size: 3 },
+  { top: '12%', right: '88%', size: 4 }, { top: '80%', right: '10%', size: 3 },
 ]
 
 export function HeroSection() {
   return (
-    <section className="relative overflow-hidden pt-28 pb-16 md:pt-36 md:pb-24">
+    <section
+      id="hero"
+      // تمام‌صفحه (svh تا نوار آدرس موبایل پرش نسازد)؛ پایین جای افق را باز می‌گذارد
+      className="relative flex min-h-svh items-center overflow-hidden bg-[var(--lk-paper)] pt-16 pb-24 md:pt-20 md:pb-32"
+      style={HERO_NIGHT ? NIGHT_TOKENS : undefined}
+    >
+      {/* زبان تیره‌ی فیگمای FAQ Dark Mode (۱۴۰۵/۰۷/۲۳): شبکه‌ی محو، هاله و نقطه‌های طلایی */}
+      {HERO_NIGHT && <NightBackdrop glowAt="25% 55%" sparks={HERO_SPARKS} />}
       <div className="container relative z-10 mx-auto max-w-6xl px-4">
         <div className="grid items-center gap-12 md:grid-cols-2">
           {/* متن */}
-          <div className="animate-in fade-in slide-in-from-bottom-4 text-right duration-700">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-[var(--lk-cream)]/10 px-4 py-1.5 text-sm text-[var(--lk-cream)]/90">
-              <span className="size-2 rounded-full bg-[var(--lk-gold)]" />
-              سامانه‌ی مدیریت دفتر وکالت
-            </div>
+          <div className="text-right">
+            {/* نام برند، بزرگ — هدر تا پایان هیرو پنهان است (۱۴۰۵/۰۷/۲۲) */}
+            <p className={`${ENTER} mb-8 inline-flex items-center gap-3 text-3xl font-extrabold text-[var(--lk-ink)] md:text-4xl`}>
+              <span className="grid size-11 place-items-center rounded-xl bg-[var(--lk-navy)] text-[var(--lk-gold)] ring-1 ring-inset ring-[var(--lk-edge,transparent)] md:size-12">
+                <Scale className="size-6" strokeWidth={1.8} aria-hidden />
+              </span>
+              {branding.name}
+            </p>
 
-            <h1 className="mb-6 text-3xl font-bold leading-tight text-[var(--lk-cream)] md:text-5xl">
+            <h1 className={`${ENTER} delay-100 mb-6 text-4xl font-extrabold leading-[1.25] text-[var(--lk-ink)] md:text-[3.4rem]`}>
               اداره‌ی دفتر وکالت را{' '}
-              <span className="text-[var(--lk-gold)]">ساده</span>،{' '}
-              <span className="text-[var(--lk-gold)]">دقیق</span> و{' '}
-              <span className="text-[var(--lk-gold)]">امن</span> کنید
+              <span className={styles.shimmer}>ساده، دقیق و امن کنید</span>
             </h1>
 
-            <p className="mb-8 max-w-lg text-lg leading-relaxed text-[var(--lk-cream)]/75">
+            <p className={`${ENTER} delay-200 mb-9 max-w-lg text-lg leading-relaxed text-[var(--lk-ink-muted)]`}>
               {branding.description}
             </p>
 
-            <div className="mb-10 flex flex-wrap gap-4">
-              <a
-                href="#features"
-                className="rounded-full bg-[var(--lk-gold)] px-8 py-3.5 font-bold text-[var(--lk-navy)] shadow-lg shadow-[var(--lk-gold)]/20 transition-transform hover:scale-[1.02]"
-              >
-                مشاهده‌ی امکانات
-              </a>
+            <div className={`${ENTER} delay-300 flex flex-wrap items-center gap-x-5 gap-y-4`}>
+              {/* ورود اول (راست) و سبز؛ «مشاهده‌ی امکانات» طلایی روی مشکی (سعید ۱۴۰۵/۰۷/۲۲) */}
               <Link
                 href="/login"
-                className="rounded-full border-2 border-[var(--lk-cream)]/30 px-8 py-3.5 font-medium text-[var(--lk-cream)] transition-colors hover:bg-[var(--lk-cream)]/10"
+                className={`rounded-2xl bg-[var(--lk-cream)] px-6 py-3.5 text-lg font-bold text-[var(--lk-navy)] transition-opacity hover:opacity-85 ${CARD_SHADOW}`}
               >
                 ورود به حساب
               </Link>
+              <a
+                href="#features"
+                className={`rounded-2xl px-7 py-3.5 text-lg font-bold transition-opacity hover:opacity-85 ${HERO_NIGHT ? 'bg-[var(--lk-gold)] text-[var(--lk-navy)]' : 'bg-[var(--lk-ink)] text-[var(--lk-paper)]'} ${CARD_SHADOW}`}
+              >
+                مشاهده‌ی امکانات
+              </a>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              {TRUST_CHIPS.map((chip) => (
-                <span
-                  key={chip}
-                  className="rounded-full border border-[var(--lk-cream)]/15 px-3.5 py-1.5 text-xs text-[var(--lk-cream)]/70"
-                >
-                  {chip}
-                </span>
-              ))}
-            </div>
           </div>
 
-          {/* ماکت پیشخوان */}
-          <div className="animate-in fade-in slide-in-from-bottom-8 delay-150 duration-700">
-            <div className="rounded-2xl border border-[var(--lk-cream)]/10 bg-[var(--lk-navy-elevated)] p-2 shadow-2xl shadow-black/40">
-              {/* نوار عنوان شبه‌مرورگر */}
-              <div className="flex items-center gap-1.5 px-3 py-2.5">
-                <span className="size-2.5 rounded-full bg-[var(--lk-cream)]/20" />
-                <span className="size-2.5 rounded-full bg-[var(--lk-cream)]/20" />
-                <span className="size-2.5 rounded-full bg-[var(--lk-cream)]/20" />
+          {/* مدار کارت‌ها */}
+          <div className="relative animate-in fade-in duration-700">
+            {/* باریکه‌ی نور روی مدار کارت‌ها */}
+            {HERO_NIGHT && (
+              <div className="absolute inset-x-0 top-0" aria-hidden>
+                <LightBeam height="h-[40vh]" />
               </div>
-              <div className="rounded-xl bg-[var(--lk-navy)] p-4">
-                <div className="mb-4 flex items-center justify-between">
-                  <span className="text-sm font-bold text-[var(--lk-cream)]">پرونده‌ها</span>
-                  <span className="rounded-full bg-[var(--lk-gold)]/15 px-2.5 py-1 text-[11px] text-[var(--lk-gold)]">
-                    ۷ پرونده‌ی فعال
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  {MOCK_CASES.map((c) => (
-                    <div
-                      key={c.number}
-                      className="flex items-center justify-between rounded-lg bg-[var(--lk-cream)]/[0.04] px-3 py-2.5"
-                    >
-                      <div className="text-right">
-                        <div className="text-xs font-medium text-[var(--lk-cream)]/90">{c.client}</div>
-                        <div className="text-[11px] text-[var(--lk-cream)]/50">شماره {c.number}</div>
-                      </div>
-                      <span
-                        className="rounded-full px-2 py-0.5 text-[10px] font-medium"
-                        style={{ color: c.statusColor, backgroundColor: 'color-mix(in srgb, ' + c.statusColor + ' 15%, transparent)' }}
-                      >
-                        {c.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <p className="mt-3 text-center text-xs text-[var(--lk-cream)]/40">نمایی از پیشخوان مدیریت پرونده</p>
+            )}
+            <HeroOrbit />
           </div>
         </div>
       </div>
-
-      {/* گرادیان تزئینی پس‌زمینه */}
-      <div
-        className="pointer-events-none absolute inset-0 -z-10 opacity-40"
-        style={{
-          background:
-            'radial-gradient(ellipse 60% 50% at 50% 0%, color-mix(in srgb, var(--lk-gold) 15%, transparent), transparent)',
-        }}
-      />
+      <HeroHorizon />
     </section>
   )
 }

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { personnelFormSchema, type PersonnelFormValues } from '@/lib/validations/personnel'
+import { withLatinDigits } from '@/lib/input-normalizers'
 import { Input } from '@atlas/ui'
 import { JalaliDatePicker } from '@atlas/ui'
 import { Label } from '@atlas/ui'
@@ -128,13 +129,13 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
           </div>
           <div>
             <Label htmlFor="nationalCode">کد ملی</Label>
-            <Input id="nationalCode" {...register('nationalCode')} dir="ltr" maxLength={10} className="mt-1" placeholder="کد ملی ۱۰ رقمی" />
+            <Input id="nationalCode" {...withLatinDigits(register('nationalCode'))} dir="ltr" inputMode="numeric" maxLength={10} className="mt-1" placeholder="کد ملی ۱۰ رقمی" />
             <FieldError name="nationalCode" />
             <p className="text-xs text-muted-foreground mt-1">برای ارکان ثالث: فقط کد ملی الزامی است</p>
           </div>
           <div>
             <Label htmlFor="mobile">موبایل</Label>
-            <Input id="mobile" {...register('mobile')} dir="ltr" placeholder="09xxxxxxxxx" maxLength={11} className="mt-1" />
+            <Input id="mobile" {...withLatinDigits(register('mobile'))} dir="ltr" inputMode="numeric" placeholder="09xxxxxxxxx" maxLength={11} className="mt-1" />
             <FieldError name="mobile" />
           </div>
           <div>
@@ -173,7 +174,7 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
             <Label htmlFor="personnelCode">کد پرسنلی</Label>
-            <Input id="personnelCode" {...register('personnelCode')} dir="ltr" className="mt-1" placeholder="کد پرسنلی سازمانی" />
+            <Input id="personnelCode" {...withLatinDigits(register('personnelCode'))} dir="ltr" inputMode="numeric" className="mt-1" placeholder="کد پرسنلی سازمانی" />
             <FieldError name="personnelCode" />
             <p className="text-xs text-muted-foreground mt-1">برای کارکنان رسمی و قراردادی الزامی است</p>
           </div>
@@ -273,7 +274,7 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
             <Label htmlFor="cardNumber">شماره کارت</Label>
-            <Input id="cardNumber" {...register('cardNumber')} dir="ltr" maxLength={16} placeholder="16 رقم" className="mt-1" />
+            <Input id="cardNumber" {...withLatinDigits(register('cardNumber'))} dir="ltr" inputMode="numeric" maxLength={19} placeholder="16 رقم" className="mt-1" />
             <FieldError name="cardNumber" />
           </div>
           <div>
@@ -286,12 +287,12 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
           </div>
           <div>
             <Label htmlFor="bankAccount">شماره حساب</Label>
-            <Input id="bankAccount" {...register('bankAccount')} dir="ltr" className="mt-1" />
+            <Input id="bankAccount" {...withLatinDigits(register('bankAccount'))} dir="ltr" inputMode="numeric" className="mt-1" />
             <FieldError name="bankAccount" />
           </div>
           <div className="md:col-span-2">
             <Label htmlFor="shebaNumber">شماره شبا</Label>
-            <Input id="shebaNumber" {...register('shebaNumber')} dir="ltr" placeholder="IR000000000000000000000000" maxLength={26} className="mt-1" />
+            <Input id="shebaNumber" {...withLatinDigits(register('shebaNumber'))} dir="ltr" inputMode="text" maxLength={26} placeholder="IR000000000000000000000000" className="mt-1" />
             <FieldError name="shebaNumber" />
           </div>
         </div>
@@ -318,7 +319,7 @@ export function PersonnelForm({ defaultValues, onSubmit, isLoading = false, subm
           </div>
           <div>
             <Label htmlFor="postalCode">کد پستی</Label>
-            <Input id="postalCode" {...register('postalCode')} dir="ltr" maxLength={10} className="mt-1" />
+            <Input id="postalCode" {...withLatinDigits(register('postalCode'))} dir="ltr" inputMode="numeric" maxLength={10} className="mt-1" />
             <FieldError name="postalCode" />
           </div>
           <div className="md:col-span-2">

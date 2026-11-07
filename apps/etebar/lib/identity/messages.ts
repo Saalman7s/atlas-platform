@@ -33,6 +33,6 @@ export function identityOutcomeMessage(
     case 'RATE_LIMITED':
       return { message: 'تعداد تلاش‌ها بیش از حد مجاز است؛ فردا دوباره تلاش کنید.', httpStatus: 429 }
     case 'SERVICE_UNAVAILABLE':
-      return { message: 'سامانهٔ استعلام موقتاً در دسترس نیست؛ چند دقیقه بعد دوباره تلاش کنید.', httpStatus: 503 }
+      return { message: 'سرویس احراز در دسترس نیست، بعداً تلاش کنید.', httpStatus: 503 }
   }
 }

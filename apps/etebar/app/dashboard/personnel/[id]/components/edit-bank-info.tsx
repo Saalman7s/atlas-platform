@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { SquarePen } from 'lucide-react';
 import { Button } from '@atlas/ui';
+import { latinDigitsValue } from '@/lib/input-normalizers';
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui';
 import { Input } from '@atlas/ui';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui';
@@ -24,6 +25,8 @@ interface InlineEditProps {
   current: string;
   isSelect?: boolean;
   selectOptions?: { value: string; label: string }[];
+  /** وقتی true است، ارقام فارسی/عربی هنگام تایپ به لاتین تبدیل می‌شوند (ETB-M15-07) */
+  numeric?: boolean;
   editing: string | null;
   value: string;
   setValue: (value: string) => void;
@@ -38,6 +41,7 @@ function InlineEdit({
   current,
   isSelect,
   selectOptions,
+  numeric,
   editing,
   value,
   setValue,
@@ -60,7 +64,14 @@ function InlineEdit({
           </SelectContent>
         </Select>
       ) : (
-        <Input value={value} onChange={e => setValue(e.target.value)} className="h-8 text-sm w-44" dir="ltr" autoFocus />
+        <Input
+          value={value}
+          onChange={e => setValue(numeric ? latinDigitsValue(e.target.value) : e.target.value)}
+          className="h-8 text-sm w-44"
+          dir="ltr"
+          inputMode={numeric ? 'numeric' : undefined}
+          autoFocus
+        />
       )}
       <Button size="sm" onClick={save} disabled={loading}>{loading ? '...' : 'ذخیره'}</Button>
       <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>لغو</Button>
@@ -135,7 +146,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">شماره حساب</TableCell>
               {editing === 'bankAccount' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="bankAccount" current={p.bankAccount || ''} {...inlineEditProps} />
+                  <InlineEdit field="bankAccount" current={p.bankAccount || ''} {...inlineEditProps} numeric />
                 </TableCell>
               ) : (
                 <>
@@ -144,7 +155,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
                       {p.bankAccount || '—'}
                     </span>
                   </TableCell>
-                  <TableCell className="py-2.5 text-end"><InlineEdit field="bankAccount" current={p.bankAccount || ''} {...inlineEditProps} /></TableCell>
+                  <TableCell className="py-2.5 text-end"><InlineEdit field="bankAccount" current={p.bankAccount || ''} {...inlineEditProps} numeric /></TableCell>
                 </>
               )}
             </TableRow>
@@ -152,7 +163,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">شماره شبا</TableCell>
               {editing === 'shebaNumber' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="shebaNumber" current={p.shebaNumber || ''} {...inlineEditProps} />
+                  <InlineEdit field="shebaNumber" current={p.shebaNumber || ''} {...inlineEditProps} numeric />
                 </TableCell>
               ) : (
                 <>
@@ -161,7 +172,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
                       {p.shebaNumber || '—'}
                     </span>
                   </TableCell>
-                  <TableCell className="py-2.5 text-end"><InlineEdit field="shebaNumber" current={p.shebaNumber || ''} {...inlineEditProps} /></TableCell>
+                  <TableCell className="py-2.5 text-end"><InlineEdit field="shebaNumber" current={p.shebaNumber || ''} {...inlineEditProps} numeric /></TableCell>
                 </>
               )}
             </TableRow>
@@ -169,7 +180,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
               <TableCell className="py-2.5 text-secondary-foreground font-normal">شماره کارت</TableCell>
               {editing === 'cardNumber' ? (
                 <TableCell className="py-2.5 text-foreground font-normal" colSpan={2}>
-                  <InlineEdit field="cardNumber" current={p.cardNumber || ''} {...inlineEditProps} />
+                  <InlineEdit field="cardNumber" current={p.cardNumber || ''} {...inlineEditProps} numeric />
                 </TableCell>
               ) : (
                 <>
@@ -178,7 +189,7 @@ export function EditBankInfo({ personnel: p, onSave }: Props) {
                       {p.cardNumber || '—'}
                     </span>
                   </TableCell>
-                  <TableCell className="py-2.5 text-end"><InlineEdit field="cardNumber" current={p.cardNumber || ''} {...inlineEditProps} /></TableCell>
+                  <TableCell className="py-2.5 text-end"><InlineEdit field="cardNumber" current={p.cardNumber || ''} {...inlineEditProps} numeric /></TableCell>
                 </>
               )}
             </TableRow>

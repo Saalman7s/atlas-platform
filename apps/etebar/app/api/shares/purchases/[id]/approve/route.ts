@@ -5,6 +5,7 @@ import { getOrgFilter, jsonError, requireSession } from '@/lib/api-helpers'
 import { IDENTITY_ADMIN_ROLES } from '@/lib/identity/settings'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
 import { formatMembershipNumber } from '@/lib/utils/shares'
+import { sendShareApprovedSMS } from '@/lib/shares/purchase-sms'
 
 class ApproveRejected extends Error {
   constructor(
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       if (!freshShare || freshShare.membershipNumber != null) {
         throw new ApproveRejected('این سهامدار قبلاً شمارهٔ عضویت گرفته است')
       }
-      const eligibility = await getShareEligibility(personnel)
+      const eligibility = await getShareEligibility(personnel, { requireConfirmation: false })
       if (!eligibility.ok) {
         throw new ApproveRejected(`احراز/شرایط این پرسنل دیگر برقرار نیست: ${eligibility.reason}`, 422)
       }
@@ -113,6 +114,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
       return updatedShare
     })
+
+    // قالب ۲: تأیید عضویت سهامدار جدید. آتش‌و‌فراموش — هیچ خطایی به پاسخ API نمی‌رود.
+    // idempotency: این کد فقط وقتی db.$transaction موفق است اجرا می‌شود (compare-and-set روی
+    // وضعیت AWAITING_APPROVAL در transaction — تأیید هم‌زمان ۴۰۹ برمی‌گرداند و اینجا نمی‌رسد).
+    void sendShareApprovedSMS(
+      personnel.mobileVerifiedNumber ?? personnel.mobile ?? '',
+      `${personnel.firstName} ${personnel.lastName}`,
+      purchase.quantity,
+      result.quantity,
+      formatMembershipNumber(result.membershipNumber!),
+    ).catch((e: unknown) => console.error('[purchase-sms] approved SMS failed in approve route:', e))
 
     return NextResponse.json({ success: true, data: { membershipNumber: result.membershipNumber } })
   } catch (error) {

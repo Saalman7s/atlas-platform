@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
-import { requireAuth } from '@/lib/current-user'
+import { requireRole } from '@/lib/current-user'
+import { FINANCE_ADMIN_ROLES } from '@/lib/authz/roles'
 import { redirect } from 'next/navigation'
 import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
@@ -31,10 +32,10 @@ async function getData(orgId: string) {
 }
 
 export default async function ContractsReportPage() {
-  const user = await requireAuth().catch(() => null)
-  if (!user) redirect('/login')
+  const user = await requireRole(FINANCE_ADMIN_ROLES).catch(() => null)
+  if (!user) redirect('/dashboard')
   const orgId = user.organizationId
-  if (!orgId) redirect('/login')
+  if (!orgId) redirect('/dashboard')
 
   const { items, agg } = await getData(orgId)
   const counts = Object.fromEntries(agg.map((a) => [a.status, a._count.id]))

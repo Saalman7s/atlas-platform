@@ -12,6 +12,11 @@ export interface ShareListParams {
   sortBy?: string
   sortOrder?: string
   identity?: string
+  profileComplete?: string
+  profileConfirmed?: string
+  province?: string
+  city?: string
+  workPlace?: string
 }
 
 export function useShareList(params: ShareListParams = {}) {

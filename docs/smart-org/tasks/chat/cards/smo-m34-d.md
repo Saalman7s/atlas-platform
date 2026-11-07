@@ -1,0 +1,10 @@
+## Card SMO-M34/D — تکمیل B و C (سقف «دیگر»، detail در placeholder، تیک فقط روی حباب کاربر)
+agent: impl-feature · پایه: **main ی محلی** (بعد از ادغام A، B، C). اول در worktree `git merge main` بزن و `git merge-base --is-ancestor 122aac88 HEAD` را بسنج.
+مالک: `services/session-console/config.js` (`maxFreeTextChars`)، `services/session-console/lib/answer.js` (محاسبه‌ی timeout ی تایپ)، `apps/smart-org/app/api/console/sessions/[station]/[short]/answer/route.ts` (`MAX_FREE_TEXT_CHARS`)، و در `apps/smart-org/app/dashboard/chat/components/session-chat.tsx` فقط: `maxLength` ی textarea ی «دیگر»، prop ی `placeholder` ی Composer، و خط `DeliveryTick` ی turn های transcript.
+
+1. **سقف «دیگر» ۵۰۰ ⇒ ۴۰۰۰** در هر سه جا (config، route، client). سقف ۵۰۰ عدد خود ماست، نه محدودیت بیرونی. timeout ی `runAttachAnswer`/submit باید **با طول متن** هم بزرگ شود، نه فقط با N (تصمیم سعید: timeout فقط برای تایپ است). ببین `attach_answer.py` متن را با چه سرعتی تایپ می‌کند و timeout را بر آن پایه حساب کن. check های `services/session-console/__checks__/` (answer-keys، submit-answer-retry) را سبز نگه دار و برای timeout ی متن بلند یک مورد بیفزا.
+2. **placeholder:** B متن را فقط «منتظر پیام شما…» کرد و `row.detail` را دور ریخت. detail ی فارسی برای سعید مهم است (نمونه: «SMO-M33/1 روی 3019؛ منتظر تأیید smo-prod-10 برای prod»). یک تابع خالص `statusPlaceholder(row)` (فایل تازه در `chat/`) بساز. detail که حرف فارسی دارد ⇒ `منتظر پیام شما — <detail>`. detail ی انگلیسی ⇒ اگر مقدار شناخته‌شده است، به فارسی نگاشت کن (مقادیر واقعی را از `services/session-console` پیدا کن)، وگرنه فقط «منتظر پیام شما…». check بنویس.
+3. **تیک:** در turn های transcript، `DeliveryTick` فقط وقتی `renderAsUser` است بیاید، نه برای هر `isUserTurn`؛ turn ی user که کارت سیستمی است (task-notification) نباید تیک بگیرد.
+
+test: check های `apps/smart-org/app/dashboard/chat/__checks__` و `services/session-console/__checks__` ی لمس‌شده سبز. tsc ی smart-org هیچ خطای تازه‌ای جز ۳۴ خطای قدیمی `markdown.tsx` نداشته باشد. eslint ی فایل‌های لمس‌شده صفر باشد. مرورگر/dev نزن.
+commit: `fix(chat): free-text cap 4000 with length-scaled typing timeout, Persian status placeholder, ticks only on user bubbles (SMO-M34/D)`

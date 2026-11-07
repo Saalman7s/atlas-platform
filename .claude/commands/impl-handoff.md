@@ -65,6 +65,11 @@ link it from here rather than repeating it.>
 2. …
 ```
 
+**Cap: 8KB (8,192 bytes).** Check it before committing: `wc -c docs/<app>/tasks/<phase>/HANDOFF.md`.
+Over the cap, do not shorten the decisions section — it is the one part that cost
+Opus tokens and that a fresh session would otherwise redo. Move history and detail
+to an archive file next to HANDOFF.md instead, and leave a one-line pointer to it.
+
 Update the pack's own status column too, so the pack and the handoff agree.
 Commit both: `docs(<app>): handoff for phase <N> management`.
 

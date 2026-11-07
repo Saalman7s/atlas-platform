@@ -15,6 +15,7 @@
 | **بدانم یک سند به کدام زبان نوشته شود** | [`playbook/LANGUAGE.md`](./playbook/LANGUAGE.md) |
 | **صفحه‌ای با Metronic بسازم** | [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) (خلاصه) · [`TEMPLATE.md`](./TEMPLATE.md) (کامل) |
 | **قابلیتی هنوز پیاده نشده را با روکش «به‌زودی» نشان بدهم** | [`COMING_SOON.md`](./COMING_SOON.md) |
+| **صفحهٔ عمومی کش‌شده را با نشان «واردشده» پویا کنم** | [`auth/SESSION_AREA.md`](./auth/SESSION_AREA.md) |
 | **با Prisma migration کار کنم** | [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md) |
 | **توکن کمتری بسوزانم** | [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) (اعداد واقعی و قواعد) · [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) (سطح دستور) |
 | **کل schema را برای یک تغییر معماری بخوانم** | [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) §۶ |
@@ -43,6 +44,7 @@
 | [`AGENT_TEMPLATE.md`](./AGENT_TEMPLATE.md) | خلاصهٔ قوانین سریع Metronic برای agent |
 | [`TEMPLATE.md`](./TEMPLATE.md) | راهنمای کامل پیاده‌سازی قالب Metronic |
 | [`COMING_SOON.md`](./COMING_SOON.md) | سیستم یکدست «به‌زودی» (`ComingSoon`/`ComingSoonBadge`/`comingSoonToast`/`SampleDataNotice`) — همه‌ی اپ‌ها از همین استفاده کنند |
+| [`auth/SESSION_AREA.md`](./auth/SESSION_AREA.md) | الگوی جزیره‌ی نشست روی صفحهٔ عمومی ISR (`@atlas/auth/session`) |
 | [`AGENT_EFFICIENCY.md`](./AGENT_EFFICIENCY.md) | بهینه‌سازی توکن/کیفیت در سطح دستور — با [`ops/TOKEN_ECONOMY.md`](./ops/TOKEN_ECONOMY.md) بخوانید |
 | [`DATABASE_MIGRATIONS.md`](./DATABASE_MIGRATIONS.md) | راهنمای مشترک Prisma migrations برای همهٔ اپ‌ها |
 | [`docker/`](./docker/) | مشکلات و راه‌حل‌های build داکر (checklist، root isolation، PID 1 zombie reaping، …) |

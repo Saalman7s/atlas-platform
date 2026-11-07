@@ -182,10 +182,10 @@ async function main() {
 
   console.log('🪪 رزومه‌ی منتشرشده برای سرپرست…')
   const specialties = await db.specialty.findMany({ where: { key: { in: ['civil', 'real_estate', 'check_commercial_instruments'] } } })
-  // اسلاگ رزومه‌های موجود هم با نام واقعی هماهنگ شود — وگرنه آدرس عمومی، برچسب نقش می‌ماند
-  await db.lawyerProfile.updateMany({ where: { slug: 'وکیل-مستقل-پایه' }, data: { slug: 'امیر-تقوی' } })
-  await db.lawyerProfile.updateMany({ where: { slug: 'کارآموز-پایه' }, data: { slug: 'علی-نوروزی' } })
-  await db.lawyerProfile.updateMany({ where: { slug: 'سرپرست-حرفه‌ای' }, data: { slug: 'سیدمحمد-حسینی' } })
+  // نکته‌ی تاریخی: این‌جا سه خط updateMany برای اسلاگ‌های 'وکیل-مستقل-پایه' /
+  // 'کارآموز-پایه' / 'سرپرست-حرفه‌ای' بود — پروفایلی با آن اسلاگ‌ها هیچ‌جای این فایل یا
+  // seed.ts ساخته نمی‌شد، پس updateMany همیشه صفر ردیف می‌زد (کد مرده). seed-demo-users.ts
+  // حالا پروفایل علی نوروزی/امیر تقوی را مستقیم با اسلاگ نهایی می‌سازد.
 
   const existing = await db.lawyerProfile.findUnique({ where: { userId: supervisor.userId } })
   if (!existing) {

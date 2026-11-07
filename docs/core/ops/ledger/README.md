@@ -23,6 +23,11 @@
 | `modules.jsonl` | یک شیء JSON در هر خط؛ وضعیت (app, module) |
 | `sessions.jsonl` | یک شیء JSON در هر خط؛ دفتر نشست‌های مدیر |
 | `taxonomy.txt` | واژگان کنترل‌شدهٔ اسم ماژول — یک slug در هر خط |
+| `roles.json` | فهرست ماشین‌خوان همهٔ نقش‌ها و اپ‌های قابل‌راه‌اندازی — **منبع حقیقت** برای station/cwd/model/effort وقتی یک مدیر جدید ساخته می‌شود |
+
+### roles.json
+
+این فایل فهرست ماشین‌خوان نقش‌های مدیر agent (مانند PMO، EXC، ORG) و اپ‌های پلتفرم (مانند BZR، SHB، SMO) است. خوانندهٔ اصلی‌اش **session-console/panel** سازمان هوشمند است (کارت‌های ۵۴، ۵۶، ۵۷)؛ وقتی اپراتور از پنل مدیر جدیدی می‌سازد، مقادیر station (حساب CLI)، cwd (مخزن نقش) و model/effort را از اینجا می‌خواند — نه از حافظه یا AGENT_ORG. هر ردیف یک شیء JSON با فیلدهای `code`، `kind`، `label`، `station`، `cwd`، `model`، `effort`، `active`، `titleTemplate` و `firstTurnHint` دارد. برای خواندن و اعتبارسنجی: `ledger.sh roles [--all] [--json] [--check]`.
 | `apps.tsv` | `slug` ⇥ `CODE` ⇥ توضیح یک‌کلمه‌ای ⇥ نوع (`app` \| `role`، اختیاری — نبودش یعنی `app`) |
 
 ## نوع ردیف در `apps.tsv` — اپ یا نقش

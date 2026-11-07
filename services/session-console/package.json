@@ -1,0 +1,11 @@
+{
+  "name": "@atlas/session-console",
+  "version": "0.0.1",
+  "description": "Session console — panel instead of Remote Control (docs/smart-org/features/session-console/DESIGN.md). Card 27: read verbs (stations/sessions/timeline/transcript/chains). Card 30 adds the write verbs (message/stop/successor) into this same service. Dev-LXC only, Saeed-only, zero runtime dependencies.",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

@@ -994,6 +994,118 @@ def cmd_apps(a):
         print(f"{r['slug']:<20} {r['code']:<6} {r['kind']:<5} {r['desc']}")
 
 
+# ------------------------------------------------------------------- roles ---
+
+ROLES_PATH = os.path.join(LEDGER_DIR, "roles.json")
+
+REQUIRED_ROLE_FIELDS = ("code", "kind", "label", "station", "cwd",
+                        "model", "effort", "active", "titleTemplate", "firstTurnHint")
+VALID_KINDS    = {"role", "app"}
+VALID_STATIONS = {"saeed", "zeynali", "redman", "tech01"}
+
+
+def _load_roles_json():
+    """Return the parsed roles.json dict, or die with a clear message."""
+    if not os.path.isfile(ROLES_PATH):
+        die(f"{ROLES_PATH} missing — run `ledger.sh roles --check` to diagnose")
+    with open(ROLES_PATH, encoding="utf-8") as fh:
+        try:
+            return json.load(fh)
+        except json.JSONDecodeError as exc:
+            die(f"roles.json is not valid JSON: {exc}")
+
+
+def cmd_roles(a):
+    data = _load_roles_json()
+    roles = data.get("roles", [])
+
+    if a.check:
+        _check_roles(data, roles)
+        return
+
+    if a.json:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+        return
+
+    # Compact table — active only unless --all
+    visible = roles if a.all else [r for r in roles if r.get("active", True)]
+    if not visible:
+        print("(no entries)")
+        return
+    # Header
+    print(f"{'CODE':<8} {'KIND':<5} {'STATION':<9} {'EFFORT':<7} {'ACTIVE':<7} LABEL")
+    print("-" * 70)
+    for r in sorted(visible, key=lambda x: x.get("code", "")):
+        active_str = "yes" if r.get("active", True) else "no"
+        print(f"{r.get('code','?'):<8} {r.get('kind','?'):<5} {r.get('station','?'):<9}"
+              f" {r.get('effort','?'):<7} {active_str:<7} {r.get('label','')}")
+
+
+def _check_roles(data, roles):
+    errors = []
+    warnings = []
+
+    # Top-level fields
+    if data.get("version") != 1:
+        errors.append("top-level 'version' must be 1")
+
+    # Per-entry validation
+    seen_codes = {}
+    for i, r in enumerate(roles):
+        loc = f"roles[{i}] ({r.get('code', '?')})"
+
+        # Required fields
+        for field in REQUIRED_ROLE_FIELDS:
+            if field not in r:
+                errors.append(f"{loc}: missing required field '{field}'")
+
+        code = r.get("code", "")
+
+        # Type checks
+        if not isinstance(r.get("active"), bool):
+            errors.append(f"{loc}: 'active' must be a boolean")
+        if not isinstance(code, str) or not code:
+            errors.append(f"{loc}: 'code' must be a non-empty string")
+
+        # Enum checks
+        if r.get("kind") not in VALID_KINDS:
+            errors.append(f"{loc}: 'kind' must be one of {sorted(VALID_KINDS)}, got {r.get('kind')!r}")
+        if r.get("station") not in VALID_STATIONS:
+            errors.append(f"{loc}: 'station' must be one of {sorted(VALID_STATIONS)}, got {r.get('station')!r}")
+
+        # Uniqueness
+        if code in seen_codes:
+            errors.append(f"duplicate code '{code}' at roles[{seen_codes[code]}] and {loc}")
+        else:
+            seen_codes[code] = i
+
+        # cwd must exist
+        cwd = r.get("cwd", "")
+        if cwd and not os.path.isdir(cwd):
+            errors.append(f"{loc}: cwd '{cwd}' does not exist on disk")
+
+    # Cross-check: every apps.tsv code should have a roles.json entry
+    apps = load_apps()  # slug -> CODE
+    roles_codes = {r.get("code", "") for r in roles}
+    for slug, code in apps.items():
+        if code not in roles_codes:
+            warnings.append(f"apps.tsv code '{code}' (slug '{slug}') has no entry in roles.json")
+
+    # Print results
+    for w in warnings:
+        print(f"ledger.sh roles --check: WARNING: {w}", file=sys.stderr)
+    if errors:
+        for e in errors:
+            print(f"ledger.sh roles --check: ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
+    else:
+        role_count = sum(1 for r in roles if r.get("kind") == "role")
+        app_count  = sum(1 for r in roles if r.get("kind") == "app")
+        active_count = sum(1 for r in roles if r.get("active", True))
+        print(f"roles.json OK — {len(roles)} entries ({role_count} role, {app_count} app), "
+              f"{active_count} active, {len(warnings)} warning(s)")
+
+
 # ------------------------------------------------------------------ main -----
 
 ap = argparse.ArgumentParser(prog="ledger.sh", add_help=True,
@@ -1080,6 +1192,16 @@ p = sub.add_parser("apps", help="list apps.tsv — slug, code, kind (app|role)")
 p.add_argument("--kind", choices=APP_KINDS)
 p.add_argument("--json", action="store_true")
 p.set_defaults(func=cmd_apps)
+
+p = sub.add_parser("roles",
+    help="list startable roles and apps from roles.json (the machine-readable registry "
+         "used by the session-console to look up station/cwd/model when launching a manager)")
+p.add_argument("--json",  action="store_true", help="print the full roles.json file")
+p.add_argument("--all",   action="store_true", help="include inactive entries (active: false)")
+p.add_argument("--check", action="store_true",
+               help="validate roles.json: required fields, enum values, unique codes, "
+                    "cwd on disk, every apps.tsv code covered (warn only); exit 1 on errors")
+p.set_defaults(func=cmd_roles)
 
 args = ap.parse_args()
 args.func(args)

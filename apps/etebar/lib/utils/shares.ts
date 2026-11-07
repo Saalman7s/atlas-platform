@@ -10,8 +10,6 @@ export const SHARE_UNIT_PRICE_RIAL = 1_000_000 // ۱۰۰ هزار تومان
  */
 export const DEFAULT_SHARE_MAX_QUANTITY = 20
 export const DEFAULT_SHARE_MIN_QUANTITY = 20
-/** کارمزد صدور سهام (ریال) — طبق تصمیم هیئت‌مدیره، یک‌بار در هر فاکتور خرید اضافه می‌شود */
-export const DEFAULT_SHARE_ISSUANCE_FEE_RIAL = 500_000 // ۵۰ هزار تومان
 
 /**
  * دفتر سهامداران (SHAREHOLDER_REGISTER.md §۳.۱، تصمیم کاربر): همهٔ سری‌ها «الف» شده‌اند —
