@@ -113,11 +113,20 @@ module.exports = {
   // near enough to be a resource-exhaustion vector.
   maxWriteBodyBytes: 20_000,
 
-  // SMO-M31/10b: card's own "حداکثر ۵۰۰ نویسه" for the "دیگر" free-text
-  // answer to one `AskUserQuestion` option — a free text ANSWER, not a
-  // composed message, so it gets its own (much smaller) ceiling rather
-  // than sharing `maxWriteBodyBytes`.
-  maxFreeTextChars: 500,
+  // SMO-M34/D: raised from 500 → 4000. 500 was our own conservative
+  // placeholder, not an external constraint (Claude's own TUI has no
+  // visible ceiling at 500). 4000 matches a generous paragraph limit while
+  // still being well under `maxWriteBodyBytes`.
+  maxFreeTextChars: 4000,
+
+  // SMO-M34/D: extra pty-drain budget per kilobyte of free text typed.
+  // `attach_answer.py` writes the full text in a single `os.write` (not
+  // char-by-char), so there is no per-character sleep — but the terminal
+  // may need extra time to process and scroll a large paste. Measured
+  // conservatively: 2 s / KB gives 8 s extra for a 4000-char (≈4 KB)
+  // text, keeping total timeout well within the 60-s HTTP window even
+  // for N=4 questions + a long free-text answer.
+  answerFreeTextTimeoutPerKbMs: 2_000,
 
   // Messenger (`POST .../message`): the ONE fixed prompt template passed
   // as `claude -p`'s positional argv. `%FILE%` is substituted with the
