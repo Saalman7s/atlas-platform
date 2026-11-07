@@ -20,6 +20,9 @@ export interface EnvironmentRow {
  * - `cwd` نال/تعریف‌نشده ⇒ آن سطر نیست.
  * - شاخه‌ی git در داده نیست — هیچ‌جا نشانش نده (م‌۳).
  * - هیچ کلید `context`/`branch`/`کانتکست` نیست.
+ * - «نوع» و «وضعیت» حذف شدند (SMO-M35/D): نوع بی‌ارزش است، وضعیت در سربرگ
+ *   کارت badge دارد و تکراری است.
+ * ردیف‌های باقی‌مانده: ایستگاه، پوشه، شروع.
  */
 export function buildEnvironmentRows(row: ConsoleSessionRow): EnvironmentRow[] {
   const rows: EnvironmentRow[] = []
@@ -28,21 +31,6 @@ export function buildEnvironmentRows(row: ConsoleSessionRow): EnvironmentRow[] {
 
   if (row.cwd) {
     rows.push({ label: sidePanelStrings.labelCwd, value: row.cwd, ltr: true })
-  }
-
-  if (row.kind) {
-    const kindLabel =
-      row.kind === 'interactive'
-        ? sidePanelStrings.kindInteractive
-        : row.kind === 'background'
-          ? sidePanelStrings.kindBackground
-          : row.kind
-    rows.push({ label: sidePanelStrings.labelKind, value: kindLabel })
-  }
-
-  if (row.state) {
-    // مقدار خام — component لایه‌ی فرمت می‌کند (stateLabelFa)
-    rows.push({ label: sidePanelStrings.labelState, value: row.state })
   }
 
   if (row.startedAt) {
@@ -60,4 +48,34 @@ export function buildEnvironmentRows(row: ConsoleSessionRow): EnvironmentRow[] {
 export function orderTimeline(lines: ConsoleTimelineLine[], max: number): ConsoleTimelineLine[] {
   const tail = lines.slice(-max)
   return [...tail].reverse()
+}
+
+// ─── کوتاه‌کردن متن تغییرات ──────────────────────────────────────────────────
+
+export interface TruncatedText {
+  /** متن کوتاه‌شده — برای نمایش. */
+  short: string
+  /** متن کامل اصلی — برای `title`/tooltip. */
+  full: string
+  /** آیا متن بریده شد؟ */
+  truncated: boolean
+}
+
+/**
+ * متن را روی مرز کلمه تا `max` نویسه کوتاه می‌کند.
+ * - بریدن روی آخرین فاصله پیش از `max` اگر ممکن است (مرز کلمه).
+ * - اگر کلمه‌ی اول خودش از `max` بلندتر بود، دقیقاً روی `max` می‌برد.
+ * - متن خالی/کوتاه‌تر از max: بدون تغییر برمی‌گردد.
+ */
+export function truncateTimelineText(text: string, max = 50): TruncatedText {
+  const full = text
+  if (!text || text.length <= max) {
+    return { short: text, full, truncated: false }
+  }
+  // آخرین فاصله در محدوده‌ی [0, max)
+  const slice = text.slice(0, max)
+  const lastSpace = slice.lastIndexOf(' ')
+  const cutAt = lastSpace > 0 ? lastSpace : max
+  const short = text.slice(0, cutAt) + '…'
+  return { short, full, truncated: true }
 }

@@ -125,7 +125,8 @@ export function WorkspaceShell({ rail, children, sidePanel, banners, railOnMobil
             className={cn(
               'shrink-0 flex-col border-s border-border',
               // موبایل جا ندارد؛ آنجا پنل بخشی از همان ستونِ تک می‌شود (کارت ۵۳).
-              isMobile ? 'hidden' : cn('flex min-h-0', SIDE_PANEL_WIDTH),
+              // min-w-0: مانع کِش‌شدن ستون توسط محتوای بدون wrap می‌شود.
+              isMobile ? 'hidden' : cn('flex min-h-0 min-w-0', SIDE_PANEL_WIDTH),
             )}
           >
             {sidePanel}

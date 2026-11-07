@@ -36,12 +36,12 @@ function statusIcon(status: ConsoleSessionTask['status']) {
 
 function TaskRow({ task }: { task: ConsoleSessionTask }) {
   return (
-    <li className="flex items-start gap-2 py-1">
+    <li className="flex min-w-0 items-start gap-2 py-1">
       {statusIcon(task.status)}
       <span
         dir={textDir(task.text)}
         className={cn(
-          'text-xs leading-5 text-foreground',
+          'min-w-0 break-words whitespace-normal text-xs leading-5 text-foreground',
           task.status === 'completed' && 'text-muted-foreground line-through',
         )}
       >

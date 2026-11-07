@@ -6,15 +6,12 @@ export const sidePanelStrings = {
   // کرد — چون این پنل از حالا هم جزئیات محیط/تغییرات و هم فهرست تسک‌ها
   // (وضعیت کار) را نشان می‌دهد.
   panelTitle: 'جزئیات و وضعیت کار',
-  // بخش «محیط»
+  // بخش «محیط» — ردیف‌های باقی‌مانده: ایستگاه، پوشه، شروع
+  // (SMO-M35/D: labelKind/labelState/kindInteractive/kindBackground حذف شدند)
   envSectionTitle: 'محیط',
   labelStation: 'ایستگاه',
   labelCwd: 'پوشه',
-  labelKind: 'نوع',
-  labelState: 'وضعیت',
   labelStartedAt: 'شروع',
-  kindInteractive: 'تعاملی',
-  kindBackground: 'پس‌زمینه',
   // بخش «تغییرات»
   timelineSectionTitle: 'تغییرات',
   timelineEmpty: 'هنوز خطی ثبت نشده.',
