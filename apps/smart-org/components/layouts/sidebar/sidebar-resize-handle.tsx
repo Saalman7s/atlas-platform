@@ -23,6 +23,11 @@ import {
 } from './sidebar-prefs-store'
 
 const VAR = '--sidebar-width'
+/**
+ * SMO-M36/G: while dragging, `sidebar.tsx` turns off the `--sidebar-width`
+ * transition and lets the secondary column follow the edge 1:1.
+ */
+export const RESIZING_ATTR = 'data-sidebar-resizing'
 const KEY_STEP = 16
 
 function applyWidth(px: number) {
@@ -41,6 +46,7 @@ export function SidebarResizeHandle() {
     applyWidth(width)
     return () => {
       document.body.style.removeProperty(VAR)
+      document.body.removeAttribute(RESIZING_ATTR)
     }
   }, [width])
 
@@ -51,6 +57,7 @@ export function SidebarResizeHandle() {
     drag.current = { startX: event.clientX, startWidth: width, rtl: isRtl(event.currentTarget), last: width }
     document.body.style.setProperty('cursor', 'col-resize')
     document.body.style.setProperty('user-select', 'none')
+    document.body.setAttribute(RESIZING_ATTR, '')
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -73,6 +80,7 @@ export function SidebarResizeHandle() {
     document.body.style.removeProperty('cursor')
     document.body.style.removeProperty('user-select')
     updateSidebarPrefs({ width: d.last })
+    document.body.removeAttribute(RESIZING_ATTR)
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {

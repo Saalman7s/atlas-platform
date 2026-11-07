@@ -90,7 +90,7 @@ interface TranscriptMessageLike {
  * `__checks__/working-filter.check.ts` assertions and all callers that relied
  * on the old key continue to pass without change.
  */
-function transcriptMessageKey(m: TranscriptMessageLike): string {
+export function transcriptMessageKey(m: TranscriptMessageLike): string {
   if (m.uuid) return `uuid:${m.uuid}`
   return `${m.type}:${m.timestamp}:${m.text.slice(0, 100)}`
 }
