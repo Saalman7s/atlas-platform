@@ -137,7 +137,8 @@ export function WorkspaceShell({
           <aside
             data-slot="workshop-side-panel"
             className={cn(
-              'shrink-0 flex-col border-s border-border',
+              // SMO-M36/F: no border between the thread and the panel.
+              'shrink-0 flex-col',
               // موبایل جا ندارد؛ آنجا پنل بخشی از همان ستونِ تک می‌شود (کارت ۵۳).
               // min-w-0: مانع کِش‌شدن ستون توسط محتوای بدون wrap می‌شود.
               isMobile ? 'hidden' : cn('flex min-h-0 min-w-0', sidePanelCollapsed ? 'w-auto' : SIDE_PANEL_WIDTH),

@@ -46,30 +46,19 @@ import { useChatToolbarSlot } from './chat-toolbar'
 /** اتصال SSE به سشن — همان شکل ConnBadge در session-chat.tsx. */
 export type ConnStatus = 'connecting' | 'live' | 'disconnected' | 'closed-done' | 'closed-stopped' | 'error'
 
+// SMO-M36/F: a healthy or silently-reconnecting stream gets no badge — only a
+// real outage (`disconnected` = several failed attempts in a row), an error,
+// or a stopped session is worth the space.
 function ConnBadge({ status }: { status: ConnStatus }) {
   switch (status) {
     case 'connecting':
-      return (
-        <Badge variant="secondary" appearance="light" size="sm">
-          {consoleStrings.timelineConnecting}
-        </Badge>
-      )
     case 'live':
-      return (
-        <Badge variant="success" appearance="light" size="sm">
-          زنده
-        </Badge>
-      )
+    case 'closed-done':
+      return null
     case 'disconnected':
       return (
         <Badge variant="destructive" appearance="light" size="sm">
           {consoleStrings.timelineDisconnected}
-        </Badge>
-      )
-    case 'closed-done':
-      return (
-        <Badge variant="outline" appearance="light" size="sm">
-          {consoleStrings.timelineClosedDone}
         </Badge>
       )
     case 'closed-stopped':
@@ -229,16 +218,23 @@ export function SessionActions({
   // بدون border-b و padding بیرونی — کارت Card والد خودش padding دارد.
   if (variant === 'panel') {
     return (
-      <div className="flex flex-wrap items-center gap-2" data-slot="session-actions-panel">
+      // SMO-M36/F: در CardFooter ی کارت «محیط» — «توقف» دکمه‌ی خودش است، نه منو.
+      <div className="flex w-full flex-wrap items-center gap-2" data-slot="session-actions-panel">
         {canWake && (
           <Button size="sm" variant="outline" onClick={() => setWakeOpen(true)}>
             {consoleActionStrings.actionWake}
           </Button>
         )}
-        <div className="ms-auto flex items-center gap-2">
-          {connStatus && <ConnBadge status={connStatus} />}
-          {moreMenu(false)}
-        </div>
+        {connStatus && <ConnBadge status={connStatus} />}
+        <Button
+          size="sm"
+          variant="outline"
+          className="ms-auto text-destructive"
+          disabled={isStopDisabled}
+          onClick={() => setStopOpen(true)}
+        >
+          {consoleStrings.actionStop}
+        </Button>
         {dialogs}
       </div>
     )
