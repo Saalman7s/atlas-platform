@@ -184,6 +184,12 @@ function tailMessages(transcriptPath, tail) {
       const type = obj.type;
       if ((type !== 'user' && type !== 'assistant') || obj.isSidechain) return;
 
+      // SMO-M35/H (#3, row 20): a compaction summary turn
+      // (`isCompactSummary: true`) is surfaced ONLY as a `compact_summary`
+      // system event (`tailSystemEvents` below) — it must not also become
+      // an ordinary user bubble here.
+      if (type === 'user' && obj.isCompactSummary === true) return;
+
       const content = obj.message && obj.message.content;
       let text;
       let files = [];
@@ -194,7 +200,7 @@ function tailMessages(transcriptPath, tail) {
         text = content
           .filter((part) => part && typeof part === 'object' && part.type === 'text')
           .map((part) => part.text || '')
-          .join(' ');
+          .join('\n\n'); // SMO-M35/H (#4, row 17): join(' ') glued separate paragraphs together
 
         if (type === 'assistant') {
           // SMO-M29: surface SendMessage replies that have no text block.
@@ -249,6 +255,14 @@ function tailMessages(transcriptPath, tail) {
 
       text = stripPastedContent(text).trim();
 
+      // SMO-M35/H (#3, row 21): an interrupt turn is surfaced ONLY as an
+      // `interrupted` system event, not a user bubble. Exact match, never
+      // `includes` — a real user message that happens to quote this phrase
+      // must not be swallowed.
+      if (type === 'user' && (text === '[Request interrupted by user]' || text === '[Request interrupted by user for tool use]')) {
+        return;
+      }
+
       // Drop empty-text turns that have no file attachments and are not
       // system-reminder lines. Turns with files are kept even with empty text.
       if (!files.length && (!text || text.startsWith('<system-reminder'))) return;
@@ -257,7 +271,13 @@ function tailMessages(transcriptPath, tail) {
       if (text.startsWith('<system-reminder')) return;
 
       const fullTimestamp = obj.timestamp || '';
-      const entry = { type, timestamp: fullTimestamp.slice(0, 16), text, at: fullTimestamp };
+      const entry = {
+        type,
+        timestamp: fullTimestamp.slice(0, 16),
+        text,
+        at: fullTimestamp,
+        uuid: typeof obj.uuid === 'string' ? obj.uuid : null, // SMO-M35/H (#5, row 18) — stable key for card J
+      };
       if (type === 'user') entry.systemInjected = systemInjected;
       if (files.length > 0) entry.files = files;
       kept.push(entry);
@@ -272,6 +292,403 @@ function tailMessages(transcriptPath, tail) {
     rl.on('error', reject);
     stream.on('error', reject);
   });
+}
+
+// --- tailSystemEvents ---------------------------------------------------------
+
+/**
+ * SMO-M35/H. Surfaces system-level occurrences `tailMessages` either drops
+ * silently or (rows 20/21) wrongly renders as a user bubble: context-limit
+ * hook warnings, answered `AskUserQuestion` pairs, outbound `SendMessage`
+ * to another session, `Agent` spawns, slash commands, "away" recaps,
+ * compaction summaries, and interrupts.
+ *
+ * Shapes below are measured against real transcripts on station zeynali
+ * (`~/.claude-zeynali/projects/-home-saeed-projects-atlas-platform/*.jsonl`),
+ * not assumed — see the card for the exact lines read. In particular, the
+ * same hook-context warning is written as THREE separate JSONL lines with
+ * the same `attachment.toolUseID`: `hook_success` (stdout carries a JSON
+ * blob with `systemMessage`), `hook_system_message` (plain `content`
+ * string — preferred), `hook_additional_context` (`content` is an array of
+ * one string). `deriveSystemEvents` collapses all three into one event.
+ *
+ * Split into an I/O-only extractor (`extractSystemEventRecords`, one
+ * streaming pass over the WHOLE transcript — pairing an `AskUserQuestion`
+ * with its answer, or a slash command with its stdout, needs the full
+ * file, the same reason `lib/tasks.js`'s `extractTaskToolUses` and
+ * `lib/subagents.js`'s `extractAgentToolUses` are whole-file passes rather
+ * than tail-windowed) and a pure derivation (`deriveSystemEvents`), same
+ * split as `lib/subagents.js`.
+ *
+ * `isSidechain: true` lines are rejected outright, same posture as
+ * `tailMessages`/`tasks.js`/`subagents.js`.
+ */
+
+const SYSTEM_EVENTS_HARD_CAP = 60; // card: "حداکثر ۶۰ رویداد"
+const EVENT_TITLE_MAX = 120;
+const EVENT_BODY_MAX = 1000;
+const QA_ANSWER_MAX = 500;
+const SLASH_STDOUT_MAX = 800;
+
+/** Local truncate helper — duplicated rather than imported from
+ * `lib/subagents.js` because this card must not touch that file (card's
+ * own `must not touch` list), same posture as `SYSTEM_TAG_NAMES` above
+ * being duplicated from `system-tags.ts`. */
+function truncateEvent(text, max) {
+  if (typeof text !== 'string' || !text) return '';
+  const trimmed = text.trim();
+  return trimmed.length > max ? `${trimmed.slice(0, max)}…` : trimmed;
+}
+
+/** Matches the CLI's own wording for a resolved `AskUserQuestion`, e.g.
+ * `The user answered: "<q1>"="<a1>", "<q2>"="<a2>". Read the answers
+ * carefully — they may request clarification, …`. Captures everything
+ * between "answered: " and the closing ". Read the answers carefully" —
+ * NOT just the first question, because one call can carry several
+ * questions joined by `, `. */
+const ASK_ANSWER_RE = /^The user answered: ([\s\S]*?)\.\s*Read the answers carefully/;
+/** Pulls the first quoted question out of the captured Q=A list above. */
+const FIRST_QUESTION_RE = /^"([\s\S]*?)"=/;
+
+const COMMAND_NAME_RE = /<command-name>([^<]*)<\/command-name>/;
+const LOCAL_STDOUT_RE = /<local-command-stdout>([\s\S]*?)<\/local-command-stdout>/;
+
+const INTERRUPT_TEXTS = new Set(['[Request interrupted by user]', '[Request interrupted by user for tool use]']);
+
+/** Strips the CLI's own recap-disable suffix off an `away_summary`'s
+ * `content` (card: "خلاصه‌ی «وقتی نبودی» … که باید حذف شود"). */
+function stripAwaySuffix(text) {
+  return typeof text === 'string' ? text.replace(/\s*\(disable recaps in \/config\)\s*$/, '').trim() : '';
+}
+
+/**
+ * Streams `transcriptPath` ONCE, recognising the shapes this card lists
+ * and emitting one lightweight raw record per relevant line, in file
+ * order. No pairing/dedup here — that is `deriveSystemEvents`'s job, kept
+ * pure and testable. Every other line shape (rows 11/12/14's "must stay
+ * invisible" list, ordinary user/assistant text, tool calls not named
+ * above, …) is simply not matched and produces nothing.
+ */
+function extractSystemEventRecords(transcriptPath) {
+  return new Promise((resolve, reject) => {
+    const records = [];
+    const stream = fs.createReadStream(transcriptPath, { encoding: 'utf8' });
+    const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
+
+    rl.on('line', (line) => {
+      const trimmedLine = line.trim();
+      if (!trimmedLine) return;
+      let obj;
+      try {
+        obj = JSON.parse(trimmedLine);
+      } catch {
+        return;
+      }
+      if (obj.isSidechain) return;
+
+      const at = obj.timestamp || '';
+      const uuid = typeof obj.uuid === 'string' ? obj.uuid : null;
+
+      // -- hook context warning: {type:'attachment', attachment:{type:'hook_*', …}}
+      if (obj.type === 'attachment' && obj.attachment && typeof obj.attachment === 'object') {
+        const att = obj.attachment;
+        const toolUseId = typeof att.toolUseID === 'string' ? att.toolUseID : null;
+        if (att.type === 'hook_system_message') {
+          records.push({ kind: 'hook', hookType: att.type, toolUseId, text: att.content || '', at, uuid });
+        } else if (att.type === 'hook_additional_context') {
+          const text = Array.isArray(att.content) ? att.content.join(' ') : String(att.content || '');
+          records.push({ kind: 'hook', hookType: att.type, toolUseId, text, at, uuid });
+        } else if (att.type === 'hook_success' && typeof att.stdout === 'string') {
+          let text = '';
+          try {
+            const parsed = JSON.parse(att.stdout);
+            if (parsed && typeof parsed.systemMessage === 'string') text = parsed.systemMessage;
+          } catch {
+            // stdout not JSON (or no systemMessage) — no usable text from this variant
+          }
+          records.push({ kind: 'hook', hookType: att.type, toolUseId, text, at, uuid });
+        }
+        return;
+      }
+
+      // -- slash command: two `system`/`local_command` lines
+      if (obj.type === 'system' && obj.subtype === 'local_command') {
+        if (obj.commandRun && typeof obj.commandRun === 'object') {
+          const stdoutMatch = typeof obj.content === 'string' ? LOCAL_STDOUT_RE.exec(obj.content) : null;
+          records.push({
+            kind: 'slash_result',
+            command: typeof obj.commandRun.command === 'string' ? obj.commandRun.command : null,
+            args: typeof obj.commandRun.args === 'string' ? obj.commandRun.args : '',
+            stdout: stdoutMatch ? stdoutMatch[1].trim() : '',
+            at,
+            uuid,
+          });
+        } else if (typeof obj.content === 'string') {
+          const nameMatch = COMMAND_NAME_RE.exec(obj.content);
+          if (nameMatch) {
+            records.push({ kind: 'slash_invoke', command: nameMatch[1].trim(), at, uuid });
+          }
+        }
+        return;
+      }
+
+      // -- away recap: {type:'system', subtype:'away_summary', content:'…'}
+      if (obj.type === 'system' && obj.subtype === 'away_summary') {
+        records.push({ kind: 'away_summary', text: obj.content || '', at, uuid });
+        return;
+      }
+
+      // Every other `system` subtype (turn_duration, bridge_status,
+      // informational, …) is deliberately left unmatched — row 2 of the
+      // card's "must stay invisible" list.
+
+      const content = obj.message && obj.message.content;
+
+      if (obj.type === 'assistant' && Array.isArray(content)) {
+        for (const part of content) {
+          if (!part || typeof part !== 'object' || part.type !== 'tool_use') continue;
+          if (part.name === 'AskUserQuestion' && part.input && Array.isArray(part.input.questions)) {
+            records.push({
+              kind: 'ask_question',
+              toolUseId: typeof part.id === 'string' ? part.id : null,
+              questions: part.input.questions,
+              at,
+              uuid,
+            });
+          } else if (part.name === 'SendMessage' && part.input && typeof part.input === 'object') {
+            if (!isPanelSocket(part.input.to)) {
+              records.push({
+                kind: 'send_message',
+                to: part.input.to,
+                summary: part.input.summary,
+                message: part.input.message,
+                at,
+                uuid,
+              });
+            }
+          } else if (part.name === 'Agent' && part.input && typeof part.input === 'object') {
+            records.push({
+              kind: 'agent_spawned',
+              description: part.input.description,
+              subagentType: part.input.subagent_type,
+              at,
+              uuid,
+            });
+          }
+        }
+        return;
+      }
+
+      if (obj.type === 'user') {
+        if (Array.isArray(content)) {
+          for (const part of content) {
+            if (!part || typeof part !== 'object' || part.type !== 'tool_result') continue;
+            if (typeof part.tool_use_id !== 'string') continue;
+            const text =
+              typeof part.content === 'string'
+                ? part.content
+                : Array.isArray(part.content)
+                  ? part.content.map((c) => (c && typeof c.text === 'string' ? c.text : '')).join(' ')
+                  : '';
+            if (text.includes('The user answered:')) {
+              const toolUseResult = obj.toolUseResult;
+              records.push({
+                kind: 'ask_answer',
+                toolUseId: part.tool_use_id,
+                answerText: text,
+                questionsFull:
+                  toolUseResult && typeof toolUseResult === 'object' && Array.isArray(toolUseResult.questions)
+                    ? toolUseResult.questions
+                    : null,
+                at,
+                uuid,
+              });
+            }
+          }
+        } else if (typeof content === 'string') {
+          if (obj.isCompactSummary === true) {
+            records.push({ kind: 'compact_summary', text: content, at, uuid });
+          } else if (INTERRUPT_TEXTS.has(content.trim())) {
+            records.push({ kind: 'interrupted', text: content.trim(), at, uuid });
+          }
+        }
+      }
+    });
+
+    rl.on('close', () => resolve(records));
+    rl.on('error', reject);
+    stream.on('error', reject);
+  });
+}
+
+/** Hook-warning dedup priority — higher wins. `hook_system_message` is the
+ * card's stated preference; `hook_success`'s `systemMessage` is the next
+ * best (same wording, just nested in a stdout JSON blob); `hook_success`
+ * with unparsable stdout (empty `text`) is a last resort so a toolUseID
+ * still produces SOME event rather than none if it's the only variant
+ * seen (e.g. the other two fell outside the file's tail). */
+const HOOK_PRIORITY = { hook_system_message: 3, hook_additional_context: 2, hook_success: 1 };
+
+/**
+ * Pure derivation — no filesystem access. Takes `records` (the output of
+ * `extractSystemEventRecords`, chronological, oldest first) and returns
+ * `{kind, at, uuid, title, body?, meta?}[]`, oldest first, capped at
+ * `SYSTEM_EVENTS_HARD_CAP`. `kind` is always one of the closed set:
+ * `hook_warning | qa | message_out | agent_spawned | slash_command |
+ * away_summary | compact_summary | interrupted`.
+ */
+function deriveSystemEvents(records) {
+  if (!Array.isArray(records)) return [];
+
+  const events = [];
+  const hookEventByToolUseId = new Map(); // toolUseId -> {event, priority}
+  const pendingAskByToolUseId = new Map(); // toolUseId -> ask_question record
+  let pendingSlashInvoke = null;
+
+  for (const rec of records) {
+    if (!rec || typeof rec !== 'object') continue;
+
+    if (rec.kind === 'hook') {
+      const priority = HOOK_PRIORITY[rec.hookType] || 0;
+      const key = rec.toolUseId || `__no_id_${rec.at}`;
+      const existing = hookEventByToolUseId.get(key);
+      if (existing) {
+        if (priority > existing.priority && rec.text) {
+          existing.event.title = truncateEvent(rec.text, EVENT_TITLE_MAX);
+          existing.event.body = truncateEvent(rec.text, EVENT_BODY_MAX);
+          existing.priority = priority;
+        }
+        continue;
+      }
+      const event = {
+        kind: 'hook_warning',
+        at: rec.at,
+        uuid: rec.uuid,
+        title: truncateEvent(rec.text, EVENT_TITLE_MAX),
+        body: truncateEvent(rec.text, EVENT_BODY_MAX),
+        meta: { toolUseId: rec.toolUseId },
+      };
+      hookEventByToolUseId.set(key, { event, priority });
+      events.push(event);
+      continue;
+    }
+
+    if (rec.kind === 'ask_question') {
+      if (rec.toolUseId) pendingAskByToolUseId.set(rec.toolUseId, rec);
+      continue;
+    }
+
+    if (rec.kind === 'ask_answer') {
+      const question = pendingAskByToolUseId.get(rec.toolUseId) || null;
+      if (question) pendingAskByToolUseId.delete(rec.toolUseId);
+
+      const m = ASK_ANSWER_RE.exec(rec.answerText.trim());
+      const qaBody = m ? m[1] : rec.answerText;
+      const firstQ = FIRST_QUESTION_RE.exec(qaBody);
+      const firstQuestion = question && Array.isArray(question.questions) ? question.questions[0] : null;
+
+      events.push({
+        kind: 'qa',
+        at: rec.at,
+        uuid: rec.uuid,
+        title: truncateEvent((firstQ && firstQ[1]) || (firstQuestion && firstQuestion.question) || qaBody, EVENT_TITLE_MAX),
+        body: truncateEvent(qaBody, QA_ANSWER_MAX),
+        meta: {
+          toolUseId: rec.toolUseId,
+          header: firstQuestion && typeof firstQuestion.header === 'string' ? firstQuestion.header : null,
+        },
+      });
+      continue;
+    }
+
+    if (rec.kind === 'send_message') {
+      events.push({
+        kind: 'message_out',
+        at: rec.at,
+        uuid: rec.uuid,
+        title: truncateEvent(typeof rec.to === 'string' ? rec.to : '', EVENT_TITLE_MAX),
+        body: truncateEvent(typeof rec.message === 'string' ? rec.message : typeof rec.summary === 'string' ? rec.summary : '', EVENT_BODY_MAX),
+        meta: { to: rec.to || null, summary: typeof rec.summary === 'string' ? rec.summary : null },
+      });
+      continue;
+    }
+
+    if (rec.kind === 'agent_spawned') {
+      events.push({
+        kind: 'agent_spawned',
+        at: rec.at,
+        uuid: rec.uuid,
+        title: truncateEvent(typeof rec.description === 'string' ? rec.description : '', EVENT_TITLE_MAX),
+        meta: { subagentType: rec.subagentType || null },
+      });
+      continue;
+    }
+
+    if (rec.kind === 'slash_invoke') {
+      pendingSlashInvoke = rec;
+      continue;
+    }
+
+    if (rec.kind === 'slash_result') {
+      const invoke = pendingSlashInvoke;
+      pendingSlashInvoke = null;
+      const command = (invoke && invoke.command) || (rec.command ? `/${rec.command}` : '/?');
+      events.push({
+        kind: 'slash_command',
+        at: (invoke && invoke.at) || rec.at,
+        uuid: (invoke && invoke.uuid) || rec.uuid,
+        title: truncateEvent(command, EVENT_TITLE_MAX),
+        body: truncateEvent(rec.stdout, SLASH_STDOUT_MAX),
+        meta: { args: rec.args || '' },
+      });
+      continue;
+    }
+
+    if (rec.kind === 'away_summary') {
+      const stripped = stripAwaySuffix(rec.text);
+      events.push({
+        kind: 'away_summary',
+        at: rec.at,
+        uuid: rec.uuid,
+        title: truncateEvent(stripped, EVENT_TITLE_MAX),
+        body: truncateEvent(stripped, EVENT_BODY_MAX),
+      });
+      continue;
+    }
+
+    if (rec.kind === 'compact_summary') {
+      events.push({
+        kind: 'compact_summary',
+        at: rec.at,
+        uuid: rec.uuid,
+        title: truncateEvent(rec.text, EVENT_TITLE_MAX),
+        body: truncateEvent(rec.text, EVENT_BODY_MAX),
+      });
+      continue;
+    }
+
+    if (rec.kind === 'interrupted') {
+      events.push({
+        kind: 'interrupted',
+        at: rec.at,
+        uuid: rec.uuid,
+        title: truncateEvent(rec.text, EVENT_TITLE_MAX),
+      });
+      continue;
+    }
+  }
+
+  return events.slice(-SYSTEM_EVENTS_HARD_CAP);
+}
+
+/** Convenience: stream + derive in one call, clamped to
+ * `min(tail, SYSTEM_EVENTS_HARD_CAP)` — what `server.js`'s route handler
+ * actually needs. */
+async function tailSystemEvents(transcriptPath, tail) {
+  const records = await extractSystemEventRecords(transcriptPath);
+  const events = deriveSystemEvents(records);
+  const cap = Math.min(typeof tail === 'number' && tail > 0 ? tail : SYSTEM_EVENTS_HARD_CAP, SYSTEM_EVENTS_HARD_CAP);
+  return events.slice(-cap);
 }
 
 // --- tailQueuedPrompts --------------------------------------------------------
@@ -485,6 +902,9 @@ function findPendingAskUserQuestion(transcriptPath) {
 
 module.exports = {
   tailMessages,
+  tailSystemEvents,
+  deriveSystemEvents,
+  extractSystemEventRecords,
   tailQueuedPrompts,
   extractSendUserFilePaths,
   mimeFromExtension,

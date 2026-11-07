@@ -44,13 +44,54 @@ per-station `~/.claude*/jobs/*/state.json` + `timeline.jsonl` +
   header. The client's next offset is simply the header value (or
   equivalently `offset + response byte length`) — cheap tail, same shape
   DESIGN.md §۱ decision ۳ asks for.
-- `GET /sessions/:station/:short/transcript?tail=N` (default 20, max 50) →
-  `{"messages": [{"type": "user"|"assistant", "timestamp": "...", "text":
-  "..."}]}`. Extraction ported from
+- `GET /sessions/:station/:short/transcript?tail=N` (default 20, max 200) →
+  `{"messages": [...], "events": [...]}`. Extraction ported from
   `aatilis_ops/tools/claude-sessions/digest.py`'s `messages()`: only
   `user`/`assistant`, never `isSidechain`, never a `<system-reminder...`
   line, never a tool-call/tool-result block — parameterized per-station
   rather than digest.py's hardcoded `~/.claude`.
+
+  `messages[]`: `{"type": "user"|"assistant", "timestamp": "...", "text":
+  "...", "at": "<full ISO timestamp>", "uuid": "<JSONL line's own uuid, or
+  null>"}` (+ `systemInjected` on `user`, `files` when a `SendUserFile` was
+  found). `uuid` (SMO-M35/H) is the stable key card J's dedup uses instead
+  of minute+100-char-prefix. Multiple text blocks in one turn are joined
+  with `\n\n`, not a bare space (SMO-M35/H fix — a bare space glued
+  separate paragraphs into one run-on line). A compaction-summary turn
+  (`isCompactSummary: true`) and a bare `[Request interrupted by user]` /
+  `[Request interrupted by user for tool use]` turn are NEVER in
+  `messages` — they only ever appear in `events` (`compact_summary` /
+  `interrupted`), SMO-M35/H rows 20-21.
+
+  `events[]` (SMO-M35/H, `lib/transcript.js`'s `tailSystemEvents`):
+  `{"kind", "at", "uuid", "title", "body"?, "meta"?}`. `kind` is always one
+  of the closed set `hook_warning | qa | message_out | agent_spawned |
+  slash_command | away_summary | compact_summary | interrupted`. `title`
+  is raw and short (≤120 chars, no Persian label invented server-side —
+  that is card SMO-M35/I's job). Capped at 60 events total; `body` ≤1000
+  chars (`qa`'s answer ≤500, `slash_command`'s stdout ≤800); `agent_spawned`
+  never carries the tool call's `prompt` (kilobyte-sized) and `qa` never
+  carries a raw multi-kilobyte `tool_result` — only `description`/
+  `subagent_type` and the parsed Q/A text respectively. `events` is
+  additionally clipped server-side to the time range `messages` covers
+  (anything older than `messages[0].at` is dropped) so a small `tail`
+  does not surface events from hours before the oldest returned message.
+  Exact measured shapes this is derived from, and the hook-warning
+  dedup-by-`toolUseID` rule (prefer `hook_system_message` over
+  `hook_additional_context`/`hook_success`), are in `lib/transcript.js`'s
+  own header comment above `tailSystemEvents`.
+
+  The following attachment/system/type shapes are deliberately matched by
+  NOTHING and must stay invisible in both `messages` and `events` (today's
+  behaviour — do not add events for these): `environment, date,
+  instructions, skill_listing, agent_listing_delta,
+  mcp_instructions_delta, deferred_tools_*, total_tokens_reminder,
+  task_reminder, silent_turn_reminder, prompt_snapshot, session_context,
+  credential_org, model, auto_mode, remote_session_change,
+  edited_text_file` attachments; `api-request*, cost-state,
+  file-history-*, queue-operation, tools-used, custom-title, mode, …`
+  top-level types; `system` subtypes `turn_duration`, `bridge_status`,
+  `informational`.
 - `GET /chains` → `{"chains": [{"code", "self", "members"}]}`. Grouping
   ported from `aatilis_ops/tools/claude-sessions/role_addr.py`'s regex and
   `DEAD = {stopped, failed}`, generalised to find every chain at once. For
