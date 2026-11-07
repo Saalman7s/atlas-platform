@@ -326,3 +326,17 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
 11. **جابه‌جایی مدیر بین ایستگاه‌ها:** تصمیم‌ها بالاتر در همین بخش SMO-M33.
 12. `smo-prod-10` فقط با تأیید سعید (prod هنوز `smo-prod-9`).
 ترتیب پیشنهادی: ۱، ۲، ۵، ۸ و ۳ (کوچک، یک موج) ⇒ ۷ (فهرست برای سعید) ⇒ ۴ و ۹ و ۱۰ با هم (پیش‌نیازشان ارتقای Metronic است) ⇒ ۱۱.
+
+## SMO-M34 (۱۴۰۵/۰۸/۱۷) — موج اول روی 3019
+- **روی main و 3019 + هر سه کنسول (`8bf7616f`، rollback `smo-m34-rollback-1`):** کارت‌های `cards/smo-m34-{a..f}.md`.
+  - بند ۱ (E): پرچم `systemInjected` در سرور، چون `transcript.js` پوسته‌ی paste را برمی‌دارد.
+  - بند ۲ (A): «کارگر» ⇒ «دستیار».
+  - بند ۳ (B+D): textarea ی auto-grow با `unicode-bidi: plaintext`، سقف ۴۰۰۰ با timeout ی متناسب با طول متن، و کارت پرسش جای composer.
+  - بند ۵ (B+D): `status-placeholder.ts`.
+  - بند ۸ (C+D): `delivery-tick.ts`.
+  - F: تکرار پیام مدیر. خط timeline همه‌ی تکه‌های متن یک نوبت را چسبیده دارد ⇒ اگر تکه یک دسته‌ی پیوسته از پاراگراف‌های آن خط باشد، پوشیده حساب می‌شود.
+  - هیچ‌کدام با چشم دیده نشده.
+- **بند ۷:** فهرست فیلترها در `FILTERS-SMO-M34.md` برای سعید فرستاده شد. منتظر تصمیم او برای هر ردیف.
+- **بند ۱۰:** Metronic 9.5.0 جای `vendor/metronic` نشست (gitignore؛ `VENDOR_NOTES.md`). نسخه‌ی قبلی در `~/vendor-drops/metronic-9.3.4` و بسته‌ی کامل در `~/vendor-drops/metronic-9.5.0`. نقص بسته: demo1..10 ی TS/Next از 9.3.4 پر شد. قدم بعد: impl-architect برای مقایسه با کد کپی‌شده‌ی اپ‌ها، برنامه‌ی Next 16 و کپی AI Chat (بندهای ۴ و ۹ روی آن).
+- 🔴 **تله:** worktree ی agent از `origin/main` ی کهنه ساخته می‌شود (A/B/C روی `f6165f84`، پیش از 33/12). در هر پرامپت بنویس: اول `git merge main` و بعد `merge-base --is-ancestor`.
+- ابزار: `~/.local/bin/7zz` (7-Zip 25.01، بی root) برای rar.
