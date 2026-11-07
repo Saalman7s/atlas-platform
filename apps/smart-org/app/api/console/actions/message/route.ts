@@ -27,6 +27,8 @@ interface MessageBody {
   /** کارت ۶۲: نمونه‌ی هدف — بی این فیلد (UI کارت ۶۶ هنوز نمی‌فرستدش)
    * پیش‌فرض نمونه‌ی پیش‌فرض/پس‌روی‌سازگار است. */
   instance?: string
+  /** SMO-M35/B: ارسال فوری یا با انتظار بیکاری. پیش‌فرض 'wait'. */
+  mode?: 'wait' | 'urgent'
 }
 
 export async function POST(req: NextRequest) {
@@ -49,6 +51,7 @@ export async function POST(req: NextRequest) {
   const station = body?.station?.trim()
   const short = body?.short?.trim()
   const text = body?.text
+  const mode: 'wait' | 'urgent' = body?.mode === 'urgent' ? 'urgent' : 'wait'
 
   if (!station || !short || !isValidStation(station) || !isValidShortId(short) || typeof text !== 'string' || !text.trim()) {
     await logConsoleAudit({
@@ -106,6 +109,7 @@ export async function POST(req: NextRequest) {
   try {
     const { status, json } = await consoleWriteFetch(instance, `/sessions/${station}/${short}/message`, unlockToken as string, {
       text,
+      mode,
     })
     const delivered = status === 200 && json?.delivered === true
 
@@ -123,6 +127,7 @@ export async function POST(req: NextRequest) {
       result: delivered ? 'OK' : 'ERROR',
       argv: {
         text,
+        mode,
         upstreamStatus: status,
         delivered,
         evidence: json?.evidence ?? null,
@@ -138,7 +143,7 @@ export async function POST(req: NextRequest) {
         { status: status >= 400 && status < 600 ? status : 502 }
       )
     }
-    return NextResponse.json({ success: true, delivered, evidence: json?.evidence ?? null, reason: json?.reason ?? null, queued: json?.queued ?? false })
+    return NextResponse.json({ success: true, delivered, evidence: json?.evidence ?? null, reason: json?.reason ?? null, queued: json?.queued ?? false, interrupt: json?.interrupt ?? null })
   } catch (error) {
     await logConsoleAudit({
       actorUserId: gate.user.id,
