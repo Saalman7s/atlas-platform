@@ -222,6 +222,13 @@ AIPRINT_DEFAULT_TENANT_SLUG=default
 AIPRINT_MINIO_BUCKET=aip-assets
 AIPRINT_AI_PROVIDER_MOCK=false
 
+# presigned URL های MinIO باید با آدرسی که مرورگر/webhook caller واقعاً به آن
+# دسترسی دارد امضا شوند (نه هاست‌نیم داخلی داکر "minio") — minio.service.ts:33-45.
+# دامنه موقت است (ai.aatilis.ir بعداً عوض می‌شود ⇒ فقط از این env، نه هاردکود).
+AIPRINT_MINIO_PUBLIC_ENDPOINT=files.ai.aatilis.ir
+AIPRINT_MINIO_PUBLIC_PORT=443
+AIPRINT_MINIO_PUBLIC_USE_SSL=true
+
 # جدید — فاز ۴ (S4-1) و فاز ۲ (B2-2)، در docker-compose.prod.yml وایر شده‌اند
 # بدون این دو، سرویس رمزنگاری کلید پرووایدر بی‌صدا از کلید پیش‌فرض ناامن dev استفاده می‌کند
 # و صفحات مدیریت tenant در داشبورد (dashboard/tenants) با ۴۰۱ شکست می‌خورند.
@@ -311,3 +318,35 @@ curl http://127.0.0.1:4010/api/v1/health/live
    - سرور اشتراکی گاهی زیر بار سنگین کند می‌شد (تا ۱۳-۲۰ ثانیه response time) و timeout هر تلاش webhook فقط ۵ ثانیه بود؛ به ۱۵ ثانیه افزایش یافت (`packages/core/wp/src/index.ts`). علت خودِ بار سرور (نشتی zombie process، بی‌ربط به این تایم‌اوت) مستند شده در [`docs/core/docker/PID1_ZOMBIE_REAPING.md`](../../core/docker/PID1_ZOMBIE_REAPING.md).
 
 بعد از هر سه فیکس، یک سفارش تست کامل end-to-end (upload → order → processing → `PREVIEW_READY` با TIFF واقعی CMYK 300dpi → webhook دریافت‌شده در `aipp_last_webhook` وردپرس) با موفقیت تأیید شد.
+
+---
+
+## ۱۰. دیپلوی ۱۴۰۵/۰۸/۱۳ — MinIO عمومی (`files.ai.aatilis.ir`) + لاگ webhook (AIP-M3، ناتمام)
+
+روی سرور (`docker-compose.prod.yml`/`.env.production` محلی، نه گیت) انجام شد:
+- `.env.production`: سه متغیر `AIPRINT_MINIO_PUBLIC_*` بالا اضافه شد.
+- دو hunk کامیت `12e54184` (env سرویس `ai-print-api` + انتشار `127.0.0.1:9010:9000` روی سرویس `minio`)
+  از قبل روی `docker-compose.prod.yml` سرور بود (جلسه‌ی AIP-M2، ۱۴۰۵/۰۸/۰۶)؛ با
+  `docker compose config` برای هر دو سرویس تأیید شد.
+- vhost nginx تازه `files.ai.aatilis.ir` (الگو: `wpdev-preview.uzify.ir.conf` — دستی، نه aaPanel GUI؛
+  acme_v2.py ی خود aaPanel فقط renew/revoke را از CLI می‌پذیرد، نه صدور گواهی تازه) +
+  گواهی Let's Encrypt با `certbot certonly --webroot` (مثل `panel.aatilis.ir`/`wpdev-preview.uzify.ir` —
+  همان ابزار دوم که روی این سرور کنار aaPanel جاافتاده)؛ `nginx -t` + reload موفق.
+  پروکسی به `127.0.0.1:9010` با `proxy_set_header Host $http_host` (امضای presigned به Host بسته است)،
+  `client_max_body_size 512m`، `proxy_buffering off`.
+- بکاپ: `/www/backup/aip-m3-1405-08-13/` (compose، `.env.production` مود ۶۰۰، `docker inspect` هر دو کانتینر).
+  تگ rollback: `registry.aatilis.ir/atlas/ai-print-api:rollback-1405-08-13` (از `eff2b01dce68`، ایمیج در حال اجرا).
+
+**ناتمام (AIP-M3/۲):** بیلد سوم (و آخرین مجاز) هم با همان `ECONNRESET` در همان نقطه شکست
+(۱۷۳.۷ ثانیه، داخل `pnpm turbo run build --filter=@atlas/ai-print-api...`) شکست خورد —
+`npx prisma generate` خودش موفق بود (`.prisma-engines/` + env varهای از قبل درست‌اند)؛
+علت واقعی **تله‌متری خودِ turbo** بود: یک POST بی‌نتیجه (fire-and-forget) که روی شبکه‌ی
+کند/محدودِ dev سوکت TLS را باز نگه می‌دارد تا reset شود، و Node با رفتار پیش‌فرض خودش
+(unhandled rejection) پردازه را می‌کشد — نه کد prisma/pnpm. شاهد: گام هم‌ارز `turbo prune`
+(بدون این بنر تله‌متری) هر سه بار فوری موفق بود؛ فقط `turbo run build` طولانی‌تر زنده می‌ماند
+تا POST معلق بماند. فیکس در کامیت `ec57bdea` (`docker/prod/Dockerfile.api`):
+`ENV TURBO_TELEMETRY_DISABLED=1` در هر دو stage (pruner و builder). **تأییدنشده با بیلد
+چهارم** — کارت سقف ۳ بیلد را گذاشته بود و هر سه مصرف شد؛ ادامه: یک بیلد با این فیکس امتحان
+کن؛ موفق شد ⇒ قدم ۵ تا ۱۰ کارت AIP-M3/۲ (push، `up -d --no-deps minio`/`ai-print-api`،
+پذیرش presigned URL). `recreate` ی `minio` و دیپلوی `ai-print-api` هنوز انجام نشده،
+prod دست‌نخورده ماند.

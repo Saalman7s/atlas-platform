@@ -96,9 +96,16 @@ RUN cd packages/core/database && npx prisma generate --config=prisma.config.${PR
 RUN find packages services/${SERVICE_NAME} -name "*.tsbuildinfo" -delete && \
     find packages services/${SERVICE_NAME} -type d -name dist -prune -exec rm -rf {} +
 
-# Build only this service and its workspace dependencies
+# Build only this service and its workspace dependencies.
+# pnpm_config_verify_deps_before_run=false (pnpm 11 reads only the pnpm_config_
+# prefix for this key, not npm_config_): `pnpm turbo` otherwise runs pnpm's
+# deps-status check, which spawns a second install that re-fetches packuments
+# to re-check minimumReleaseAge — redundant right after the frozen install
+# above, and on a slow link it times out (ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION
+# on bullmq/libphonenumber-js, 1405/08/13 AIP-M3).
 RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
-    npm_config_trust_lockfile=true pnpm turbo run build --filter=@atlas/${SERVICE_NAME}...
+    npm_config_trust_lockfile=true pnpm_config_verify_deps_before_run=false \
+    pnpm turbo run build --filter=@atlas/${SERVICE_NAME}...
 
 # Deploy the real production dependency closure of this service into /out.
 # Now that node-linker=isolated + injectWorkspacePackages are in effect
