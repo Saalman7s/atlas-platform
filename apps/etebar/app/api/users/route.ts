@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { toLatinDigits, normalizeIranMobile } from '@atlas/kyc/utils'
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/current-user'
 import { Role } from '@/lib/db'
@@ -39,8 +40,10 @@ export async function POST(req: NextRequest) {
   const bcrypt = await import('bcryptjs')
   const hashed = await bcrypt.hash(body.password, 10)
 
+  const normalizedPhone = body.phone ? (normalizeIranMobile(body.phone) ?? toLatinDigits(body.phone)) : null
+
   const newUser = await db.user.create({
-    data: { name: body.name, email: body.email, phone: body.phone || null, password: hashed, role: body.role || 'OPERATOR' },
+    data: { name: body.name, email: body.email, phone: normalizedPhone, password: hashed, role: body.role || 'OPERATOR' },
     select: { id: true, name: true, email: true, phone: true, role: true, isActive: true, createdAt: true },
   })
   return NextResponse.json(newUser, { status: 201 })
