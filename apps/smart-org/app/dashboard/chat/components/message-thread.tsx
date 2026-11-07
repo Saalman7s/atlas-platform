@@ -1,8 +1,10 @@
 'use client'
 
-// The scrolling message area. Source of the markup: the `SheetBody` of
-// vendor/metronic/metronic-tailwind-react-demos/app/components/partials/topbar/chat-sheet.tsx
-// (`scrollable-y-auto grow space-y-3.5`). What this adds is the streaming
+// The scrolling message area. Source of the markup (SMO-M36/A, Metronic 9.5.0):
+// vendor/metronic/metronic-tailwind-react-concepts/app/ai/components/chat-messages.tsx
+// (`flex flex-col h-full overflow-y-auto space-y-3.5`) placed as app/ai/chat/page.tsx
+// places it (`flex-1 overflow-y-auto px-6 py-4`) — full thread width, no
+// `max-w-3xl` (upstream keeps that only for the composer). What this adds is the streaming
 // behaviour SMO-M10 asked for:
 //  · auto-scroll ONLY while the reader is already at the bottom — scroll up
 //    to read something and the stream stops yanking you back;
@@ -68,9 +70,9 @@ export function MessageThread({ messages, streamingMessageId, loading }: Message
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className="kt-scrollable-y-auto h-full overflow-y-auto px-4 py-4"
+        className="kt-scrollable-y-auto h-full overflow-y-auto px-6 py-4"
       >
-        <div className="mx-auto w-full max-w-3xl space-y-3.5">
+        <div className="flex flex-col space-y-3.5">
           {loading && <p className="py-8 text-center text-sm text-muted-foreground">{chatStrings.loadingMessages}</p>}
 
           {!loading && messages.length === 0 && (
