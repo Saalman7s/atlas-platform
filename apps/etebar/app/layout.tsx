@@ -6,6 +6,10 @@ import './globals.css'
 export const metadata: Metadata = {
   title: { template: '%s | اعتبار', default: 'اعتبار - سامانه مدیریت اعتبارات' },
   description: 'سامانه مدیریت اعتبارات سازمانی',
+  icons: {
+    icon: '/icon.png',
+    apple: '/apple-touch-icon.png',
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
