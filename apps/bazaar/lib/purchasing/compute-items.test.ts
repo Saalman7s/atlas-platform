@@ -3,7 +3,7 @@ import { getUnit, toBaseQty } from '../units/catalog'
 import { computePurchaseItems } from './compute-items'
 
 // تست پذیرش ۱ سند فیچر واحد واقعی — سناریوی واقعی شیرهٔ سعید.
-describe('محصول کیلوگرمی — ۱۴٫۲۳۵ کیلو × ۶۰٬۰۰۰', () => {
+describe('کالای کیلوگرمی — ۱۴٫۲۳۵ کیلو × ۶۰٬۰۰۰', () => {
   it('qty (پایه) = 14235، amount = 854100', () => {
     const factor = getUnit('KILOGRAM').factor
     const qtyBase = toBaseQty(14.235, 'KILOGRAM')

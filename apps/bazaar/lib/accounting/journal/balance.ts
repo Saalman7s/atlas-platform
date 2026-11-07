@@ -4,6 +4,7 @@
 // این فایل فقط محاسبه و اعتبارسنجی می‌کند — سرویس (کارت ۱۵) همین توابع را داخل تراکنش
 // روی داده‌ی تازه‌محاسبه‌شده صدا می‌زند، نه از ورودی کاربر. ستون `CHECK` دیتابیسی
 // (migration.sql کارت ۱۲) لایهٔ دومِ همین تضمین است، نه جایگزینش.
+import { formatRial, RIAL_UNIT_LABEL } from '../format'
 import type { JournalLineBalanceInput } from './types'
 
 export interface EntryTotals {
@@ -33,10 +34,6 @@ export interface BalanceCheckFailed {
 
 export type BalanceCheckResult = BalanceCheckOk | BalanceCheckFailed
 
-function formatRial(amount: bigint): string {
-  return `${amount.toLocaleString('fa-IR')} ریال`
-}
-
 /**
  * قواعد تعادل سند:
  *  ۱. دست‌کم دو ردیف.
@@ -65,7 +62,7 @@ export function validateEntryBalance(lines: readonly JournalLineBalanceInput[]):
   if (totalDebit !== totalCredit) {
     return {
       ok: false,
-      message: `سند متوازن نیست: بدهکار ${formatRial(totalDebit)} در برابر بستانکار ${formatRial(totalCredit)}`,
+      message: `سند متوازن نیست: بدهکار ${formatRial(String(totalDebit))} ${RIAL_UNIT_LABEL} در برابر بستانکار ${formatRial(String(totalCredit))} ${RIAL_UNIT_LABEL}`,
     }
   }
 

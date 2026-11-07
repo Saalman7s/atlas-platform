@@ -13,6 +13,8 @@ export interface ReceiptInvoiceItem {
   discountAmount: number
   /** اسنپ‌شات منبع تخفیف («جشنواره: …» / «تخفیف کالا» / «تخفیف دسته») — فیچر کمپین قیمت جشنواره */
   discountLabel: string | null
+  /** فاز ۱۹: قلم اشانتیون مشتری — unitPrice=0، lineTotal=0 */
+  isFreebie: boolean
 }
 
 export interface ReceiptPayment {

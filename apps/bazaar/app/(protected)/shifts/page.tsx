@@ -10,13 +10,14 @@ import { ShiftList } from './components/shift-list'
 import { ShiftReport } from './components/shift-report'
 import { StaleShiftNotice } from './components/stale-shift-notice'
 import { isStaleShift } from '@/lib/shift/is-stale-shift'
-import { formatToman } from '../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 
 function formatDateTime(iso: string) {
   return new Date(iso).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })
 }
 
 export default function ShiftsPage() {
+  const { formatMoney: fmt } = useMoney()
   const [openDialog, setOpenDialog]   = useState(false)
   const [closeDialog, setCloseDialog] = useState(false)
   const { data: activeData, isLoading } = useActiveShift()
@@ -73,7 +74,7 @@ export default function ShiftsPage() {
               </div>
               <div className="text-sm text-muted-foreground space-y-1">
                 <p>باز شده: <span className="text-foreground font-mono">{formatDateTime(activeShift.openedAt)}</span></p>
-                <p>موجودی ابتدایی: <span className="text-foreground font-mono">{formatToman(activeShift.openingCash)}</span></p>
+                <p>موجودی ابتدایی: <span className="text-foreground font-mono">{fmt(activeShift.openingCash)}</span></p>
               </div>
               <div className="mt-3">
                 <ShiftReport shiftId={activeShift.id} />

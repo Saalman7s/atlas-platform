@@ -11,6 +11,7 @@ import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api
 import { startOfTehranDay, tehranDateRangeToUtc } from '@/lib/reports/date-range'
 import { splitProportional } from '@/lib/money/allocate'
 import { recomputeLandedCost } from '@/lib/costing/recompute-landed-cost'
+import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
 
 const createSchema = z.object({
   expenseCategoryId: z.string().min(1, 'دستهٔ هزینه الزامی است'),
@@ -127,14 +128,18 @@ export async function POST(req: NextRequest) {
   if (category.kind === 'PERIOD_COST' && targets.length > 0) {
     // خطا، نه نادیده‌گرفتن بی‌صدا: کاربری که فاکتور هدف انتخاب کرده انتظار دارد
     // تمام‌شده بالا برود؛ اگر ساکت رد شود، فکر می‌کند سرشکن انجام شده.
-    return jsonError('هزینهٔ دورهٔ مالی روی فاکتور خرید سرشکن نمی‌شود — دستهٔ «هزینهٔ محصول» انتخاب کنید', 422)
+    return jsonError('هزینهٔ دورهٔ مالی روی فاکتور خرید سرشکن نمی‌شود — دستهٔ «هزینهٔ کالا» انتخاب کنید', 422)
   }
   if (category.kind === 'PRODUCT_COST' && targets.length === 0) {
-    return jsonError('برای هزینهٔ محصول باید حداقل یک فاکتور خرید هدف انتخاب شود', 422)
+    return jsonError('برای هزینهٔ کالا باید حداقل یک فاکتور خرید هدف انتخاب شود', 422)
   }
 
   try {
     const doc = await db.$transaction(async (tx) => {
+      // ق۷ پک: دورهٔ بسته‌ای که `occurredAt` خودِ این سند داخلش می‌افتد، ثبتش را رد
+      // می‌کند — پیش از هر نوشتن.
+      await assertPeriodOpen(tx, organizationId, occurredAt)
+
       const created = await tx.expenseDoc.create({
         data: {
           organizationId,
@@ -151,12 +156,20 @@ export async function POST(req: NextRequest) {
       if (category.kind === 'PRODUCT_COST') {
         const invoices = await tx.purchaseInvoice.findMany({
           where: { id: { in: targets }, organizationId },
-          select: { id: true, status: true },
+          select: { id: true, status: true, confirmedAt: true },
         })
         if (invoices.length !== targets.length) throw new Error('TARGET_NOT_FOUND')
         // ⚠️ فقط فاکتور تأییدشده: اقلام یک فاکتور DRAFT هنوز می‌توانند عوض شوند و آن‌وقت
         // سرشکن ثبت‌شده به قلمی اشاره می‌کند که دیگر وجود ندارد (یا مبلغش عوض شده).
         if (invoices.some((inv) => inv.status !== 'CONFIRMED')) throw new Error('TARGET_NOT_CONFIRMED')
+
+        // 🔴 نشت ق۷: هزینه‌ای که خودش در دورهٔ باز ثبت می‌شود ولی روی فاکتوری سرشکن
+        // می‌شود که در دورهٔ **بسته**ای تأیید شده، `allocatedExpense` همان فاکتور را
+        // در یک دورهٔ منتشرشده بالا می‌برد بدون این‌که هیچ عدد منتشرشده‌ای تکان بخورد.
+        // این چک را خودِ سند هم نمی‌خواست — همان چکی است که واقعاً پول را گم نمی‌کند.
+        for (const inv of invoices) {
+          await assertPeriodOpen(tx, organizationId, inv.confirmedAt!)
+        }
 
         // ترتیب قطعی (id) — باقی‌ماندهٔ گرد کردن به بزرگ‌ترین سهم می‌رود و در تساوی به
         // اولین اندیس؛ بدون ترتیب ثابت، دو اجرای یکسان می‌توانستند فرق کنند.
@@ -212,6 +225,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, data: full }, { status: 201 })
   } catch (err) {
+    if (err instanceof ClosedPeriodError) {
+      return jsonError(closedPeriodMessage(err.jalaliYear, err.quarter, 'هزینه'), 409)
+    }
     switch ((err as Error).message) {
       case 'TARGET_NOT_FOUND':
         return jsonError('یکی از فاکتورهای خرید هدف یافت نشد', 404)

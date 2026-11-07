@@ -1,12 +1,14 @@
 'use client'
 
 import { Card, CardContent, CardHeader, CardHeading, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { CategoryBreakdownRow } from '../types'
 
 interface Props { rows: CategoryBreakdownRow[] }
 
 export function CategoryBreakdownTable({ rows }: Props) {
+  const { formatMoney: fmt } = useMoney()
+
   return (
     <Card>
       <CardHeader>
@@ -27,7 +29,7 @@ export function CategoryBreakdownTable({ rows }: Props) {
               {rows.map((row) => (
                 <TableRow key={row.categoryId}>
                   <TableCell className="text-sm">{row.categoryName}</TableCell>
-                  <TableCell className="text-end font-mono text-sm">{formatToman(row.totalAmount)}</TableCell>
+                  <TableCell className="text-end font-mono text-sm">{fmt(row.totalAmount)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

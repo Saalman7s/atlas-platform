@@ -7,6 +7,8 @@ import { invoiceCreateSchema, invoiceStatusValues } from './validation'
 import { applySponsorSplitAndConsume, linkBeneficiaryWithoutConsuming } from '@/lib/sponsor/apply-split'
 import { computeCategoryDiscount } from '@/lib/pricing/compute-sponsor-split'
 import { resolveEffectiveDiscount } from '@/lib/pricing/resolve-effective-discount'
+import { resolveInvoiceItemCost } from '@/lib/pricing/resolve-invoice-item-cost'
+import { canSubmitFreebieLines, resolveFreebieLine } from '@/lib/pricing/freebie-line'
 import { getOrgCampaigns } from '@/lib/pricing/active-campaigns.server'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { endOfTehranDay, startOfTehranDay, tehranDateRangeToUtc } from '@/lib/reports/date-range'
@@ -110,6 +112,15 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
   const data = parsed.data
 
+  // فاز ۶ (users-and-permissions): «اپراتور نتواند قیمت را تغییر دهد». تخفیف دستی روی کل
+  // فاکتور عملاً تغییر قیمت است؛ همین گیت پایین‌تر برای آن هم استفاده می‌شود. فاز ۱۹ پ۳
+  // کارت ۱۷: قلم اشانتیون هم یک تغییر قیمت است (unitPrice را به‌جای محصول صفر می‌کند)،
+  // پس همان گیت — پیش از هر خوانش محصول/کمپین، تا درخواست غیرمجاز زودتر رد شود.
+  const isManager = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN'
+  if (!canSubmitFreebieLines(data.items, isManager)) {
+    return jsonError('ثبت قلم اشانتیون فقط با نقش مدیر ممکن است', 403)
+  }
+
   const productIds = Array.from(new Set(data.items.map((i) => i.productId)))
 
   // محصولات را بیرون از تراکنش می‌خوانیم (فقط خواندنی)، محدود به همین سازمان —
@@ -129,7 +140,7 @@ export async function POST(req: NextRequest) {
 
   const missing = productIds.filter((id) => !productMap.has(id))
   if (missing.length > 0) {
-    return jsonError('یک یا چند محصول یافت نشد یا متعلق به این سازمان نیست', 404)
+    return jsonError('یک یا چند کالا یافت نشد یا متعلق به این سازمان نیست', 404)
   }
 
   // اسنپ‌شات: unitPrice و productName همین‌جا از Product کپی می‌شوند، نه در لحظهٔ نمایش —
@@ -137,6 +148,10 @@ export async function POST(req: NextRequest) {
   // supplierId و purchaseUnitCost هم همین‌جا اسنپ‌شات می‌شوند. پیوست ۱ بند ۱-۲: discountAmount
   // هم اسنپ‌شات همین قلم است — از کمپین فعال اگر بود، وگرنه از درصد محصول/دسته — بدون این،
   // تغییر بعدی کمپین یا درصد دسته تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد.
+  //
+  // 🔴 کارت ۱۸ فاز ۱۷: purchaseUnitCost دیگر مستقیم از product.purchasePrice نمی‌آید —
+  // کالای فقط‌تولیدی هیچ‌وقت purchasePrice ندارد (فقط currentUnitCost) و با فرمول قدیمی
+  // بهای صفر می‌فروخت. resolveInvoiceItemCost همان مبنای resolveCostBasis را می‌خواند.
   const items = data.items.map((item) => {
     const product = productMap.get(item.productId)!
     const unitPrice = product.price ?? 0
@@ -150,29 +165,38 @@ export async function POST(req: NextRequest) {
       campaigns,
       now,
     })
-    return {
-      productId: product.id,
-      productName: product.name,
-      barcodeScanned: item.barcodeScanned || null,
+    // فاز ۱۹ پ۳ کارت ۱۷: قلم اشانتیونِ مشتری — چهار فیلد قیمتی و planEligible را
+    // resolveFreebieLine صفر/نادرست می‌کند؛ purchaseUnitCost (ق۱۰) همیشه دست‌نخورده
+    // می‌ماند، چون بهای واقعی هنوز از موجودی کم می‌شود، فقط قیمت فروش صفر است.
+    const resolved = resolveFreebieLine(Boolean(item.isFreebie), {
       unitPrice,
-      qty: item.qty,
       lineTotal,
       discountAmount: computeCategoryDiscount(lineTotal, discount.effectivePercent),
       discountLabel: discount.label,
-      supplierId: product.supplierId,
-      purchaseUnitCost: product.purchasePrice ?? 0,
       // پایهٔ مشمول طرح فقط اقلام دارای تخفیف — گام ۲ پیوست ۱ بند ۱-۳. از درصد مؤثر
       // (discount.effectivePercent)، نه خودِ دسته، تا با پیش‌نمایش سمت کلاینت (که فقط درصد
       // نهایی را می‌بیند، نه این‌که از کمپین/محصول/دسته آمده) دقیقاً یکی بماند.
       planEligible: discount.effectivePercent > 0,
+      purchaseUnitCost: resolveInvoiceItemCost(product),
+    })
+    return {
+      productId: product.id,
+      productName: product.name,
+      barcodeScanned: item.barcodeScanned || null,
+      qty: item.qty,
+      // کارت ۲۴b: محصول بی‌تأمین‌کننده = کالای خود فروشگاه. قلم فاکتور بی‌تأمین‌کننده
+      // می‌ماند و در هیچ تسویهٔ تأمین‌کننده‌ای شمرده نمی‌شود (ق۱۰ همان الگو: null یعنی
+      // «این بُعد اصلاً معنا ندارد»، نه یک مقدار نامعلوم).
+      supplierId: product.supplierId ?? null,
+      ...resolved,
     }
   })
 
   const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0)
   // فاز ۶ (users-and-permissions): «اپراتور نتواند قیمت را تغییر دهد». تخفیف دستی روی کل
   // فاکتور عملاً تغییر قیمت است. صفحهٔ فروش این فیلد را برای اپراتور اصلاً نشان نمی‌دهد،
-  // ولی پنهان‌کردن در UI کنترل دسترسی نیست — یک POST مستقیم هم باید رد شود.
-  const isManager = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN'
+  // ولی پنهان‌کردن در UI کنترل دسترسی نیست — یک POST مستقیم هم باید رد شود. (isManager
+  // بالاتر، پیش از خوانش محصول، برای گیت مشابه قلم اشانتیون محاسبه شده.)
   const requestedDiscount = data.discount ?? 0
   if (requestedDiscount > 0 && !isManager) {
     return jsonError('اعمال تخفیف دستی روی فاکتور فقط با نقش مدیر ممکن است', 403)

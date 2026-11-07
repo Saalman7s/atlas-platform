@@ -3,9 +3,7 @@
 // ۲) پیدا نشد؟ با nameNormalized بگرد → پیدا شد؟ همان کالاست (قبلاً دستی وارد شده بوده)؛
 //    یک ردیف ProductSupplierCode برایش بساز.
 // ۳) هیچ‌کدام؟ کالای جدید.
-import type { Prisma } from '@prisma/bazaar-client'
-
-type Tx = Prisma.TransactionClient
+import type { Tx } from '@/lib/db'
 
 export interface MatchResult {
   productId: string | null

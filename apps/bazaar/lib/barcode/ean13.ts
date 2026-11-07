@@ -2,9 +2,7 @@
 // تصمیم قبلی («بارکد محلی = SKU روی Code128») باطل شد چون SKU فارسی است و Code128 فقط
 // ASCII را رمزگذاری می‌کند. فرمت جدید: EAN-13 با پیشوند ۲ (GS1 «مصرف داخلی فروشگاه»)،
 // فقط عددی: 2 │ CC(کد عددی دسته، ۲رقم) │ SSSSSSSSS(شمارنده، ۹رقم) │ D(رقم کنترلی)
-import type { Prisma } from '@prisma/bazaar-client'
-
-type Tx = Prisma.TransactionClient
+import type { Tx } from '@/lib/db'
 
 export const LOCAL_BARCODE_GS1_PREFIX = '2'
 

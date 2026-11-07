@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react'
 import { Button, Card, Input, Badge } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { computeReturnSplit } from '@/lib/returns/compute-return-split'
 import { useCreateReturn, useInvoiceDetail, useInvoiceSearch, type InvoiceDetail, type SalesReturnRow } from '../hooks/use-returns'
 
@@ -31,6 +31,7 @@ interface ReturnFormProps {
 }
 
 export function ReturnForm({ onSuccess }: ReturnFormProps) {
+  const { formatMoney: fmt } = useMoney()
   const [invoiceSearch, setInvoiceSearch] = useState('')
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null)
   const [qtys, setQtys] = useState<Record<string, number>>({})
@@ -129,7 +130,7 @@ export function ReturnForm({ onSuccess }: ReturnFormProps) {
               >
                 <span className="font-mono font-semibold">#{inv.number}</span>
                 {inv.customerName && <span className="ms-2 text-muted-foreground">{inv.customerName}</span>}
-                <span className="ms-auto float-end text-muted-foreground">{formatToman(inv.total)}</span>
+                <span className="ms-auto float-end text-muted-foreground">{fmt(inv.total)}</span>
               </button>
             ))}
           </div>
@@ -195,7 +196,7 @@ export function ReturnForm({ onSuccess }: ReturnFormProps) {
                               >+</button>
                             </div>
                           </td>
-                          <td className="py-2 text-end font-mono">{q > 0 ? formatToman(item.unitPrice * q) : '—'}</td>
+                          <td className="py-2 text-end font-mono">{q > 0 ? fmt(item.unitPrice * q) : '—'}</td>
                         </tr>
                       )
                     })}
@@ -212,7 +213,7 @@ export function ReturnForm({ onSuccess }: ReturnFormProps) {
                       <p className="font-medium text-sm">{item.productName}</p>
                       <div className="flex items-center justify-between text-xs text-muted-foreground">
                         <span>قابل‌برگشت: {item.available}</span>
-                        <span>{q > 0 ? formatToman(item.unitPrice * q) : ''}</span>
+                        <span>{q > 0 ? fmt(item.unitPrice * q) : ''}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <button type="button" className="w-8 h-8 rounded border hover:bg-accent disabled:opacity-30" disabled={q <= 0} onClick={() => setQtys((p) => ({ ...p, [item.id]: Math.max(0, (p[item.id] ?? 0) - 1) }))} >−</button>
@@ -234,13 +235,13 @@ export function ReturnForm({ onSuccess }: ReturnFormProps) {
           <p className="text-sm font-medium">سهم‌های برگشتی</p>
           <div className="grid grid-cols-2 gap-x-8 gap-y-1 text-sm">
             <span className="text-muted-foreground">مبلغ کل برگشتی</span>
-            <span className="font-mono text-end">{formatToman(split.totalAmount)}</span>
+            <span className="font-mono text-end">{fmt(split.totalAmount)}</span>
             <span className="text-muted-foreground">برگشت به مشتری</span>
-            <span className="font-mono text-end">{formatToman(split.refundCustomer)}</span>
+            <span className="font-mono text-end">{fmt(split.refundCustomer)}</span>
             <span className="text-muted-foreground">برگشت به شرکت پشتیبان</span>
-            <span className="font-mono text-end">{formatToman(split.refundSponsor)}</span>
+            <span className="font-mono text-end">{fmt(split.refundSponsor)}</span>
             <span className="text-muted-foreground">تخفیف برگشت‌خورده</span>
-            <span className="font-mono text-end">{formatToman(split.reversedDiscount)}</span>
+            <span className="font-mono text-end">{fmt(split.reversedDiscount)}</span>
           </div>
           <div className="pt-2 border-t">
             <label className="text-sm text-muted-foreground block mb-1">دلیل مرجوعی (اختیاری)</label>

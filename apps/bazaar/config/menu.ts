@@ -13,7 +13,7 @@ export interface MenuItem {
    * فروشگاهی که طرح شرکت پشتیبان ندارد نباید «شرکای پشتیبان» و «تسویه با پشتیبان» را
    * در منو ببیند — منوی پر از گزینه‌های بی‌ربط، اپراتور را کند و گیج می‌کند.
    */
-  feature?: 'sponsor' | 'exhibition' | 'capital' | 'accounting'
+  feature?: 'sponsor' | 'exhibition' | 'capital' | 'accounting' | 'fixedAssets'
   /**
    * فاز ۱۵: آیتم‌های `primary` همیشه در نوار بالا دیده می‌شوند، بقیه زیر منوی «بیشتر».
    * دلیل: فهرست صفحه‌ها به ۱۸ تا رسیده و روی نمایشگر یک صندوق (۱۳۶۶ پیکسل) نوار افقی
@@ -48,7 +48,7 @@ export const sidebarMenu: MenuItem[] = [
     roles: ['ADMIN', 'SUPER_ADMIN'],
     primary: true,
   },
-  { title: 'محصولات', path: '/products', icon: 'category', primary: true },
+  { title: 'کالاها', path: '/products', icon: 'category', primary: true },
   { title: 'فاکتورها', path: '/invoices', icon: 'document', primary: true },
 
   // ── حسابداری — فاز ۲۴ (docs/bazaar/features/accounting-suite.md) ───────
@@ -77,7 +77,9 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'معاملات فصلی', path: '/tax/quarterly', icon: 'calendar-search', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'مالیات', comingSoon: true, expectedSprint: '۲۴' },
 
   // ── فروش (مشتری و مرجوعی) ────────────────────────────────────────────
-  { title: 'مشتریان', path: '/customers', icon: 'address-book', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'فروش', comingSoon: true, expectedSprint: '۲۴' },
+  // پوستهٔ نمایشی CRM (۱۴۰۵/۰۷/۲۳) — صفحه باز است و دادهٔ نمونه نشان می‌دهد، پس
+  // دیگر comingSoon نیست. دادهٔ واقعی مشتری منتظر تصمیم حریم خصوصی فاز ۸ است.
+  { title: 'مشتریان', path: '/customers', icon: 'address-book', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'فروش' },
   // ۱۴۰۵/۰۶/۱۴ به تصمیم سعید: ثبت مرجوعی برای اپراتور هم باز شد (roles حذف شد) — ولی
   // «ابطال فاکتور» داخل همین صفحه هنوز فقط‌مدیر است، سمت سرور (DELETE /api/invoices/[id])
   // و در خودِ صفحه (دکمه‌اش برای اپراتور مخفی است، نه فقط غیرفعال)
@@ -99,8 +101,15 @@ export const sidebarMenu: MenuItem[] = [
   // سمت سرور روی خودِ صفحه و همهٔ متدهای /api/production-orders است (تلهٔ ۶-۸ سند:
   // بهای تمام‌شده دادهٔ مالی است و اپراتور صندوق نباید ببیند).
   { title: 'تولید و بسته‌بندی', path: '/production', icon: 'some-files', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
-  { title: 'ترکیب محصولات', path: '/product-composition', icon: 'abstract-26', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  { title: 'ترکیب کالاها', path: '/product-composition', icon: 'abstract-26', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
   { title: 'انبار', path: '/inventory', icon: 'archive', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
+  // فاز ۱۹ کارت ۱۵ (docs/bazaar/features/inventory-discrepancy.md §۵ پ۱۰ ب) — دفتر
+  // مغایرت انبار: کسری تولید و اختلاف شمارش در یک فهرست، با ثبت نتیجهٔ بررسی.
+  // 🔴 بی `feature` و بی `comingSoon`: این فاز هیچ پرچم سازمانی ندارد (برخلاف
+  // featureFixedAssets)، و صفحه از همان روز اول کار می‌کند. `roles` این‌جا فقط منو را
+  // مخفی می‌کند؛ گیت واقعی سمت سرور است — خودِ صفحه redirect می‌کند و هر سه مسیر
+  // /api/inventory/discrepancies* requireAdmin دارند (پ۷ الف: «ADMIN و بالاتر»).
+  { title: 'دفتر مغایرت', path: '/inventory/discrepancies', icon: 'alert-circle', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'کالا' },
 
   // ── عملیات مالی روزمره (پشتیبان، تسویه، خرید، هزینه) ────────────────
   { title: 'شرکای پشتیبان', path: '/sponsors', icon: 'bank', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'sponsor', group: 'مالی' },
@@ -118,13 +127,21 @@ export const sidebarMenu: MenuItem[] = [
   // فاز ۱۷ افزودهٔ ۱۴۰۵/۰۶/۱۵: فقط سازمانی که featureCapital را روشن کرده (یعنی واقعاً
   // شریک دارد) این را می‌بیند — نه هر سازمانی که فاکتور خرید ثبت می‌کند.
   { title: 'ذی‌نفعان و سرمایه', path: '/stakeholders', icon: 'user-square', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'capital', group: 'مالی' },
+  // فاز ۱۷ گام ۵ (کارت ۰۹) — بستن فصل جلالی و تقسیم سود. 🔴 بدون feature: 'capital':
+  // ق۱۲ می‌گوید دوره حتی با featureCapital خاموش هم بسته می‌شود و سود دوره‌اش منتشر
+  // می‌شود — فروشگاه تک‌مالک هم عدد سود فصلی را می‌خواهد، بدون تقسیم بین شریک.
+  { title: 'دوره‌های مالی', path: '/periods', icon: 'calendar-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'مالی' },
 
   // ── گزارش‌ها ──────────────────────────────────────────────────────────
   { title: 'گزارش‌ها', path: '/reports', icon: 'chart-line', roles: ['ADMIN', 'SUPER_ADMIN'], primary: true, group: 'گزارش‌ها' },
   { title: 'صورت‌های مالی', path: '/reports/financial-statements', icon: 'graph-up', roles: ['ADMIN', 'SUPER_ADMIN'], feature: 'accounting', group: 'گزارش‌ها', comingSoon: true, expectedSprint: '۲۴' },
+  // فاز ۱۷ گام ۵ (کارت ۰۹/۱۲) — همان دلیل بالا: بدون feature: 'capital'، بدون comingSoon
+  // (صفحه‌اش را کارت ۱۲ همین گام می‌سازد).
+  { title: 'سود دوره', path: '/reports/period', icon: 'chart-simple-2', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'گزارش‌ها' },
 
   // ── دارایی و پرسنل — فاز ۲۴ ──────────────────────────────────────────
-  { title: 'دارایی ثابت و استهلاک', path: '/assets', icon: 'archive-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'دارایی و پرسنل', comingSoon: true, expectedSprint: '۲۴' },
+  { title: 'دارایی ثابت و استهلاک', path: '/assets', icon: 'archive-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'دارایی و پرسنل', feature: 'fixedAssets' },
+  { title: 'اجرای استهلاک', path: '/assets/depreciation', icon: 'calendar-tick', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'دارایی و پرسنل', feature: 'fixedAssets' },
   { title: 'حقوق و دستمزد', path: '/payroll', icon: 'wallet', roles: ['ADMIN', 'SUPER_ADMIN'], group: 'دارایی و پرسنل', comingSoon: true, expectedSprint: '۲۴' },
 
   // ── یکپارچه‌سازی — فاز ۲۴ ────────────────────────────────────────────

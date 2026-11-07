@@ -21,7 +21,7 @@ import {
   TableRow,
 } from '@atlas/ui'
 import { Button } from '@atlas/ui'
-import { formatToman } from '../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useExhibitionList, useSponsorList } from '../sponsors/hooks/use-sponsors'
 import { useSettlement } from './hooks/use-settlement'
 import type { SettlementPersonRow } from './types'
@@ -53,6 +53,7 @@ function exportCsv(people: SettlementPersonRow[]) {
 }
 
 export default function SettlementPage() {
+  const { formatMoney: fmt } = useMoney()
   const [sponsorCompanyId, setSponsorCompanyId] = useState<string | null>(null)
   const [exhibitionId, setExhibitionId] = useState<string | null>(null)
   const [from, setFrom] = useState('')
@@ -122,7 +123,7 @@ export default function SettlementPage() {
           <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm text-muted-foreground">مجموع بدهی شرکت</p>
-              <p className="text-2xl font-mono font-semibold">{formatToman(data?.data.totalSponsorAmount ?? 0)}</p>
+              <p className="text-2xl font-mono font-semibold">{fmt(data?.data.totalSponsorAmount ?? 0)}</p>
             </div>
             <Button variant="outline" size="sm" disabled={people.length === 0} onClick={() => exportCsv(people)}>
               <KeenIcon icon="exit" className="me-2 size-4" />
@@ -156,7 +157,7 @@ export default function SettlementPage() {
                           <TableCell className="text-sm">{person.fullName ?? '—'}</TableCell>
                           <TableCell className="text-sm text-muted-foreground">{person.sponsorCompanyName}</TableCell>
                           <TableCell className="font-mono text-sm">{person.invoiceCount.toLocaleString('en-US')}</TableCell>
-                          <TableCell className="font-mono text-sm font-medium">{formatToman(person.totalSponsorAmount)}</TableCell>
+                          <TableCell className="font-mono text-sm font-medium">{fmt(person.totalSponsorAmount)}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -170,7 +171,7 @@ export default function SettlementPage() {
                   <Card key={person.nationalId + person.sponsorCompanyName} className="p-4 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-sm" dir="ltr">{person.nationalId}</span>
-                      <span className="font-mono text-sm font-medium">{formatToman(person.totalSponsorAmount)}</span>
+                      <span className="font-mono text-sm font-medium">{fmt(person.totalSponsorAmount)}</span>
                     </div>
                     <p className="text-xs text-muted-foreground">{person.fullName ?? '—'} · {person.sponsorCompanyName}</p>
                     <p className="text-xs text-muted-foreground">{person.invoiceCount} فاکتور</p>

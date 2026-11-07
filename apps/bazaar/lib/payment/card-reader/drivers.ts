@@ -1,8 +1,6 @@
 // درایورهای کارتخوان. هر کدام قرارداد `CardReaderDriver` را رعایت می‌کنند: هرگز throw
 // نمی‌کنند، و هر ابهامی را به UNKNOWN تبدیل می‌کنند نه FAILED.
 import {
-  fromDeviceAmount,
-  toDeviceAmount,
   type CardPaymentRequest,
   type CardPaymentResult,
   type CardReaderConfig,
@@ -46,7 +44,7 @@ const mockDriver: CardReaderDriver = {
   name: 'MOCK',
   async requestPayment(_config, req) {
     await new Promise((resolve) => setTimeout(resolve, 700))
-    const last2 = req.amountToman % 100
+    const last2 = req.amountRial % 100
     if (last2 === 13) {
       return { status: 'FAILED', message: 'شبیه‌ساز: تراکنش ناموفق (موجودی کافی نیست)' }
     }
@@ -97,8 +95,10 @@ const httpJsonDriver: CardReaderDriver = {
           ...(config.authToken ? { Authorization: `Bearer ${config.authToken}` } : {}),
         },
         body: JSON.stringify({
-          amount: toDeviceAmount(req.amountToman, config.amountUnit),
-          currency: config.amountUnit,
+          // تنها نقطه‌ای که مبلغ به دستگاه می‌رود — کلمپ و گرد کردن همین‌جا، بدون هیچ
+          // ×۱۰/÷۱۰ (OQ-11 = ب، دستگاه هم ریال می‌گیرد).
+          amount: Math.max(0, Math.round(req.amountRial)),
+          currency: 'RIAL',
           terminalId: config.terminalCode,
           merchantId: config.merchantCode,
           referenceId: req.refId,
@@ -170,8 +170,8 @@ export function parseHttpResponse(body: unknown, config: CardReaderConfig): Card
       message: 'پرداخت با کارتخوان موفق بود.',
       raw: {
         ...obj,
-        // مبلغ برگشتی دستگاه به تومان، تا موقع عیب‌یابی لازم نباشد کسی دوباره ×۱۰ کند
-        amountToman: deviceAmount ? fromDeviceAmount(deviceAmount, config.amountUnit) : undefined,
+        // مبلغ برگشتی دستگاه، همان ریال — دیگر جایی برای تبدیل نیست (OQ-11 = ب)
+        amountRial: deviceAmount ? Math.max(0, Math.round(deviceAmount)) : undefined,
       },
     }
   }

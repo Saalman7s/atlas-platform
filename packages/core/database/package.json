@@ -56,6 +56,7 @@
     "db:seed:bazaar": "tsx prisma/bazaar/seed.ts",
     "db:add-tenant:bazaar": "tsx prisma/bazaar/add-tenant.ts",
     "db:restore-aaween-avin-prices:bazaar": "tsx prisma/bazaar/scripts/restore-aaween-avin-base-prices.ts",
+    "db:rial-report:bazaar": "tsx prisma/bazaar/scripts/rial-migration-report.ts",
     "db:seed-dev-users:bazaar": "tsx prisma/bazaar/seed-dev-users.ts"
   },
   "dependencies": {

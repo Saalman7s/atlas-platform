@@ -3,7 +3,7 @@
 // جریان نقدی — بک‌اند ندارد، نمونه (بخش ۸ سند: مرز داده).
 import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts'
 import { Card, CardContent, CardHeader, CardHeading, CardToolbar, ComingSoonBadge, ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@atlas/ui'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { sampleCashFlowForecast } from '@/lib/sample-data'
 
 const chartConfig = {
@@ -12,6 +12,10 @@ const chartConfig = {
 } satisfies ChartConfig
 
 export function CashFlowCard() {
+  // کارت ۰۹ ریال: `formatter` نمودار یک callback است و hook داخلش صدا زده
+  // نمی‌شود — پس `fmt` در بدنهٔ کامپوننت گرفته و بسته می‌شود.
+  const { formatMoney: fmt } = useMoney()
+
   return (
     <Card>
       <CardHeader>
@@ -25,7 +29,7 @@ export function CashFlowCard() {
           <BarChart data={sampleCashFlowForecast}>
             <CartesianGrid vertical={false} />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
-            <ChartTooltip content={<ChartTooltipContent formatter={(v) => formatToman(Number(v))} />} />
+            <ChartTooltip content={<ChartTooltipContent formatter={(v) => fmt(Number(v))} />} />
             <Bar dataKey="inflow" fill="var(--color-inflow)" radius={4} />
             <Bar dataKey="outflow" fill="var(--color-outflow)" radius={4} />
           </BarChart>

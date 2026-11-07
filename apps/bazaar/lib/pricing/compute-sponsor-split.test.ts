@@ -17,14 +17,14 @@ describe('computeCategoryDiscount', () => {
 })
 
 describe('resolveItemDiscountPercent', () => {
-  it('تخفیف محصول اگر تنظیم شده باشد، اولویت دارد', () => {
+  it('تخفیف کالا اگر تنظیم شده باشد، اولویت دارد', () => {
     expect(resolveItemDiscountPercent(15, 20)).toBe(15)
     expect(resolveItemDiscountPercent(0, 20)).toBe(0) // صفرِ صریح هم معتبر است، نه «تنظیم‌نشده»
   })
-  it('بدون تخفیف محصول (null) — از دسته ارث می‌برد', () => {
+  it('بدون تخفیف کالا (null) — از دسته ارث می‌برد', () => {
     expect(resolveItemDiscountPercent(null, 20)).toBe(20)
   })
-  it('یک فاکتور با یک کالای دارای تخفیف محصولی و یکی بدون آن — هرکدام درصد درست خودش را می‌گیرد', () => {
+  it('یک فاکتور با یک کالای دارای تخفیف کالایی و یکی بدون آن — هرکدام درصد درست خودش را می‌گیرد', () => {
     const withProductOverride = resolveItemDiscountPercent(10, 20)
     const withoutOverride = resolveItemDiscountPercent(null, 20)
     expect(computeCategoryDiscount(1_000_000, withProductOverride)).toBe(100_000)

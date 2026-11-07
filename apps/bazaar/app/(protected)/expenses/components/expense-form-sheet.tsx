@@ -28,7 +28,7 @@ import {
   SheetTitle,
   Textarea,
 } from '@atlas/ui'
-import { formatToman, parseTomanInput } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useSuppliers } from '../../purchases/hooks/use-purchases'
 import { useConfirmedPurchases, useCreateExpense, useExpenseCategories } from '../hooks/use-expenses'
 import { EXPENSE_KIND_LABEL } from '../types'
@@ -53,6 +53,7 @@ export function ExpenseFormSheet({
 }
 
 function ExpenseForm({ onDone }: { onDone: () => void }) {
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, moneyInputValue } = useMoney()
   const categoriesQuery = useExpenseCategories()
   const categories = categoriesQuery.data?.data.items ?? []
   const suppliersQuery = useSuppliers()
@@ -148,9 +149,12 @@ function ExpenseForm({ onDone }: { onDone: () => void }) {
               id="expense-amount"
               dir="ltr"
               inputMode="numeric"
-              value={amount.toLocaleString('en-US')}
-              onChange={(e) => setAmount(parseTomanInput(e.target.value) ?? 0)}
+              value={moneyInputValue(amount)}
+              onChange={(e) => setAmount(parseMoneyInput(e.target.value) ?? 0)}
             />
+            {rialEquivalentHint(amount || null) && (
+              <p className="text-[11px] text-muted-foreground">{rialEquivalentHint(amount || null)}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label>تاریخ هزینه <span className="text-destructive">*</span></Label>
@@ -176,7 +180,7 @@ function ExpenseForm({ onDone }: { onDone: () => void }) {
             <Label>فاکتور(های) خرید هدف <span className="text-destructive">*</span></Label>
             {purchases.length === 0 ? (
               <p className="text-xs text-destructive">
-                هیچ فاکتور خرید تأییدشده‌ای نیست — هزینهٔ محصول فقط روی فاکتور تأییدشده
+                هیچ فاکتور خرید تأییدشده‌ای نیست — هزینهٔ کالا فقط روی فاکتور تأییدشده
                 سرشکن می‌شود.
               </p>
             ) : (
@@ -205,7 +209,7 @@ function ExpenseForm({ onDone }: { onDone: () => void }) {
                         </span>
                       </span>
                       <span className="shrink-0 text-xs text-muted-foreground font-mono">
-                        {toJalali(invoice.invoiceDate)} · {formatToman(invoice.total)}
+                        {toJalali(invoice.invoiceDate)} · {fmt(invoice.total)}
                       </span>
                     </button>
                   )

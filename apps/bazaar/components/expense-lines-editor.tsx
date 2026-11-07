@@ -30,7 +30,7 @@ import {
   SelectValue,
 } from '@atlas/ui'
 import { apiFetch } from '@/lib/api-fetch'
-import { formatToman, parseTomanInput } from '@/app/(protected)/products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 
 /** مرحله‌هایی که وارد بهای تمام‌شده می‌شوند — تنها مرحله‌های مجاز برای ردیف روی سند */
 export type ProductCostStage = 'PURCHASE' | 'PRODUCTION' | 'PACKAGING'
@@ -140,6 +140,7 @@ export function ExpenseLinesEditor({
   outputQty,
   disabled,
 }: ExpenseLinesEditorProps) {
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, unitLabel, moneyInputValue } = useMoney()
   const { categories } = useProductCostCategories(stages)
 
   const total = useMemo(() => lines.reduce((sum, l) => sum + (l.amount || 0), 0), [lines])
@@ -253,13 +254,16 @@ export function ExpenseLinesEditor({
                     : 'sm:col-span-6 space-y-1.5'
               }
             >
-              <Label className="text-xs">مبلغ (تومان)</Label>
+              <Label className="text-xs">مبلغ ({unitLabel})</Label>
               <Input
                 inputMode="numeric"
-                value={line.amount ? formatToman(line.amount) : ''}
-                onChange={(e) => patch(line.key, { amount: parseTomanInput(e.target.value) ?? 0 })}
+                value={line.amount ? moneyInputValue(line.amount) : ''}
+                onChange={(e) => patch(line.key, { amount: parseMoneyInput(e.target.value) ?? 0 })}
                 disabled={disabled}
               />
+              {rialEquivalentHint(line.amount || null) && (
+                <p className="text-[11px] text-muted-foreground">{rialEquivalentHint(line.amount || null)}</p>
+              )}
             </div>
 
             <div className="sm:col-span-1 flex justify-end">
@@ -279,7 +283,7 @@ export function ExpenseLinesEditor({
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-sm">
           <span className="text-muted-foreground">جمع ردیف‌های هزینه</span>
-          <span className="font-medium">{formatToman(total)} تومان</span>
+          <span className="font-medium">{fmt(total)}</span>
         </div>
 
         {preview && (
@@ -288,12 +292,12 @@ export function ExpenseLinesEditor({
           <div className="rounded-lg bg-muted/50 p-3 space-y-1 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">بهای کل (ورودی‌ها + هزینه‌ها)</span>
-              <span className="font-medium">{formatToman(preview.totalCost)} تومان</span>
+              <span className="font-medium">{fmt(preview.totalCost)}</span>
             </div>
             {preview.unitCost !== null && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">بهای تمام‌شدهٔ هر واحد خروجی</span>
-                <span className="font-medium">{formatToman(preview.unitCost)} تومان</span>
+                <span className="font-medium">{fmt(preview.unitCost)}</span>
               </div>
             )}
           </div>

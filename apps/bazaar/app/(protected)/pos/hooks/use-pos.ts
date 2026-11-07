@@ -10,6 +10,7 @@ import type {
   InvoiceStatus,
   NoBarcodeProduct,
   ProductLookupResult,
+  ProductPriceResult,
 } from '../types'
 import { apiFetch } from '@/lib/api-fetch'
 import { isLookupKeyLength } from '@/lib/sponsor/member-key'
@@ -19,6 +20,21 @@ export function useProductLookup() {
     mutationFn: (barcode: string) =>
       apiFetch<{ success: true; data: ProductLookupResult }>(
         `/api/invoices/lookup?barcode=${encodeURIComponent(barcode)}`,
+      ),
+  })
+}
+
+/**
+ * قیمت امروزِ یک محصول با شناسه — کارت ۱۸c بند ۲: برداشتن علامت اشانتیونِ قلمِ
+ * «ادامه‌دادهٔ» یک پیش‌فاکتورِ اشانتیونی، وقتی سبد قیمت کاتالوگش را نمی‌شناسد
+ * (`needsServerPrice`). `useMutation` است نه `useQuery` — صدا زدنش با کلیک اپراتور
+ * شروع می‌شود (یک قلمِ مشخص، نه یک کلیدِ کش‌شدنی)، نه با تغییر یک پارامتر رندر.
+ */
+export function useProductPrice() {
+  return useMutation({
+    mutationFn: (productId: string) =>
+      apiFetch<{ success: true; data: ProductPriceResult }>(
+        `/api/pos/product-price?productId=${encodeURIComponent(productId)}`,
       ),
   })
 }
@@ -36,8 +52,18 @@ export function useNoBarcodeProductSearch(query: string) {
 
 export interface CreateInvoicePayload {
   status: Extract<InvoiceStatus, 'DRAFT' | 'CONFIRMED'>
-  items: Array<{ productId: string; qty: number; barcodeScanned: string | null }>
-  /** تخفیف دستی اپراتور روی کل فاکتور، تومان — فقط مدیر می‌تواند بفرستد */
+  items: Array<{
+    productId: string
+    qty: number
+    barcodeScanned: string | null
+    /**
+     * فاز ۱۹ پ۳ (OQ-5 = ب): قلم اشانتیونِ مشتری. تنها فیلد قیمتی‌ای که کلاینت می‌فرستد
+     * و خودش قیمت نیست — قیمت صفر را سرور می‌سازد. فقط مدیر مجاز است؛ در غیر این صورت
+     * مسیر `/api/invoices` با ۴۰۳ رد می‌کند (کارت ۱۷).
+     */
+    isFreebie?: boolean
+  }>
+  /** تخفیف دستی اپراتور روی کل فاکتور، ریال — فقط مدیر می‌تواند بفرستد */
   discount?: number
   exhibitionId?: string | null
   sponsorCompanyId?: string | null

@@ -2,10 +2,12 @@
 
 // بدهکاران بزرگ — بک‌اند ندارد، نمونه (بخش ۸ سند: مرز داده). پیش‌نیازش صفحهٔ مشتریان است.
 import { Card, CardContent, CardHeader, CardHeading, CardToolbar, ComingSoonBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@atlas/ui'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { sampleTopDebtors } from '@/lib/sample-data'
 
 export function TopDebtorsCard() {
+  const { formatMoney: fmt } = useMoney()
+
   return (
     <Card>
       <CardHeader>
@@ -26,7 +28,7 @@ export function TopDebtorsCard() {
             {sampleTopDebtors.map((c) => (
               <TableRow key={c.id}>
                 <TableCell className="text-sm">{c.name}</TableCell>
-                <TableCell className="text-end font-mono text-sm">{formatToman(c.openBalance)}</TableCell>
+                <TableCell className="text-end font-mono text-sm">{fmt(c.openBalance)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

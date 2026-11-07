@@ -75,7 +75,15 @@ export async function GET(req: NextRequest) {
       }),
     ])
 
-    productCountMap = new Map(productCounts.map((p) => [p.supplierId, p._count._all]))
+    // کارت ۲۴ (فاز ۱۹): Product.supplierId اختیاری شد، پس groupBy روی آن از نظر تایپ
+    // `string | null` برمی‌گرداند — حتی اینجا که `where: { supplierId: { in: ids } }`
+    // عملاً محصولات بی‌تأمین‌کننده را فیلتر می‌کند (یک مقدار null هرگز با `in: string[]`
+    // تطبیق نمی‌خورد). فیلتر زیر صرفاً این ضمانت زمان‌اجرا را به تایپ‌چکر هم می‌گوید.
+    productCountMap = new Map(
+      productCounts
+        .filter((p): p is typeof p & { supplierId: string } => p.supplierId !== null)
+        .map((p) => [p.supplierId, p._count._all]),
+    )
     invoiceCountMap = new Map(invoiceCounts.map((p) => [p.supplierId, p._count._all]))
 
     for (const inv of confirmedInvoices) {

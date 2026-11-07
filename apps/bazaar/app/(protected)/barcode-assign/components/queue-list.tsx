@@ -14,7 +14,7 @@ import {
   ListToolbar,
   Skeleton,
 } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { QueueProduct } from '../types'
 
 interface QueueListProps {
@@ -27,6 +27,8 @@ interface QueueListProps {
 }
 
 export function QueueList({ search, onSearchChange, items, isLoading, selectedProductId, onSelect }: QueueListProps) {
+  const { formatMoney: fmt } = useMoney()
+
   return (
     <Card>
       <CardHeader>
@@ -74,7 +76,7 @@ export function QueueList({ search, onSearchChange, items, isLoading, selectedPr
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-medium text-foreground">{product.name}</span>
                   <span className="text-xs font-mono text-muted-foreground shrink-0">
-                    {formatToman(product.price)}
+                    {fmt(product.price)}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">

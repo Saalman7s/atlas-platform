@@ -1,135 +1,89 @@
-# HANDOFF — bazaar / phase 17, step 5
+# HANDOFF — bazaar / phase 17, step 5 — CLOSED by BZR-M18 (1405/07/27)
 
-> Written by manager session `BZR-M15` (`32eee509`) on 1405/07/21 (2026-10-13) at **20% context**
-> (199k of 1M). Predecessor handoff: **none — first manager session of this phase.**
-> (`BZR-M14` held the code from 1405/07/09 but did zero work; I closed its row.)
-> ⚠️ English by policy (`docs/core/playbook/LANGUAGE.md`); your only reader is you. Saeed and
-> technician ۰۴ get their report in chat, in Persian.
-> App and phase: **`bazaar`, phase `17`, step `5`.** Pack: [`PACK.md`](./PACK.md).
+> **Step 5 is code-complete and live-verified.** BZR-M18 shipped 13g · ۱۷ · ۱۸ · ۱۹ and card ۱۳ passed all 27 rows
+> (runs A, B1, B2, C) on `bazaar_phase17_verify`. Card status lives in `PACK.md`, findings in `RETRO.md`.
+> **Nothing is pushed.** Push go-ahead and the `pnpm-lock.yaml` `claude-runner` line are asked at the end of BZR-M18.
+> Next work is not in this phase: PR review/merge, deploy, and the ۰۴ questions in `RETRO.md`.
 
-## Where the phase stands
+## BZR-M18 → BZR-M19 (1405/07/27) — run the next bazaar phases
 
-**The pack exists and nothing has been dispatched.** Steps 1–4 and 6 of phase 17 are done and
-live; step 5 — closing a Jalali quarter, valuing inventory, the monthly report, and the profit
-split — starts at the canonical Prisma schema, because `AccountingPeriod`,
-`ProfitDistribution` and `ProfitShareSetting` do not exist yet. Thirteen cards in six waves are
-written, pre-flighted on the points I could check cheaply, and waiting. **Nothing is in flight,
-no worker holds uncommitted work, and there is one open question that needs Saeed, not you.**
+۰۴, verbatim: «چون به پایان محدودیت زمانی سشن چیزی نمانده؛ فازهای بعدی را اجرا کن تا در محدوده بعدی در مورد اصلاح نقشها صحبت کنیم».
 
-I handed off instead of dispatching wave 1 because I crossed 195k while auditing the pack. That
-was the right trade: dispatching would have put wave 1's three worker reports into a context
-already at the ceiling.
+- **Excluded:** ROADMAP phases **۲۳** (roles/permissions) and **۲۶** (activity log). ۰۴ discusses roles with you next window. Measured access model + my proposal (۲۳ before ۲۶) is in ROADMAP row ۲۶.
+- **Your first job:** read `docs/bazaar/ROADMAP.md` and pick the next bazaar phase(s) that are ⬜/🔄 and are not ۲۳/۲۶. Respect each row's own notes, e.g. Saeed closed ۲۴ at step ۳ and ۱۸ is low priority. Name the candidate(s) and your pick to ۰۴ in your first message, then start it: architect pack → cards, as in this phase.
+- **Branch:** phase ۱۷ is unmerged. Branch the new phase from `bazaar/bzr-m16-phase17` HEAD in a new worktree, so later phases build on it. Do not branch from `shared/main`.
+- **Still unanswered by ۰۴ (ask at the end of your session, not before):** push/PR go-ahead for `bazaar/bzr-m16-phase17` (650 commits ahead of `origin/main`), and the `pnpm-lock.yaml` `services/claude-runner: {}` line. **Never push, never commit `pnpm-lock.yaml`.**
+- **Pending outside this station:** Saeed/PMO runs card ۲۰'s backfill on production after deploy (`docs/bazaar/deployment/BACKFILL_SALE_ITEM_COST.md`).
+- **Verify env:** `bazaar_phase17_verify` + app on :4105 (`VERIFY_ENV.md`). Stop the app if your phase does not need it.
+- **Lessons (RETRO.md):** split live verification into ≤5-row `impl-verify` runs, each with its own start state and reset; `session-report.sh` fails for tech01, so watch context by the hook warning.
+> The text below is BZR-M17's handoff to BZR-M18, kept for history.
 
-## Cards
+---
 
-Paths, agents and waves are in [`PACK.md`](./PACK.md)'s ownership table — not repeated here.
-Status below; the pack's own column agrees with it.
+# HANDOFF — bazaar / phase 17, step 5 (BZR-M17 → BZR-M18)
 
-| # | status | agent | commit | note |
-|---|---|---|---|---|
-| ۰۱ | ⬜ not started | `impl-build` | | wave 1, alone. Schema + migration. **Everything depends on it** |
-| ۰۲ · ۰۳ · ۰۴ | ⬜ not started | `impl-build` ×3 | | wave 2, 3-way parallel. Pure math, no DB |
-| ۰۵ · ۰۶ · ۰۷ · ۰۸ | ⬜ not started | `impl-build` ×3 · `impl-feature` | | wave 3, 4-way parallel |
-| ۰۹ · ۱۱ | ⬜ not started | `impl-build` · `impl-feature` | | wave 4 |
-| ۱۰ · ۱۲ | ⬜ not started | `impl-build` · `impl-feature` | | wave 5 |
-| ۱۳ | 🚫 **blocked on environment** | `impl-verify` | | wave 6. Written in full on purpose. See below |
+> Written by manager `BZR-M17` on 1405/07/27 (2026-10-19) at ~210k context (hook warning).
+> Predecessor handoff: `BZR-M16`'s, in git at `4e97c59c` (this file's previous version).
+> English by policy; Mr. Erfanian (technician ۰۴) gets reports in Persian — start every Persian line with a
+> Persian word, commands/paths in separate code blocks, call him «آقای عرفانیان».
 
-## Decisions already made — do not relitigate
+## Where you work
 
-🔴 **Read them where they live and move on. Do not reproduce them in a new document.**
+- Worktree **`/home/tech01/projects/atlas-platform/.claude/worktrees/bzr-m16`**, branch **`bazaar/bzr-m16-phase17`**.
+  `EnterWorktree` with `path:` that directory first. Plain `git commit`, identity `Hadi Erfanian (tech01)`.
+- **Nothing is pushed.** Push go-ahead not given yet (asked again 1405/07/27). When given: push to `fork`, PR to
+  `atlas-programming/atlas-platform` `main` (`~/.claude/CLAUDE.md` «گیت»).
+- Never commit `pnpm-lock.yaml` (`services/claude-runner: {}` line). Put that in every worker prompt.
+- CRM demo is `CRM-M1`'s — do not touch `docs/bazaar/tasks/crm-demo/**` or `app/(protected)/customers/**`.
+- The harness refuses compound shell commands containing `git` + complex constructs in a worktree session: run
+  `git add` / `git commit` as separate plain commands; do multi-line edits via a python file in `$CLAUDE_JOB_DIR/tmp`.
 
-- **ت۱..ت۱۳ — the fixed inputs** are in [`BRIEF.md`](./BRIEF.md). They came from Saeed or from
-  measurement. Cards cite them as `BRIEF ت<n>`.
-- **ق۱..ق۱۳ — the architect's decisions**, including the three reconciliations, are in
-  [`PACK.md`](./PACK.md). Cards cite them as `ق<n>`.
+## Cards — status lives in `PACK.md`'s ownership table
 
-The two most expensive to forget, because no test catches either:
-
-1. 🔴 **`PRODUCT_COST` is never subtracted separately from period profit** (BRIEF ت۱). It is
-   already inside COGS. Adding it again is double-counting and nothing errors.
-2. 🔴 **COGS reads `Σ ExpenseAllocation.amount` over the period's CONFIRMED `ProductionOrder`s —
-   NOT `ProductionOrder.totalCost`** (ق, reconciliation 1). I verified the premise myself:
-   `lib/production/compute-production-cost.ts:55` is `totalCost = inputsTotal + expenseTotal`,
-   and `inputsTotal` was already counted in `purchasesValue` when the goods were bought.
-   Card ۰۶'s acceptance greps that neither `totalCost` nor `landedUnitCost` appears in
-   `collect-period-inputs.ts`. **Keep that grep.**
-
-Decisions **I** made this session that are not in either document:
-
-3. **Acceptance strategy is forced by the machine, not chosen.** No docker, no `psql`, no origin.
-   Builder cards are accepted by `vitest` over `apps/bazaar/lib/**` plus `tsc --noEmit` and
-   nothing else. **Card ۱۳ is the live psql/UI proof, written in full and marked blocked from the
-   day it was written** — do not fold any of it into a builder card and do not treat it as a gap
-   to delegate later. That is exactly what §۴-۶ب forbids.
-4. **`BZR-M14` is closed and you are not it.** I am `BZR-M15`; its row was a bare code
-   reservation with zero commits and zero files (`cb6fac3c`). Get your own code with
-   `./scripts/ops/ledger.sh claim`, and read `open --app bazaar` before assuming you need to.
-5. **Do not call `ledger.sh add-session` while your session is alive.** It is a *closing*
-   operation; calling it at the start puts your row in the "closed but alive" state §۲-۰ warns
-   about, which is worse than not registering at all. `claim` at the start, `add-session` at the end.
-
-## Open questions
-
-- 🔴 **For Saeed, not for you: may a CLOSED period ever be reopened?** Nothing in the spec or
-  ROADMAP says, and BRIEF ت۶ only forbids *recomputation*. The architect scoped it out — no route
-  in cards ۰۶/۰۷ may set `CLOSED → OPEN`, and card ۱۰ warns the user the close is irreversible
-  before the click. **That default is safe and I endorse it.** If Saeed wants a correction path
-  for a quarter closed by mistake, it is a 14th card, not an edit to these. Saeed signed off and
-  left on 1405/07/21; technician ۰۴ is the channel now and cannot answer this one.
-- ⚠️ **Before dispatching wave 5, check card ۱۲'s path against phase 9.** Card ۱۲ owns
-  `apps/bazaar/app/(protected)/reports/period/**`. Phase 24's ت۴۵ records that
-  `app/(protected)/reports/` is the phase-9 POS sales dashboard and was deliberately left
-  untouched. A new subdirectory is probably fine, but **probably is not measured** — one `ls` of
-  that directory before dispatch settles it.
-- **Four empty cells in the maturity ledger.** `./scripts/ops/ledger.sh best` returns `unknown`
-  for `period-close`, `profit-distribution`, `costing` and `capital`. That is an honest empty
-  cell, not a ledger bug, but **fill them at the retro** or the next session repeats this lap.
-
-## Traps found this session
-
-1. 🔴 **`git commit` fails on this checkout with "Author identity unknown".** `user.name` and
-   `user.email` are unset and nothing in the repo supplies them. Every commit needs
-   `git -c user.name='Etebar Dev' -c user.email='dev@etebar.ir' commit …` to match the rest of
-   the history. It cost me one failed commit and it will cost every worker one too unless the
-   dispatch prompt says so. **I put it in the architect's prompt and it worked; put it in every
-   worker prompt.** Reusable beyond this phase — a retro candidate for `docs/core/ops/`, or a
-   one-line `git config --local`, which I did not do because the checkout is shared.
-2. 🔴 **The unrun-number trap, seventh consecutive occurrence.** Card ۰۳ said `allocate.ts` has
-   "three other live routes" depending on it; measured, it is **five**
-   (`api/expenses/route.ts`, `lib/capital/credit-moves.ts`, `lib/costing/recompute-landed-cost.ts`,
-   `lib/costing/expense-lines.ts`, `lib/purchasing/compute-items.ts`). Fixed pre-dispatch in
-   `09c15295`. The card's *instruction* was right and is better justified at five — **the defect
-   was the number, not the judgement.** `PITFALLS.md` already carries this class; this is one more
-   witness that auditing a pack's numbers before dispatch pays every single time.
-3. ⚠️ **A maturity-ledger row's `why` text goes stale while its layer stays right.** The
-   `reports-export` row says "چهارده تست واحد"; the real count today is **20 `it()` across 2
-   files** (12 + 8). I copied the 14 into the architect's brief and the architect corrected me
-   from the repo. → **`ledger.sh best` is authoritative for the *layer and the copy reference*,
-   not for counts inside its prose.** Worth a line in `MATURITY_LEDGER.md` at the retro.
-4. ✅ **The architect correcting the manager's numbers is the system working.** It also found
-   `lib/money/allocate.ts` has **no test file at all** while three of my cards rest on its exact
-   remainder behaviour — card ۰۳ now adds one and is forbidden from editing it. I had not asked
-   for that check.
-
-## Tools and scripts created or changed this session
-
-**None.** Used: `ledger.sh` (`open`, `close`, `claim`, `best` ×7, `show`), `session-report.sh --self`
-(four times), `git show --stat` / targeted greps for the pack audit. I did not need
-`preflight.sh` or `card-audit.sh --paths` because no card has been dispatched yet — **run
-`card-audit.sh` on every card you close.**
+| state | cards |
+|---|---|
+| ✅ audited | ۰۱–۱۲ · ۱۴ · 14b · ۱۵ · 13f (fixture) · ۱۶ (OPENING_SEED instant) |
+| ⬜ next | **13f-fix** (see below) → **۱۷** (snapshot UI on close page, card written) → **۱۳ run A** rerun → **۱۳ run B** (screens) |
+| then | retro (`/impl-retro`), ledger close, push when ۰۴ says so |
 
 ## Do this first
 
-1. **Claim your code** (`./scripts/ops/ledger.sh claim --app bazaar --title 'مدیر — bazaar / فاز ۱۷ گام ۵'`)
-   and set your session title before anything else. Read `open --app bazaar` first.
-2. **Pre-flight card ۰۱ and dispatch wave 1 alone.** `./scripts/ops/preflight.sh --paths …` —
-   **do not pass `--port`**, it is for a *new* app and produces a false failure otherwise.
-   Card ۰۱ is the schema and migration; everything else blocks on it, so it runs by itself.
-   Remember `AGENTS.md`: canonical schema is `packages/core/database/prisma/bazaar/schema.prisma`,
-   the app-local copy must stay in sync, and Prisma 7 means `--config`, never `--schema`.
-3. **Audit card ۰۱ before wave 2** — `card-audit.sh --app bazaar --paths … --commit <hash>`, then
-   read the schema diff yourself. A migration is the one card where a clean audit is not enough.
-4. **Then wave 2, three cards in parallel** (۰۲ · ۰۳ · ۰۴) — non-overlapping paths, pure logic,
-   no DB. This is the cheapest wave in the pack and the one that proves the money math.
-5. Put the CLOSED-period reopen question to Saeed through ۰۴ whenever there is a natural moment.
-   It does not block waves 1–4.
+1. `./scripts/ops/ledger.sh claim --app bazaar --title "مدیر — bazaar / فاز ۱۷ (BZR-M18)"`.
+2. **Fixture fix (new small card, `impl-build`, owns `packages/core/database/prisma/bazaar/scripts/phase17-verify-fixture.ts`
+   + `VERIFY_ENV.md`):** the fixture hardcodes `purchaseUnitCost: 0` on every `InvoiceItem`/`SalesReturnItem`
+   (`phase17-verify-fixture.ts:642,829,887`), so the RETURN `StockMove` (unitCost 0) is the latest inbound move and
+   zeroes the PERIOD_END valuation (diagnosed by card ۱۶). Snapshot the product's real cost like the POS does.
+   The fixture DB `bazaar_phase17_verify` already holds an OPEN ۱۴۰۵ ف۱ period and two stray snapshots from run A
+   (an `OPENING_SEED` at the wrong instant, a `PERIOD_END` with value 0) — the card should **drop and recreate the
+   DB** (migrate deploy + script) so card ۱۳ starts clean. App runs on :4105 (`next dev -p 4105` in `apps/bazaar`;
+   `PORT=` is ignored); restart it after the DB is recreated.
+3. Card ۱۷ can go in parallel with the fixture fix (disjoint paths). Then card ۱۳ run A, then run B — prompts: see
+   how run A was dispatched (card ۱۳ header `dispatch:` line). Run A's first pass: ✅ rows ۱ ۲ ۳ ۱۶ ۲۰; login is
+   provider `password`, field `identifier` (not `email`) — tell the verifier.
+
+## Open question to raise (architect or ۰۴, not urgent)
+
+`valueStockAt` (`lib/inventory/valuation.ts`) costs stock by the **latest inbound move with non-null `unitCost`**,
+and a real POS `RETURN` writes `unitCost = InvoiceItem.purchaseUnitCost`. If a product's sale snapshot cost was 0
+(e.g. the 210 uncosted phase-0 imports), one return zeroes that product's valuation. Is a `RETURN` a costing move
+at all? Not measured on production data — scout before deciding.
+
+## Traps found this session
+
+1. `card-audit.sh` flags files under `dir/**` and `[id]/**` globs as OUTSIDE (6 false positives this session) —
+   fix it at the retro (BZR-M16's trap 2, still open).
+2. API session limits killed card ۱۶ mid-survey; resumed with `SendMessage` after reset, nothing lost. Check
+   `git status` before any redispatch.
+3. Workers sometimes claim a primitive doesn't exist (`Input` in `@atlas/ui` — it does). One grep before accepting.
+4. `PeriodDistributionRow` lacks stakeholder `kind`; card ۱۰ joins it client-side. Close the gap in a later card.
+5. 13f hit its 110-turn cap once; fixture cards are bigger than they look.
+
+## Answered 1405/07/27
+
+- Activity log ⟹ **ق۱۶** in PACK.md: a separate final bazaar phase, every user with own username/password/role.
+  Add that row to `docs/bazaar/ROADMAP.md` (a chore card, or yourself — it is docs) after scouting bazaar's `User`/`Role`.
+
+## Open questions for ۰۴ (asked 1405/07/27, unanswered)
+
+- Push go-ahead for `bazaar/bzr-m16-phase17`.
+- What to do about the `claude-runner` line in `pnpm-lock.yaml`.

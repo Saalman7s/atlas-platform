@@ -67,3 +67,29 @@ export const CAPITAL_MOVE_LABEL: Record<CapitalMoveKind, string> = {
   LOSS_ABSORBED: 'سهم زیان',
   ADJUSTMENT: 'اصلاح دستی',
 }
+
+// ─── فاز ۱۷ گام ۵ — تنظیمات تقسیم سود (کارت ۱۱) ──────────────────────────
+
+export type LossBearing = 'CAPITAL_ONLY' | 'SAME_AS_PROFIT'
+
+export interface ProfitShareSettingData {
+  /** وجود ردیف در DB — اگر false باشد پیش‌فرض‌ها نمایش داده می‌شوند */
+  exists: boolean
+  /** درصد سود خالص که به استخر سرمایه تعلق می‌گیرد (پیش‌فرض ۴۰) */
+  capitalSharePercent: number
+  /** نحوهٔ تحمل زیان — پیش‌فرض CAPITAL_ONLY (تصمیم سعید بند ۶-۴) */
+  lossBearing: LossBearing
+  /** آیا سود انباشته در وزن سرمایه حساب می‌شود — پیش‌فرض true (ق۱۱) */
+  retainedProfitEarnsCapitalReturn: boolean
+}
+
+export interface ProfitShareSettingResponse {
+  success: true
+  data: ProfitShareSettingData
+}
+
+export interface ProfitShareSettingPayload {
+  capitalSharePercent: number
+  lossBearing: LossBearing
+  retainedProfitEarnsCapitalReturn: boolean
+}

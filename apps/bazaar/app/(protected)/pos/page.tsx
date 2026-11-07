@@ -8,7 +8,8 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { Button, Card, CardContent, CardHeader, Container, KeenIcon } from '@atlas/ui'
+import { toast } from 'sonner'
+import { Alert, AlertIcon, AlertTitle, Button, Card, CardContent, CardHeader, Container, KeenIcon } from '@atlas/ui'
 import { computeCartTotals } from '@/lib/pricing/compute-cart-totals'
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import { BarcodeScannerInput } from './components/barcode-scanner-input'
@@ -17,8 +18,8 @@ import { PosTotals } from './components/pos-totals'
 import { SponsorPanel } from './components/sponsor-panel'
 import { PaymentDialog } from './components/payment-dialog'
 import { ProductFormSheet } from '../products/components/product-form-sheet'
-import { formatToman } from '../products/lib/format'
-import { useCart } from './hooks/use-cart'
+import { useMoney } from '@/hooks/use-money'
+import { cartSubmitBlockReason, cartTotalsLines, needsServerPrice, useCart } from './hooks/use-cart'
 import {
   useAutosaveDraft,
   useClearAutosaveDraft,
@@ -26,6 +27,7 @@ import {
   useDiscardDraft,
   useInvoiceForResume,
   useProductLookup,
+  useProductPrice,
 } from './hooks/use-pos'
 import { useSponsorSplit } from './hooks/use-sponsor-split'
 import type { CartItem, InvoiceRow, InvoiceStatus } from './types'
@@ -53,7 +55,8 @@ function getTabId(): string {
 const AUTOSAVE_INTERVAL_MS = 60_000
 
 function PosPageContent() {
-  const { items, addItem, addNoBarcodeItem, setQty, removeItem, clear, loadItems } = useCart()
+  const { items, addItem, addNoBarcodeItem, setQty, removeItem, toggleFreebie, setItemPrice, clear, loadItems } =
+    useCart()
   const [scanError, setScanError] = useState<string | null>(null)
   const [sponsorCompanyId, setSponsorCompanyId] = useState<string | null>(null)
   const [nationalId, setNationalId] = useState('')
@@ -69,10 +72,14 @@ function PosPageContent() {
   const { data: session } = useSession()
   const role = (session?.user as { role?: string } | undefined)?.role ?? ''
   // فاز ۶ (users-and-permissions): «اپراتور نتواند قیمت را تغییر دهد» — تخفیف دستی روی
-  // کل فاکتور عملاً تغییر قیمت است، پس فقط مدیر می‌بیندش.
-  const canApplyManualDiscount = role === 'ADMIN' || role === 'SUPER_ADMIN'
+  // کل فاکتور عملاً تغییر قیمت است، پس فقط مدیر می‌بیندش. قلم اشانتیون (فاز ۱۹ پ۳) هم
+  // تغییر قیمت است و همین نقش را می‌خواهد؛ یک متغیر برای هر دو، تا با گیتِ سمت سرور
+  // (`canSubmitFreebieLines` و گیت تخفیف دستی در `app/api/invoices/route.ts`) یکی بماند.
+  const isManager = role === 'ADMIN' || role === 'SUPER_ADMIN'
+  const canApplyManualDiscount = isManager
 
   const { settings } = useStoreSettings()
+  const { formatMoney: fmt, parseMoneyInput, moneyInputValue } = useMoney()
 
   // ⚠️ دورهٔ جاری فروش **فقط** از تنظیمات فروشگاه می‌آید (۱۴۰۵/۰۶/۱۲، به درخواست سعید):
   // «بدون کد ملی عادی می‌شود، با کد ملی نمایشگاهی» — پس انتخابگر نمایشگاه سر صندوق
@@ -84,6 +91,27 @@ function PosPageContent() {
   const autosave = useAutosaveDraft()
   const clearAutosave = useClearAutosaveDraft()
   const discardDraft = useDiscardDraft()
+  const productPrice = useProductPrice()
+
+  /**
+   * علامت اشانتیونِ یک قلم را برمی‌گرداند؛ اگر برداشتنِ آن قیمت کاتالوگ را نامعلوم
+   * می‌کرد (کارت ۱۸c بند ۲: قلمِ «ادامه‌دادهٔ» یک پیش‌فاکتورِ اشانتیونی)، قیمت را از
+   * `/api/pos/product-price` می‌گیرد. شکست شبکه این‌جا سبد را با یک قلمِ همیشه‌درحال‌بارگذاری
+   * گیر نمی‌دهد — علامت را برمی‌گرداند (دوباره اشانتیون) و خطا را به اپراتور می‌گوید.
+   */
+  const handleToggleFreebie = (productId: string) => {
+    const before = items.find((i) => i.productId === productId)
+    toggleFreebie(productId)
+    if (!before || !before.isFreebie) return
+    if (!needsServerPrice({ unitPrice: before.unitPrice, isFreebie: false })) return
+    productPrice.mutate(productId, {
+      onSuccess: (res) => setItemPrice(productId, res.data),
+      onError: (err: Error) => {
+        toggleFreebie(productId) // بازگشت به اشانتیون — قیمت کاتالوگ هنوز نامعلوم است
+        toast.error(`قیمت کالا از سرور نیامد: ${err.message}`)
+      },
+    })
+  }
 
   // شناسهٔ تب فقط سمت کلاینت معنی دارد؛ روی سرور رشتهٔ خالی است و افکت‌ها رد می‌شوند.
   // مقداردهی تنبل (نه داخل افکت) تا رندر آبشاری نسازد — هیچ‌کدام از این دو مقدار مستقیم
@@ -108,8 +136,19 @@ function PosPageContent() {
   // دیگر نه شیفت فعال را می‌خواند، نه هشدار «شیفت باز کنید»/«شیفت کهنه» نشان می‌دهد،
   // و فروش هرگز به‌خاطر نبودِ شیفت بلاک نمی‌شود.
 
-  const manualDiscountValue = canApplyManualDiscount ? parseInt(manualDiscount || '0', 10) || 0 : 0
-  const totals = useMemo(() => computeCartTotals(items, manualDiscountValue), [items, manualDiscountValue])
+  // ⚠️ ورودیِ تخفیف دستی در واحدِ **نمایش** تایپ می‌شود و خروجیِ parseMoneyInput همیشه
+  // ریال است — زیر «نمایش تومان» این یک ×۱۰ نیست، تبدیلِ مرزِ ورودی است (PACK §«۴»).
+  // قبلاً این خط parseInt خام بود، یعنی زیر تومان رقمِ تایپ‌شده ریال خوانده می‌شد.
+  const manualDiscountValue = canApplyManualDiscount ? (parseMoneyInput(manualDiscount) ?? 0) : 0
+  // ⚠️ سبد با `cartTotalsLines` به جمع‌ها می‌رود، نه مستقیم: قلم اشانتیون با قیمت صفر و
+  // تخفیف صفر وارد می‌شود، پس سهمش در subtotal و itemDiscount و total و planEligibleBase
+  // صفر است و از مسیر تخفیف (و از آن‌جا پایهٔ سهم شرکت پشتیبان) هم رد نمی‌شود.
+  const totals = useMemo(
+    () => computeCartTotals(cartTotalsLines(items), manualDiscountValue),
+    [items, manualDiscountValue],
+  )
+  // ۰۴ ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۳-الف): فقط شمارش — هیچ عددِ مبلغی از این نمی‌آید
+  const freebieCount = useMemo(() => items.filter((i) => i.isFreebie).length, [items])
 
   const split = useSponsorSplit({
     enabled: settings.featureSponsor,
@@ -147,6 +186,11 @@ function PosPageContent() {
         // بیشتر می‌شد — یعنی اپراتور عدد اشتباه را به مشتری می‌گفت.
         discountPercent:
           item.lineTotal > 0 ? Math.round((item.discountAmount / item.lineTotal) * 100) : 0,
+        // ⚠️ علامت اشانتیون هم برمی‌گردد. بدون این، قلمِ اشانتیونِ یک پیش‌فاکتور با
+        // مبلغ صفر و **بی‌برچسب** در سبد می‌نشست و ثبت مجددش قیمت کامل محصول را
+        // می‌گرفت (قیمت از کلاینت نمی‌آید، سرور از محصول می‌خواندش) — یعنی عددی که
+        // اپراتور دید با عددی که فاکتور شد یکی نبود.
+        isFreebie: item.isFreebie,
       })),
     )
     // ⚠️ همهٔ فیلدهای فرم برمی‌گردند، نه فقط اقلام (گزارش سعید ۱۴۰۵/۰۶/۱۲: کد ملی
@@ -158,7 +202,9 @@ function PosPageContent() {
     if (invoice.beneficiary?.sponsorCompanyId) {
       setSponsorCompanyId(invoice.beneficiary.sponsorCompanyId)
     }
-    setManualDiscount(invoice.discount > 0 ? String(invoice.discount) : '')
+    // مقدارِ ذخیره‌شده ریال است؛ برگرداندنش به فیلد باید در واحدِ نمایش باشد وگرنه
+    // زیر تومان با اولین ری‌رندر ده برابر خوانده می‌شود (کارت ۰۳b، `moneyInputValue`)
+    setManualDiscount(invoice.discount > 0 ? moneyInputValue(invoice.discount) : '')
     setResumedInvoiceId(invoice.id)
     refocusBarcode()
   }
@@ -203,6 +249,12 @@ function PosPageContent() {
           productId: i.productId,
           qty: i.qty,
           barcodeScanned: i.barcodeScanned,
+          // ⚠️ مسیر `/api/invoices/autosave` امروز این فیلد را می‌پذیرد ولی اعمال
+          // نمی‌کند (قلم را با قیمت کامل ذخیره می‌کند) — مسیر مالِ هیچ کارتی در این پک
+          // نیست و دست‌نخورده می‌ماند؛ در گزارش کارت ۱۸ آمده. فرستادنش از همین حالا
+          // درست است تا با وصل‌شدن `resolveFreebieLine` آن‌جا، پیش‌نویسِ ذخیرهٔ خودکار
+          // بی‌هیچ تغییری در این صفحه درست شود.
+          isFreebie: i.isFreebie,
         })),
         discount: snapshot.manualDiscountValue,
         exhibitionId: snapshot.exhibitionId,
@@ -221,7 +273,7 @@ function PosPageContent() {
       addItem(res.data)
       setScanError(null)
     } catch (err) {
-      setScanError(err instanceof Error ? err.message : `محصولی با بارکد «${barcode}» یافت نشد`)
+      setScanError(err instanceof Error ? err.message : `کالایی با بارکد «${barcode}» یافت نشد`)
     } finally {
       // چه پیدا شد چه نشد، اپراتور باید بدون کلیک اضافه بتواند کالای بعدی را بزند
       refocusBarcode()
@@ -241,7 +293,14 @@ function PosPageContent() {
     if (items.length === 0) return
     const res = await createInvoice.mutateAsync({
       status,
-      items: items.map((i) => ({ productId: i.productId, qty: i.qty, barcodeScanned: i.barcodeScanned })),
+      // فاز ۱۹ پ۳: `isFreebie` تنها فیلد قیمتی‌ای است که از این صفحه می‌رود — خودِ قیمت
+      // هرگز؛ صفر را سرور می‌سازد (کارت ۱۷، `app/api/invoices/validation.ts`).
+      items: items.map((i) => ({
+        productId: i.productId,
+        qty: i.qty,
+        barcodeScanned: i.barcodeScanned,
+        isFreebie: i.isFreebie,
+      })),
       discount: manualDiscountValue,
       exhibitionId: settings.featureExhibition ? exhibitionId : null,
       sponsorCompanyId: settings.featureSponsor ? sponsorCompanyId : null,
@@ -264,7 +323,11 @@ function PosPageContent() {
   }
 
   const busy = createInvoice.isPending
-  const canSubmit = items.length > 0 && !busy
+  // ۰۴ ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۱): اپراتوری که یک پیش‌فاکتورِ اشانتیونیِ مدیر را «ادامه»
+  // می‌دهد نباید با ۴۰۳ غافلگیر شود — دکمه از پیش غیرفعال است و پیامش واضح می‌گوید چرا.
+  // قیمتِ در راه (بند ۲) هم بی‌پیام غیرفعال می‌کند: چند ثانیه‌ای و گذراست.
+  const blockReason = cartSubmitBlockReason(items, isManager)
+  const canSubmit = blockReason === null && !busy
   // کارت «مشتری» همیشه هست — دست‌کم شمارهٔ موبایل مشتری را می‌گیرد. بخش کد ملی/طرح
   // پشتیبانِ داخلش خودش به `featureSponsor` و وجود قرارداد فعال گیت شده است.
 
@@ -291,6 +354,17 @@ function PosPageContent() {
           <div className="hidden lg:flex items-center gap-3">{submitButtons}</div>
         </div>
 
+        {/* ۰۴ ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۱): فقط وقتی اپراتور (نه مدیر) می‌بیندش — خودِ مدیر
+            راه حل دارد (برداشتن علامت اشانتیون)، اپراتور ندارد، پس باید بداند چرا دکمه
+            غیرفعال است، نه فقط حدس بزند. بالای فهرست اقلام، هم در دسکتاپ هم موبایل دیده
+            می‌شود (برخلاف دکمه‌های ثبت که دو جا رندر می‌شوند). */}
+        {blockReason === 'FREEBIE_OPERATOR' && (
+          <Alert variant="warning" appearance="light" data-testid="pos-freebie-operator-block">
+            <AlertIcon><KeenIcon icon="information-2" /></AlertIcon>
+            <AlertTitle>این فاکتور قلم اشانتیون دارد؛ ثبت آن فقط با مدیر است</AlertTitle>
+          </Alert>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-9">
           {/* اقلام — ستون بزرگ‌تر، مثل Metronic order-summary
               (به درخواست سعید: از lg نه xl — تبلت هم مثل دسکتاپ دو ستونه باشد) */}
@@ -315,8 +389,8 @@ function PosPageContent() {
                     mode="icon"
                     size="lg"
                     className="h-12 w-12"
-                    aria-label="محصول جدید"
-                    title="محصول جدید"
+                    aria-label="کالای جدید"
+                    title="کالای جدید"
                     onClick={() => setIsCreateProductOpen(true)}
                   >
                     <KeenIcon icon="plus" className="size-4" />
@@ -324,7 +398,13 @@ function PosPageContent() {
                 </div>
               </CardHeader>
               <CardContent className="p-2.5 sm:p-4">
-                <CartItems items={items} onQtyChange={setQty} onRemove={removeItem} />
+                <CartItems
+                  items={items}
+                  onQtyChange={setQty}
+                  onRemove={removeItem}
+                  canMarkFreebie={isManager}
+                  onToggleFreebie={handleToggleFreebie}
+                />
               </CardContent>
             </Card>
           </div>
@@ -343,6 +423,7 @@ function PosPageContent() {
                 canApplyManualDiscount={canApplyManualDiscount}
                 manualDiscountInput={manualDiscount}
                 onManualDiscountChange={setManualDiscount}
+                freebieCount={freebieCount}
               />
 
               <SponsorPanel
@@ -380,12 +461,12 @@ function PosPageContent() {
           <div className="flex items-center gap-5 min-w-0">
             <div className="flex flex-col">
               <span className="text-xs font-normal text-secondary-foreground">جمع فاکتور</span>
-              <span className="text-sm font-medium text-mono font-mono">{formatToman(totals.subtotal)}</span>
+              <span className="text-sm font-medium text-mono font-mono">{fmt(totals.subtotal)}</span>
             </div>
             <div className="flex flex-col">
               <span className="text-xs font-normal text-secondary-foreground">قابل پرداخت</span>
               <span className="text-lg font-bold text-mono font-mono tabular-nums">
-                {formatToman(customerAmount)}
+                {fmt(customerAmount)}
               </span>
             </div>
           </div>

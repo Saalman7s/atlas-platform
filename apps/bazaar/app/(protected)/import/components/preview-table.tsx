@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { ImportBatchItemRow } from '../types'
 
 const STATUS_LABEL: Record<ImportBatchItemRow['status'], { label: string; variant: 'success' | 'info' | 'destructive' }> = {
@@ -43,6 +43,7 @@ interface PreviewTableProps {
 }
 
 export function PreviewTable({ items, priceOverrides, onPriceChange, readOnly }: PreviewTableProps) {
+  const { formatMoney: fmt } = useMoney()
   function priceValue(item: ImportBatchItemRow): number | '' {
     const override = priceOverrides[item.id]
     if (override != null) return override
@@ -88,7 +89,7 @@ export function PreviewTable({ items, priceOverrides, onPriceChange, readOnly }:
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">{item.unit ?? '—'}</TableCell>
                       <TableCell className="text-sm font-mono">{item.qty.toLocaleString('en-US')}</TableCell>
-                      <TableCell className="text-sm font-mono">{formatToman(item.unitPrice)}</TableCell>
+                      <TableCell className="text-sm font-mono">{fmt(item.unitPrice)}</TableCell>
                       <TableCell className="text-sm font-mono">
                         {item.status === 'PROBLEM' ? (
                           '—'
@@ -140,7 +141,7 @@ export function PreviewTable({ items, priceOverrides, onPriceChange, readOnly }:
               <span className="font-mono">{item.qty.toLocaleString('en-US')} عدد</span>
             </div>
             <div className="flex items-center justify-between text-sm font-mono">
-              <span>خرید: {formatToman(item.unitPrice)}</span>
+              <span>خرید: {fmt(item.unitPrice)}</span>
               {item.status !== 'PROBLEM' && (
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs text-muted-foreground font-sans">فروش:</span>

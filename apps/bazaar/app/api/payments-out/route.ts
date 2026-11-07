@@ -24,7 +24,11 @@ import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { startOfTehranDay, tehranDateRangeToUtc } from '@/lib/reports/date-range'
 import { closeCreditForPayment } from '@/lib/capital/credit-moves'
+import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
+import { toRial, sumRial } from '@/lib/money/decimal'
+import type { Prisma } from '@prisma/bazaar-client'
 
+import { formatMoney, resolveMoneyDisplay } from '@/lib/money/display'
 const paymentOutCreateSchema = z
   .object({
     purchaseInvoiceId: z.string().trim().nullable().optional(),
@@ -121,7 +125,7 @@ export async function POST(req: NextRequest) {
   // می‌شد نه فلگ featureCapital سازمان.
   const organization = await db.organization.findUnique({
     where: { id: organizationId },
-    select: { featureCapital: true },
+    select: { featureCapital: true, displayTomanInsteadOfRial: true, tomanDisplayScope: true },
   })
   if (!organization) return jsonError('سازمان یافت نشد', 404)
   if (stakeholderId && !organization.featureCapital) {
@@ -138,6 +142,10 @@ export async function POST(req: NextRequest) {
 
   try {
     const created = await db.$transaction(async (tx) => {
+      // ق۷ پک: دورهٔ بسته‌ای که `paidAt` داخلش می‌افتد این پرداخت را رد می‌کند — پیش
+      // از هر نوشتن.
+      await assertPeriodOpen(tx, organizationId, paidAt)
+
       let purchaseInvoiceId: string | null = null
       // 'DRAFT' | 'CONFIRMED' | null (null = این پرداخت بابت سند هزینه است، نه فاکتور)
       let invoiceStatus: string | null = null
@@ -148,7 +156,10 @@ export async function POST(req: NextRequest) {
         // با قفلی که تأیید فاکتور می‌گیرد (purchase-invoices/[id]/confirm) سریالایز
         // می‌شود، پس یا این پرداخت زودتر می‌نشیند و تأیید آن را در محاسبهٔ مانده می‌بیند،
         // یا تأیید زودتر تمام می‌شود و این پرداخت از شاخهٔ CONFIRMED زیر عبور می‌کند.
-        const rows = await tx.$queryRaw<{ id: string; total: number; status: string }[]>`
+        // کارت ۰۱c — `"total"` حالا `numeric(20,0)` است؛ آنچه واقعاً برمی‌گردد
+        // `Prisma.Decimal` است، نه `number` — تایپ قدیمی دروغ می‌گفت و tsc راضی بود.
+        // تبدیل به ریال همین یک‌جا، همان لحظهٔ خوانش.
+        const rows = await tx.$queryRaw<{ id: string; total: Prisma.Decimal; status: string }[]>`
           SELECT "id", "total", "status"::text AS "status"
           FROM "PurchaseInvoice"
           WHERE "id" = ${data.purchaseInvoiceId} AND "organizationId" = ${organizationId}
@@ -157,14 +168,15 @@ export async function POST(req: NextRequest) {
         const row = rows[0]
         if (!row) throw new Error('NOT_FOUND_INVOICE')
         if (row.status === 'CANCELLED') throw new Error('INVOICE_CANCELLED')
+        const invoiceTotal = toRial(row.total)
 
         const paid = await tx.paymentOut.aggregate({
           where: { purchaseInvoiceId: row.id },
           _sum: { amount: true },
         })
-        const alreadyPaid = paid._sum.amount ?? 0
-        if (alreadyPaid + data.amount > row.total) {
-          throw new Error(`OVERPAY_INVOICE:${row.total - alreadyPaid}`)
+        const alreadyPaid = sumRial(paid._sum.amount)
+        if (alreadyPaid + data.amount > invoiceTotal) {
+          throw new Error(`OVERPAY_INVOICE:${invoiceTotal - alreadyPaid}`)
         }
 
         purchaseInvoiceId = row.id
@@ -181,7 +193,7 @@ export async function POST(req: NextRequest) {
           where: { expenseDocId: doc.id },
           _sum: { amount: true },
         })
-        const alreadyPaid = paid._sum.amount ?? 0
+        const alreadyPaid = sumRial(paid._sum.amount)
         if (alreadyPaid + data.amount > doc.amount) {
           throw new Error(`OVERPAY_EXPENSE:${doc.amount - alreadyPaid}`)
         }
@@ -262,6 +274,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, data: full }, { status: 201 })
   } catch (err) {
+    if (err instanceof ClosedPeriodError) {
+      return jsonError(closedPeriodMessage(err.jalaliYear, err.quarter, 'پرداخت'), 409)
+    }
     const message = (err as Error).message
     // خطای «بیش از مانده» عمداً خودِ عدد مانده را می‌گوید — «مبلغ زیاد است» بدون گفتن
     // چقدر، کاربر را وادار به حدس‌زدن می‌کند.
@@ -271,18 +286,22 @@ export async function POST(req: NextRequest) {
         return jsonError('فاکتور خرید یافت نشد', 404)
       case 'INVOICE_CANCELLED':
         return jsonError('این فاکتور باطل شده است — پرداخت ممکن نیست', 409)
-      case 'OVERPAY_INVOICE':
+      case 'OVERPAY_INVOICE': {
+        const display = resolveMoneyDisplay(organization, 'SCREEN')
         return jsonError(
-          `مبلغ از مانده بیشتر است — مانده این فاکتور ${Number(remaining).toLocaleString('en-US')} تومان است`,
+          `مبلغ از مانده بیشتر است — مانده این فاکتور ${formatMoney(Number(remaining), display)} است`,
           422,
         )
+      }
       case 'NOT_FOUND_EXPENSE':
         return jsonError('سند هزینه یافت نشد', 404)
-      case 'OVERPAY_EXPENSE':
+      case 'OVERPAY_EXPENSE': {
+        const display = resolveMoneyDisplay(organization, 'SCREEN')
         return jsonError(
-          `مبلغ از مانده بیشتر است — مانده این هزینه ${Number(remaining).toLocaleString('en-US')} تومان است`,
+          `مبلغ از مانده بیشتر است — مانده این هزینه ${formatMoney(Number(remaining), display)} است`,
           422,
         )
+      }
       default:
         throw err
     }

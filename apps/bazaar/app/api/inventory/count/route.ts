@@ -7,6 +7,8 @@ import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { computeAdjustment } from '@/lib/inventory/compute-adjustment'
+import { openStockCountDiscrepancy, resolveCountAdjustmentUnitCost } from '@/lib/inventory/count-discrepancy'
+import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -88,35 +90,75 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
   const data = parsed.data
 
-  const result = await db.$transaction(async (tx) => {
-    const applied: { productId: string; from: number; to: number; qty: number }[] = []
+  // یک «الان» واحد پیش از باز شدن تراکنش — نه داخل حلقه — تا همهٔ ردیف‌های این شمارش
+  // (چند کالایی) در یک دوره بمانند حتی اگر تراکنش از نیمه‌شب مرز فصل بگذرد؛ `StockMove`
+  // ستون تاریخ رویداد ندارد، پس دورهٔ اصلاح همان لحظهٔ نوشتن است (ق۳ پک).
+  const now = new Date()
 
-    for (const item of data.items) {
-      // موجودی سیستمی همین لحظه (نه مقداری که کاربر موقع بازکردن صفحه دید) —
-      // بین باز کردن صفحه و ثبت ممکن است فروش دیگری موجودی را عوض کرده باشد.
-      const product = await tx.product.findFirst({
-        where: { id: item.productId, organizationId },
-        select: { stockQty: true },
-      })
-      if (!product) throw new Error(`کالا با شناسهٔ ${item.productId} یافت نشد`)
+  try {
+    const result = await db.$transaction(async (tx) => {
+      // محافظ دورهٔ بسته، اولین دستور داخل تراکنش و پیش از هر خوانش/نوشتن (ق۱۲ پک).
+      await assertPeriodOpen(tx, organizationId, now)
 
-      const systemQty = product.stockQty ?? 0
-      const diff = computeAdjustment(systemQty, item.countedQty)
-      if (!diff.hasDifference) continue
+      const applied: { productId: string; from: number; to: number; qty: number }[] = []
 
-      const newQty = await applyStockMove(tx, {
-        organizationId,
-        productId: item.productId,
-        type: 'ADJUSTMENT',
-        qty: diff.qty,
-        note: data.note,
-        createdById: user.id,
-      })
-      applied.push({ productId: item.productId, from: systemQty, to: newQty, qty: diff.qty })
+      for (const item of data.items) {
+        // موجودی سیستمی همین لحظه (نه مقداری که کاربر موقع بازکردن صفحه دید) —
+        // بین باز کردن صفحه و ثبت ممکن است فروش دیگری موجودی را عوض کرده باشد.
+        const product = await tx.product.findFirst({
+          where: { id: item.productId, organizationId },
+          select: { stockQty: true },
+        })
+        if (!product) throw new Error(`کالا با شناسهٔ ${item.productId} یافت نشد`)
+
+        const systemQty = product.stockQty ?? 0
+        const diff = computeAdjustment(systemQty, item.countedQty)
+        if (!diff.hasDifference) continue
+
+        // فقط جهت ورودی (شمارش بیشتر از سیستم، diff.qty > 0) بها می‌گیرد — OQ-2 الف
+        // (PACK.md ۱۴۰۵/۰۸/۰۱): میانگین موزون متحرک همان کالا در همین لحظه (کارت ۰۴).
+        // جهت خروج همیشه null می‌ماند و کامنت دلیلش را می‌گوید، نه این‌جا: valueStockAt
+        // فقط حرکت‌های qty>0 را در میانگین می‌خواند، پس عددی روی خروج گذاشتن تزئینی
+        // می‌شد که یک خوانندهٔ بعدی اشتباه آن را مبنای بها می‌گرفت (سند کارت ۰۶).
+        const unitCost = diff.qty > 0
+          ? await resolveCountAdjustmentUnitCost(tx, organizationId, item.productId, now)
+          : null
+
+        const newQty = await applyStockMove(tx, {
+          organizationId,
+          productId: item.productId,
+          type: 'ADJUSTMENT',
+          qty: diff.qty,
+          unitCost,
+          note: data.note,
+          createdById: user.id,
+        })
+
+        // ردیف دفتر مغایرت — علامت طبق قرارداد ق۲ پک: مثبت = کسری، منفی = اضافه، یعنی
+        // دقیقاً عکسِ diff.qty (که «ورودی اصلاحی چقدر» را علامت می‌زند، نه «کسری چقدر»).
+        // stockMoveId=null: applyStockMove فقط stockQty را برمی‌گرداند، نه شناسهٔ حرکت —
+        // apply-stock-move.ts مال این کارت نیست (جدول مالکیت PACK)، پس لینک را کارت ۰۷
+        // (resolver) بعداً پر می‌کند (count-discrepancy.ts، کامنت بالای openStockCountDiscrepancy).
+        await openStockCountDiscrepancy(tx, {
+          organizationId,
+          productId: item.productId,
+          qty: -diff.qty,
+          systemQtyAtDiscovery: systemQty,
+          stockMoveId: null,
+          createdById: user.id,
+        })
+
+        applied.push({ productId: item.productId, from: systemQty, to: newQty, qty: diff.qty })
+      }
+
+      return applied
+    })
+
+    return NextResponse.json({ success: true, data: { applied: result } })
+  } catch (err) {
+    if (err instanceof ClosedPeriodError) {
+      return jsonError(closedPeriodMessage(err.jalaliYear, err.quarter, 'اصلاح'), 409)
     }
-
-    return applied
-  })
-
-  return NextResponse.json({ success: true, data: { applied: result } })
+    throw err
+  }
 }

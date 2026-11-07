@@ -5,7 +5,7 @@
 import { SampleDataNotice, SampleDataTable, Badge } from '@atlas/ui'
 import { toJalali } from '@atlas/persian-date'
 import type { ColumnDef } from '@tanstack/react-table'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { formatMoney, RIAL_LABEL } from '@/lib/money/display'
 import { sampleQuarterlyTransactions, type SampleQuarterlyRow } from '@/lib/sample-data'
 
 const columns: ColumnDef<SampleQuarterlyRow>[] = [
@@ -20,7 +20,7 @@ const columns: ColumnDef<SampleQuarterlyRow>[] = [
       </Badge>
     ),
   },
-  { accessorKey: 'amount', header: 'مبلغ', cell: ({ row }) => <span className="font-mono text-sm">{formatToman(row.original.amount)}</span> },
+  { accessorKey: 'amount', header: 'مبلغ', cell: ({ row }) => <span className="font-mono text-sm">{formatMoney(row.original.amount, { unit: 'RIAL', unitLabel: RIAL_LABEL })}</span> },
   { accessorKey: 'date', header: 'تاریخ', cell: ({ row }) => <span className="text-xs">{toJalali(row.original.date)}</span> },
 ]
 

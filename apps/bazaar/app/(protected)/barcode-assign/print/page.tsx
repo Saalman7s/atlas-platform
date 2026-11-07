@@ -5,7 +5,8 @@
 import { Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Button, Container, KeenIcon, Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
+import { useStoreSettings } from '@/providers/store-settings-provider'
 import { useLabels } from '../hooks/use-barcode-assign'
 import { BarcodeSvg } from '../components/barcode-svg'
 
@@ -22,6 +23,15 @@ function PrintLabelsContent() {
   const ids = (searchParams.get('ids') ?? '').split(',').map((s) => s.trim()).filter(Boolean)
   const { data, isLoading } = useLabels(ids)
   const products = data?.data ?? []
+  // 🔴 سطح `'PRINT'` — برگهٔ چاپ لیبل یکی از همان دو سطح چاپیِ کل برنامه است
+  // (OQ-5 = الف؛ دیگری فیش فروش). پیش‌فرض `'SCREEN'` این‌جا یعنی تنظیم «فقط
+  // فاکتور و پرینت» بی‌صدا کار نکند.
+  const { formatMoney: fmt } = useMoney('PRINT')
+  // ⚠️ این صفحه کلاینتی است و StoreSettings از provider می‌آید، نه به‌عنوان prop از
+  // سرور. تا نرسیدن تنظیمات، `useMoney` واحد پیش‌فرض (ریال) را می‌دهد — اگر اپراتور
+  // همان لحظه «چاپ» بزند، برگه با واحد اشتباه از چاپگر بیرون می‌آید. پس مثل خودِ
+  // برچسب‌ها منتظرش می‌مانیم و تا آن وقت دکمهٔ چاپ غیرفعال است.
+  const { isLoading: isSettingsLoading } = useStoreSettings()
 
   return (
     <>
@@ -46,7 +56,11 @@ function PrintLabelsContent() {
               <ToolbarTitle>چاپ برچسب</ToolbarTitle>
             </ToolbarHeading>
             <ToolbarActions>
-              <Button variant="primary" onClick={() => window.print()}>
+              <Button
+                variant="primary"
+                onClick={() => window.print()}
+                disabled={isLoading || isSettingsLoading}
+              >
                 <KeenIcon icon="printer" className="me-2 size-4" />
                 چاپ
               </Button>
@@ -55,7 +69,7 @@ function PrintLabelsContent() {
         </Container>
       </div>
 
-      {isLoading ? (
+      {isLoading || isSettingsLoading ? (
         <p className="print-hidden p-4 text-sm text-muted-foreground">در حال بارگذاری...</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 print:p-0 print:gap-2">
@@ -74,7 +88,7 @@ function PrintLabelsContent() {
                 {barcode.kind === 'LOCAL' && (
                   <span className="text-xs font-mono text-muted-foreground" dir="ltr">{product.sku}</span>
                 )}
-                <span className="text-xs font-mono">{formatToman(product.price)}</span>
+                <span className="text-xs font-mono">{fmt(product.price)}</span>
               </div>
             )),
           )}

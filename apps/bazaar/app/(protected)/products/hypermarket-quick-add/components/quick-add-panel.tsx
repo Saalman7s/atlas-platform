@@ -6,7 +6,7 @@
 import Link from 'next/link'
 import { Badge, Button, Card, Input, KeenIcon, Label } from '@atlas/ui'
 import { BarcodeScannerInput } from '../../../pos/components/barcode-scanner-input'
-import { parseTomanInput } from '../../lib/format'
+import { useMoney } from '@/hooks/use-money'
 
 interface QuickAddPanelProps {
   scanMessage: string | null
@@ -51,6 +51,7 @@ export function QuickAddPanel({
   onSubmit,
   onCancel,
 }: QuickAddPanelProps) {
+  const { parseMoneyInput, unitLabel, rialEquivalentHint, moneyInputValue } = useMoney()
   return (
     <Card className="p-4 space-y-4">
       {/* errorMessage هم پیام را نشان می‌دهد هم فوکوس را بعد از دریافت پاسخ به ورودی برمی‌گرداند
@@ -59,7 +60,7 @@ export function QuickAddPanel({
 
       {scanMessage && (
         <Link href="/products" className="block text-xs font-medium text-primary hover:underline">
-          رفتن به فهرست محصولات برای ویرایش
+          رفتن به فهرست کالاها برای ویرایش
         </Link>
       )}
 
@@ -97,15 +98,19 @@ export function QuickAddPanel({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="qa-price">
-                قیمت فروش (تومان) <span className="text-destructive">*</span>
+                قیمت فروش ({unitLabel}) <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="qa-price"
                 dir="ltr"
                 inputMode="numeric"
-                value={price === null ? '' : price.toLocaleString('en-US')}
-                onChange={(e) => onPriceChange(parseTomanInput(e.target.value))}
+                value={moneyInputValue(price)}
+                onChange={(e) => onPriceChange(parseMoneyInput(e.target.value))}
               />
+              {/* OQ-9 = ب: معادل ریالی زیر فیلد — فقط در حالت تومان */}
+              {rialEquivalentHint(price) && (
+                <p className="text-xs text-muted-foreground">{rialEquivalentHint(price)}</p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="qa-supplier">

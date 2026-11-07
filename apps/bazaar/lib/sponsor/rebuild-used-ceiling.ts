@@ -13,6 +13,7 @@
  * اجرا: `pnpm --filter @atlas/bazaar rebuild:sponsor-ceiling`
  */
 import { db } from '../db'
+import { sumRial } from '../money/decimal'
 
 async function main() {
   const beneficiaries = await db.sponsorBeneficiary.findMany({ select: { id: true, usedCeiling: true } })
@@ -23,7 +24,7 @@ async function main() {
       where: { beneficiaryId: beneficiary.id, status: 'CONFIRMED' },
       _sum: { eligibleAmount: true },
     })
-    const correct = agg._sum.eligibleAmount ?? 0
+    const correct = sumRial(agg._sum.eligibleAmount)
     if (correct !== beneficiary.usedCeiling) {
       await db.sponsorBeneficiary.update({ where: { id: beneficiary.id }, data: { usedCeiling: correct } })
       changed += 1

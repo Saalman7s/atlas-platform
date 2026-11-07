@@ -21,7 +21,7 @@ import {
   AlertDialogTitle,
 } from '@atlas/ui'
 import { ACTIVE_SHIFT_KEY } from '../../shifts/hooks/use-shifts'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { apiFetch, jsonBody } from '@/lib/api-fetch'
 import { roundCash } from '@/lib/store-settings'
 import { useStoreSettings } from '@/providers/store-settings-provider'
@@ -77,6 +77,7 @@ export function PaymentDialog({ invoice, open, onClose }: Props) {
 
 function PaymentDialogInner({ invoice, open, onClose }: Props & { invoice: InvoiceRow }) {
   const { settings } = useStoreSettings()
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, unitLabel, display } = useMoney()
   const [mode, setMode] = useState<'single' | 'split' | 'card'>('single')
   const [rows, setRows] = useState<PaymentRow[]>([
     { method: 'CASH', amount: '' },
@@ -90,12 +91,20 @@ function PaymentDialogInner({ invoice, open, onClose }: Props & { invoice: Invoi
 
   const customerAmount = invoice.customerAmount
   const hasSponsor = invoice.sponsorAmount > 0
+  // ۰۴ ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۳-ب): فقط شمارش — هیچ مبلغی این‌جا تغییر نمی‌کند
+  const freebieCount = invoice.items.filter((i) => i.isFreebie).length
 
   // گرد کردن فقط روی نقدی. مبلغ خود فاکتور دست‌نخورده می‌ماند.
   const roundedCash = roundCash(customerAmount, settings.cashRoundingStep)
   const roundingDelta = roundedCash - customerAmount
 
-  const toNum = (s: string) => parseInt(s.replace(/[^\d]/g, ''), 10) || 0
+  // 🔴 فیلدِ مبلغِ پرداخت در واحدِ **نمایش** تایپ می‌شود؛ خروجی همیشه ریال است
+  // (PACK §«۴» — تبدیلِ مرزِ ورودی، نه یک ×۱۰ در منطق). قبلاً parseInt خام بود، یعنی
+  // زیر «نمایش تومان» عددِ تایپ‌شده ریال خوانده می‌شد و پرداختِ ثبت‌شده ۱۰ برابر
+  // کم می‌شد — بدترین جای ممکن برای خطای واحد.
+  const toNum = (s: string) => parseMoneyInput(s) ?? 0
+  // OQ-9 = ب — معادل ریالیِ همان چیزی که اپراتور تایپ کرده، زیر همان فیلد
+  const amountHint = (raw: string) => rialEquivalentHint(parseMoneyInput(raw))
   const totalEntered = rows.reduce((s, r) => s + toNum(r.amount), 0)
   const remaining = customerAmount - totalEntered
   const splitValid = remaining === 0 && rows.every((r) => toNum(r.amount) > 0)
@@ -135,30 +144,36 @@ function PaymentDialogInner({ invoice, open, onClose }: Props & { invoice: Invoi
           <AlertDialogTitle>دریافت پرداخت — فاکتور #{invoice.number}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-1 text-sm">
+              {freebieCount > 0 && (
+                <div className="flex justify-between text-muted-foreground" data-testid="payment-dialog-freebie-count">
+                  <span>اشانتیون</span>
+                  <span className="font-mono">{freebieCount.toLocaleString('fa-IR')} قلم</span>
+                </div>
+              )}
               {hasSponsor && (
                 <>
                   <div className="flex justify-between text-muted-foreground">
                     <span>تخفیف فروشگاهی</span>
-                    <span className="font-mono text-success">{formatToman(invoice.discountAmount)}</span>
+                    <span className="font-mono text-success">{fmt(invoice.discountAmount)}</span>
                   </div>
                   <div className="flex justify-between text-muted-foreground">
                     <span>سهم شرکت پشتیبان</span>
-                    <span className="font-mono text-success">{formatToman(invoice.sponsorAmount)}</span>
+                    <span className="font-mono text-success">{fmt(invoice.sponsorAmount)}</span>
                   </div>
                 </>
               )}
               <div className="flex justify-between font-semibold text-foreground">
                 <span>سهم مشتری (مبلغ دریافتی)</span>
-                <span className="font-mono">{formatToman(customerAmount)}</span>
+                <span className="font-mono">{fmt(customerAmount)}</span>
               </div>
               {roundingDelta !== 0 && (
                 <div className="flex justify-between text-muted-foreground">
                   <span>نقدی پس از گرد کردن</span>
                   <span className="font-mono">
-                    {formatToman(roundedCash)}
+                    {fmt(roundedCash)}
                     <span className="ms-1 text-xs">
                       ({roundingDelta > 0 ? '+' : '−'}
-                      {formatToman(Math.abs(roundingDelta))})
+                      {fmt(Math.abs(roundingDelta))})
                     </span>
                   </span>
                 </div>
@@ -229,7 +244,7 @@ function PaymentDialogInner({ invoice, open, onClose }: Props & { invoice: Invoi
                       {METHOD_LABEL[m]}
                       {m === 'CASH' && roundingDelta !== 0 && (
                         <span className="ms-auto font-mono text-xs text-muted-foreground">
-                          {formatToman(roundedCash)}
+                          {fmt(roundedCash)}
                         </span>
                       )}
                     </Button>
@@ -261,12 +276,17 @@ function PaymentDialogInner({ invoice, open, onClose }: Props & { invoice: Invoi
                     <Input
                       type="number"
                       min="0"
+                      // زیر تومان مبلغ می‌تواند یک رقم اعشار داشته باشد (NQ-3 = الف)
+                      step={display.unit === 'TOMAN' ? 0.1 : 1}
                       className="flex-1"
-                      placeholder="مبلغ"
+                      placeholder={`مبلغ (${unitLabel})`}
                       value={row.amount}
                       onChange={(e) => updateRow(idx, { amount: e.target.value })}
                     />
                   </div>
+                  {amountHint(row.amount) && (
+                    <p className="text-xs text-muted-foreground">{amountHint(row.amount)}</p>
+                  )}
                   {row.method !== 'CASH' && (
                     <div className="flex gap-2">
                       <Input
@@ -287,7 +307,7 @@ function PaymentDialogInner({ invoice, open, onClose }: Props & { invoice: Invoi
               ))}
               <div className={`text-xs flex justify-between ${remaining !== 0 ? 'text-destructive' : 'text-success'}`}>
                 <span>مانده</span>
-                <span className="font-mono">{formatToman(remaining)}</span>
+                <span className="font-mono">{fmt(remaining)}</span>
               </div>
               <button
                 type="button"

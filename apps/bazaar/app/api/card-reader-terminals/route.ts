@@ -17,7 +17,6 @@ const TERMINAL_SELECT = {
   port: true,
   terminalCode: true,
   merchantCode: true,
-  amountUnit: true,
   timeoutSeconds: true,
   isActive: true,
   isDefault: true,
@@ -56,7 +55,9 @@ const terminalCreateSchema = z.object({
   terminalCode: optionalText(40),
   merchantCode: optionalText(40),
   authToken: optionalText(300),
-  amountUnit: z.enum(['RIAL', 'TOMAN']),
+  // فیلد واحد پول دستگاه حذف شد (OQ-11 = ب) — دستگاه همیشه ریال می‌گیرد. zod به‌طور
+  // پیش‌فرض کلیدهای ناشناخته را strip می‌کند، پس یک کلاینت قدیمی که هنوز آن فیلد را
+  // می‌فرستد ۴۲۲/۵۰۰ نمی‌گیرد، فقط آن کلید نادیده گرفته می‌شود.
   timeoutSeconds: z.number().int().min(5, 'حداقل ۵ ثانیه').max(600, 'حداکثر ۶۰۰ ثانیه'),
   isActive: z.boolean(),
   isDefault: z.boolean(),

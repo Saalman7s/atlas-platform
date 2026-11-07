@@ -22,6 +22,7 @@ import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
 import { NoActivePartnersError, openCreditForInvoice } from '@/lib/capital/credit-moves'
+import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
@@ -52,6 +53,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
   try {
     await db.$transaction(async (tx) => {
+      // ق۷ پک: دورهٔ بسته‌ای که `invoiceDate` داخلش می‌افتد این تأیید را رد می‌کند —
+      // پیش از هر نوشتن، همان‌طور که closed-period-guard.ts می‌خواهد.
+      await assertPeriodOpen(tx, organizationId, invoice.invoiceDate)
+
       // قفل خوش‌بینانه روی خودِ وضعیت: اگر دو درخواست تأیید هم‌زمان برسند، فقط آن‌که
       // اول به این UPDATE می‌رسد count=1 می‌گیرد و دومی کاری نمی‌کند — بدون این، هر دو
       // StockMove می‌ساختند و موجودی دو برابر می‌شد.
@@ -114,6 +119,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       })
     })
   } catch (err) {
+    if (err instanceof ClosedPeriodError) {
+      return jsonError(closedPeriodMessage(err.jalaliYear, err.quarter, 'سند'), 409)
+    }
     if (err instanceof NoActivePartnersError) {
       return jsonError(
         'این سازمان ماژول سرمایه را روشن کرده ولی هیچ شریک فعالی ندارد — پیش از تأیید فاکتور، شریک را در «ذی‌نفعان و سرمایه» تعریف یا فعال کنید',

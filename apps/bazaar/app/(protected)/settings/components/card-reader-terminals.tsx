@@ -47,7 +47,6 @@ interface FormState {
   terminalCode: string
   merchantCode: string
   authToken: string
-  amountUnit: 'RIAL' | 'TOMAN'
   timeoutSeconds: string
   isActive: boolean
   isDefault: boolean
@@ -61,7 +60,6 @@ const EMPTY_FORM: FormState = {
   terminalCode: '',
   merchantCode: '',
   authToken: '',
-  amountUnit: 'RIAL',
   timeoutSeconds: '90',
   isActive: true,
   isDefault: false,
@@ -76,7 +74,6 @@ function toPayload(form: FormState) {
     terminalCode: form.terminalCode.trim() || null,
     merchantCode: form.merchantCode.trim() || null,
     authToken: form.authToken.trim() || null,
-    amountUnit: form.amountUnit,
     timeoutSeconds: parseInt(form.timeoutSeconds || '90', 10) || 90,
     isActive: form.isActive,
     isDefault: form.isDefault,
@@ -132,7 +129,6 @@ export function CardReaderTerminals() {
       merchantCode: t.merchantCode ?? '',
       // توکن هرگز از API برنمی‌گردد؛ خالی یعنی «دست نزن»
       authToken: '',
-      amountUnit: t.amountUnit,
       timeoutSeconds: String(t.timeoutSeconds),
       isActive: t.isActive,
       isDefault: t.isDefault,
@@ -190,7 +186,6 @@ export function CardReaderTerminals() {
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {DRIVER_LABEL[t.driver]}
                   {t.host && ` · ${t.host}${t.port ? `:${t.port}` : ''}`}
-                  {` · ${t.amountUnit === 'RIAL' ? 'ریالی' : 'تومانی'}`}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -304,33 +299,16 @@ export function CardReaderTerminals() {
             </>
           )}
 
-          <div className="flex gap-2">
-            <div className="flex-1 space-y-1.5">
-              <Label htmlFor="crt-unit">واحد پول دستگاه</Label>
-              <select
-                id="crt-unit"
-                className="border-input bg-background flex h-9 w-full rounded-md border px-3 text-sm"
-                value={form.amountUnit}
-                onChange={(e) => setForm({ ...form, amountUnit: e.target.value as 'RIAL' | 'TOMAN' })}
-              >
-                <option value="RIAL">ریال (×۱۰)</option>
-                <option value="TOMAN">تومان</option>
-              </select>
-            </div>
-            <div className="w-32 space-y-1.5">
-              <Label htmlFor="crt-timeout">مهلت (ثانیه)</Label>
-              <Input
-                id="crt-timeout"
-                type="number"
-                min="5"
-                value={form.timeoutSeconds}
-                onChange={(e) => setForm({ ...form, timeoutSeconds: e.target.value })}
-              />
-            </div>
+          <div className="w-32 space-y-1.5">
+            <Label htmlFor="crt-timeout">مهلت (ثانیه)</Label>
+            <Input
+              id="crt-timeout"
+              type="number"
+              min="5"
+              value={form.timeoutSeconds}
+              onChange={(e) => setForm({ ...form, timeoutSeconds: e.target.value })}
+            />
           </div>
-          <p className="text-xs text-muted-foreground">
-            واحد پول را اشتباه نگذارید — دستگاه ریالی با تنظیم تومانی، ده‌یک مبلغ را می‌گیرد.
-          </p>
 
           <div className="flex items-center justify-between">
             <Label htmlFor="crt-active" className="cursor-pointer text-sm">فعال</Label>

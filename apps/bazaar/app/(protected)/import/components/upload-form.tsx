@@ -29,6 +29,8 @@ export function UploadForm({ onSubmit, isSubmitting }: UploadFormProps) {
   const categories = categoriesQuery.data?.data.items ?? []
   const [supplierName, setSupplierName] = useState('')
   const [categoryId, setCategoryId] = useState('')
+  // NQ-2 = ج (PACK.md §«پرسش‌های تازه»): پیش‌فرض همیشه RIAL است — «تنظیم پیش فرض ریال باشد».
+  // تنظیم نمایش به این مسیر ذخیره‌سازی نمی‌رسد (PACK §«۴»).
   const [currency, setCurrency] = useState<ImportBatchCurrency>('RIAL')
   const [file, setFile] = useState<File | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)

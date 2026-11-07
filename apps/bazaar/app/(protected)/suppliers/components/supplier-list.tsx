@@ -34,7 +34,7 @@ import {
   Skeleton,
   Switch,
 } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useSupplierList, useToggleSupplierActive } from '../hooks/use-suppliers'
 import { SupplierFormSheet } from './supplier-form-sheet'
 import type { SupplierRow, SupplierStatusFilter } from '../types'
@@ -48,6 +48,7 @@ const STATUS_OPTIONS: Array<{ value: SupplierStatusFilter; label: string }> = [
 /** مانده بدهی خرید — Σ PurchaseInvoice.total − Σ PaymentOut.amount (فقط CONFIRMED).
  * محاسبه‌اش این‌جا انجام نمی‌شود (API انجام می‌دهد)، فقط لینک به گزارش تسویه. */
 function DebtCell({ supplier }: { supplier: SupplierRow }) {
+  const { formatMoney: fmt } = useMoney()
   if (supplier.purchaseInvoiceCount === 0) return <span className="text-muted-foreground">—</span>
   return (
     <Link
@@ -55,7 +56,7 @@ function DebtCell({ supplier }: { supplier: SupplierRow }) {
       className="font-mono text-sm text-primary hover:underline"
       title="مشاهده در تسویه با تأمین‌کننده"
     >
-      {formatToman(supplier.debtBalance)}
+      {fmt(supplier.debtBalance)}
     </Link>
   )
 }
@@ -103,7 +104,7 @@ export function SupplierList() {
     {
       id: 'productCount',
       size: 100,
-      header: ({ column }) => <DataGridColumnHeader column={column} title="محصولات" />,
+      header: ({ column }) => <DataGridColumnHeader column={column} title="کالاها" />,
       cell: ({ row }) => <span className="font-mono text-sm">{row.original.productCount.toLocaleString('fa-IR')}</span>,
     },
     {
@@ -261,7 +262,7 @@ export function SupplierList() {
                         </div>
                       </div>
                       <div className="mt-3 pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-                        <span>{supplier.productCount} محصول · {supplier.purchaseInvoiceCount} فاکتور</span>
+                        <span>{supplier.productCount} کالا · {supplier.purchaseInvoiceCount} فاکتور</span>
                         <DebtCell supplier={supplier} />
                       </div>
                     </Card>
