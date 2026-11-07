@@ -16,11 +16,15 @@
 //  3) The secondary column is a flex column (`min-h-0 grow`) instead of a
 //     `max-h-[calc(100vh-2rem)]` box, so its list scrolls inside a header that
 //     stays put (the «+ new session» button never scrolls away).
+//  4) SMO-M36/D1: the expanded sidebar is resizable from its end edge
+//     (`SidebarResizeHandle`, min/max, `localStorage`) — upstream is fixed at
+//     290px. `relative` is not needed: the root is already `fixed`.
 'use client'
 
 import { useSidebar } from '@/hooks/use-sidebar'
 import { IconNav } from './icon-nav'
 import { SidebarChats } from './sidebar-chats'
+import { SidebarResizeHandle } from './sidebar-resize-handle'
 
 export function Sidebar() {
   const { isCollapsed } = useSidebar()
@@ -29,6 +33,7 @@ export function Sidebar() {
     <div className="fixed top-0 bottom-0 z-20 flex items-stretch shrink-0 w-(--sidebar-width) bg-muted">
       <IconNav />
       {!isCollapsed && <SidebarSecondary />}
+      {!isCollapsed && <SidebarResizeHandle />}
     </div>
   )
 }

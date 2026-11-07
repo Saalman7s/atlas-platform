@@ -15,6 +15,11 @@
 //   پیش از این ردیف `text-xs` بود و کد سشن ۱۱px — ریزتر از قالب.
 //   Tooltip ها `side="left"`: در RTL محتوا سمت چپ است و `right` از لبه‌ی
 //   صفحه بیرون می‌زد.
+// - SMO-M36/D1 (سعید ۰۸/۱۸): بالت رنگی ⇒ یک آیکون حالت پیش از نام
+//   (`session-status.ts` نگاشت خالص، `session-status-icon.tsx` نمایش)؛ ردیف
+//   همیشه RTL و نام داخل `<bdi>` تا نام انگلیسی هم از راست بنشیند و چینش
+//   ردیف را برنگرداند؛ فیلتر فعال/آرشیو + مرتب‌سازی (`sidebar-filter-menu.tsx`)
+//   با ذخیره در `localStorage` (`sidebar-prefs-store.ts`).
 import { Suspense, useCallback, useMemo } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
@@ -25,38 +30,37 @@ import {
 } from '@atlas/ui'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { useConsoleAccess } from '@/components/layouts/console-access-context'
-import { KeenIcon } from '@atlas/ui'
 import { useConsoleSessions } from '@/components/session-rail/use-console-sessions'
-import { classifySession, SESSION_CLASS_BADGE } from '@/app/dashboard/console/components/session-classify'
 import { relativeTimeFa, stateLabelFa } from '@/app/dashboard/console/strings'
 import { compactSessionTitle, shortenCwd, type ConsoleSessionRow } from '@/app/dashboard/console/types'
 import { cn } from '@/lib/utils'
 import { NewSessionButton } from '@/app/dashboard/chat/components/new-session/new-session-button'
 import type { NewSessionResult } from '@/app/dashboard/chat/components/new-session/hooks'
 import { contextSize } from '@/app/dashboard/chat/components/side-panel/context-size'
+import { SidebarFilterMenu } from './sidebar-filter-menu'
+import { useSidebarPrefs } from './sidebar-prefs-store'
+import {
+  handedOffKeys,
+  isArchivedSession,
+  sessionRowKey,
+  sessionStatusIcon,
+  sortSessions,
+} from './session-status'
+import { SessionStatusIconView } from './session-status-icon'
 
 // ---- ردیف فشرده -------------------------------------------------------
-// یک خط، ۳۲px ارتفاع (`h-8` ی منوی demo4). نقطه‌ی وضعیت رنگی + نام truncate + Tooltip.
-const STATUS_DOT: Record<
-  'question' | 'disconnected' | 'active' | 'calm',
-  string
-> = {
-  active:       'bg-success',
-  question:     'bg-warning',
-  disconnected: 'bg-destructive',
-  calm:         'bg-secondary-foreground/40',
-}
-
+// یک خط، ۳۲px ارتفاع (`h-8` ی منوی demo4). آیکون حالت + نام truncate + Tooltip.
 interface CompactRowProps {
   row: ConsoleSessionRow
   active: boolean
   onSelect: () => void
   showInstance: boolean
+  handedOff: boolean
 }
 
-function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
-  const cls = classifySession(row)
-  const dotColor = STATUS_DOT[cls]
+function CompactRow({ row, active, onSelect, showInstance, handedOff }: CompactRowProps) {
+  const statusIcon = sessionStatusIcon(row, handedOff)
+  const statusLabel = handedOff ? `${stateLabelFa(row.state)} · تحویل به جانشین` : stateLabelFa(row.state)
   const displayName = row.name ?? row.sessionId ?? row.id ?? '—'
   const parsed = compactSessionTitle(displayName)
   // SMO-M36/C: اندازه‌ی context — نبودِ عدد ⇒ هیچ چیز
@@ -71,7 +75,6 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
         <TooltipTrigger asChild>
           <button
             type="button"
-            dir="auto"
             onClick={onSelect}
             className={cn(
               'flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-start text-sm transition-colors',
@@ -80,11 +83,8 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
                 : 'text-accent-foreground hover:bg-background hover:text-primary',
             )}
           >
-            {/* نقطه‌ی وضعیت */}
-            <span
-              className={cn('size-1.5 shrink-0 rounded-full', dotColor)}
-              aria-label={stateLabelFa(row.state)}
-            />
+            {/* SMO-M36/D1: تنها نشانه‌ی حالت، پیش از نام */}
+            <SessionStatusIconView icon={statusIcon} label={statusLabel} />
             {/* کد سشن — همیشه دیده می‌شود؛ تیتر truncate می‌شود */}
             {parsed.code && (
               <span
@@ -95,8 +95,10 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
               </span>
             )}
             {/* نام/عنوان */}
-            <span className="min-w-0 flex-1 truncate">
-              {parsed.title}
+            {/* SMO-M36/D1: جهت ردیف از والد (RTL)؛ `<bdi>` فقط متن را ایزوله
+                می‌کند ⇒ نام انگلیسی هم از راست، بی برگرداندن چینش ردیف. */}
+            <span className="min-w-0 flex-1 truncate text-start">
+              <bdi>{parsed.title}</bdi>
             </span>
             {/* SMO-M36/C: عدد فشرده‌ی context؛ عدد کامل در Tooltip ردیف */}
             {ctx && (
@@ -108,10 +110,6 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
                 {ctx.compact}
               </span>
             )}
-            {/* SMO-M32/4 (سعید ۰۸/۱۴): done ⇒ فقط یک تیک در دایره کنار نام */}
-            {row.state === 'done' && (
-              <span className="shrink-0" title={stateLabelFa(row.state)} aria-label={stateLabelFa(row.state)}><KeenIcon icon="check-circle" className="text-sm text-success" /></span>
-            )}
           </button>
         </TooltipTrigger>
         {/* SMO-M27 — Bug #2 fix: TooltipContent default variant is 'dark'
@@ -120,7 +118,8 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
             background. Use explicit white/opacity values so the text is
             always readable regardless of theme. */}
         <TooltipContent side="left" className="max-w-xs space-y-1 text-xs">
-          <p className="font-medium">{displayName}</p>
+          <p className="font-medium"><bdi>{displayName}</bdi></p>
+          <p className="text-white/70">{statusLabel}</p>
           <p className="text-white/70">{stationLabel}</p>
           {row.cwd && (
             <p dir="ltr" className="font-mono text-xs text-white/60">
@@ -152,16 +151,19 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
 
   const { visibility, sessions, loading, instances, stationErrors, failedInstances } = useConsoleSessions()
 
-  const sortedSessions = useMemo(() => {
-    const activeStates = ['working', 'running', 'blocked']
-    const activeSessions = sessions.filter(s => activeStates.includes(s.state || ''))
-    const otherSessions = sessions.filter(s => !activeStates.includes(s.state || ''))
-
-    activeSessions.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
-    otherSessions.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
-
-    return [...activeSessions, ...otherSessions]
-  }, [sessions])
+  const prefs = useSidebarPrefs()
+  const handedOff = useMemo(() => handedOffKeys(sessions), [sessions])
+  const { visibleSessions, archivedCount } = useMemo(() => {
+    const active: typeof sessions = []
+    const archived: typeof sessions = []
+    for (const row of sessions) {
+      ;(isArchivedSession(row, handedOff.has(sessionRowKey(row))) ? archived : active).push(row)
+    }
+    return {
+      visibleSessions: sortSessions(prefs.view === 'archived' ? archived : active, prefs.sort, handedOff),
+      archivedCount: archived.length,
+    }
+  }, [sessions, handedOff, prefs.view, prefs.sort])
 
   const handleCreated = useCallback((result: NewSessionResult) => {
     // ناوبری به سشن تازه‌ساخته‌شده — الگوی کلید: instance:station:short
@@ -187,7 +189,10 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
         <p className="text-xs font-medium uppercase text-muted-foreground/70">
           مدیرهای هوشمند
         </p>
-        <NewSessionButton compact onCreated={handleCreated} instances={instances} />
+        <div className="flex shrink-0 items-center gap-0.5">
+          <SidebarFilterMenu prefs={prefs} />
+          <NewSessionButton compact onCreated={handleCreated} instances={instances} />
+        </div>
       </div>
 
       {/* ناحیه‌ی اسکرول‌پذیر — min-h-0 flex-1 تا والد ارتفاع بدهد */}
@@ -212,9 +217,15 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
           <p className="px-2.5 py-1.5 text-sm text-muted-foreground">سشنی وجود ندارد — با + یک سشن تازه بسازید</p>
         )}
 
+        {!loading && sessions.length > 0 && visibleSessions.length === 0 && (
+          <p className="px-2.5 py-1.5 text-sm text-muted-foreground">
+            {prefs.view === 'archived' ? 'سشن آرشیوشده‌ای نیست' : `سشن فعالی نیست${archivedCount > 0 ? ` — ${archivedCount} سشن در آرشیو` : ''}`}
+          </p>
+        )}
+
         <div className="space-y-px">
-          {sortedSessions.map((row) => {
-            const tripleKey = `${row.instance ?? ''}:${row.station}:${row.id ?? ''}`
+          {visibleSessions.map((row) => {
+            const tripleKey = sessionRowKey(row)
             return (
               <CompactRow
                 key={tripleKey}
@@ -222,6 +233,7 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
                 active={activeSKey === tripleKey}
                 onSelect={() => router.push(`/dashboard/chat?s=${encodeURIComponent(tripleKey)}`)}
                 showInstance={showInstanceBadge}
+                handedOff={handedOff.has(tripleKey)}
               />
             )
           })}
