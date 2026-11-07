@@ -7,7 +7,17 @@
 // برای شروع‌نشده. در دسکتاپ/تبلت داخل `WorkspaceSidePanel`؛ در موبایل
 // تاشو و کم‌جا، بالای composer (`collapsible=true`).
 import { useId, useState } from 'react'
-import { KeenIcon, Collapsible, CollapsibleContent, CollapsibleTrigger } from '@atlas/ui'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardToolbar,
+  KeenIcon,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@atlas/ui'
 import { cn } from '@/lib/utils'
 import { textDir } from '../text-dir'
 import { chatStrings } from '../strings'
@@ -36,7 +46,8 @@ function statusIcon(status: ConsoleSessionTask['status']) {
 
 function TaskRow({ task }: { task: ConsoleSessionTask }) {
   return (
-    <li className="flex min-w-0 items-start gap-2 py-1">
+    // SMO-M36/F: rows divided like every side-panel card (PANEL_ROW)
+    <li className="flex min-w-0 items-start gap-2 py-2 first:pt-0 last:pb-0">
       {statusIcon(task.status)}
       <span
         dir={textDir(task.text)}
@@ -82,7 +93,7 @@ export function TaskListCard({ tasks, loading, errorMessage, collapsible, defaul
         <p className="py-1 text-xs text-muted-foreground">{chatStrings.taskListEmpty}</p>
       )
     ) : (
-      <ul className="flex flex-col">
+      <ul className="flex flex-col divide-y divide-border">
         {tasks.map((t) => (
           <TaskRow key={t.id} task={t} />
         ))}
@@ -91,12 +102,21 @@ export function TaskListCard({ tasks, loading, errorMessage, collapsible, defaul
 
   if (!collapsible) {
     return (
-      <div data-slot="task-list-card">
-        <h3 id={headingId} className="mb-1 text-xs font-medium text-muted-foreground">
-          {chatStrings.taskListTitle} {tasks.length > 0 && <span className="text-foreground">({summary})</span>}
-        </h3>
-        {body}
-      </div>
+      // SMO-M36/F: a Card of its own with the title in CardHeader, like the
+      // other side-panel cards (it used to be an <h3> inside a bare Card).
+      <Card data-slot="task-list-card" aria-labelledby={headingId}>
+        <CardHeader className="pb-2 pt-4">
+          <CardTitle id={headingId} className="text-sm">
+            {chatStrings.taskListTitle}
+          </CardTitle>
+          {tasks.length > 0 && (
+            <CardToolbar>
+              <span className="text-xs text-muted-foreground">{summary}</span>
+            </CardToolbar>
+          )}
+        </CardHeader>
+        <CardContent className="pb-4">{body}</CardContent>
+      </Card>
     )
   }
 

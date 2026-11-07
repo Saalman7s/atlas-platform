@@ -17,6 +17,8 @@ export const sidePanelStrings = {
   // بخش «تغییرات»
   timelineSectionTitle: 'تغییرات',
   timelineEmpty: 'هنوز خطی ثبت نشده.',
+  // SMO-M36/F: صفحه‌بندی «تغییرات»
+  timelineMore: 'بیشتر',
   timelineConnecting: 'در حال اتصال…',
   timelineDisconnected: 'قطع شد — تلاش دوباره…',
   timelineClosedDone: 'سشن تمام شد.',

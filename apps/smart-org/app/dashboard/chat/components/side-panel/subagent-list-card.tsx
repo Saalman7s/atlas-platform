@@ -43,7 +43,7 @@ export function countRunning(subagents: ConsoleSessionSubagent[]): number {
 function SubagentRow({ subagent }: { subagent: ConsoleSessionSubagent }) {
   const { label, variant } = subagentStatusDisplay(subagent.status)
   return (
-    <li className="flex min-w-0 flex-col gap-1 py-1">
+    <li className="flex min-w-0 flex-col gap-1 py-2 first:pt-0 last:pb-0">
       <div className="flex min-w-0 items-start gap-2">
         <Badge variant={variant} appearance="light" size="sm" className="mt-0.5 shrink-0">
           {label}
@@ -92,7 +92,7 @@ export function SubagentListCard({ subagents, loading, errorMessage }: SubagentL
         <p className="py-1 text-xs text-muted-foreground">{sidePanelStrings.subagentsEmpty}</p>
       )
     ) : (
-      <ul className="flex flex-col">
+      <ul className="flex flex-col divide-y divide-border">
         {subagents.map((s, i) => (
           <SubagentRow key={s.id ?? s.agentId ?? `idx-${i}`} subagent={s} />
         ))}

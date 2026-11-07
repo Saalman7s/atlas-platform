@@ -19,16 +19,23 @@
 // پنلِ بسته‌شده هیچ دکمه‌ای برای باز شدن دوباره نداشت. بدنه‌ی پنل (SSE ی
 // timeline و poll ی تسک‌ها/دستیارها) در حالت جمع mount نمی‌شود. جداکننده‌ی
 // زیر سربرگ (border-b) حذف شد.
-import { useSyncExternalStore } from 'react'
-import { Files, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+//
+// SMO-M36/F (سعید ۰۸/۱۸): مرز ستون (border-s) حذف؛ آیکون‌ها KeenIcons
+// (`black-left-line`/`black-right-line` ی toggle ی سایدبار demo1، `folder`)؛
+// «توقف» در CardFooter ی کارت «محیط» (کارت جدای اقدام‌ها حذف شد)؛ ردیف‌های
+// همه‌ی کارت‌ها با `divide-y divide-border`؛ «تغییرات» ۲۰تا + «بیشتر»؛ نشان
+// اتصال فقط وقتی واقعاً قطع/خطاست (reconnect ی بی‌صدا در useConsoleTimeline).
+import { useState, useSyncExternalStore } from 'react'
 import {
   Badge,
   Button,
   Card,
   CardContent,
+  CardFooter,
   CardHeader,
   CardTitle,
   CardToolbar,
+  KeenIcon,
   ScrollArea,
   Tooltip,
   TooltipContent,
@@ -43,7 +50,7 @@ import { useConsoleTasks } from '@/lib/console/use-console-tasks'
 import { useConsoleSubagents } from '@/lib/console/use-console-subagents'
 import type { ConsoleSessionRow } from '@/app/dashboard/console/types'
 import { TaskListCard } from '../task-list-card'
-import { SessionActions, type ConnStatus } from '../session-actions'
+import { SessionActions } from '../session-actions'
 import { SubagentListCard } from './subagent-list-card'
 import { sidePanelStrings } from './strings'
 import { contextSize } from './context-size'
@@ -52,6 +59,9 @@ import { buildEnvironmentRows, orderTimeline, truncateTimelineText } from './uti
 // توابع خالص را re-export می‌کنیم تا check.ts از `../index` بخواند.
 export type { EnvironmentRow, TruncatedText } from './utils'
 export { buildEnvironmentRows, orderTimeline, truncateTimelineText } from './utils'
+
+/** SMO-M36/F item 5: «تغییرات» shows this many, «بیشتر» adds as many again. */
+const TIMELINE_PAGE = 20
 
 // ─── کلید localStorage ───────────────────────────────────────────────────────
 const STORAGE_KEY = 'smart-org.sidePanel.open'
@@ -104,32 +114,20 @@ export function useSidePanelOpen(): [boolean, (v: boolean) => void] {
 
 // ─── زیر‌جزء: نشان وضعیت اتصال ─────────────────────────────────────────────
 
-function ConnBadge({ status }: { status: TimelineStatus }) {
+// SMO-M36/F: «در حال اتصال»/«زنده»/«سشن تمام شد» دیگر نشان نمی‌گیرند — اتصال
+// سالم و reconnect ی برنامه‌ریزی‌شده چیزی برای گفتن ندارند. `disconnected`
+// یعنی چند تلاش پشت هم شکست خورد؛ `error` پیام واقعی را در title دارد.
+function ConnBadge({ status, errorMessage }: { status: TimelineStatus; errorMessage?: string | null }) {
   switch (status) {
     case 'idle':
-      return null
     case 'connecting':
-      return (
-        <Badge variant="secondary" appearance="light" size="sm">
-          {sidePanelStrings.timelineConnecting}
-        </Badge>
-      )
     case 'live':
-      return (
-        <Badge variant="success" appearance="light" size="sm">
-          زنده
-        </Badge>
-      )
+    case 'closed-done':
+      return null
     case 'disconnected':
       return (
         <Badge variant="destructive" appearance="light" size="sm">
           {sidePanelStrings.timelineDisconnected}
-        </Badge>
-      )
-    case 'closed-done':
-      return (
-        <Badge variant="outline" appearance="light" size="sm">
-          {sidePanelStrings.timelineClosedDone}
         </Badge>
       )
     case 'closed-stopped':
@@ -140,7 +138,7 @@ function ConnBadge({ status }: { status: TimelineStatus }) {
       )
     case 'error':
       return (
-        <Badge variant="destructive" appearance="light" size="sm">
+        <Badge variant="destructive" appearance="light" size="sm" title={errorMessage ?? undefined}>
           {sidePanelStrings.timelineError}
         </Badge>
       )
@@ -178,7 +176,7 @@ export function WorkspaceSidePanel({
   const toggleLabel = collapsed ? sidePanelStrings.expandPanel : sidePanelStrings.collapsePanel
   return (
     <div
-      className="flex h-full flex-col overflow-hidden border-s border-border bg-background"
+      className="flex h-full flex-col overflow-hidden bg-background"
       data-slot="workshop-side-panel-inner"
       data-collapsed={collapsed || undefined}
     >
@@ -201,11 +199,10 @@ export function WorkspaceSidePanel({
                 onClick={onToggleCollapsed}
               >
                 {/* RTL: پنل در سمت چپ است؛ در LTR آینه می‌شود. */}
-                {collapsed ? (
-                  <PanelLeftOpen className="size-4 ltr:-scale-x-100" />
-                ) : (
-                  <PanelLeftClose className="size-4 ltr:-scale-x-100" />
-                )}
+                <KeenIcon
+                  icon={collapsed ? 'black-right-line' : 'black-left-line'}
+                  className="text-base ltr:rotate-180"
+                />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-xs">
@@ -224,7 +221,7 @@ export function WorkspaceSidePanel({
                   aria-label={sidePanelStrings.filesLabel}
                   className="pointer-events-none"
                 >
-                  <Files className="size-4" />
+                  <KeenIcon icon="folder" className="text-base" />
                 </Button>
               </span>
             </TooltipTrigger>
@@ -247,7 +244,7 @@ function SidePanelBody({
   onSessionMutated,
 }: Pick<WorkspaceSidePanelProps, 'row' | 'onSessionMutated'>) {
   // کارت ۶۶: instance اختیاری — ردیف بی instance سرور defaultInstanceKey() می‌گذارد.
-  const { lines, status } = useConsoleTimeline(row.station, row.id, row.instance)
+  const { lines, status, errorMessage: timelineError } = useConsoleTimeline(row.station, row.id, row.instance)
   const sessionActive = row.state !== 'done' && row.state !== 'stopped'
   const { tasks, loading: tasksLoading, errorMessage: tasksError } = useConsoleTasks(
     row.station,
@@ -262,14 +259,14 @@ function SidePanelBody({
     sessionActive,
   )
   const envRows = buildEnvironmentRows(row)
-  const timelineRows = orderTimeline(lines, 50)
+  // SMO-M36/F item 5: newest TIMELINE_PAGE first, «بیشتر» adds another page.
+  const [timelineShown, setTimelineShown] = useState(TIMELINE_PAGE)
+  const timelineRows = orderTimeline(lines, timelineShown)
+  const timelineHasMore = lines.length > timelineShown
 
   const sessionClass = classifySession(row)
   const ctx = contextSize(row.contextTokens)
   const badgeVariant = SESSION_CLASS_BADGE[sessionClass]
-
-  // SMO-M31/11d: TimelineStatus → ConnStatus (idle نشان داده نمی‌شود)
-  const connStatus: ConnStatus | undefined = status === 'idle' ? undefined : (status as ConnStatus)
 
   return (
     <ScrollArea className="min-h-0 flex-1">
@@ -306,9 +303,9 @@ function SidePanelBody({
             </CardToolbar>
           </CardHeader>
           <CardContent className="pb-4">
-            <dl className="flex flex-col gap-2">
+            <dl className="flex flex-col divide-y divide-border">
               {envRows.map((r) => (
-                <div key={r.label} className="flex flex-col gap-0.5">
+                <div key={r.label} className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
                   <dt className="text-[0.7rem] uppercase tracking-wide text-muted-foreground">
                     {r.label}
                   </dt>
@@ -328,27 +325,19 @@ function SidePanelBody({
               ))}
             </dl>
           </CardContent>
-        </Card>
-
-        {/* ─── SMO-M31/11d: نوار اقدام‌ها — بالای تسک‌ها ──── */}
-        <Card>
-          <CardContent className="pt-4 pb-4">
+          {/* SMO-M31/11d → SMO-M36/F: اقدام‌ها (بیدار کردن، توقف) در پای همین کارت */}
+          <CardFooter className="py-3">
             <SessionActions
               row={row}
               onSessionMutated={onSessionMutated}
-              connStatus={connStatus}
               variant="panel"
               showInfo={false}
             />
-          </CardContent>
+          </CardFooter>
         </Card>
 
-        {/* ─── بخش «تسک‌ها» (کارت SMO-M31/11c) ────── */}
-        <Card>
-          <CardContent className="pt-4 pb-4">
-            <TaskListCard tasks={tasks} loading={tasksLoading} errorMessage={tasksError} />
-          </CardContent>
-        </Card>
+        {/* ─── بخش «تسک‌ها» (کارت SMO-M31/11c) — Card ی خودش، عنوان در CardHeader ── */}
+        <TaskListCard tasks={tasks} loading={tasksLoading} errorMessage={tasksError} />
 
         {/* ─── بخش «دستیارها» (کارت SMO-M35/F) ───── */}
         <SubagentListCard subagents={subagents} loading={subagentsLoading} errorMessage={subagentsError} />
@@ -360,19 +349,19 @@ function SidePanelBody({
               {sidePanelStrings.timelineSectionTitle}
             </CardTitle>
             <CardToolbar>
-              <ConnBadge status={status} />
+              <ConnBadge status={status} errorMessage={timelineError} />
             </CardToolbar>
           </CardHeader>
           <CardContent className="pb-4">
             {timelineRows.length === 0 ? (
               <p className="text-xs text-muted-foreground">{sidePanelStrings.timelineEmpty}</p>
             ) : (
-              <ul className="flex flex-col gap-1.5">
+              <ul className="flex flex-col divide-y divide-border">
                 {timelineRows.map((line, i) => {
                   const detail = line.detail ? truncateTimelineText(line.detail) : null
                   const text = line.text ? truncateTimelineText(line.text) : null
                   return (
-                    <li key={`${line.at}-${i}`} className="flex flex-col gap-0.5">
+                    <li key={`${line.at}-${i}`} className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0">
                       <div className="flex items-center gap-2">
                         {line.state && (
                           <Badge variant="secondary" appearance="light" size="sm">
@@ -403,6 +392,16 @@ function SidePanelBody({
                   )
                 })}
               </ul>
+            )}
+            {timelineHasMore && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-2 w-full text-xs text-muted-foreground"
+                onClick={() => setTimelineShown((n) => n + TIMELINE_PAGE)}
+              >
+                {sidePanelStrings.timelineMore}
+              </Button>
             )}
           </CardContent>
         </Card>
