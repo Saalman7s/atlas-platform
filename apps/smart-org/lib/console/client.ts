@@ -201,18 +201,35 @@ export async function getTimeline(
   if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
   const text = await res.text()
   const headerOffset = res.headers.get('x-session-console-next-offset')
-  const nextOffset = headerOffset && Number.isFinite(Number(headerOffset))
+  let nextOffset = headerOffset && Number.isFinite(Number(headerOffset))
     ? Number(headerOffset)
     : offset + new TextEncoder().encode(text).length
 
+  // SMO-M35/K: if the body does NOT end with '\n', the last piece is a
+  // partial NDJSON row that the reaper read mid-write. Do NOT parse it;
+  // rewind nextOffset by its byte length so the same bytes are re-read on
+  // the next poll (after the writer finishes the line). Only the last piece
+  // is treated as partial — mid-body parse failures are still silently
+  // skipped to avoid an infinite retry loop on genuinely corrupt rows.
+  const parts = text.split('\n')
+  const bodyEndsWithNewline = text.endsWith('\n')
+  const tailPartial = !bodyEndsWithNewline ? (parts.pop() ?? '') : ''
+  if (tailPartial) {
+    const tailBytes = new TextEncoder().encode(tailPartial).length
+    // Never go below the original offset: the server rejects offset > file size
+    // with 400, so going backwards past the last-known-good offset would break
+    // the read loop on the next iteration.
+    nextOffset = Math.max(offset, nextOffset - tailBytes)
+  }
+
   const lines: ConsoleTimelineLine[] = []
-  for (const raw of text.split('\n')) {
+  for (const raw of parts) {
     const trimmed = raw.trim()
     if (!trimmed) continue
     try {
       lines.push(JSON.parse(trimmed) as ConsoleTimelineLine)
     } catch {
-      // one malformed NDJSON row must never take the whole tail down
+      // one malformed NDJSON row (mid-body) must never take the whole tail down
     }
   }
   return { lines, nextOffset }
