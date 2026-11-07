@@ -418,6 +418,13 @@ sed -n '/^model Personnel/,/^}/p' packages/core/database/prisma/etebar/schema.pr
 - `base_budget.py`: سقف‌ها CLAUDE.md سراسری ۷٫۵k، MEMORY ۳k، `aatilis_ops/AGENTS.md` ۱k و probe ۲۳k است.
   این ابزار اکنون بسته بودن اتصال‌ها و نبودن `~/projects/AGENTS.md` را هم می‌سنجد.
 - قاعده: هر قاعده‌ی رفتاری که به بیش از یک مخزن مربوط است در `~/.claude/CLAUDE.md` می‌نشیند، نه در MEMORY.md.
+- دور دوم با سنجش ۳۰ روز (۱۳۰۵ transcript):
+  - `Agent(claude|claude-code-guide|statusline-setup|Plan)` deny شد؛ ۰ تا ۱ بار استفاده شده بودند.
+  - اسکیل‌های docx، pdf، import-memory و run خاموش شد؛ هر کدام ۰ بار استفاده شده بود.
+  - درخواست اول از ۲۱٫۵k به **۲۰٫۶k** رسید (−۸۸۹). سهم فهرست ایجنت‌ها ۸٫۰k به ۷٫۳k و سهم اسکیل‌ها ۵٫۹k به ۳٫۷k نویسه شد.
+  - سطرهای تکراری `autoMode.environment` هم حذف شد (۲۸ سطر به ۲۴).
+  - تعریف ابزارها با ۲۱k نویسه بزرگ‌ترین سهم مانده است. EnterWorktree (۵۶۹ بار) و ScheduleWakeup (۳۵۳ بار) استفاده دارند و ماندند.
+- کاربرهای tech01 و sec01: CORE-M61 (`43862d7d`) از راه مرز PMO/CORE هم‌سان می‌کند.
 
 ## ۹. مراجع
 
