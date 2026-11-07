@@ -401,6 +401,24 @@ sed -n '/^model Personnel/,/^}/p' packages/core/database/prisma/etebar/schema.pr
 
 ---
 
+### ۸-۲. ادغام قواعد پایه و بستن اتصال‌ها (EXC-M7، ۱۴۰۵/۰۸/۱۷)
+
+- اتصال‌های claude.ai (Claude Docs، Gmail، Google Calendar) با `"disableClaudeAiConnectors": true` در `~/.claude/settings.json` بسته شدند.
+  این کلید از رشته‌های باینری 2.1.316 پیدا شد؛ معادل env آن `ENABLE_CLAUDEAI_MCP_SERVERS` است. بعد از تغییر، `claude mcp list` روی هر سه
+  حساب «No MCP servers» می‌دهد. playwright در `~/.claude.json` (حساب پیش‌فرض) ماند.
+- `~/.claude/CLAUDE.md` را هر سه حساب می‌بینند، چون `CLAUDE.md`، `settings.json` و `projects/` در `~/.claude-{zeynali,redman}` به `~/.claude` symlink است.
+  probe روی saeed، redman و پیش‌فرض متن آن را نقل کرد. zeynali به سقف هفتگی خورده بود و پاسخ نداد، پس آن یکی فقط با symlink تأیید شد.
+  tech01 و sec01 home جدا (`drwx------`) دارند و `/home/tech04` ← `/home/tech01` است. فایل‌های این سه از راه PMO دیده می‌شوند (بخش «مرزها»).
+- `~/projects/AGENTS.md` حذف شد و همراه قواعد مشترک حافظه‌ها در `~/.claude/CLAUDE.md` آمد: بخش‌های «رفتار»، «پلتفرم اطلس» و «منابع».
+  تصمیم سعید: پروژه یکی است، پلتفرم اطلس. MEMORY.md هر پروژه حالا فقط قواعد خاص همان پروژه را دارد.
+  - aatilis_ops: `CLAUDE.md` از ۱۰٫۸k به ۷٫۹k بایت و `AGENTS.md` از ۲٫۶k به ۰٫۷k رسید. قاعده‌ی منسوخ «سؤال با AskUserQuestion» برداشته شد.
+  - پایه‌ی متنی هر سشن (بایت): atlas از ۱۲٫۶k به ۱۱٫۷k، aatilis_ops از ۲۲٫۸k به ۱۷٫۸k و shaback از ۱۲٫۱k به ۹٫۸k.
+    مجموع همه‌ی فایل‌های پایه از ۳۹٫۶k به ۲۷٫۵k رسید (−۳۰٪).
+  - درخواست اول `claude -p`: atlas ۲۱٫۷k ← ۲۱٫۵k، aatilis_ops ۲۳٫۸k ← ۲۳٫۶k و shaback ۲۶٫۵k ← ۲۵٫۶k.
+- `base_budget.py`: سقف‌ها CLAUDE.md سراسری ۷٫۵k، MEMORY ۳k، `aatilis_ops/AGENTS.md` ۱k و probe ۲۳k است.
+  این ابزار اکنون بسته بودن اتصال‌ها و نبودن `~/projects/AGENTS.md` را هم می‌سنجد.
+- قاعده: هر قاعده‌ی رفتاری که به بیش از یک مخزن مربوط است در `~/.claude/CLAUDE.md` می‌نشیند، نه در MEMORY.md.
+
 ## ۹. مراجع
 
 - [`IMPLEMENTATION_MANAGEMENT.md`](./IMPLEMENTATION_MANAGEMENT.md) — معماری‌ای که این اعداد توجیهش می‌کنند
