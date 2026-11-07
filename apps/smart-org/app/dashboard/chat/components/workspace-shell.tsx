@@ -35,6 +35,11 @@ import { useSidebar } from '@/hooks/use-sidebar'
 const RAIL_WIDTH = 'w-[17.5rem]'
 /** م‌۳: پنلِ کناری ۳۶۰px. */
 const SIDE_PANEL_WIDTH = 'w-[22.5rem]'
+/**
+ * SMO-M36/G: عرض پنل جمع = ردیف آیکونی (دکمه‌ی `sm` ی آیکونی ۲۸px + `p-2`).
+ * عدد ثابت به‌جای `w-auto` ی پیشین، چون `width: auto` قابل transition نیست.
+ */
+const SIDE_PANEL_COLLAPSED_WIDTH = 'w-11'
 
 export interface WorkspaceShellProps {
   /**
@@ -141,10 +146,26 @@ export function WorkspaceShell({
               'shrink-0 flex-col',
               // موبایل جا ندارد؛ آنجا پنل بخشی از همان ستونِ تک می‌شود (کارت ۵۳).
               // min-w-0: مانع کِش‌شدن ستون توسط محتوای بدون wrap می‌شود.
-              isMobile ? 'hidden' : cn('flex min-h-0 min-w-0', sidePanelCollapsed ? 'w-auto' : SIDE_PANEL_WIDTH),
+              // SMO-M36/G: عرض با transition ی ۲۰۰ms باز و بسته می‌شود؛ محتوا در
+              // قابی با عرض نهایی خودش می‌نشیند و `overflow-hidden` آن را می‌بُرد
+              // ⇒ حین انیمیشن هیچ چیزی دوباره چیده نمی‌شود (بی پرش). قاب از
+              // ابتدای ستون (سمت رشته) لنگر دارد، پس دکمه‌ی جمع/پهن سر جایش می‌ماند.
+              isMobile
+                ? 'hidden'
+                : cn(
+                    'flex min-h-0 min-w-0 overflow-hidden transition-[width] duration-200 ease-out motion-reduce:transition-none',
+                    sidePanelCollapsed ? SIDE_PANEL_COLLAPSED_WIDTH : SIDE_PANEL_WIDTH,
+                  ),
             )}
           >
-            {sidePanel}
+            <div
+              className={cn(
+                'flex h-full min-h-0 shrink-0 flex-col',
+                sidePanelCollapsed ? SIDE_PANEL_COLLAPSED_WIDTH : SIDE_PANEL_WIDTH,
+              )}
+            >
+              {sidePanel}
+            </div>
           </aside>
         )}
       </div>

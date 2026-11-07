@@ -49,11 +49,10 @@ import { pinQueuedMessage, getCurrentSendMode, queuedMessageStrings } from '../q
 import { activityStatus, type ActivityStatus } from '../activity-status'
 import { renderableLine, bubbleBodyText, secondaryDetail } from '../timeline-line'
 import { textDir, splitParagraphs } from '../text-dir'
-import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa, isCoveredBySseLines } from '../working-status'
+import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa, isCoveredBySseLines, transcriptMessageKey } from '../working-status'
 import { nextOlderTail, hasMoreOlder, olderHistoryStrings, OLDER_HISTORY_INITIAL_TAIL, OLDER_HISTORY_MAX_TAIL } from '../older-history'
 import { resolveIsMulti, isShapeUnknown, snapshotUnchanged, isQuestionAnswered, clampStep } from '../question-card'
 import { formatMessageTimeFa } from '../message-time'
-import { Markdown } from '../markdown'
 import { ChatMessageActions, ChatMessageFrame } from './message-bubble'
 import { ChatToolbar, ChatToolbarActions, ChatToolbarHeading } from './chat-toolbar'
 import { SystemTagsView } from './system-tag-card'
@@ -64,6 +63,8 @@ import { TaskListCard } from './task-list-card'
 import { SessionActions, type ConnStatus } from './session-actions'
 import { draftKey, usePersistentDraft, readQuestionDraft, writeQuestionDraft, writeDraft } from '../draft-storage'
 import { useSidePanelOpen } from './side-panel'
+import { FadeInMessage, TypedMessage, prefersReducedMotionNow } from './message-reveal'
+import { newTranscriptTracker, trackTranscript } from '../fresh-messages'
 
 // Not imported from '@/lib/console/auth' — that barrel pulls node crypto into
 // the client bundle. Keep in sync with csrf.ts's CONSOLE_NONCE_HEADER.
@@ -400,6 +401,25 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
    * Stored as state (not a ref) so the render reads a stable snapshot; refs
    * must not be read during render (react-hooks/refs). */
   const [newLineIds, setNewLineIds] = useState(() => new Set<string>())
+  // SMO-M36/G: transcript messages that arrived live while the reader was at
+  // the bottom (fade + typing). Keys are `transcriptMessageKey`. The tracker
+  // (a ref — only touched in fetch handlers) knows every key seen so far, so
+  // the first load and «پیام‌های قبلی» are never fresh (`fresh-messages.ts`).
+  const [freshTranscriptKeys, setFreshTranscriptKeys] = useState(() => new Set<string>())
+  const transcriptTrackerRef = useRef(newTranscriptTracker())
+  /** Fresh items to scroll to the START of after the next commit (`data-fresh-key`). */
+  const pendingScrollKeysRef = useRef<string[]>([])
+  // SMO-M36/G: record a transcript response; live arrivals at the bottom of
+  // the thread become fresh. Handlers only — reads refs.
+  const trackTranscriptResponse = useCallback(
+    (incoming: readonly ConsoleTranscriptMessage[], live: boolean) => {
+      const fresh = trackTranscript(transcriptTrackerRef.current, incoming, live)
+      if (fresh.length === 0 || !atBottomRef.current || savedScrollHeightRef.current !== null) return
+      pendingScrollKeysRef.current.push(...fresh.map((k) => `transcript:${k}`))
+      setFreshTranscriptKeys((prev) => new Set([...prev, ...fresh]))
+    },
+    [],
+  )
   // ISO timestamp of the last successful send; transcript polling only surfaces
   // assistant messages that appeared at or after this minute (string prefix
   // compare works for ISO-8601, transcript.js truncates to 16 chars).
@@ -684,9 +704,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             setStatus('live')
           }
           if (event.type === 'line') {
-            if (initialLoadDoneRef.current) {
-              // Mark this line as "new" so it gets typed/faded in.
+            // SMO-M36/G: live line + reader at the bottom ⇒ "new" (fade +
+            // typing + scroll to its start). Scrolled up ⇒ no animation, no scroll.
+            if (initialLoadDoneRef.current && atBottomRef.current && savedScrollHeightRef.current === null) {
               const lineId = `${event.line.at}:${event.line.text ?? event.line.detail ?? event.line.state ?? ''}`
+              pendingScrollKeysRef.current.push(`line:${lineId}`)
               setNewLineIds((prev) => new Set([...prev, lineId]))
             }
             setLines((prev) => [...prev, event.line])
@@ -757,6 +779,9 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       setLastOlderCount(null)
       savedScrollHeightRef.current = null
       lastSendAtRef.current = null
+      transcriptTrackerRef.current = newTranscriptTracker()
+      pendingScrollKeysRef.current = []
+      setFreshTranscriptKeys(new Set())
     }
   }, [station, shortId, instance])
 
@@ -775,7 +800,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { messages?: ConsoleTranscriptMessage[]; events?: ConsoleTranscriptEvent[] } | null) => {
         if (cancelled) return
-        if (Array.isArray(data?.messages)) setTranscriptMessages(data!.messages)
+        if (Array.isArray(data?.messages)) {
+          // SMO-M36/G: the history — known, never fresh.
+          trackTranscript(transcriptTrackerRef.current, data!.messages, false)
+          setTranscriptMessages(data!.messages)
+        }
         if (Array.isArray(data?.events)) setTranscriptEvents(data!.events)
       })
       .catch(() => {
@@ -815,6 +844,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               consecutiveFailures = 0
               const messages = data?.messages
               if (Array.isArray(messages) && messages.length > 0) {
+                trackTranscriptResponse(messages, true)
                 setTranscriptMessages((prev) => mergeTranscriptMessages(prev, messages))
               }
               const events = data?.events
@@ -844,7 +874,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       cancelled = true
       if (timerId) clearTimeout(timerId)
     }
-  }, [station, shortId, instance, olderTail])
+  }, [station, shortId, instance, olderTail, trackTranscriptResponse])
 
   // SMO-M29: poll the transcript endpoint once and update transcriptMessages with
   // any new assistant messages (and their attached files) that arrived after
@@ -873,6 +903,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       )
       // Merge instead of replace so messages already shown are not erased.
       if (newMessages.length > 0) {
+        trackTranscriptResponse(newMessages, true)
         setTranscriptMessages((prev) => mergeTranscriptMessages(prev, newMessages))
       }
       const events = data?.events
@@ -882,7 +913,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     } catch {
       // Network error — silent; the user can open the transcript dialog.
     }
-  }, [station, shortId, instance])
+  }, [station, shortId, instance, trackTranscriptResponse])
 
   // SMO-M29/6B: poll for a pending question every 3 s while the session is
   // blocked. Stops as soon as the session is no longer blocked OR the upstream
@@ -990,6 +1021,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       if (!res.ok) throw new Error('server error')
       const data = (await res.json().catch(() => null)) as { messages?: ConsoleTranscriptMessage[]; events?: ConsoleTranscriptEvent[] } | null
       const messages = data?.messages ?? []
+      // SMO-M36/G: older history — known, never fresh.
+      trackTranscript(transcriptTrackerRef.current, messages, false)
       setTranscriptMessages((prev) => mergeTranscriptMessages(prev, messages))
       if (Array.isArray(data?.events) && data!.events.length > 0) {
         setTranscriptEvents(data!.events)
@@ -1026,7 +1059,33 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       const delta = node.scrollHeight - savedScrollHeightRef.current
       node.scrollTop += delta
       savedScrollHeightRef.current = null
-    } else if (atBottomRef.current) {
+      pendingScrollKeysRef.current = []
+      return
+    }
+    // SMO-M36/G: a fresh message arrived while the reader was at the bottom ⇒
+    // smooth-scroll to its START (not its end), so a long reply is read from
+    // the top while it types. Its final height is reserved (`TypedMessage`),
+    // so the target is exact. A pending key whose item is not rendered (e.g.
+    // a transcript turn deduped against the timeline) is simply skipped.
+    const pending = pendingScrollKeysRef.current
+    if (pending.length > 0) {
+      pendingScrollKeysRef.current = []
+      const wanted = new Set(pending)
+      const target = Array.from(node.querySelectorAll<HTMLElement>('[data-fresh-key]')).find((el) =>
+        wanted.has(el.dataset.freshKey ?? ''),
+      )
+      if (target && atBottomRef.current) {
+        const top = node.scrollTop + target.getBoundingClientRect().top - node.getBoundingClientRect().top - 16
+        const maxTop = node.scrollHeight - node.clientHeight
+        const clamped = Math.max(0, Math.min(top, maxTop))
+        // Decide "at bottom" from where the scroll will END — a later effect
+        // in the same smooth scroll must not yank the view to the end.
+        atBottomRef.current = maxTop - clamped <= 56
+        node.scrollTo({ top: clamped, behavior: prefersReducedMotionNow() ? 'auto' : 'smooth' })
+        return
+      }
+    }
+    if (atBottomRef.current) {
       node.scrollTop = node.scrollHeight
     }
   // currentStatusState drives the indicator that is part of the scrollable
@@ -1489,9 +1548,13 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               // SMO-M36/A: the copy bar belongs to genuine assistant text only —
               // not to the user's echo, not to a CLI-injected system-tag turn.
               const showActions = !isUserTurn && msg.text.trim().length > 0
+              // SMO-M36/G: arrived live at the bottom ⇒ fade in; plain assistant
+              // text (no CLI system tags) also types in, then is plain Markdown.
+              const tKey = transcriptMessageKey(msg)
+              const isFresh = freshTranscriptKeys.has(tKey)
               return (
+                <FadeInMessage key={`transcript-${tIdx}`} animate={isFresh} freshKey={`transcript:${tKey}`}>
                 <ChatMessageFrame
-                  key={`transcript-${tIdx}`}
                   side={renderAsUser ? 'user' : 'assistant'}
                   actions={showActions ? <ChatMessageActions text={msg.text} /> : undefined}
                   meta={
@@ -1517,7 +1580,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                           // system-tag user turns go through SystemTagsView,
                           // which renders recognised tags as compact Persian
                           // cards and falls through to <Markdown> for plain text.
-                          <SystemTagsView text={msg.text} />
+                          <TypedMessage
+                            text={msg.text}
+                            animate={isFresh && !containsSystemTags(msg.text)}
+                            final={<SystemTagsView text={msg.text} />}
+                          />
                         )
                       )}
                       {Array.isArray(msg.files) && msg.files.length > 0 && (
@@ -1529,6 +1596,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                         />
                       )}
                 </ChatMessageFrame>
+                </FadeInMessage>
               )
             }
 
@@ -1561,7 +1629,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
 
             // Assistant bubble — AI Chat chat-message.tsx's `!isUser` branch.
             return (
-              <FadeInMessage key={lineKey(line, index)} animate={isNewLine}>
+              <FadeInMessage key={lineKey(line, index)} animate={isNewLine} freshKey={`line:${lineId}`}>
                 <ChatMessageFrame
                   side="assistant"
                   actions={bodyText.trim().length > 0 ? <ChatMessageActions text={bodyText} /> : undefined}
@@ -2029,22 +2097,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
 // transcript message carries SendUserFile attachments.
 // formatFileSize and FileAttachments moved to ./file-attachments.tsx (SMO-M35/G)
 
-// ── prefers-reduced-motion hook ───────────────────────────────────────────────
-
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(() =>
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  )
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const handler = (e: MediaQueryListEvent) => setReduced(e.matches)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [])
-  return reduced
-}
+// usePrefersReducedMotion moved to ./message-reveal.tsx (SMO-M36/G)
 
 // ── Working indicator ─────────────────────────────────────────────────────────
 
@@ -2073,66 +2126,6 @@ function WorkingSpinnerSvg({ size = 18 }: { size?: number }) {
   )
 }
 
-// ── Typing effect ─────────────────────────────────────────────────────────────
-
-/**
- * Renders message text with an optional character-reveal animation for new
- * messages. Markdown is applied progressively — the parser handles partial
- * text gracefully (unclosed fences stay as code blocks, etc.).
- *
- * Max duration: 1.2 s for any message length. No effect on first load
- * (`animate=false`) or when `prefers-reduced-motion` is active.
- */
-function TypedMessage({ text, animate }: { text: string; animate: boolean }) {
-  const prefersReduced = usePrefersReducedMotion()
-  const shouldAnimate = animate && !prefersReduced
-  // `animatedText` is only meaningful during animation (shouldAnimate=true).
-  // When shouldAnimate is false, the prop `text` is rendered directly — no
-  // state sync required, so there is no synchronous setState in the effect
-  // body (which react-hooks/set-state-in-effect flags).
-  const [animatedText, setAnimatedText] = useState(shouldAnimate ? '' : text)
-
-  useEffect(() => {
-    if (!shouldAnimate) return
-    const STEPS = 36
-    // Scale duration with length (8ms/char), capped at 1200ms, min 300ms.
-    const duration = Math.min(1200, Math.max(300, text.length * 8))
-    const intervalMs = Math.max(16, duration / STEPS)
-    let step = 0
-    const id = setInterval(() => {
-      step++
-      const show = Math.round((step / STEPS) * text.length)
-      setAnimatedText(text.slice(0, Math.min(show, text.length)))
-      if (step >= STEPS || show >= text.length) {
-        clearInterval(id)
-        setAnimatedText(text)
-      }
-    }, intervalMs)
-    return () => clearInterval(id)
-  }, [text, shouldAnimate])
-
-  // When not animating, show the full prop text directly (never reads state).
-  return <Markdown text={shouldAnimate ? animatedText : text} />
-}
-
-// ── Fade-in entry animation ───────────────────────────────────────────────────
-
-/**
- * Wraps a new message bubble in a 300ms opacity fade-in.
- * When `animate` is false (initial load, no motion pref) it renders immediately.
- */
-function FadeInMessage({ children, animate }: { children: ReactNode; animate: boolean }) {
-  const [visible, setVisible] = useState(!animate)
-  useEffect(() => {
-    if (!animate) return
-    const id = requestAnimationFrame(() => setVisible(true))
-    return () => cancelAnimationFrame(id)
-  }, [animate])
-  return (
-    <div className={`transition-opacity duration-300 ease-out ${visible ? 'opacity-100' : 'opacity-0'}`}>
-      {children}
-    </div>
-  )
-}
+// TypedMessage / FadeInMessage moved to ./message-reveal.tsx (SMO-M36/G)
 
 // ConnBadge به session-actions.tsx منتقل شد (SMO-M31/11d).
