@@ -24,9 +24,9 @@
 //   «ادامه» روی ردیف آرشیو ⇒ همان `WakeDialog` ی کنسول (`/api/console/actions/
 //   wake` ⇒ `claude respawn <id>` — همان sessionId، نه fork ی `--resume`).
 import { Suspense, useCallback, useMemo, useState } from 'react'
-import { Play } from 'lucide-react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
+  KeenIcon,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -166,7 +166,8 @@ function CompactRow({ row, active, onSelect, showInstance, handedOff, onResume }
         aria-label={`ادامه‌ی ${displayName}`}
         className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-primary"
       >
-        <Play className="size-3.5" />
+        {/* SMO-M36/F: KeenIcon; RTL ⇒ «جلو» به چپ است */}
+        <KeenIcon icon="black-left" className="text-sm ltr:rotate-180" />
       </button>
     </div>
   )
