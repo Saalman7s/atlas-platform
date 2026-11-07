@@ -17,16 +17,20 @@ export function withLatinDigits(r: UseFormRegisterReturn): UseFormRegisterReturn
   const { onChange, ...rest } = r
   return {
     ...rest,
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-      const latin = toLatinDigits(e.target.value)
-      if (latin !== e.target.value) {
+    // Use the same parameter type as ChangeHandler ({ target: any; type?: any }) so TypeScript
+    // does not reject the narrower React.ChangeEvent assignment.  We cast internally to access
+    // HTMLInputElement-specific properties (value, selectionStart, setSelectionRange).
+    onChange: (e: { target: HTMLInputElement; type?: unknown }) => {
+      const input = e.target
+      const latin = toLatinDigits(input.value ?? '')
+      if (latin !== input.value) {
         // Preserve cursor position after in-place replacement.
-        const start = e.target.selectionStart
-        const end = e.target.selectionEnd
-        e.target.value = latin
-        e.target.setSelectionRange(start, end)
+        const start = input.selectionStart
+        const end = input.selectionEnd
+        input.value = latin
+        input.setSelectionRange(start, end)
       }
-      return onChange(e)
+      return onChange(e as Parameters<typeof onChange>[0])
     },
   }
 }
