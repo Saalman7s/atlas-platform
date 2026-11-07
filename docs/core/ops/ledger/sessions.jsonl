@@ -466,3 +466,4 @@
 {"date": "2026-11-07", "code": "SMO-M34", "app": "smart-org", "title": "مدیر — سازمان هوشمند / رفع‌های چت پنل و جابه‌جایی ایستگاه (SMO-M34)", "status": "open", "claimed_at": "2026-11-07T04:21:08+00:00"}
 {"date": "2026-11-07", "code": "SMO-M35", "app": "smart-org", "title": "صف پیام، وضعیت ابزار، نوار کناری و فایل‌ها", "status": "open", "claimed_at": "2026-11-07T05:20:10+00:00", "session": "SMO-M35"}
 {"date": "2026-11-07", "code": "SMO-M34", "app": "smart-org", "status": "closed", "closed_at": "2026-11-07T05:20:14+00:00", "note": "A..F روی 3019 (8bf7616f)؛ Metronic 9.5.0؛ فیلترها برای سعید؛ جانشین SMO-M35 = 5d1a4655"}
+{"date": "2026-11-07", "code": "ETB-M15", "app": "etebar", "title": "بررسی و اصلاحات production", "status": "open", "claimed_at": "2026-11-07T05:43:42+00:00", "session": "ETB-M15"}

@@ -368,7 +368,7 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
 - **prod `smo-prod-10` (تأیید سعید ۰۸/۱۷، `b62d269d`):** سالم روی 3029. برگشت: `smo-prod-rollback-12` (= `ea6addc1`، smo-prod-9) با `--rollback`. بکاپ `/home/saeed/backups/smart-org/smart_org_prod-pre-smo-prod-10-20261107-1254.sql`. اسکریپت: نسخه‌ی `core-m59` ی `smart-org-prod-deploy.sh` (نسخه‌ی `core-smo-prod-split` فیکس env ی ۰۸/۱۴ را ندارد).
 
 ### تحویل SMO-M35 ⇒ جانشین (۰۸/۱۷، context ۲۰۵k)
-- **main:** موج دوم: H (`60e67acc`، `events` در `/transcript`: `{kind,at,uuid,title,body?,meta?}`، هشت kind) و K (`acf0581d`) ادغام شدند، ولی **هنوز push و deploy3019 نشده‌اند.** چون H در session-console است، بعد از deploy3019 باید `cons2.sh` هم زده شود.
+- **main:** موج دوم: H (`60e67acc`، `events` در `/transcript`: `{kind,at,uuid,title,body?,meta?}`، هشت kind) و K (`acf0581d`) ادغام شدند، روی 3019 و کنسول‌ها (`2caabec6`، rollback `smo-m35-rollback-3`)؛ با چشم دیده نشده.
 - **مانده‌ی موج دوم:** J (`smo-m35-j.md`، تاریخچه و اسکرول، impl-feature) ⇒ بعد I (`smo-m35-i.md`، کارت‌های سیستمی، impl-metronic). ترتیب H ⇒ J ⇒ I. دستیار H (`ac2ae09b`) ~۱۵۰k است، پس J را به دستیار تازه بده. بعد deploy3019 + cons2.
 - **ردیف‌های حل‌شده بی کارت:** ۱۱، ۱۲، ۱۴، ۱۵، ۲۲. `system:informational` نامرئی است؛ اگر سعید خواست، kind نهم.
 - **بعد:** کار «جابه‌جایی مدیر بین ایستگاه‌ها» بعد از چت (تصمیم سعید)، و قالب AI Chat، composer، layout و عدد context (فهرست بالا).
