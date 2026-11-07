@@ -424,7 +424,13 @@ sed -n '/^model Personnel/,/^}/p' packages/core/database/prisma/etebar/schema.pr
   - درخواست اول از ۲۱٫۵k به **۲۰٫۶k** رسید (−۸۸۹). سهم فهرست ایجنت‌ها ۸٫۰k به ۷٫۳k و سهم اسکیل‌ها ۵٫۹k به ۳٫۷k نویسه شد.
   - سطرهای تکراری `autoMode.environment` هم حذف شد (۲۸ سطر به ۲۴).
   - تعریف ابزارها با ۲۱k نویسه بزرگ‌ترین سهم مانده است. EnterWorktree (۵۶۹ بار) و ScheduleWakeup (۳۵۳ بار) استفاده دارند و ماندند.
-- کاربرهای tech01 و sec01: CORE-M61 (`43862d7d`) از راه مرز PMO/CORE هم‌سان می‌کند.
+- کاربرهای tech01 و sec01 (CORE-M61): همان چهار کلید در هر `settings.json` افزوده شد؛ پشتیبان در `~/.claude/backups-core-m61/`.
+  درخواست اول `claude -p` (پیش ← پس):
+  - tech01 در atlas: ۴۱٫۳k ← **۳۲٫۷k**. playwright ماند. `CLAUDE.md` سراسری از ۱۰٫۱k به ۷٫۳k بایت فشرده شد.
+  - حساب دوم tech01 (`~/.claude-saeed`): ۳۱٫۷k ← **۱۸٫۰k**. این حساب settings نداشت و ۱۲ پلاگین @synced با ده‌ها MCP روشن بود. حالا `CLAUDE.md` آن به فایل tech01 symlink است.
+  - sec01 در aatilis_ops: ۱۹٫۰k ← **۱۳٫۴k**. حساب `~/.claude-zeynali` آن به سقف هفتگی خورده بود و سنجش نشد؛ settings آن همان تغییر را گرفت.
+  - `claude mcp list` پس از تغییر: tech01 فقط playwright دارد و بقیه «No MCP servers».
+  - فاصله‌ی ۱۴٫۷k میان دو حساب tech01 احتمالاً از playwright و فهرست `impl-*` در `~/.claude/agents` است، که هر دو لازم‌اند. این را جدا نسنجیدم.
 
 ## ۹. مراجع
 
