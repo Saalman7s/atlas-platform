@@ -21,7 +21,7 @@ import {
   stateLabelFa,
   toPersianDigits,
 } from '../../console/strings'
-import { type ConsoleSessionRow, type ConsoleTimelineLine, type ConsoleTranscriptMessage, type ConsoleTranscriptFile } from '../../console/types'
+import { type ConsoleSessionRow, type ConsoleTimelineLine, type ConsoleTranscriptMessage, type ConsoleTranscriptFile, type ConsoleTranscriptEvent } from '../../console/types'
 import type { ConsoleQuestion, ConsoleQuestionResult } from '@/lib/console/types'
 import { StepUpDialog } from '../../console/_security/step-up-dialog'
 import type { ConsoleVerbClass } from '../../console/_security/hooks'
@@ -41,6 +41,7 @@ import { activityStatus, type ActivityStatus } from '../activity-status'
 import { renderableLine, bubbleBodyText, secondaryDetail } from '../timeline-line'
 import { textDir, splitParagraphs } from '../text-dir'
 import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa, isCoveredBySseLines } from '../working-status'
+import { nextOlderTail, hasMoreOlder, olderHistoryStrings, OLDER_HISTORY_INITIAL_TAIL, OLDER_HISTORY_MAX_TAIL } from '../older-history'
 import { resolveIsMulti, isShapeUnknown, snapshotUnchanged, isQuestionAnswered, clampStep } from '../question-card'
 import { formatMessageTimeFa } from '../message-time'
 import { Markdown } from '../markdown'
@@ -99,7 +100,7 @@ async function uploadFile(
   return { path: data.path!, name: data.name!, size: data.size ?? file.size }
 }
 
-const TRANSCRIPT_TAIL = 20
+const TRANSCRIPT_TAIL = OLDER_HISTORY_INITIAL_TAIL
 /** Transcript poll interval while the chat is open.
  * Chosen to stay comfortably within the session-console read rate-limit
  * (60/min per token): SSE stream ~20/min + this poll 10/min + question
@@ -311,6 +312,24 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   // arrived via SendMessage (not in timeline.jsonl), and attached files from
   // SendUserFile.  Stored as ConsoleTranscriptMessage so the files field survives.
   const [transcriptMessages, setTranscriptMessages] = useState<ConsoleTranscriptMessage[]>([])
+  // SMO-M35/J: system events (hook warnings, qa, agent spawns, …) from the
+  // transcript's `events[]` array. Card I is the only reader; this card only
+  // wires and merges.
+  const [transcriptEvents, setTranscriptEvents] = useState<ConsoleTranscriptEvent[]>([])
+  // SMO-M35/J: how many messages to fetch when "پیام‌های قبلی" is clicked.
+  // Starts at TRANSCRIPT_TAIL; each click adds OLDER_HISTORY_STEP (40), capped
+  // at OLDER_HISTORY_MAX_TAIL (200). The continuous poll also uses this value
+  // so a "load older" does not get reversed by the next background poll.
+  const [olderTail, setOlderTail] = useState(TRANSCRIPT_TAIL)
+  // Busy/error state for the "load older" button.
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const [loadOlderError, setLoadOlderError] = useState<string | null>(null)
+  // Tracks the returned count from the last "load older" fetch so hasMoreOlder
+  // knows whether the server ran out of history.
+  const [lastOlderCount, setLastOlderCount] = useState<number | null>(null)
+  // Ref to save scrollHeight before loading older messages so we can restore
+  // the scroll position after the new content renders (prevents scroll jump).
+  const savedScrollHeightRef = useRef<number | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   /** Ref for the "دیگر" free-text textarea — used for auto-grow. */
   const otherTextareaRef = useRef<HTMLTextAreaElement>(null)
@@ -628,12 +647,19 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     }
   }, [station, shortId, instance])
 
-  // Clear transcript messages and pending poll timers when the session changes.
+  // Clear transcript messages, events, olderTail, and pending poll timers
+  // when the session changes.
   useEffect(() => {
     return () => {
       for (const t of pollTimersRef.current) clearTimeout(t)
       pollTimersRef.current = []
       setTranscriptMessages([])
+      setTranscriptEvents([])
+      setOlderTail(TRANSCRIPT_TAIL)
+      setLoadingOlder(false)
+      setLoadOlderError(null)
+      setLastOlderCount(null)
+      savedScrollHeightRef.current = null
       lastSendAtRef.current = null
     }
   }, [station, shortId, instance])
@@ -641,6 +667,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   // SMO-M29: fetch the initial transcript when a session is selected so that
   // files (and SendMessage replies) from before this page load are visible
   // without the user having to send a message first.
+  // SMO-M35/J: also wires transcriptEvents from the events[] array.
   useEffect(() => {
     if (!station || !shortId) return
     let cancelled = false
@@ -650,9 +677,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       { cache: 'no-store' },
     )
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { messages?: ConsoleTranscriptMessage[] } | null) => {
+      .then((data: { messages?: ConsoleTranscriptMessage[]; events?: ConsoleTranscriptEvent[] } | null) => {
         if (cancelled) return
         if (Array.isArray(data?.messages)) setTranscriptMessages(data!.messages)
+        if (Array.isArray(data?.events)) setTranscriptEvents(data!.events)
       })
       .catch(() => {
         // Network error on initial load — silent; existing session experience unchanged.
@@ -664,6 +692,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   // Merges new messages into existing state; backs off on consecutive failures (429, etc.)
   // following the same pattern as `use-console-sessions.ts`. Independent of the
   // send-triggered polls below, which still fire at 2/5/12/25 s after a send for fast pickup.
+  // SMO-M35/J: uses `olderTail` instead of TRANSCRIPT_TAIL so that a "load older"
+  // click does not get reversed by the next background poll. Events are also merged.
   useEffect(() => {
     if (!station || !shortId) return
     let cancelled = false
@@ -675,7 +705,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       const instanceParam = instance ? `&instance=${encodeURIComponent(instance)}` : ''
       try {
         const res = await fetch(
-          `/api/console/sessions/${station}/${shortId}/transcript?tail=${TRANSCRIPT_TAIL}${instanceParam}`,
+          `/api/console/sessions/${station}/${shortId}/transcript?tail=${olderTail}${instanceParam}`,
           { cache: 'no-store' },
         )
         if (!cancelled) {
@@ -684,12 +714,16 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           } else if (!res.ok) {
             consecutiveFailures += 1
           } else {
-            const data = (await res.json().catch(() => null)) as { messages?: ConsoleTranscriptMessage[] } | null
+            const data = (await res.json().catch(() => null)) as { messages?: ConsoleTranscriptMessage[]; events?: ConsoleTranscriptEvent[] } | null
             if (!cancelled) {
               consecutiveFailures = 0
               const messages = data?.messages
               if (Array.isArray(messages) && messages.length > 0) {
                 setTranscriptMessages((prev) => mergeTranscriptMessages(prev, messages))
+              }
+              const events = data?.events
+              if (Array.isArray(events) && events.length > 0) {
+                setTranscriptEvents(events)
               }
             }
           }
@@ -714,7 +748,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       cancelled = true
       if (timerId) clearTimeout(timerId)
     }
-  }, [station, shortId, instance])
+  }, [station, shortId, instance, olderTail])
 
   // SMO-M29: poll the transcript endpoint once and update transcriptMessages with
   // any new assistant messages (and their attached files) that arrived after
@@ -730,7 +764,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         { cache: 'no-store' },
       )
       if (!res.ok) return
-      const data = (await res.json().catch(() => null)) as { messages?: ConsoleTranscriptMessage[] } | null
+      const data = (await res.json().catch(() => null)) as { messages?: ConsoleTranscriptMessage[]; events?: ConsoleTranscriptEvent[] } | null
       const messages = data?.messages
       if (!Array.isArray(messages)) return
       // Surface assistant turns that have text or files and appeared at or
@@ -744,6 +778,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       // Merge instead of replace so messages already shown are not erased.
       if (newMessages.length > 0) {
         setTranscriptMessages((prev) => mergeTranscriptMessages(prev, newMessages))
+      }
+      const events = data?.events
+      if (Array.isArray(events) && events.length > 0) {
+        setTranscriptEvents(events)
       }
     } catch {
       // Network error — silent; the user can open the transcript dialog.
@@ -816,6 +854,45 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     }
   }, [station, shortId, instance, isBlocked])
 
+  // SMO-M35/J: "پیام‌های قبلی" — load one step of older transcript history.
+  // Saves scrollHeight before the fetch so the layout effect can restore the
+  // scroll position after the new messages render.
+  const loadOlderMessages = useCallback(async () => {
+    if (!station || !shortId || loadingOlder) return
+    const nextTail = nextOlderTail(olderTail)
+    if (nextTail === olderTail) return // already at max
+    const instanceParam = instance ? `&instance=${encodeURIComponent(instance)}` : ''
+    // Save scroll position BEFORE the fetch so the layout effect can restore it.
+    const node = scrollRef.current
+    if (node) savedScrollHeightRef.current = node.scrollHeight
+    // The user is scrolled to some point above the bottom; keep it that way.
+    atBottomRef.current = false
+    setLoadingOlder(true)
+    setLoadOlderError(null)
+    try {
+      const res = await fetch(
+        `/api/console/sessions/${station}/${shortId}/transcript?tail=${nextTail}${instanceParam}`,
+        { cache: 'no-store' },
+      )
+      if (!res.ok) throw new Error('server error')
+      const data = (await res.json().catch(() => null)) as { messages?: ConsoleTranscriptMessage[]; events?: ConsoleTranscriptEvent[] } | null
+      const messages = data?.messages ?? []
+      setTranscriptMessages((prev) => mergeTranscriptMessages(prev, messages))
+      if (Array.isArray(data?.events) && data!.events.length > 0) {
+        setTranscriptEvents(data!.events)
+      }
+      setLastOlderCount(messages.length)
+      setOlderTail(nextTail)
+    } catch {
+      // If the fetch failed, discard the saved height so the layout effect
+      // does not misfire on the next render.
+      savedScrollHeightRef.current = null
+      setLoadOlderError(olderHistoryStrings.loadOlderError)
+    } finally {
+      setLoadingOlder(false)
+    }
+  }, [station, shortId, instance, olderTail, loadingOlder])
+
   // Auto-scroll: keep the viewport at the bottom while new content arrives,
   // but let the user scroll up without being yanked back (atBottomRef).
   const onScroll = useCallback(() => {
@@ -828,10 +905,20 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
   useLayoutEffect(() => {
     const node = scrollRef.current
     if (!node) return
-    if (atBottomRef.current) node.scrollTop = node.scrollHeight
+    // SMO-M35/J: when older messages were just loaded, restore the viewport to
+    // the same visual position (the message the user was reading stays visible).
+    // `savedScrollHeightRef` is set by the "load older" handler BEFORE the fetch
+    // resolves, so the ref is non-null exactly when older content was prepended.
+    if (savedScrollHeightRef.current !== null) {
+      const delta = node.scrollHeight - savedScrollHeightRef.current
+      node.scrollTop += delta
+      savedScrollHeightRef.current = null
+    } else if (atBottomRef.current) {
+      node.scrollTop = node.scrollHeight
+    }
   // currentStatusState drives the indicator that is part of the scrollable
   // content; scroll when it appears or disappears so the user sees it.
-  }, [displayItems.length, currentStatusState])
+  }, [displayItems.length, currentStatusState, transcriptMessages.length])
 
   // ---- Send ----
   /**
@@ -1118,6 +1205,45 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         className="kt-scrollable-y-auto min-h-0 grow overflow-x-hidden overflow-y-auto px-5 py-4"
       >
         <div className="space-y-3.5">
+          {/* SMO-M35/J: "پیام‌های قبلی" — appears at the very top of the list.
+               When more history might be available: a ghost button (+ optional
+               error line). When we have reached the beginning: a small centred
+               label "ابتدای گفتگو". Only shown once a session is selected. */}
+          {station && shortId && (() => {
+            const atBeginning =
+              lastOlderCount !== null &&
+              !hasMoreOlder(olderTail, olderTail, lastOlderCount)
+            const canLoadMore =
+              olderTail < OLDER_HISTORY_MAX_TAIL && !atBeginning
+            if (atBeginning) {
+              return (
+                <p className="py-2 text-center text-xs text-muted-foreground">
+                  {olderHistoryStrings.beginningOfConversation}
+                </p>
+              )
+            }
+            if (canLoadMore || loadingOlder) {
+              return (
+                <div className="flex flex-col items-center gap-1 pb-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={loadingOlder}
+                    onClick={() => { void loadOlderMessages() }}
+                    className="text-xs text-muted-foreground"
+                  >
+                    <KeenIcon icon="arrow-up" className="me-1 h-3 w-3" />
+                    {loadingOlder ? '…' : olderHistoryStrings.loadOlderButton}
+                  </Button>
+                  {loadOlderError && (
+                    <p className="text-xs text-destructive">{loadOlderError}</p>
+                  )}
+                </div>
+              )
+            }
+            return null
+          })()}
+
           {lines.length === 0 && status !== 'error' && status !== 'connecting' && (
             <p className="py-8 text-center text-xs text-muted-foreground">
               {consoleStrings.timelineEmpty}
