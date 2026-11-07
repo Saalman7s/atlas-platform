@@ -17,6 +17,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  CardToolbar,
   KeenIcon,
   ScrollArea,
 } from '@atlas/ui'
@@ -29,11 +30,11 @@ import type { ConsoleSessionRow } from '@/app/dashboard/console/types'
 import { TaskListCard } from '../task-list-card'
 import { SessionActions, type ConnStatus } from '../session-actions'
 import { sidePanelStrings } from './strings'
-import { buildEnvironmentRows, orderTimeline } from './utils'
+import { buildEnvironmentRows, orderTimeline, truncateTimelineText } from './utils'
 
 // توابع خالص را re-export می‌کنیم تا check.ts از `../index` بخواند.
-export type { EnvironmentRow } from './utils'
-export { buildEnvironmentRows, orderTimeline } from './utils'
+export type { EnvironmentRow, TruncatedText } from './utils'
+export { buildEnvironmentRows, orderTimeline, truncateTimelineText } from './utils'
 
 // ─── کلید localStorage ───────────────────────────────────────────────────────
 const STORAGE_KEY = 'smart-org.sidePanel.open'
@@ -190,12 +191,14 @@ export function WorkspaceSidePanel({ row, onClose, onSessionMutated }: Workspace
           {/* ─── بخش «محیط» ─────────────────────────── */}
           <Card>
             <CardHeader className="pb-2 pt-4">
-              <CardTitle className="flex items-center gap-2 text-sm">
+              <CardTitle className="text-sm">
                 {sidePanelStrings.envSectionTitle}
+              </CardTitle>
+              <CardToolbar>
                 <Badge variant={badgeVariant} appearance="light" size="sm">
                   {stateLabelFa(row.state)}
                 </Badge>
-              </CardTitle>
+              </CardToolbar>
             </CardHeader>
             <CardContent className="pb-4">
               <dl className="flex flex-col gap-2">
@@ -207,16 +210,14 @@ export function WorkspaceSidePanel({ row, onClose, onSessionMutated }: Workspace
                     <dd
                       dir={r.ltr ? 'ltr' : undefined}
                       className={cn(
-                        'break-all text-sm text-foreground',
+                        'min-w-0 break-words text-sm text-foreground',
                         r.ltr && 'text-start font-mono text-xs',
                       )}
                     >
-                      {/* وضعیت و زمان شروع را قبل از نمایش فرمت می‌کنیم */}
-                      {r.label === sidePanelStrings.labelState
-                        ? stateLabelFa(r.value)
-                        : r.label === sidePanelStrings.labelStartedAt
-                          ? relativeTimeFa(Number(r.value))
-                          : r.value}
+                      {/* زمان شروع را قبل از نمایش فرمت می‌کنیم */}
+                      {r.label === sidePanelStrings.labelStartedAt
+                        ? relativeTimeFa(Number(r.value))
+                        : r.value}
                     </dd>
                   </div>
                 ))}
@@ -247,36 +248,52 @@ export function WorkspaceSidePanel({ row, onClose, onSessionMutated }: Workspace
           {/* ─── بخش «تغییرات» ──────────────────────── */}
           <Card>
             <CardHeader className="pb-2 pt-4">
-              <CardTitle className="flex items-center gap-2 text-sm">
+              <CardTitle className="text-sm">
                 {sidePanelStrings.timelineSectionTitle}
-                <ConnBadge status={status} />
               </CardTitle>
+              <CardToolbar>
+                <ConnBadge status={status} />
+              </CardToolbar>
             </CardHeader>
             <CardContent className="pb-4">
               {timelineRows.length === 0 ? (
                 <p className="text-xs text-muted-foreground">{sidePanelStrings.timelineEmpty}</p>
               ) : (
                 <ul className="flex flex-col gap-1.5">
-                  {timelineRows.map((line, i) => (
-                    <li key={`${line.at}-${i}`} className="flex flex-col gap-0.5">
-                      <div className="flex items-center gap-2">
-                        {line.state && (
-                          <Badge variant="secondary" appearance="light" size="sm">
-                            {stateLabelFa(line.state)}
-                          </Badge>
+                  {timelineRows.map((line, i) => {
+                    const detail = line.detail ? truncateTimelineText(line.detail) : null
+                    const text = line.text ? truncateTimelineText(line.text) : null
+                    return (
+                      <li key={`${line.at}-${i}`} className="flex flex-col gap-0.5">
+                        <div className="flex items-center gap-2">
+                          {line.state && (
+                            <Badge variant="secondary" appearance="light" size="sm">
+                              {stateLabelFa(line.state)}
+                            </Badge>
+                          )}
+                          <span className="text-[0.65rem] text-muted-foreground" dir="ltr">
+                            {toPersianDigits(new Date(line.at).toLocaleTimeString('fa-IR'))}
+                          </span>
+                        </div>
+                        {detail && (
+                          <p
+                            className="min-w-0 break-words text-xs text-muted-foreground"
+                            title={detail.truncated ? detail.full : undefined}
+                          >
+                            {detail.short}
+                          </p>
                         )}
-                        <span className="text-[0.65rem] text-muted-foreground" dir="ltr">
-                          {toPersianDigits(new Date(line.at).toLocaleTimeString('fa-IR'))}
-                        </span>
-                      </div>
-                      {line.detail && (
-                        <p className="text-xs text-muted-foreground">{line.detail}</p>
-                      )}
-                      {line.text && (
-                        <p className="truncate text-xs text-foreground">{line.text}</p>
-                      )}
-                    </li>
-                  ))}
+                        {text && (
+                          <p
+                            className="min-w-0 break-words text-xs text-foreground"
+                            title={text.truncated ? text.full : undefined}
+                          >
+                            {text.short}
+                          </p>
+                        )}
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
             </CardContent>
