@@ -20,6 +20,13 @@ export const sidePanelStrings = {
   timelineClosedDone: 'سشن تمام شد.',
   timelineClosedStopped: 'سشن متوقف شد.',
   timelineError: 'خطای غیرمنتظره.',
+  // بخش «دستیارها» (SMO-M35/F)
+  subagentsSectionTitle: 'دستیارها',
+  subagentsEmpty: 'هنوز دستیاری اجرا نشده.',
+  subagentsLoading: 'در حال بارگذاری…',
+  subagentStatusRunning: 'در حال کار',
+  subagentStatusCompleted: 'تمام',
+  subagentStatusFailed: 'ناموفق',
   // دکمه‌ی تاشو
   hidePanel: 'پنهان کردن پنل',
   showPanel: 'نمایش پنل',
