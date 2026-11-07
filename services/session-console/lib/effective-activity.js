@@ -51,7 +51,9 @@ function positive(n) {
 function hasInFlightWork(state) {
   const inFlight = state && typeof state.inFlight === 'object' ? state.inFlight : null;
   if (inFlight) {
-    if (positive(inFlight.tasks) || positive(inFlight.queued)) return true;
+    // `queued` = messages waiting for the next turn, not running work — a done/idle
+    // manager with unread peer messages (EXC-M7: queued 4, tasks 0) is not busy.
+    if (positive(inFlight.tasks)) return true;
     if (Array.isArray(inFlight.kinds) && inFlight.kinds.length > 0) return true;
   }
   const children = state ? state.children : null;
