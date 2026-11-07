@@ -122,6 +122,11 @@ export interface ConsoleTranscriptMessage {
    * among timeline messages. Omitted if the transcript source did not provide
    * a timestamp. */
   at?: string
+  /** Stable JSONL-line uuid from the transcript (SMO-M35/H). When present,
+   * used as the deduplication key instead of the minute-prefix+100-char-text
+   * fallback, so two messages with identical text in the same minute are
+   * never conflated. */
+  uuid?: string
   /** Files attached to this message via `SendUserFile` (SMO-M29). Present
    * only on turns that actually produced at least one file. */
   files?: ConsoleTranscriptFile[]
@@ -140,6 +145,41 @@ export interface ConsoleTranscriptMessage {
    * Only present on `type === 'user'` messages.
    */
   systemInjected?: boolean
+}
+
+/**
+ * One system event from `GET /sessions/:station/:short/transcript`'s
+ * `events[]` array (SMO-M35/H, `lib/transcript.js`'s `tailSystemEvents`).
+ * `kind` is a closed set of 8 values; `title` is raw (≤120 chars); `body`
+ * is optional detail (≤1000 chars); `meta` carries kind-specific structured
+ * data. `uuid` may be absent for events that share the JSONL line's uuid
+ * with their originating message.
+ */
+export interface ConsoleTranscriptEvent {
+  kind:
+    | 'hook_warning'
+    | 'qa'
+    | 'message_out'
+    | 'agent_spawned'
+    | 'slash_command'
+    | 'away_summary'
+    | 'compact_summary'
+    | 'interrupted'
+  at: string
+  uuid?: string
+  title: string
+  body?: string
+  meta?: Record<string, unknown>
+}
+
+/**
+ * Paged transcript result — `{messages, events}` returned by
+ * `GET /sessions/:station/:short/transcript?tail=N` (SMO-M35/J).
+ * Both arrays are always present (may be empty).
+ */
+export interface TranscriptPage {
+  messages: ConsoleTranscriptMessage[]
+  events: ConsoleTranscriptEvent[]
 }
 
 /**

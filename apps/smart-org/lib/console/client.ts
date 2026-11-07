@@ -31,6 +31,7 @@ import type {
   ConsoleSessionTask,
   ConsoleTimelineLine,
   ConsoleTranscriptMessage,
+  TranscriptPage,
 } from './types'
 
 /** `station` keys into session-console's own `SESSION_CONSOLE_STATIONS`
@@ -235,24 +236,29 @@ export async function getTimeline(
   return { lines, nextOffset }
 }
 
-export function getTranscript(station: string, shortId: string, tail?: number): Promise<ConsoleTranscriptMessage[]>
-export function getTranscript(instance: ConsoleInstance, station: string, shortId: string, tail?: number): Promise<ConsoleTranscriptMessage[]>
+export function getTranscript(station: string, shortId: string, tail?: number): Promise<TranscriptPage>
+export function getTranscript(instance: ConsoleInstance, station: string, shortId: string, tail?: number): Promise<TranscriptPage>
 export async function getTranscript(
   a: ConsoleInstance | string,
   b: string,
   c?: string | number,
   d?: number,
-): Promise<ConsoleTranscriptMessage[]> {
+): Promise<TranscriptPage> {
   const instance = typeof a === 'string' ? undefined : a
   const station = typeof a === 'string' ? a : b
   const shortId = typeof a === 'string' ? b : (c as string)
   const tail = typeof a === 'string' ? (c as number | undefined) : d
 
-  const clampedTail = Math.min(50, Math.max(1, Math.trunc(tail ?? 20) || 20))
+  // SMO-M35/J: clamp raised from 50 → 200 to allow "load older" (olderTail
+  // goes up to 200 in steps of 40).
+  const clampedTail = Math.min(200, Math.max(1, Math.trunc(tail ?? 20) || 20))
   const res = await consoleFetch(instance, `/sessions/${station}/${shortId}/transcript?tail=${clampedTail}`)
   if (!res.ok) throw new ConsoleUpstreamError(res.status, await errorBody(res))
-  const data = (await res.json().catch(() => null)) as { messages?: unknown } | null
-  return Array.isArray(data?.messages) ? (data!.messages as ConsoleTranscriptMessage[]) : []
+  const data = (await res.json().catch(() => null)) as { messages?: unknown; events?: unknown } | null
+  return {
+    messages: Array.isArray(data?.messages) ? (data!.messages as ConsoleTranscriptMessage[]) : [],
+    events: Array.isArray(data?.events) ? (data!.events as import('./types').ConsoleTranscriptEvent[]) : [],
+  }
 }
 
 /** `GET /sessions/:station/:short/file?path=<encoded>` (card SMO-M29/3A adds
