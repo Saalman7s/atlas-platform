@@ -431,6 +431,7 @@ sed -n '/^model Personnel/,/^}/p' packages/core/database/prisma/etebar/schema.pr
   - sec01 در aatilis_ops: ۱۹٫۰k ← **۱۳٫۴k**. حساب `~/.claude-zeynali` آن به سقف هفتگی خورده بود و سنجش نشد؛ settings آن همان تغییر را گرفت.
   - `claude mcp list` پس از تغییر: tech01 فقط playwright دارد و بقیه «No MCP servers».
   - فاصله‌ی ۱۴٫۷k میان دو حساب tech01 احتمالاً از playwright و فهرست `impl-*` در `~/.claude/agents` است، که هر دو لازم‌اند. این را جدا نسنجیدم.
+  - دور سوم (EXC-M7 ⇒ CORE-M61): هر چهار settings کلید `worktree.bgIsolation: none` و deny برای `EnterWorktree`، `ExitWorktree` و `ScheduleWakeup` را گرفت. tech01 هوک `agent-guard` را هم گرفت؛ نسخه‌ای از `shared/main` در `~/.claude/hooks/` است، چون کلون خودش این فایل را ندارد. sec01 این هوک را نگرفت: ایجنت `impl-*`/`doc-writer` ندارد و قاعده‌ی (a) همه‌ی زیرایجنت‌هایش را می‌بست.
 
 ## ۹. مراجع
 
