@@ -32,6 +32,7 @@ import {
 import { useConsoleTasks } from '@/lib/console/use-console-tasks'
 import { Composer, type PendingAttachment } from './composer'
 import { chatStrings, questionAnswerErrorFor } from '../strings'
+import { statusPlaceholder } from '../status-placeholder'
 import { outcomeToTickStatus, type TickStatus } from '../delivery-tick'
 import { textDir, splitParagraphs } from '../text-dir'
 import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa, isCoveredBySseLines } from '../working-status'
@@ -1196,8 +1197,10 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                     </div>
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">
                       {timeStr}
-                      {/* SMO-M34/C: old transcript user turns are always confirmed delivered */}
-                      {isUserTurn && <DeliveryTick tick="delivered" />}
+                      {/* SMO-M34/D: tick only on genuine user bubbles (renderAsUser),
+                           not on task-notification / system-tag turns that are
+                           type:'user' but rendered as assistant-style cards. */}
+                      {renderAsUser && <DeliveryTick tick="delivered" />}
                     </span>
                   </div>
                   {renderAsUser && (
@@ -1473,7 +1476,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                     rows={1}
                     autoFocus
                     disabled={questionBusy}
-                    maxLength={500}
+                    maxLength={4000}
                     value={otherText}
                     placeholder={chatStrings.questionCardOtherPlaceholder}
                     style={{ unicodeBidi: 'plaintext' }}
@@ -1562,7 +1565,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
             disabledReason={isInputLocked ? 'سشن پایان یافته — ارسال پیام ممکن نیست.' : null}
             placeholder={
               isBlocked && !hasOpenQuestion
-                ? chatStrings.composerStatusPlaceholder
+                ? statusPlaceholder(row)
                 : undefined
             }
             attachments={attachedFiles}
