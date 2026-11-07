@@ -73,17 +73,25 @@ interface TranscriptMessageLike {
   timestamp: string
   text: string
   at?: string
+  /** SMO-M35/H — stable JSONL uuid; used as key when present (see below). */
+  uuid?: string
 }
 
 /**
  * Stable deduplication key for a transcript message.
- * Always uses `timestamp` (truncated to minutes, always present) — not `at`
- * — so the same message returned with and without `at` on successive polls
- * gets the same key and is not added twice. Text is sliced to 100 chars:
- * enough to distinguish real messages, short enough to avoid issues with very
- * long texts.
+ *
+ * When the message carries a `uuid` (SMO-M35/H — set server-side by the new
+ * `transcript.js`), that uuid is the key: it is stable across polls and
+ * uniquely identifies the JSONL line, so two messages with identical text in
+ * the same minute never collapse into one.
+ *
+ * Without `uuid` (old server or optimistic message), falls back to exactly
+ * the original `type:timestamp:text.slice(0,100)` shape so the existing
+ * `__checks__/working-filter.check.ts` assertions and all callers that relied
+ * on the old key continue to pass without change.
  */
 function transcriptMessageKey(m: TranscriptMessageLike): string {
+  if (m.uuid) return `uuid:${m.uuid}`
   return `${m.type}:${m.timestamp}:${m.text.slice(0, 100)}`
 }
 

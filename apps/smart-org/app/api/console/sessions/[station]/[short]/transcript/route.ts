@@ -63,9 +63,9 @@ export async function GET(
   const tail = tailParam && Number.isFinite(Number(tailParam)) ? Number(tailParam) : 20
 
   try {
-    const messages = await getTranscript(instance, station, short, tail)
-    await audit('OK', { tail, count: messages.length, instance: instanceKey })
-    return NextResponse.json({ success: true, messages })
+    const { messages, events } = await getTranscript(instance, station, short, tail)
+    await audit('OK', { tail, count: messages.length, events: events.length, instance: instanceKey })
+    return NextResponse.json({ success: true, messages, events })
   } catch (error) {
     await audit('ERROR', { message: error instanceof Error ? error.message : String(error) })
     if (error instanceof ConsoleUpstreamError) {
