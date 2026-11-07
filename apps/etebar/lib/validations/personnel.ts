@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { isValidNationalCode, normalizeNationalCode, normalizeIranMobile } from '@atlas/kyc/utils'
+import { isValidNationalCode, normalizeNationalCode, normalizeIranMobile, toLatinDigits } from '@atlas/kyc/utils'
 
 export const personnelFormSchema = z.object({
   // فقط نام و نام خانوادگی ضروری
@@ -7,7 +7,11 @@ export const personnelFormSchema = z.object({
   lastName: z.string().min(2, 'نام خانوادگی حداقل ۲ کاراکتر').max(50, 'نام خانوادگی حداکثر ۵۰ کاراکتر'),
 
   // یکی از کد پرسنلی یا کد ملی باید پر باشه
-  personnelCode: z.string().max(20, 'کد پرسنلی حداکثر ۲۰ کاراکتر').optional().or(z.literal('')),
+  // ETB-M15-07: ارقام فارسی/عربی و فاصله/خط‌تیره حذف می‌شوند
+  personnelCode: z.preprocess(
+    (val) => typeof val === 'string' && val ? toLatinDigits(val).replace(/[\s-]/g, '') : val,
+    z.string().max(20, 'کد پرسنلی حداکثر ۲۰ کاراکتر').optional().or(z.literal('')),
+  ),
   // ETB-M15-03: normalizeNationalCode پیش از validation اجرا می‌شود — ارقام فارسی/عربی
   // به لاتین تبدیل و padding صفر از چپ انجام می‌شود، پس کدهای ۸/۹ رقمی هم پذیرفته می‌شوند.
   nationalCode: z.preprocess(
@@ -36,12 +40,28 @@ export const personnelFormSchema = z.object({
   employmentStatus: z.enum(['ACTIVE', 'RETIRED', '']).optional().or(z.literal('')),
   workCity: z.string().optional().or(z.literal('')),
   pxdCode: z.string().max(10, 'کد PXD حداکثر ۱۰ کاراکتر').optional().or(z.literal('')),
-  cardNumber: z.string().optional().or(z.literal('')),
+  // ETB-M15-07: شماره کارت — ارقام فارسی/عربی، فاصله و خط‌تیره (ورودی گروه‌بندی‌شده) نرمال می‌شوند
+  cardNumber: z.preprocess(
+    (val) => typeof val === 'string' && val ? toLatinDigits(val).replace(/[\s-]/g, '') : val,
+    z.string().optional().or(z.literal('')),
+  ),
   bankName: z.string().optional().or(z.literal('')),
-  bankAccount: z.string().optional().or(z.literal('')),
-  shebaNumber: z.string().regex(/^IR\d{24}$/, 'شماره شبا نامعتبر است (IR + 24 رقم)').optional().or(z.literal('')),
+  // ETB-M15-07: شماره حساب — ارقام فارسی/عربی به لاتین
+  bankAccount: z.preprocess(
+    (val) => typeof val === 'string' && val ? toLatinDigits(val) : val,
+    z.string().optional().or(z.literal('')),
+  ),
+  // ETB-M15-07: شبا — ارقام فارسی/عربی و فاصله/خط‌تیره پاک‌سازی می‌شوند؛ regex بعد از نرمال‌سازی اعمال می‌شود
+  shebaNumber: z.preprocess(
+    (val) => typeof val === 'string' && val ? toLatinDigits(val).replace(/[\s-]/g, '') : val,
+    z.string().regex(/^IR\d{24}$/, 'شماره شبا نامعتبر است (IR + 24 رقم)').optional().or(z.literal('')),
+  ),
   address: z.string().max(500).optional().or(z.literal('')),
-  postalCode: z.string().regex(/^\d{10}$/, 'کد پستی باید ۱۰ رقم باشد').optional().or(z.literal('')),
+  // ETB-M15-07: کد پستی — ارقام فارسی/عربی و فاصله/خط‌تیره نرمال می‌شوند
+  postalCode: z.preprocess(
+    (val) => typeof val === 'string' && val ? toLatinDigits(val).replace(/[\s-]/g, '') : val,
+    z.string().regex(/^\d{10}$/, 'کد پستی باید ۱۰ رقم باشد').optional().or(z.literal('')),
+  ),
   city: z.string().optional().or(z.literal('')),
   province: z.string().optional().or(z.literal('')),
   status: z.enum(['ACTIVE', 'INACTIVE', '']).optional().or(z.literal('')),
