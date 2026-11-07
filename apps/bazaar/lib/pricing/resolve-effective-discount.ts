@@ -16,7 +16,7 @@
  * (computeCategoryDiscount در compute-sponsor-split.ts، هم سمت کلاینت پیش‌نمایش سبد و
  * هم سمت سرور ثبت فاکتور) عدد یکسان بدهد، برگرداندن همان نسبتِ دقیق است — نه گرد کردنش.
  * ریاضیِ این معادله (discountPerUnit/unitPrice)×lineTotal همیشه به عدد صحیح
- * discountPerUnit×qty می‌رسد، پس خطای اعشاری در این بازهٔ اعداد (تومان، تا میلیاردها)
+ * discountPerUnit×qty می‌رسد، پس خطای اعشاری در این بازهٔ اعداد (ریال، تا میلیاردها)
  * هرگز روی round() اثر نمی‌گذارد.
  */
 import { computeCampaignPrice, type CampaignRule } from './campaign-price'

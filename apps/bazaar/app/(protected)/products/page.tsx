@@ -14,8 +14,8 @@ export default function ProductsPage() {
     <Container width="fluid" className="space-y-5 lg:space-y-9">
       <div className="flex items-center flex-wrap gap-2.5 justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-bold text-foreground">محصولات</h1>
-          <span className="text-sm text-muted-foreground">ثبت و مدیریت محصولات و بارکد(های) هر کدام</span>
+          <h1 className="text-xl font-bold text-foreground">کالاها</h1>
+          <span className="text-sm text-muted-foreground">ثبت و مدیریت کالاها و بارکد(های) هر کدام</span>
         </div>
         {/* فاز ۲۴: این سه ابزار از سایدبار خارج شدند (مقصد مستقل نیستند، ابزار کمکی همین
             صفحه‌اند) — config/menu.ts */}
@@ -40,7 +40,7 @@ export default function ProductsPage() {
           </Button>
           <Button variant="mono" onClick={() => setIsCreateOpen(true)}>
             <KeenIcon icon="plus" className="size-4" />
-            محصول جدید
+            کالای جدید
           </Button>
         </div>
       </div>

@@ -105,6 +105,13 @@ enum StockMoveType {
   PRODUCTION_OUT  // خروج مواد اولیه/بسته‌بندی مصرف‌شده (ورودی سند تولید)
 }
 
+// کارت ۰۱ (۰۴، ۱۴۰۵/۰۸/۱۰): دامنهٔ تنظیم «نمایش تومان به‌جای ریال» روی Organization —
+// نمایشی محض، نه واحد ذخیره‌سازی. ../../docs/bazaar/tasks/rial/PACK.md §۴.
+enum TomanDisplayScope {
+  INVOICE_AND_PRINT
+  WHOLE_APP
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -140,6 +147,16 @@ model Organization {
   // فاز ۱۷ گام ۳ — فرآوری و بسته‌بندی
   recipes           Recipe[]
   productionOrders  ProductionOrder[]
+  // فاز ۱۷ گام ۵ — دورهٔ مالی، تقسیم سود و اسنپ‌شات ارزش موجودی
+  accountingPeriods            AccountingPeriod[]
+  profitShareSetting           ProfitShareSetting?
+  inventoryValuationSnapshots  InventoryValuationSnapshot[]
+  periodReopenBackups          PeriodReopenBackup[]
+  // فاز ۲۱ — دفتر دارایی ثابت و استهلاک
+  assetGroups        AssetGroup[]
+  fixedAssets        FixedAsset[]
+  depreciationRuns   DepreciationRun[]
+  assetDisposals     AssetDisposal[]
   // فاز ۲۴ گام ۱ — سامانهٔ جامع حسابداری: دفاتر، دورهٔ مالی، سرفصل حساب‌ها و تفصیلی شناور
   bookSets           BookSet[]
   fiscalYears        FiscalYear[]
@@ -151,6 +168,8 @@ model Organization {
   journalEntries     JournalEntry[]
   // فاز ۲۴ گام ۳ — موتور گزارش (ت۳۴: یک ردیف per سازمان، بدون bookSetId — ت۳۶)
   reportDefinitions  ReportDefinition[]
+  // فاز ۱۹ — دفتر مغایرت انبار
+  inventoryDiscrepancies InventoryDiscrepancy[]
   // پیشوند SKU خودکار برای این سازمان — پیوست ۱: «قابل‌تنظیم به‌ازای هر سازمان»
   skuPrefix     String   @default("BZ-")
 
@@ -174,16 +193,19 @@ model Organization {
   // کد** بودند و مخصوص یک دستهٔ خاص (لوازم‌التحریر تعاونی). آوین با محصولات سالم حاشیهٔ
   // سود متفاوتی دارد، پس این اعداد باید per-سازمان باشند نه per-deploy.
   //
-  // ⚠️ پیش‌فرض‌ها **دقیقاً** رفتار تأییدشدهٔ ۱۴۰۵/۰۶/۰۶ را بازتولید می‌کنند: ضریب ۱.۶،
-  // آستانهٔ ۱۰۰٬۰۰۰، پلهٔ ۵٬۰۰۰ زیر آستانه و ۱۰٬۰۰۰ روی آن. تعاونی و لوازم‌التحریر نمونه
-  // هیچ‌چیز تغییرنیافته‌ای نمی‌بینند.
+  // ⚠️ پیش‌فرض‌ها **دقیقاً** رفتار تأییدشدهٔ ۱۴۰۵/۰۶/۰۶ را بازتولید می‌کنند، به واحد
+  // ریال (کارت ۰۴ ریال، کارت ۲۰): ضریب ۱.۶، آستانهٔ ۱٬۰۰۰٬۰۰۰، پلهٔ ۵۰٬۰۰۰ زیر آستانه
+  // و ۱۰۰٬۰۰۰ روی آن — ده‌برابر اعداد تومانی قبلی، هم‌تراز با
+  // `DEFAULT_SELL_PRICING_SETTINGS` در `lib/pricing/pricing-settings.ts`. تعاونی و
+  // لوازم‌التحریر نمونه هیچ‌چیز تغییرنیافته‌ای نمی‌بینند (مبلغ تازه دقیقاً ده‌برابر
+  // همان مبلغ دیروز در واحد پیشین است).
   //
   // ضریب به‌صورت **درصد صحیح** ذخیره می‌شود نه اعشار: کل بازار Int تومان است و
   // Prisma.Decimal از route handler به کامپوننت کلاینت تمیز serialize نمی‌شود (تصمیم ۱۱ سند).
   pricingMarkupPercent Int @default(160)    // ۱۶۰٪ ⟺ ضریب ۱.۶
-  pricingThreshold     Int @default(100000) // آستانه — روی **بهای تمام‌شده** سنجیده می‌شود
-  pricingStepBelow     Int @default(5000)   // پلهٔ گرد کردن زیر آستانه
-  pricingStepAtOrAbove Int @default(10000)  // پلهٔ گرد کردن روی/بالای آستانه
+  pricingThreshold     Decimal @default(1000000) @db.Decimal(20,0) // آستانه — روی **بهای تمام‌شده** سنجیده می‌شود
+  pricingStepBelow     Decimal @default(50000) @db.Decimal(20,0)   // پلهٔ گرد کردن زیر آستانه
+  pricingStepAtOrAbove Decimal @default(100000) @db.Decimal(20,0)  // پلهٔ گرد کردن روی/بالای آستانه
   featureExhibition Boolean @default(true)
 
   // فاز ۱۷ افزودهٔ ۱۴۰۵/۰۶/۱۵: ماژول سرمایه و ذی‌نفعان. خاموش یعنی این فروشگاه اصلاً
@@ -200,6 +222,14 @@ model Organization {
   // (تعاونی، لوازم‌التحریر نمونه، آوین) باید یک‌شبه بدون درخت حساب یک ماژول خالی
   // نبینند — فقط سازمانی که کدینگ را واقعاً راه انداخت این را روشن می‌کند.
   featureAccounting Boolean      @default(false)
+
+  // ─── ماژول دارایی ثابت و استهلاک (فاز ۲۱) ────────────────────────────────────
+  // عیناً الگوی featureAccounting بالا: گیت ماژول = این فلگ روی آیتم منو. پیش‌فرض
+  // عمداً false: سه نصب موجود امروز (تعاونی، لوازم‌التحریر نمونه، آوین) یک‌شبه بدون
+  // دفتر دارایی یک ماژول خالی نبینند — فقط سازمانی که واقعاً دارایی ثابت دارد روشنش
+  // می‌کند. docs/bazaar/features/fixed-assets.md بخش ۷.
+  featureFixedAssets Boolean @default(false)
+
   // نسخهٔ کدینگ پیش‌فرض که مولد گام ۲ ازش استفاده می‌کند — عمداً String نه enum
   // (تغییر وسط‌کار سعید، ۱۴۰۵/۰۷/۰۴): یک نسخهٔ چهارم واقعی («تدبیر») همین حالا رسیده و
   // نسخه‌های بعدی هم می‌آیند؛ enum یعنی هر نسخهٔ تازه یک migration بخواهد — همان تلهٔ
@@ -214,10 +244,22 @@ model Organization {
   // مرکز هزینه ساخته نمی‌شود، در هیچ حالت پرچم.
   showCostCenterAsSubsidiary Boolean @default(false)
 
-  // گرد کردن مبلغ دریافتی نقدی به نزدیک‌ترین مضرب (تومان). ۰ = خاموش.
-  // در ایران عملاً هیچ فروشگاهی زیر ۱۰۰۰ تومان خرد نمی‌دهد؛ ولی پیش‌فرض عمداً خاموش
+  // ریال/تومان — **فقط نمایشی** (۰۴، ۱۴۰۵/۰۸/۱۰). وقتی true، مبلغ‌ها با ÷۱۰ و برچسب
+  // «تومان» نشان داده می‌شوند و ورودی کاربر با ×۱۰ به ریال برمی‌گردد. ذخیره، محاسبه و
+  // هر payload API همیشه **ریال** است — داده بایت‌به‌بایت یکسان است در هر دو حالت،
+  // عیناً قرارداد showCostCenterAsSubsidiary بالا.
+  // پیش‌فرض false = ریال: سازمان **تازه** ریال می‌بیند (OQ-8). سه نصب موجود مقدارشان
+  // را در migration کارت ۰۲ می‌گیرند، نه از این @default.
+  displayTomanInsteadOfRial Boolean           @default(false)
+  // دامنهٔ نمایش تومان. INVOICE_AND_PRINT = فقط فیش فروش و برگهٔ چاپ لیبل (OQ-5 = الف،
+  // فهرست بسته است) · WHOLE_APP = همهٔ صفحه‌ها. وقتی displayTomanInsteadOfRial خاموش
+  // است این ستون بی‌اثر است و خوانده نمی‌شود.
+  tomanDisplayScope         TomanDisplayScope @default(INVOICE_AND_PRINT)
+
+  // گرد کردن مبلغ دریافتی نقدی به نزدیک‌ترین مضرب (ریال). ۰ = خاموش.
+  // در ایران عملاً هیچ فروشگاهی زیر ۱۰٬۰۰۰ ریال خرد نمی‌دهد؛ ولی پیش‌فرض عمداً خاموش
   // است تا نصب موجود (تعاونی) رفتارش تغییر نکند.
-  cashRoundingStep Int @default(0)
+  cashRoundingStep Decimal @default(0) @db.Decimal(20,0)
 
   // ─── دورهٔ جاری فروش (فاز ۱۵، افزودهٔ ۱۴۰۵/۰۶/۱۱) ────────────────────────────
   // محرک از میدان: در نمایشگاه، اپراتور باید سر **هر فاکتور** نمایشگاه را از کشو
@@ -306,11 +348,29 @@ model User {
   createdRecipes          Recipe[]
   createdProductionOrders ProductionOrder[]
   stakeholderProfiles     Stakeholder[] @relation("StakeholderUser")
+  // فاز ۱۷ گام ۵
+  closedAccountingPeriods          AccountingPeriod[] @relation("PeriodClosedBy")
+  createdInventoryValuationSnapshots InventoryValuationSnapshot[]
+  // ق۱۴ (کارت ۱۴): دومین رابطه به AccountingPeriod — هر دو طرف باید نام صریح بگیرند
+  // وگرنه prisma validate شکست می‌خورد؛ این فقط متادیتای Prisma است، ستون FK
+  // (reopenedById) دست‌نخورده می‌ماند.
+  reopenedAccountingPeriods        AccountingPeriod[] @relation("PeriodReopenedBy")
+  createdPeriodReopenBackups       PeriodReopenBackup[]
+  // فاز ۲۱، ق۱۲ — سومین رابطه به AccountingPeriod، باز هم نام صریح لازم است
+  depreciationApprovedPeriods      AccountingPeriod[] @relation("PeriodDepreciationApprovedBy")
+  // فاز ۲۱ — دفتر دارایی ثابت و استهلاک
+  createdFixedAssets      FixedAsset[]
+  createdDepreciationRuns DepreciationRun[]
+  createdAssetDisposals   AssetDisposal[]
   // فاز ۲۴ گام ۲
   createdJournalEntries   JournalEntry[]
   // فاز ۲۴ گام ۳ — موتور گزارش؛ createdById گزارش nullable است (س۳)، ردیف‌های
   // isSystem سازندهٔ انسانی ندارند.
   reportDefinitions       ReportDefinition[]
+  // فاز ۱۹ — دفتر مغایرت انبار. دو رابطه به همین مدل، هر دو نام صریح می‌خواهند
+  // (همان الگوی AccountingPeriod بالا).
+  createdInventoryDiscrepancies  InventoryDiscrepancy[] @relation("InventoryDiscrepancyCreatedBy")
+  resolvedInventoryDiscrepancies InventoryDiscrepancy[] @relation("InventoryDiscrepancyResolvedBy")
 }
 
 model Category {
@@ -334,9 +394,9 @@ model Category {
   // بالا. ولی برخلاف آن **nullable** است، چون «تعریف‌نشده» باید از «صفر» قابل تفکیک
   // بماند: ضریب صفر یعنی قیمت فروش صفر، در حالی که null یعنی «از سازمان ارث ببر».
   pricingMarkupPercent Int?
-  pricingThreshold     Int?
-  pricingStepBelow     Int?
-  pricingStepAtOrAbove Int?
+  pricingThreshold     Decimal? @db.Decimal(20,0)
+  pricingStepBelow     Decimal? @db.Decimal(20,0)
+  pricingStepAtOrAbove Decimal? @db.Decimal(20,0)
   // بازطراحی ۱۴۰۵/۰۶/۱۹ (سعید): محصولات دسته‌هایی مثل «مواد بسته‌بندی» و «ظروف برگشتی و
   // تجهیزات» تولید/فرآوری نمی‌شوند و نباید در فهرست «ترکیب محصولات» بیایند. روی نام
   // دسته هاردکد نمی‌شود (per-organization و قابل تغییر است) — همین فلگ per-دسته است.
@@ -386,8 +446,8 @@ model PriceCampaign {
   organizationId String
   title          String
   percent        Int
-  roundStep      Int      @default(0) // صفر یعنی گرد نکن
-  charmDelta     Int      @default(0) // صفر یعنی خاموش
+  roundStep      Decimal  @default(0) @db.Decimal(20,0) // صفر یعنی گرد نکن
+  charmDelta     Decimal  @default(0) @db.Decimal(20,0) // صفر یعنی خاموش
   startsAt       DateTime
   endsAt         DateTime? // null یعنی بی‌پایان تا خاموش‌شدن دستی
   isActive       Boolean  @default(true)
@@ -409,8 +469,8 @@ model Product {
   name           String
   nameNormalized String   // خروجی normalizePersianText(name) — کلید تطبیق دستی/جست‌وجو (پیوست ۱: کلید اول import، کد فروشنده است)
   sku            String   // شناسهٔ داخلی پایدار، مستقل از فروشنده — مثل BZ-00001 (پیوست ۱-۳)
-  price          Int?     // تومان — عمداً Int نه Decimal — قیمت فروش
-  purchasePrice  Int?     // تومان — قیمت خرید، از آخرین فاکتور ورودی
+  price          Decimal? @db.Decimal(20,0) // ریال — قیمت فروش
+  purchasePrice  Decimal? @db.Decimal(20,0) // ریال — قیمت خرید، از آخرین فاکتور ورودی
   // فاز ۱۷ بخش ج (سند بند ۴-۳، جدول «دو عدد سود»): آخرین **بهای تمام‌شدهٔ** شناخته‌شده —
   // landedUnitCost اگر آخرین رویداد یک فاکتور خرید بوده، outputUnitCost اگر سند تولید.
   //
@@ -422,7 +482,7 @@ model Product {
   // ⚠️ جای purchasePrice را **نمی‌گیرد**: آن «آخرین قیمت خرید خام» است و اسنپ‌شات
   // InvoiceItem.purchaseUnitCost سر صندوق از همان می‌آید. این یکی حمل و بسته‌بندی و لیبل
   // را هم دیده و مبنای پیشنهاد قیمت فروش است.
-  currentUnitCost Int?
+  currentUnitCost Decimal? @db.Decimal(20,0)
   unit           String?  // واحد کالا: «عدد» / «بسته» / «جلد» / ... — برچسب آزاد، حذف نشد
   // فیچر «واحد واقعی اندازه‌گیری» (docs/bazaar/features/real-units.md): ارجاع به
   // apps/bazaar/lib/units/catalog.ts (کاتالوگ در کد است، نه جدول). `null` یعنی کالا هنوز
@@ -442,9 +502,11 @@ model Product {
   category       Category @relation(fields: [categoryId], references: [id])
   brandId        String?
   brand          Brand?    @relation(fields: [brandId], references: [id])
-  // فاز ۴ بند ۲: تأمین‌کنندهٔ همین کالا (نه فقط کد حسابداری‌اش — ProductSupplierCode برای آن می‌ماند)
-  supplierId     String
-  supplier       Supplier @relation(fields: [supplierId], references: [id])
+  // ۰۴ ۱۴۰۵/۰۸/۱۰ (BZR-M27، کارت ۲۴): تأمین‌کنندهٔ کالا اختیاری شد — کادر تأمین‌کننده از
+  // فرم ایجاد/ویرایش کالا حذف شد. nullable یعنی «این کالا به یک تأمین‌کننده مشخص وصل
+  // نیست»؛ ProductSupplierCode (کد حسابداری فروشنده) همچنان مستقل می‌ماند.
+  supplierId     String?
+  supplier       Supplier? @relation(fields: [supplierId], references: [id])
   // فاز ۴ بند ۳: مقدار شمارندهٔ عددیِ SKU همین کالا در بستر (organizationId, categoryId) —
   // در ستون جدا نگه داشته می‌شود تا تولید SKU بعدی از MAX این ستون بیاید، نه parse رشتهٔ sku
   skuSeq         Int
@@ -462,11 +524,15 @@ model Product {
   salesReturnItems SalesReturnItem[]
   stockMoves     StockMove[]
   purchaseInvoiceItems PurchaseInvoiceItem[]  // فاز ۱۷
+  // فاز ۱۷ گام ۵
+  inventoryValuationLines InventoryValuationLine[]
   // فاز ۱۷ گام ۳ — یک کالا می‌تواند هم ورودی تولید باشد و هم خروجی آن
   recipeInputs      RecipeInput[]
   recipeOutputs     Recipe[]           @relation("RecipeOutputProduct")
   productionInputs  ProductionInput[]
   productionOutputs ProductionOrder[]  @relation("ProductionOutputProduct")
+  // فاز ۱۹ — دفتر مغایرت انبار
+  inventoryDiscrepancies InventoryDiscrepancy[]
 
   // وضعیت «در صف بارکدزنی» ذخیره نمی‌شود — مشتق است: noBarcode=false && بدون هیچ ردیف barcodes
   @@unique([organizationId, nameNormalized])
@@ -506,6 +572,8 @@ model Supplier {
   // فاز ۱۷
   purchaseInvoices PurchaseInvoice[]
   expenseDocs      ExpenseDoc[]
+  // فاز ۲۱: دارایی ثابتی که از این تأمین‌کننده خریده شده — نقطه‌ای یک‌باره، نه فاکتور خرید (ق۱)
+  fixedAssets      FixedAsset[]
   // فاز ۲۴ گام ۱: حساب تفصیلی مشتری/تأمین‌کننده — بند «مهم» ۱ کارت ۱ (customerId هنوز نیست، فاز ۸)
   subsidiaryAccounts SubsidiaryAccount[]
 
@@ -552,7 +620,7 @@ model ImportBatch {
   categoryId     String
   fileName       String
   fileSize       Int
-  currency       ImportBatchCurrency @default(RIAL) // واحد پول متن فاکتور، پیش از تبدیل به تومان
+  currency       ImportBatchCurrency @default(RIAL) // واحد پول متن فاکتور فروشنده، پیش از تبدیل به ریال
   status         ImportBatchStatus @default(PENDING)
   invoiceDate    String?           // تاریخ فاکتور فروشنده به‌صورت خام شمسی، مثل «۱۴۰۵/۰۶/۰۳»
   uploadedById   String
@@ -584,10 +652,10 @@ model ImportBatchItem {
   nameNormalized   String
   unit             String?
   qty              Int
-  unitPrice        Int
-  amount           Int             // مقدار × قیمت واحد، مبنای تخفیف
-  discountAmount   Int             @default(0)
-  netAmount        Int
+  unitPrice        Decimal         @db.Decimal(20,0)
+  amount           Decimal         @db.Decimal(20,0) // مقدار × قیمت واحد، مبنای تخفیف
+  discountAmount   Decimal         @default(0) @db.Decimal(20,0)
+  netAmount        Decimal         @db.Decimal(20,0)
   packQty          Int?            // اگر واحد «بسته» بود و از نام استخراج شد
   status           ImportRowStatus
   problemReason    String?
@@ -628,9 +696,9 @@ model Invoice {
   status         InvoiceStatus @default(DRAFT)
   customerName   String?
   customerPhone  String?
-  subtotal       Int           // تومان
-  discount       Int           // تومان
-  total          Int           // تومان
+  subtotal       Decimal       @db.Decimal(20,0) // ریال
+  discount       Decimal       @db.Decimal(20,0) // ریال
+  total          Decimal       @db.Decimal(20,0) // ریال
   createdById    String
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
@@ -639,13 +707,13 @@ model Invoice {
   // تقسیم پرداخت با شرکت پشتیبان (فاز ۳ بخش ب) — beneficiaryId فقط وقتی پر می‌شود که
   // مشتری کد ملی/پرسنلی داده و قرارداد فعالی برای این نمایشگاه پیدا شده باشد
   beneficiaryId  String?
-  sponsorAmount  Int           @default(0) // تومان — سهم شرکت
-  customerAmount Int           @default(0) // تومان — سهم مشتری
-  discountAmount Int           @default(0) // تومان — تخفیف ما
+  sponsorAmount  Decimal       @default(0) @db.Decimal(20,0) // ریال — سهم شرکت
+  customerAmount Decimal       @default(0) @db.Decimal(20,0) // ریال — سهم مشتری
+  discountAmount Decimal       @default(0) @db.Decimal(20,0) // ریال — تخفیف ما
   // مبلغ مشمولی که این فاکتور از سقف شخص مصرف کرد (eligibleAmount خروجی computeSponsorSplit).
   // منبع حقیقت واقعیِ SponsorBeneficiary.usedCeiling همین مجموع است، نه sponsorAmount —
   // چون سهم شرکت با ضرب درصد گرد می‌شود و برای بازسازی/لغو دقیق قابل‌برگشت نیست.
-  eligibleAmount Int           @default(0)
+  eligibleAmount Decimal       @default(0) @db.Decimal(20,0)
 
   organization   Organization @relation(fields: [organizationId], references: [id])
   exhibition     Exhibition?  @relation(fields: [exhibitionId], references: [id])
@@ -687,7 +755,7 @@ model SponsorAgreement {
   sponsorCompanyId String
   exhibitionId     String?  // اگر null باشد، قاعدهٔ پیش‌فرض همان شرکت است
   companyPercent   Int      @default(40)
-  ceilingPerPerson Int      @default(5000000) // تومان، مجموع در کل رویداد
+  ceilingPerPerson Decimal  @default(5000000) @db.Decimal(20,0) // ریال، مجموع در کل رویداد
   isActive         Boolean  @default(true)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -712,7 +780,7 @@ model SponsorBeneficiary {
   // دو سقف جدا می‌گرفت — به همین دلیل مسیر ثبت، کلید را از روی memberId یکدست می‌کند.
   nationalId       String
   fullName         String?
-  usedCeiling      Int      @default(0)
+  usedCeiling      Decimal  @default(0) @db.Decimal(20,0)
   // عضو فهرست سفیدی که این ردیف به آن گره خورده. null فقط برای ردیف‌های تاریخیِ پیش از
   // سفیدلیست (فاز باز) — ردیف جدید بدون عضو ساخته نمی‌شود.
   memberId         String?
@@ -815,25 +883,31 @@ model InvoiceItem {
   productId       String
   barcodeScanned  String? // بارکدی که واقعاً در لحظهٔ فروش اسکن شد
   productName     String  // اسنپ‌شات نام محصول در لحظهٔ فروش — نام محصول ممکن است بعداً عوض شود
-  unitPrice       Int     // تومان
+  unitPrice       Decimal @db.Decimal(20,0) // ریال
   qty             Int
-  lineTotal       Int     // تومان
+  lineTotal       Decimal @db.Decimal(20,0) // ریال
   // پیوست ۱ بند ۱-۲ (بازنویسی ۱۴۰۵/۰۶/۰۷): اسنپ‌شات تخفیف همین قلم، از Category.discountPercent
   // در لحظهٔ فروش — بدون این، تغییر بعدی درصد دسته تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد
-  discountAmount   Int    @default(0) // تومان
+  discountAmount   Decimal @default(0) @db.Decimal(20,0) // ریال
   // فیچر «کمپین قیمت جشنواره»: اسنپ‌شات برچسبِ منبع تخفیفِ همین قلم در لحظهٔ فروش —
   // «کمپین: <عنوان>» یا «تخفیف کالا» یا «تخفیف دسته». null یعنی بدون تخفیف. فیش/UI
   // همین را نشان می‌دهد، نه محاسبهٔ دوبارهٔ منبع از روی کمپین/محصول/دستهٔ فعلی — که ممکن
   // است بعداً عوض یا حذف شده باشد.
   discountLabel    String?
   // فاز ۴ بند ۴: اسنپ‌شات تأمین‌کننده و قیمت خرید در لحظهٔ فروش — بدون این، import بعدی که
-  // purchasePrice محصول را عوض می‌کند، تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد
-  supplierId       String
-  purchaseUnitCost Int    // تومان
+  // purchasePrice محصول را عوض می‌کند، تسویهٔ فاکتورهای گذشته را هم عوض می‌کرد.
+  // کارت ۲۴b (۰۴ ۱۴۰۵/۰۸/۱۰): null یعنی کالای بی‌تأمین‌کننده (کالای خود فروشگاه) —
+  // در هیچ تسویهٔ تأمین‌کننده‌ای شمرده نمی‌شود، در جمع‌های کل فروشگاه بدون تغییر می‌ماند.
+  supplierId       String?
+  purchaseUnitCost Decimal @db.Decimal(20,0) // ریال
+  // فاز ۱۹، پ۳: اشانتیونِ داده‌شده به مشتری — قلم با unitPrice صریحاً ۰ روی فاکتور/فیش
+  // فروش (OQ-5 تعیین می‌کند نمایشش چطور باشد)، بهایش هنوز از موجودی کم می‌شود. همان
+  // تمایز ق۱۰: unitPrice=0 یک قیمت شناخته‌شده است، نه «قیمت نامعلوم».
+  isFreebie        Boolean  @default(false)
 
   invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   product         Product  @relation(fields: [productId], references: [id])
-  supplier        Supplier @relation(fields: [supplierId], references: [id])
+  supplier        Supplier? @relation(fields: [supplierId], references: [id])
   salesReturnItems SalesReturnItem[]
 
   @@index([invoiceId])
@@ -848,11 +922,11 @@ model SalesReturn {
   invoiceId        String
   status           ReturnStatus @default(DRAFT)
   reason           String?
-  refundCustomer   Int          @default(0)
-  refundSponsor    Int          @default(0)
-  reversedDiscount Int          @default(0)
-  eligibleAmount   Int          @default(0)
-  totalAmount      Int          @default(0)
+  refundCustomer   Decimal      @default(0) @db.Decimal(20,0)
+  refundSponsor    Decimal      @default(0) @db.Decimal(20,0)
+  reversedDiscount Decimal      @default(0) @db.Decimal(20,0)
+  eligibleAmount   Decimal      @default(0) @db.Decimal(20,0)
+  totalAmount      Decimal      @default(0) @db.Decimal(20,0)
   createdById      String
   createdAt        DateTime     @default(now())
   confirmedAt      DateTime?
@@ -873,18 +947,22 @@ model SalesReturnItem {
   invoiceItemId    String
   productId        String
   qty              Int
-  unitPrice        Int
-  lineTotal        Int
+  unitPrice        Decimal @db.Decimal(20,0)
+  lineTotal        Decimal @db.Decimal(20,0)
   // پیوست ۱ بند ۱-۲ (بازنویسی ۱۴۰۵/۰۶/۰۷): سهم این ردیف از discountAmount قلم اصلی، به
   // نسبت qty برگشتی — همان اسنپ‌شات دقیقی که InvoiceItem.discountAmount نگه می‌دارد
-  discountAmount   Int    @default(0)
-  supplierId       String
-  purchaseUnitCost Int
+  discountAmount   Decimal @default(0) @db.Decimal(20,0)
+  // کارت ۲۴c (۰۴ ۱۴۰۵/۰۸/۱۰): «مرجوعی مجاز شود» — مرجوعی قلمی که در لحظهٔ فروش
+  // بی‌تأمین‌کننده بوده (InvoiceItem.supplierId null، کارت ۲۴b) هم باید انجام شود؛
+  // supplierId این ردیف همان null را از قلم اصلی کپی می‌کند و در تسویهٔ هیچ
+  // تأمین‌کننده‌ای شمرده نمی‌شود — همان قاعدهٔ ۲۴b، این‌جا برای مرجوعی تکرار شده.
+  supplierId       String?
+  purchaseUnitCost Decimal @db.Decimal(20,0)
 
   salesReturn      SalesReturn @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
   invoiceItem      InvoiceItem @relation(fields: [invoiceItemId], references: [id])
   product          Product     @relation(fields: [productId], references: [id])
-  supplier         Supplier    @relation(fields: [supplierId], references: [id])
+  supplier         Supplier?   @relation(fields: [supplierId], references: [id])
 
   @@index([salesReturnId])
   @@index([invoiceItemId])
@@ -901,10 +979,10 @@ model Shift {
   closedById     String?
   closedAt       DateTime?
   status         ShiftStatus @default(OPEN)
-  openingCash    Int         @default(0)
-  countedCash    Int?
-  expectedCash   Int?
-  difference     Int?
+  openingCash    Decimal     @default(0) @db.Decimal(20,0)
+  countedCash    Decimal? @db.Decimal(20,0)
+  expectedCash   Decimal? @db.Decimal(20,0)
+  difference     Decimal? @db.Decimal(20,0)
   note           String?
 
   organization   Organization @relation(fields: [organizationId], references: [id])
@@ -923,7 +1001,7 @@ model Payment {
   organizationId String
   invoiceId      String
   method         PaymentMethod
-  amount         Int           // تومان
+  amount         Decimal       @db.Decimal(20,0) // ریال
   status         PaymentStatus @default(SUCCESS)
   // فقط برای CARD_READER (فاز ۱۱) و CARD_TRANSFER
   terminalRef    String?       // شمارهٔ پیگیری
@@ -960,7 +1038,7 @@ model StockMove {
   product        Product       @relation(fields: [productId], references: [id])
   type           StockMoveType
   qty            Int           // مثبت = ورود، منفی = خروج
-  unitCost       Int?          // تومان — برای ورودی‌ها
+  unitCost       Decimal? @db.Decimal(20,0) // ریال — برای ورودی‌ها
   // ارجاع به سند مبدأ، هر کدام که مربوط است
   invoiceId      String?
   salesReturnId  String?
@@ -969,6 +1047,9 @@ model StockMove {
   // فقط لینک سند مبدأ در کاردکس است. `type` همان PURCHASE موجود می‌ماند؛ مقدار enum
   // جدیدی اضافه نشد (PRODUCTION_* مال گام ۳ سند است).
   purchaseInvoiceId String?
+  // فاز ۱۹: ردیف دفتر مغایرتی که این حرکت را ساخته، اگر نتیجهٔ بررسی یک حرکت ساخته باشد.
+  // عمداً بدون @relation — همان الگوی بقیهٔ ارجاع‌های بالا، فقط لینک سند مبدأ در کاردکس.
+  inventoryDiscrepancyId String?
   note           String?
   createdById    String
   createdAt      DateTime      @default(now())
@@ -983,7 +1064,7 @@ model StockMove {
 // گام ۱ (خرید + پرداخت خروجی)، گام ۲ (هزینه + سرشکن)، گام ۴ (ذی‌نفع + دفتر سرمایه).
 // گام ۳ (Recipe/ProductionOrder) و گام ۵ (دوره و تقسیم سود) عمداً این‌جا نیستند.
 //
-// ⚠️ همهٔ مبالغ `Int` تومان‌اند، نه Decimal — تصمیم ۱۱ سند و تصمیم تثبیت‌شدهٔ بازار.
+// ⚠️ همهٔ مبالغ `Decimal(20,0)` ریالی‌اند (کارت ۰۱، ۱۴۰۵/۰۸/۱۰) — پیش از آن Int تومان بود؛ تصمیم ۱۱ سند و تصمیم تثبیت‌شدهٔ بازار بود.
 // ─────────────────────────────────────────────────────────────────────────────
 
 enum PurchaseInvoiceStatus {
@@ -1008,9 +1089,9 @@ model PurchaseInvoice {
   // مانده هرگز ذخیره نمی‌شود، مشتق است:  مانده = total − Σ PaymentOut.amount
   // (تلهٔ «دو منبع حقیقت» — در بازار قبلاً یک بار سر stockQty خورده‌ایم.)
   dueDate        DateTime?  // مهلت تسویهٔ **مانده** — برای هر فاکتوری معنا دارد
-  subtotal       Int      // تومان، پیش از تخفیف
-  discount       Int      @default(0)
-  total          Int      // مبلغ نهایی فاکتور
+  subtotal       Decimal  @db.Decimal(20,0) // ریال، پیش از تخفیف
+  discount       Decimal  @default(0) @db.Decimal(20,0)
+  total          Decimal  @db.Decimal(20,0) // مبلغ نهایی فاکتور
   status         PurchaseInvoiceStatus @default(DRAFT)
   importBatchId  String?  // اگر از import PDF ساخته شده — پل به خط لولهٔ موجود
   note           String?
@@ -1038,14 +1119,19 @@ model PurchaseInvoiceItem {
   productId         String
   product           Product @relation(fields: [productId], references: [id])
   qty               Int
-  unitPrice         Int    // تومان
-  amount            Int    // qty × unitPrice
-  discountAmount    Int    @default(0)
-  netAmount         Int    // amount − discountAmount — **مبنای سرشکن هزینه**
+  unitPrice         Decimal @db.Decimal(20,0) // ریال
+  amount            Decimal @db.Decimal(20,0) // qty × unitPrice
+  discountAmount    Decimal @default(0) @db.Decimal(20,0)
+  netAmount         Decimal @db.Decimal(20,0) // amount − discountAmount — **مبنای سرشکن هزینه**
   // ⚠️ محاسبه‌شده و ذخیره‌شده، نه مشتق در لحظهٔ خواندن: با آمدن هر سند هزینهٔ جدید
   // به‌روز می‌شود و باید قابل ممیزی باشد که در لحظهٔ فروش چه عددی بوده
-  allocatedExpense  Int    @default(0)
-  landedUnitCost    Int    @default(0) // (netAmount + allocatedExpense) ÷ qty
+  allocatedExpense  Decimal @default(0) @db.Decimal(20,0)
+  landedUnitCost    Decimal @default(0) @db.Decimal(20,0) // (netAmount + allocatedExpense) ÷ qty
+  // فاز ۱۹، پ۳: اشانتیون تأمین‌کننده — قلم با unitPrice/netAmount صریحاً ۰، نه حذف از
+  // فاکتور. ق۱۰ پک: unitPrice صفر یک بهای **شناخته‌شده** است، با unitCost=null («بهای
+  // ناشناخته»، valuation.ts:111) یکی نیست — این قلم باید وارد میانگین موزون شود
+  // (valuation.ts:98)، نه uncostedProductCount را بالا ببرد.
+  isFreebie         Boolean @default(false)
 
   expenseAllocations ExpenseAllocation[]
 
@@ -1062,7 +1148,13 @@ model PaymentOut {
   purchaseInvoice   PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id])
   expenseDocId      String?  // یا بابت یک هزینه
   expenseDoc        ExpenseDoc? @relation(fields: [expenseDocId], references: [id])
-  amount            Int
+  // فاز ۲۱، ق۲ پک: یا بابت خرید یک دارایی ثابت. برای گزارش نیست — وقتی paidByStakeholderId
+  // هم پر باشد، app/api/payments-out/route.ts از همین پرداخت یک CapitalMove از نوع
+  // CONTRIBUTION می‌سازد؛ بدون این ستون آوردهٔ سرمایه‌گذار برای خرید دارایی ثابت
+  // ثبت‌نشدنی می‌ماند.
+  fixedAssetId      String?
+  fixedAsset        FixedAsset? @relation(fields: [fixedAssetId], references: [id])
+  amount            Decimal @db.Decimal(20,0)
   method            PaymentMethod  // همان enum موجود: CASH / CARD_TRANSFER / CARD_READER
   paidAt            DateTime
   // ⚠️ null یعنی «از صندوق شرکت». اگر پر باشد یعنی این شخص مستقیماً پول را داده و
@@ -1084,6 +1176,7 @@ model PaymentOut {
   @@index([organizationId, paidAt])
   @@index([purchaseInvoiceId])
   @@index([expenseDocId])
+  @@index([fixedAssetId])
 }
 
 enum ExpenseKind {
@@ -1138,6 +1231,12 @@ model ExpenseCategory {
   // بهای تمام‌شده بی‌صدا غلط می‌شود — همان کلاس باگی که کل این فاز دنبال بستنش است.
   kind           ExpenseKind
   isActive       Boolean @default(true)
+  // فاز ۲۱، ق۵ پک: true فقط برای دستهٔ «استهلاک دارایی ثابت» که اجرای استهلاک
+  // (کارت ۰۵) در اولین اجرا می‌سازد. مسیر PATCH/DELETE این مدل باید تغییر `stage`
+  // یا حذف ردیف‌هایی با isSystem=true را رد کند — وگرنه کسی stage را به PACKAGING
+  // عوض می‌کند، kind می‌شود PRODUCT_COST، و استهلاک بی‌صدا از periodExpenses بیرون
+  // می‌افتد (همان کلاس باگی که کامنت kind بالا دنبال بستنش است).
+  isSystem       Boolean @default(false)
 
   expenseDocs    ExpenseDoc[]
 
@@ -1154,7 +1253,7 @@ model ExpenseDoc {
   expenseCategoryId String
   expenseCategory   ExpenseCategory @relation(fields: [expenseCategoryId], references: [id])
   title             String
-  amount            Int
+  amount            Decimal @db.Decimal(20,0)
   occurredAt        DateTime
   supplierId        String?   // اگر طرف حساب یک تأمین‌کنندهٔ ثبت‌شده است
   supplier          Supplier? @relation(fields: [supplierId], references: [id])
@@ -1184,6 +1283,30 @@ model ExpenseDoc {
   sourceProductionOrderId String?
   sourceProductionOrder   ProductionOrder? @relation(fields: [sourceProductionOrderId], references: [id], onDelete: Cascade)
 
+  // ─── فاز ۲۱، ق۵ پک: نشانِ «این سند را سیستم ساخته» ───────────────────────────
+  //
+  // 🔴 پر بودن یکی از این دو یعنی این سند را run استهلاک یا (پیش از ۱۴۰۵/۰۷/۲۸)
+  // واگذاری دارایی ساخته، نه کاربر. مسیر PATCH/DELETE این مدل
+  // (app/api/expenses/[id]/route.ts) باید سندهایی با یکی از این دو ستون پر را رد
+  // کند — وگرنه یک کاربر سند استهلاک را حذف می‌کند و periodExpenses بی‌صدا کم
+  // می‌شود (بند ۵-۲ سند fixed-assets.md). شمارش `depreciationExpense` روی
+  // AccountingPeriod هم از همین ستون می‌گذرد (`depreciationRunId: { not: null }`)،
+  // نه از نام دسته — یک سند دستی با همین عنوان نباید جزو پوشش به حساب بیاید (بند ۵-۳).
+  depreciationRunId String? @unique
+  depreciationRun   DepreciationRun? @relation("ExpenseDocDepreciationRunMarker", fields: [depreciationRunId], references: [id])
+  // فاز ۲۱، ق۱۰ (افزودهٔ ۱۴۰۵/۰۷/۲۸): از این تاریخ واگذاری دیگر هیچ ExpenseDoc
+  // نمی‌سازد — سود و زیان هر دو مستقیم از AssetDisposal.result به ستون‌های
+  // غیرعملیاتی AccountingPeriod می‌روند (کارت‌های ۲۰/۲۱). این ستون پر یعنی سند
+  // زیانِ **قدیمی**، پیش از این تاریخ؛ periodExpenses با `assetDisposalId: null`
+  // آن را کنار می‌گذارد تا دوباره‌شماری نشود، و PATCH/DELETE بالا همچنان ردش می‌کند —
+  // سند تاریخچه است، پاک نمی‌شود (بند ۶ سند fixed-assets.md).
+  assetDisposalId   String? @unique
+  assetDisposal     AssetDisposal? @relation("ExpenseDocAssetDisposalMarker", fields: [assetDisposalId], references: [id])
+  // طرف دیگر دو رابطهٔ بالا — همان ExpenseDoc که DepreciationRun.expenseDocId/
+  // AssetDisposal.expenseDocId به آن اشاره می‌کند (جهت مخالف، برای ناوبری run/واگذاری ⟶ سند)
+  depreciationRunOutput DepreciationRun? @relation("DepreciationRunExpenseDoc")
+  assetDisposalOutput   AssetDisposal?   @relation("AssetDisposalExpenseDoc")
+
   allocations       ExpenseAllocation[]  // فقط برای PRODUCT_COST
   paymentsOut       PaymentOut[]
 
@@ -1211,7 +1334,7 @@ model ExpenseAllocation {
   purchaseInvoiceItem   PurchaseInvoiceItem? @relation(fields: [purchaseInvoiceItemId], references: [id], onDelete: Cascade)
   productionOrderId     String?
   productionOrder       ProductionOrder? @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
-  amount                Int    // سهم این قلم — ذخیره می‌شود تا ممیزی‌پذیر بماند
+  amount                Decimal @db.Decimal(20,0) // سهم این قلم — ذخیره می‌شود تا ممیزی‌پذیر بماند
 
   @@unique([expenseDocId, purchaseInvoiceItemId])
   @@unique([expenseDocId, productionOrderId])
@@ -1318,10 +1441,10 @@ model ProductionOrder {
   // باشد (کل ۱۰۰۱ و خروجی ۳ ⟹ ۳۳۴×۳ = ۱۰۰۲). همان مسئله‌ای که انحراف ۶ سند برای
   // landedUnitCost پذیرفت. پس عدد دقیق جدا ذخیره می‌شود و ناوردای تست‌شده روی همین است:
   //     totalCost === Σ ProductionInput.amount + Σ ExpenseAllocation.amount
-  totalCost       Int      @default(0)
+  totalCost       Decimal  @default(0) @db.Decimal(20,0)
   // Math.round(totalCost ÷ outputQty) — برای نمایش و unitCost حرکت انبار.
   // هر دو هنگام CONFIRMED محاسبه و ثبت می‌شوند.
-  outputUnitCost  Int      @default(0)
+  outputUnitCost  Decimal  @default(0) @db.Decimal(20,0)
 
   // ⚠️ فیلد `conversionCost` سند (بند ۳-۳) عمداً **ساخته نشد**. سعید صراحتاً چند ردیف
   // هزینهٔ جدا خواست (اجرت تولید · هزینهٔ بسته‌بندی · هزینهٔ ظرف · هزینهٔ لیبل + دلخواه)
@@ -1355,8 +1478,8 @@ model ProductionInput {
   qty               Int     // مقدار **واقعاً مصرف‌شده**، ممکن است با فرمول فرق کند
   // ⚠️ اسنپ‌شات بهای ورودی در لحظهٔ مصرف، نه ارجاع زنده به Product.currentUnitCost:
   // اگر بعداً قیمت خرید همان کالا عوض شود، بهای این تولید نباید عقب‌گرد کند.
-  unitCost          Int
-  amount            Int     // qty × unitCost
+  unitCost          Decimal @db.Decimal(20,0)
+  amount            Decimal @db.Decimal(20,0) // qty × unitCost
 
   // ─── کمبود ورودی (تصمیم سعید: بلاک نکن، ثبت کن) ─────────────────────────────
   // تولید با موجودی ناکافی **مجاز** است و بلاک نمی‌شود — سازگار با تصمیم تثبیت‌شدهٔ
@@ -1400,6 +1523,7 @@ model Stakeholder {
 
   capitalMoves           CapitalMove[]
   paymentsOut            PaymentOut[]
+  profitDistributions    ProfitDistribution[]  // فاز ۱۷ گام ۵
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -1423,22 +1547,474 @@ model CapitalMove {
   stakeholderId     String
   stakeholder       Stakeholder @relation(fields: [stakeholderId], references: [id])
   kind              CapitalMoveKind
-  amount            Int      // مثبت = افزایش سرمایه، منفی = کاهش
+  amount            Decimal  @db.Decimal(20,0) // مثبت = افزایش سرمایه، منفی = کاهش
   occurredAt        DateTime // ⚠️ تاریخ **رویداد**، نه تاریخ ثبت — مبنای وزن زمانی (تلهٔ ۶-۵)
   // سند مبدأ — سبک، فقط برای لینک در دفتر
   purchaseInvoiceId String?
   purchaseInvoice   PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id])
   paymentOutId      String?
   paymentOut        PaymentOut? @relation(fields: [paymentOutId], references: [id])
-  // ⚠️ عمداً بدون @relation: AccountingPeriod مال گام ۵ است و هنوز ساخته نشده. ستون از
-  // همین حالا هست تا آمدن گام ۵ به migration روی دادهٔ واقعی نیاز نداشته باشد.
+  // فاز ۱۷ گام ۵: ستون از قبل بود (بدون @relation، تا آمدن گام ۵ به migration روی
+  // دادهٔ واقعی نیاز نداشته باشد)؛ این‌جا فقط رابطه اضافه می‌شود — نه ستون تازه، نه
+  // migration روی دادهٔ CapitalMove موجود.
   periodId          String?
+  period            AccountingPeriod? @relation(fields: [periodId], references: [id])
   note              String?
   createdById       String
   createdBy         User     @relation(fields: [createdById], references: [id])
   createdAt         DateTime @default(now())
 
   @@index([organizationId, stakeholderId, occurredAt])
+  @@index([periodId])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// فاز ۱۷ گام ۵ — بستن دورهٔ مالی (فصل جلالی) و تقسیم سود
+// spec: docs/bazaar/features/purchasing-costing-and-investors.md — بخش ۳-۴ (مدل)،
+// ۴-۳ تا ۴-۵ (فرمول‌ها)، ۵-۴ (جریان بستن)، ۶ (تله‌ها)، ۸-۴ (استهلاک).
+// تصمیم‌های تثبیت‌شده: docs/bazaar/tasks/phase-17/PACK.md (ق۱..ق۱۳)،
+// docs/bazaar/tasks/phase-17/BRIEF.md (ت۱..ت۱۳)
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum PeriodStatus {
+  OPEN
+  CLOSED
+}
+
+enum LossBearing {
+  CAPITAL_ONLY    // زیان فقط از سرمایه کسر می‌شود
+  SAME_AS_PROFIT  // زیان با همان الگوی تقسیم سود سرشکن می‌شود
+}
+
+enum DistributionSettlement {
+  PAID
+  RETAINED
+}
+
+// ق۲ — مبنای اسنپ‌شات ارزش موجودی: OPENING_SEED فقط برای دورهٔ اول (بازسازی از دفتر
+// StockMove)، MONTH_END گزارش ماهانه (چیزی نمی‌نویسد جز همین اسنپ‌شات — ت۷ سند)،
+// PERIOD_END لحظهٔ بستن فصل.
+enum ValuationBasis {
+  OPENING_SEED
+  MONTH_END
+  PERIOD_END
+}
+
+model ProfitShareSetting {
+  id                  String @id @default(uuid())
+  organizationId      String @unique
+  organization        Organization @relation(fields: [organizationId], references: [id])
+  capitalSharePercent Int    @default(40)
+  lossBearing         LossBearing @default(CAPITAL_ONLY)
+  // ق۱۱ · BRIEF ت۹: true یعنی هر CapitalMove در وزن زمانی سرمایه شمرده می‌شود؛ false
+  // یعنی حرکت‌های PROFIT_RETAINED از آن وزن کنار گذاشته می‌شوند — سهم نگه‌داشته‌شده
+  // مانده را در دفتر بالا می‌برد ولی سود سرمایه نمی‌گیرد. پیش‌فرض true (تصمیم سعید ۱۴۰۵/۰۶/۱۳).
+  retainedProfitEarnsCapitalReturn Boolean @default(true)
+  // ⚠️ اعتبارسنجی Σ managementSharePercent شرکای فعال + capitalSharePercent = ۱۰۰ بین
+  // چند ردیف جدول Stakeholder پخش است و با CHECK قابل بیان نیست — اعتبارسنج کارت ۰۳.
+}
+
+model AccountingPeriod {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  jalaliYear     Int
+  quarter        Int          // ۱..۴ — فصل جلالی
+  startDate      DateTime
+  endDate        DateTime
+  status         PeriodStatus @default(OPEN)
+
+  // اسنپ‌شات لحظهٔ بستن — بعد از بستن هرگز دوباره محاسبه نمی‌شود (BRIEF ت۶)
+  openingInventoryValue Decimal @default(0) @db.Decimal(20,0)
+  purchasesValue        Decimal @default(0) @db.Decimal(20,0)  // تمام‌شدهٔ خریدها + تولیدها
+  closingInventoryValue Decimal @default(0) @db.Decimal(20,0)
+  cogs                  Decimal @default(0) @db.Decimal(20,0)
+  revenue               Decimal @default(0) @db.Decimal(20,0)  // فروش تأییدشده منهای مرجوعی
+  grossProfit           Decimal @default(0) @db.Decimal(20,0)
+  periodExpenses        Decimal @default(0) @db.Decimal(20,0)
+  netProfit             Decimal @default(0) @db.Decimal(20,0)  // می‌تواند منفی باشد
+
+  // فاز ۲۱، ق۱۰ (افزودهٔ ۱۴۰۵/۰۷/۲۸ به پاسخ س۲ بخش ۸): اتحاد یک‌بار، همین‌جا —
+  // netProfit = operatingProfit + nonOperatingIncome − nonOperatingExpense.
+  // operatingProfit دقیقاً همان netProfit قدیم فاز ۱۷ است (grossProfit − periodExpenses)
+  // با نام درستش؛ ذخیره می‌شود چون هر عدد مشتق دیگر این جدول (cogs، grossProfit،
+  // purchasesValue) هم ذخیره شده و شاخهٔ گزارش باید یک خواندن ستون بماند، نه فرمول
+  // دوم کنار computePeriodPL. 🔴 nonOperatingIncome/nonOperatingExpense مقدارهای
+  // **غیرمنفی**اند، هرگز یک ستون علامت‌دار — علامت از خودِ اتحاد می‌آید، صفحهٔ نمایش
+  // دو ردیف جدا (سود واگذاری، زیان واگذاری) می‌خواهد و از یک عدد علامت‌دار دو ردیف
+  // نمی‌شود ساخت بی‌کوئری دوم. منبعشان امروز فقط AssetDisposal.result است (کارت‌های
+  // ۲۰/۲۱)؛ نام‌ها عمداً عمومی‌اند تا فاز ۲۴ منبع دوم اضافه کند بی‌آنکه ستون عوض شود.
+  operatingProfit       Decimal @default(0) @db.Decimal(20,0)
+  nonOperatingIncome    Decimal @default(0) @db.Decimal(20,0)
+  nonOperatingExpense   Decimal @default(0) @db.Decimal(20,0)
+
+  // فاز ۲۱، بند ۵-۴ سند fixed-assets.md: Σ ExpenseDoc سیستم‌ساختهٔ استهلاک داخل این
+  // دوره. 🔴 این یک کسر اضافه نیست — عددش از قبل داخل periodExpenses است (همان راهی
+  // که اجاره و حقوق هم periodExpenses را رسیده‌اند)؛ فقط تفکیک **نمایشی** است برای
+  // قید روی صفحهٔ بستن. `netProfit − depreciationExpense` حساب‌کردن دوباره‌شماری
+  // است — همان ق۱ فاز ۱۷ از یک زاویهٔ دیگر.
+  depreciationExpense   Decimal @default(0) @db.Decimal(20,0)
+  // فاز ۱۹، پ۱۱: Σ ExpenseDoc سیستم‌ساختهٔ ضایعات (resolve-wastage، کارت ۰۸) داخل این
+  // دوره. 🔴 این یک کسر اضافه نیست — عددش از قبل داخل periodExpenses است (همان راهی
+  // که استهلاک و اجاره و حقوق هم periodExpenses را رسیده‌اند)؛ فقط تفکیک **نمایشی**
+  // است برای ردیف جدای گزارش. `netProfit − wastageExpense` حساب‌کردن دوباره‌شماری
+  // است — همان ق۱ فاز ۱۷ از یک زاویهٔ دیگر.
+  wastageExpense        Decimal @default(0) @db.Decimal(20,0)
+  // NO_ASSET_REGISTER: سازمان هیچ FixedAsset ندارد (قید صادق، نه هشدار) · COVERED:
+  // هر ماه جلالیِ داخل دوره یک DepreciationRun دارد (قید برداشته می‌شود) · PARTIAL:
+  // ≥۱ دارایی هست ولی ≥۱ ماه اجرا نشده (قید فاز ۱۷ می‌ماند + blocker بستن، کد
+  // DEPRECIATION_MONTHS_MISSING — ق۷ پک).
+  depreciationCoverage  DepreciationCoverage @default(NO_ASSET_REGISTER)
+
+  // فاز ۲۱، کارت ۴۵ (OQ-9، ۰۴ ۱۴۰۵/۰۷/۲۹): قید اطلاعاتی «هیچ دارایی‌ای مشمول
+  // استهلاک نیست» (OQ-6 = ب) باید روی دورهٔ بسته هم بماند، نه فقط محاسبهٔ زنده —
+  // پس همین دو فیلدِ `PeriodInputs` (collect-period-inputs.ts)، فریز هم‌زمان با
+  // depreciationExpense/depreciationCoverage بالا، همین‌جا هم تکرار می‌شوند.
+  // بازگشایی هر دو را به false/0 برمی‌گرداند (عیناً منطق تأیید بالا/ق۸: اسنپ‌شات
+  // پاک می‌شود). بدون backfill: پیش از ق۱۳ هر دارایی ماه شروع اجباری داشت، پس
+  // هیچ دورهٔ بستهٔ قدیمی هرگز به این دلیل «نه مشمول» نبوده — false/0 درست است.
+  depreciationNoneSubject Boolean @default(false)
+  depreciationAssetCount  Int     @default(0)
+
+  // فاز ۲۱، ق۱۲ (افزودهٔ ۱۴۰۵/۰۷/۲۸ به پاسخ س۸): برداشتن قید استهلاک یک دورهٔ بستهٔ
+  // COVERED تأیید مدیر می‌خواهد. فقط نمایشی — netProfit و توزیع سود تکان نمی‌خورند.
+  // بازگشایی هر دو ستون را NULL می‌کند (بستن دوباره یعنی عدد تازه، تأیید تازه لازم).
+  depreciationApprovedAt   DateTime?
+  depreciationApprovedById String?
+  depreciationApprovedBy   User? @relation("PeriodDepreciationApprovedBy", fields: [depreciationApprovedById], references: [id], onDelete: SetNull)
+
+  // ق۲ بخش ۳: موجودی بدون بهای شناخته‌شده و موجودی با مقدار منفی برچسب می‌خورند، نه
+  // حدس زده می‌شوند — همین دو عدد کنار netProfit روی صفحهٔ بستن منتشر می‌شود.
+  uncostedProductCount    Int @default(0)
+  negativeQtyProductCount Int @default(0)
+
+  closedAt       DateTime?
+  closedById     String?
+  closedBy       User?     @relation("PeriodClosedBy", fields: [closedById], references: [id])
+  // ق۱۴ (تصمیم ۰۴ ۱۴۰۵/۰۷/۲۳، کارت ۱۴): closedAt/closedById هرگز پاک نمی‌شوند — رکورد
+  // بستهٔ قبلی تاریخچه است، نه پرچم (accounting-suite.md ت۱۰). بازگشایی فقط چهار ستون
+  // زیر را می‌نویسد.
+  reopenedAt     DateTime?
+  reopenedById   String?
+  reopenedBy     User?     @relation("PeriodReopenedBy", fields: [reopenedById], references: [id])
+  reopenCount    Int       @default(0)
+  // بدهی سند اختتامیه/افتتاحیهٔ شرط ۳ ۰۴ — فقط پرچم، نه دفتر. فاز ۲۴ هنوز نه
+  // PostingRule (گام ۴) نه مولد سند اختتامیه/افتتاحیه (گام ۸) را دارد
+  // (docs/bazaar/tasks/phase-17/Q14-IMPACT.md) — این کارت و کارت ۱۵ هیچ JournalEntry
+  // نمی‌سازند. گام ۸ فاز ۲۴ این پرچم را پاک می‌کند.
+  entriesReissueRequired Boolean @default(false)
+  distributions  ProfitDistribution[]
+  // فاز ۱۷ گام ۴ (ستون از قبل، رابطه از این‌جا — بالاتر در CapitalMove)
+  capitalMoves   CapitalMove[]
+  reopenBackups  PeriodReopenBackup[]
+
+  @@unique([organizationId, jalaliYear, quarter])
+  @@index([organizationId, status])
+}
+
+model ProfitDistribution {
+  id               String @id @default(uuid())
+  periodId         String
+  period           AccountingPeriod @relation(fields: [periodId], references: [id])
+  stakeholderId    String
+  stakeholder      Stakeholder @relation(fields: [stakeholderId], references: [id])
+  weightedCapital  Decimal @db.Decimal(20,0) // مبنای محاسبه — ذخیره می‌شود تا عدد قابل توضیح باشد
+  managementAmount Decimal @default(0) @db.Decimal(20,0)
+  capitalAmount    Decimal @default(0) @db.Decimal(20,0)
+  total            Decimal @db.Decimal(20,0)
+  // ق۹: total سهم ناخالص می‌ماند؛ lossRecoveryAmount چقدرش صرف پر کردن مانده‌ی منفی
+  // سرمایه شده را ثبت می‌کند (BRIEF ت۱۰). پرداختی = total − lossRecoveryAmount،
+  // مشتق، هرگز ذخیره نمی‌شود.
+  lossRecoveryAmount Decimal @default(0) @db.Decimal(20,0)
+  settlement       DistributionSettlement @default(RETAINED)
+
+  @@unique([periodId, stakeholderId])
+  @@index([stakeholderId])
+}
+
+// ق۲ بند ۴ — دو مدل که سند هیچ‌کجا اسم نمی‌برد: ذخیرهٔ ارزش موجودی به‌ازای هر محصول،
+// در لحظهٔ OPENING_SEED / MONTH_END / PERIOD_END. unitCost عمداً nullable: null یعنی
+// «بهای شناخته‌شده‌ای نیست» (کالای فقط-ADJUSTMENT)، و این با صفر یکی نیست.
+model InventoryValuationSnapshot {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  asOf           DateTime
+  basis          ValuationBasis
+  totalValue     Decimal @db.Decimal(20,0)
+  uncostedProductCount    Int @default(0)
+  negativeQtyProductCount Int @default(0)
+  createdById    String
+  createdBy      User     @relation(fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  lines          InventoryValuationLine[]
+
+  @@unique([organizationId, asOf, basis])
+}
+
+model InventoryValuationLine {
+  id         String @id @default(uuid())
+  snapshotId String
+  // onDelete: Cascade — خط فرزند اسنپ‌شات است، بدون آن معنا ندارد
+  snapshot   InventoryValuationSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product @relation(fields: [productId], references: [id])
+  qty        Int      // می‌تواند منفی باشد — همان چیزی که negativeQtyProductCount می‌شمارد
+  unitCost   Decimal? @db.Decimal(20,0) // null یعنی بهای شناخته‌شده‌ای نیست؛ با صفر یکی نیست
+  value      Decimal  @db.Decimal(20,0) // qty × unitCost وقتی unitCost شناخته‌شده باشد، وگرنه ۰
+
+  @@unique([snapshotId, productId])
+  @@index([snapshotId])
+  @@index([productId])
+}
+
+// ق۱۴ (تصمیم ۰۴ ۱۴۰۵/۰۷/۲۳، کارت ۱۴): بکاپ هر بازگشایی دورهٔ بسته. 🔴 فقط-درج
+// (insert-only) — بدون updatedAt، بدون status، بدون soft-delete؛ کارت ۱۵ هیچ
+// PATCH/DELETE برایش نمی‌سازد. payloadSha256 یک SHA-256 از JSON قطعیِ payload است —
+// دست‌زدن بعدی با psql قابل کشف می‌شود، همین «بکاپ الزامی» ۰۴ را درون خودِ اپ
+// قابل‌اجرا می‌کند: ایمیج runner اپ pg_dump ندارد، اپ فقط اعتبار سطح‌اپ دارد، و
+// scripts/backup/backup-postgres.sh اسکریپت کرون میزبان است که اپ نه می‌تواند
+// صدایش کند نه اجرایش را اثبات کند (docs/bazaar/tasks/phase-17/PACK.md ق۱۴).
+model PeriodReopenBackup {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  periodId       String
+  period         AccountingPeriod @relation(fields: [periodId], references: [id])
+  reason         String   // الزامی، متن آزاد — شرط ۲ ۰۴ («بکاپ الزامی») بدون «چرا» بی‌ارزش است
+  payload        Json
+  payloadSha256  String
+  createdById    String
+  createdBy      User     @relation(fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([periodId])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// فاز ۲۱ — دفتر دارایی ثابت و استهلاک
+// spec: docs/bazaar/features/fixed-assets.md — بخش ۳ (مدل داده).
+// تصمیم‌ها: docs/bazaar/tasks/phase-21/PACK.md (ق۱..ق۹)
+//
+// ق۱: دارایی ثابت موجودی نیست — سندی مستقل، نه یک قلم فاکتور خرید. cost هرگز وارد
+// purchasesValue/cogs نمی‌شود و هیچ StockMove نمی‌سازد.
+// ق۶: اینجا هیچ PostingRule و هیچ JournalEntry ساخته نمی‌شود — entriesPostedAt فقط
+// یک پرچم است، عیناً الگوی AccountingPeriod.entriesReissueRequired بالا.
+// 🔴 این بلوک ستون جدیدی به computePeriodPL اضافه نمی‌کند — استهلاک از راه یک
+// ExpenseDoc نوع PERIOD_COST وارد periodExpenses می‌شود (بند ۵-۲ سند).
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum DepreciationMethod {
+  STRAIGHT_LINE
+  DECLINING_BALANCE
+}
+
+enum AssetStatus {
+  ACTIVE
+  DISPOSED
+}
+
+enum AssetDisposalKind {
+  SALE
+  SCRAP
+  LOSS
+}
+
+// NO_ASSET_REGISTER: سازمان هیچ FixedAsset ندارد (قید صادق، نه هشدار) · COVERED: هر
+// ماه جلالیِ داخل دوره یک DepreciationRun دارد (قید برداشته می‌شود) · PARTIAL: ≥۱
+// دارایی هست ولی ≥۱ ماه اجرا نشده (قید فاز ۱۷ می‌ماند، و بستن دوره را بلاک می‌کند —
+// کد DEPRECIATION_MONTHS_MISSING). بند ۵-۴ سند.
+enum DepreciationCoverage {
+  NO_ASSET_REGISTER
+  COVERED
+  PARTIAL
+}
+
+// جدول مرجع استهلاکات مادهٔ ۱۴۹ ق.م.م — سراسری و فقط‌خواندنی. تصمیم: ق۱۱ (PACK.md).
+//
+// ۱. بی `organizationId` — تنها استثنای قاعدهٔ «هر مدل این فاز organizationId دارد».
+//    متن قانون برای همهٔ tenantها یکی است؛ کپی کردنش در هر AssetGroup یعنی نرخ رسمی
+//    در N جا و اصلاحیهٔ بعدی N ردیف کهنه می‌گذارد. نه API نوشتن دارد نه صفحهٔ ویرایش.
+// ۲. نسخه‌دار: هر ردیف `tableVersion` دارد (تاریخ تصویب نسخهٔ رونویسی‌شده) و کلید
+//    یکتا (tableVersion, groupNo, rowNo) است — اصلاحیهٔ بعدی ردیف تازه می‌افزاید،
+//    ردیف قدیم پاک نمی‌شود چون یک AssetGroup موجود ممکن است به آن اشاره کند.
+// ۳. منبع: docs/bazaar/features/data/article-149/table.csv + SOURCE.md (کارت ۲۶،
+//    بخشنامهٔ 200/95/78، تأییدشدهٔ کارت ۲۷ — ۱۷۰/۱۷۰). seed عیناً از همان CSV با
+//    article149-to-sql.ts (همین پوشه، scripts/) — SQL این migration خروج آن اسکریپت
+//    است، نه دستی.
+// 🔴 ردیف‌های placeholder (SOURCE.md «تفسیر ۱» و مشابه — در CSV هر دو ستون عددی
+// خالی‌اند): method/ratePercent/usefulLifeYears هر سه NULL seed می‌شوند، نه
+// STRAIGHT_LINE با نرخ ساختگی — یک ردیف واقعی را نباید با یک قاعدهٔ متنی
+// (تمام‌هزینه در سال اول، سقف، نسبت قرارداد، …) که در `note` است قاطی کرد.
+model TaxDepreciationRate {
+  id              String @id @default(uuid())
+  tableVersion    String // تاریخ تصویب نسخه، مثلاً «1394-04-31»
+  sourceRef       String // مثلاً «بخشنامه 200/95/78»
+  groupNo         Int
+  groupTitle      String
+  rowNo           String // عیناً مطابق منبع — ممکن است عددی نباشد («الف-6»، «4-تذکر»)
+  assetTitle      String
+  method          DepreciationMethod? // NULL برای ردیف‌های placeholder — بالا را ببینید
+  ratePercent     Int?
+  usefulLifeYears Int?
+  note            String?
+
+  assetGroups     AssetGroup[]
+
+  @@unique([tableVersion, groupNo, rowNo])
+  @@index([tableVersion, groupNo])
+}
+
+// گروه دارایی، و جای جدول مادهٔ ۱۴۹ (استهلاکات ق.م.م). خودِ گروه هیچ ردیفی seed
+// نمی‌کند — taxRateId اختیاری به TaxDepreciationRate اشاره می‌کند (seed‌شده از
+// بخشنامهٔ 200/95/78، بالا را ببینید) و فرم (کارت ۲۹) انتخاب ردیف، defaultMethod و
+// نرخ/عمر را پر می‌کند؛ کاربر هنوز می‌تواند عوض‌شان کند چون جدول سقف مجاز مالیاتی
+// است نه دستور حسابداری (ق۱۱ ۳). استهلاک همچنان از ستون‌های خودِ AssetGroup/
+// FixedAsset حساب می‌شود، نه از جدول مرجع (ق۵: یک منبع).
+model AssetGroup {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  name           String
+  defaultMethod  DepreciationMethod @default(STRAIGHT_LINE)
+  defaultUsefulLifeYears   Int?
+  defaultAnnualRatePercent Int?
+  taxTableRef    String?  // متن آزاد — ارجاع، نه محاسبه. مثال: «گروه ۱۲ بند ۲ جدول استهلاکات»
+  taxRateId      String?
+  taxRate        TaxDepreciationRate? @relation(fields: [taxRateId], references: [id], onDelete: Restrict)
+  isActive       Boolean @default(true)
+
+  assets         FixedAsset[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@index([taxRateId])
+}
+
+// کارت دارایی. ق۱: مستقل از فاکتور خرید، cost هرگز وارد بهای تمام‌شده نمی‌شود.
+model FixedAsset {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  assetGroupId   String?
+  assetGroup     AssetGroup? @relation(fields: [assetGroupId], references: [id])
+  name           String
+  code           String?  // یکتا در سازمان، فقط وقتی پر است (یونیک پایین)
+  supplierId     String?
+  supplier       Supplier? @relation(fields: [supplierId], references: [id])
+  acquiredAt     DateTime
+  cost           Decimal @db.Decimal(20,0)
+  salvageValue   Decimal @default(0) @db.Decimal(20,0)
+  method         DepreciationMethod @default(STRAIGHT_LINE)
+  usefulLifeYears     Int?  // برای STRAIGHT_LINE
+  annualRatePercent   Int?  // برای DECLINING_BALANCE
+  // ق۱۳ پک: NULL یعنی «نه مشمول استهلاک» — دارایی تازه تا مدیر «تاریخ آمادهٔ
+  // بهره‌برداری» بدهد این‌طور می‌ماند. هر دو پر یعنی در خدمت، از همان ماه جلالیِ
+  // کامل (نه روز) — موتور عمداً ماه‌شمار است، نه روزشمار (بند ۳-۲). CHECK دیتابیس
+  // دستی (migration.sql، 20261022000000) هر دو NULL یا هر دو پر را تضمین می‌کند.
+  depreciationStartJalaliYear  Int?
+  depreciationStartJalaliMonth Int?
+  // 🔴 استهلاک انباشتهٔ پیش از ورود دارایی به سیستم. هزینهٔ هیچ دوره‌ای نیست — فقط
+  // ارزش دفتری آغازین را کم می‌کند. دوره‌های بستهٔ قبلی را بازنویسی نمی‌کند، چون
+  // سودشان از قبل تقسیم شده است (بند ۳-۲).
+  priorAccumulatedDepreciation Decimal @default(0) @db.Decimal(20,0)
+  status         AssetStatus @default(ACTIVE)
+  note           String?
+  createdById    String
+  createdBy      User @relation(fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  depreciationEntries DepreciationEntry[]
+  disposal            AssetDisposal?
+  paymentsOut         PaymentOut[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@index([assetGroupId])
+  @@index([supplierId])
+  @@index([organizationId, status])
+}
+
+// اجرای ماهانهٔ استهلاک. یک ماه جلالی واحد اجراست، نه فصل — چون گزارش ماهانه هم
+// لازمش دارد. مرزهای ماه از jalaliMonthRange می‌آید (ق۴ پک) — دوباره ننویسید.
+model DepreciationRun {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  jalaliYear     Int
+  jalaliMonth    Int
+  periodStart    DateTime
+  periodEnd      DateTime
+  totalAmount    Decimal @db.Decimal(20,0)
+  // سند هزینهٔ PERIOD_COST ای که این اجرا ساخته — ایدمپوتنسی اجرای خودِ run را
+  // @@unique زیر تضمین می‌کند؛ این ستون یکتا فقط یک run را به دقیقاً یک سند می‌بندد.
+  expenseDocId   String @unique
+  expenseDoc     ExpenseDoc @relation("DepreciationRunExpenseDoc", fields: [expenseDocId], references: [id])
+  // طرف دیگر نشانِ ق۵ روی ExpenseDoc (جهت مخالف — از سند به‌سوی run)
+  markedExpenseDoc ExpenseDoc? @relation("ExpenseDocDepreciationRunMarker")
+  // بدهی فاز ۲۴ (دفتر کل): null یعنی «هنوز سند حسابداری صادر نشده» — فقط پرچم، نه
+  // موتور صدور. عیناً الگوی AccountingPeriod.entriesReissueRequired (ق۶ پک).
+  entriesPostedAt DateTime?
+  createdById    String
+  createdBy      User @relation(fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  entries        DepreciationEntry[]
+
+  @@unique([organizationId, jalaliYear, jalaliMonth])
+  @@index([organizationId])
+}
+
+// یک ردیف به‌ازای هر دارایی در هر اجرا — ممیزی‌پذیر، نه فقط جمع run.
+model DepreciationEntry {
+  id       String @id @default(uuid())
+  runId    String
+  run      DepreciationRun @relation(fields: [runId], references: [id])
+  assetId  String
+  asset    FixedAsset @relation(fields: [assetId], references: [id])
+  amount   Decimal @db.Decimal(20,0)
+  openingBookValue Decimal @db.Decimal(20,0)
+  closingBookValue Decimal @db.Decimal(20,0)
+
+  // عمداً organizationId ندارد — از راه runId به سازمان می‌رسد، همان استدلال
+  // ProfitDistribution که از راه periodId به سازمان می‌رسد.
+  @@unique([runId, assetId])
+  @@index([assetId])
+}
+
+// فروش و کنارگذاری. یک دارایی یک بار واگذار می‌شود. بند ۳-۴ و ۶.
+model AssetDisposal {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  assetId        String @unique
+  asset          FixedAsset @relation(fields: [assetId], references: [id])
+  disposedAt     DateTime
+  kind           AssetDisposalKind
+  proceeds       Decimal @default(0) @db.Decimal(20,0)
+  bookValueAtDisposal Decimal @db.Decimal(20,0)
+  // result = proceeds − bookValueAtDisposal. ق۱۰ (افزودهٔ ۱۴۰۵/۰۷/۲۸ به پاسخ س۲):
+  // تنها منبع هر دو ستون غیرعملیاتی AccountingPeriod — result < 0 ⟹ قدرِ مطلقش به
+  // nonOperatingExpense دورهٔ disposedAt می‌رود، result > 0 ⟹ به nonOperatingIncome
+  // همان دوره. در هر دو حالت دیگر هیچ ExpenseDoc ساخته نمی‌شود (کارت ۲۱ نویسندهٔ این
+  // منطق است). expenseDocId پایین فقط برای سند زیانِ **قدیمی** (پیش از این تاریخ) پر
+  // می‌ماند — بند ۶ سند fixed-assets.md.
+  result         Decimal @db.Decimal(20,0)
+  expenseDocId   String? @unique
+  expenseDoc     ExpenseDoc? @relation("AssetDisposalExpenseDoc", fields: [expenseDocId], references: [id])
+  // طرف دیگر نشانِ ق۵ روی ExpenseDoc (جهت مخالف — از سند به‌سوی واگذاری)
+  markedExpenseDoc ExpenseDoc? @relation("ExpenseDocAssetDisposalMarker")
+  note           String?
+  createdById    String
+  createdBy      User @relation(fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
+  // کارت ۲۲ هر دوره یک‌بار این جدول را روی [organizationId, disposedAt] range-scan
+  // می‌کند (ق۱۰) — ایندکس تنها روی organizationId برای آن کافی نیست.
+  @@index([organizationId, disposedAt])
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1678,9 +2254,8 @@ enum JournalEntryStatus {
 }
 
 // ت۱۸ + ت۱۹ + ت۲۲ + ت۲۳ + ت۲۵ + ت۲۸ + ت۲۹ + ت۳۱: سند حسابداری (header). 🔴 واحد پایهٔ
-// مبلغ ریال است (ت۳۱) — این با بقیهٔ bazaar (Invoice و مدل‌های عملیاتی امروز
-// Int // تومان) عمداً ناهمسان است؛ نقطهٔ تبدیل مرزی است که PostingRule گام ۴ می‌سازد
-// (× ۱۰)، نه اینجا.
+// مبلغ ریال است (ت۳۱)؛ کارت ۰۱ (۱۴۰۵/۰۸/۱۰) تمام بقیهٔ bazaar را هم ریال کرد
+// (Decimal(20,0)، نه Int). نقطهٔ تبدیل مرزی PostingRule گام ۴ است (× ۱۰)، نه اینجا.
 model JournalEntry {
   id             String   @id @default(uuid())
   organizationId String
@@ -1842,4 +2417,82 @@ model ReportDefinition {
 
   @@unique([organizationId, key])
   @@index([organizationId])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// فاز ۱۹ — دفتر مغایرت انبار و اشانتیون تأمین‌کننده
+// spec: docs/bazaar/features/inventory-discrepancy.md — بخش ۲-۱ (مدل داده)، بخش ۵
+// (پاسخ‌های ۰۴، تعیین‌کننده بر بخش ۳). تصمیم‌های پک: docs/bazaar/tasks/phase-19/PACK.md
+// (ق۱..ق۱۲).
+// ═══════════════════════════════════════════════════════════════════════════
+
+// پ۱ ب: دامنهٔ دفتر کمبود تولید + اختلاف شمارش انبار است — یک دفتر واحد؛ منبع
+// (source) صریح است، نه مشتق از این‌که کدام FK پر است (ق۲ پک — یک ردیف شمارش هیچ
+// سندی برای ارجاع ندارد، پس استنباط ناخوانا می‌شد).
+enum DiscrepancySource {
+  PRODUCTION_SHORTAGE
+  STOCK_COUNT
+}
+
+// پ۸ الف + پ۷ الف: بدون وضعیت میانی — نقش ADMIN+ همان لحظه که بررسی می‌کند خودش
+// ثبت‌کننده و تصمیم‌گیرنده است (بدون approvedBy*/تأیید دو مرحله‌ای زیر را ببینید).
+enum DiscrepancyStatus {
+  OPEN
+  RESOLVED
+}
+
+// پ۲ ب: دقیقاً همان پنج نوع reverse-accounting.md:92 — نه سه نوع ROADMAP ردیف ۱۹.
+enum DiscrepancyResolutionKind {
+  PURCHASE_INVOICE_ERROR
+  RECIPE_INACCURATE
+  SUPPLIER_FREEBIE
+  WASTAGE
+  UNRECORDED_PURCHASE
+}
+
+// ق۱ پک: مدل مستقل، نه فیلد روی ProductionInput. آن مدل با ویرایش سند تولید DRAFT
+// Cascade حذف و جایگزین می‌شود (schema.prisma:1424-1425 — `StockMove.invoiceId` همان
+// الگوی بدون @relation را از قبل می‌زند)، پس یک حکم بررسی ذخیره‌شده روی آن ستون با
+// ویرایش بعدی همان سند بی‌صدا پاک می‌شد. این مدل qty و productId را در لحظهٔ کشف
+// اسنپ‌شات می‌کند و productionInputId را فقط به‌عنوان لینک ممیزی نگه می‌دارد — عمداً
+// بدون @relation، به همان دلیل.
+model InventoryDiscrepancy {
+  id             String @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  productId      String
+  product        Product @relation(fields: [productId], references: [id])
+  source         DiscrepancySource
+  // منبع «کمبود تولید» — فقط لینک ممیزی، عمداً بدون @relation (کامنت بالای مدل).
+  // پر فقط وقتی source=PRODUCTION_SHORTAGE (CHECK دیتابیس در migration.sql).
+  productionInputId String?
+  // مقدار مغایرت، اسنپ‌شات لحظهٔ کشف — نه مشتق، چون موجودی سیستمی بلافاصله بعدش
+  // عوض می‌شود. علامت‌دار: مثبت = کسری (چیزی کم است)، منفی = اضافه (شمارش چیزی
+  // بیشتر از سیستم پیدا کرده). هرگز صفر (CHECK پایین — یک مغایرت صفر مغایرت نیست).
+  qty            Int
+  // موجودی سیستمی کالا در لحظهٔ کشف. null یعنی trackInventory=false، نه صفر — همان
+  // معنای ProductionInput.stockQtyAtProduction (schema.prisma:1442).
+  systemQtyAtDiscovery Int?
+  status         DiscrepancyStatus @default(OPEN)
+  resolutionKind DiscrepancyResolutionKind?
+  resolutionNote String?
+  resolvedById   String?
+  resolvedBy     User?     @relation("InventoryDiscrepancyResolvedBy", fields: [resolvedById], references: [id])
+  resolvedAt     DateTime?
+  // حرکت اصلاحی/سند مالی/فاکتور نتیجهٔ بررسی، اگر نتیجه یکی بسازد — هر سه عمداً بدون
+  // @relation، فقط لینک ممیزی (همان الگوی بالا، و الگوی StockMove.purchaseInvoiceId).
+  stockMoveId       String?
+  expenseDocId      String?
+  purchaseInvoiceId String?
+  createdById    String
+  createdBy      User     @relation("InventoryDiscrepancyCreatedBy", fields: [createdById], references: [id])
+  createdAt      DateTime @default(now())
+
+  // یک ردیف دفتر به‌ازای هر ورودی تولید — کارت ۰۲ همین یکتایی را ایدمپوتنسیِ
+  // تأیید دوبارهٔ همان سند تولید می‌کند (NULL چندتایی مجاز است، فقط برای کمبود شمارش).
+  @@unique([productionInputId])
+  // فهرست دفتر و شمارندهٔ داشبورد
+  @@index([organizationId, status])
+  @@index([organizationId, productId])
+  @@index([productionInputId])
 }

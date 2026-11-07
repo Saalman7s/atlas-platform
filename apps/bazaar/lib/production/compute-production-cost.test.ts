@@ -72,7 +72,7 @@ describe('🔴 گرد کردن — تنها جایی که ضرب به کل نم�
     const r = computeProductionCost([{ qty: 1, unitCost: 1_001 }], 0, 3)
 
     expect(r.totalCost).toBe(1_001) // 🔴 عدد دقیق و ممیزی‌پذیر
-    expect(r.outputUnitCost).toBe(334) // گرد به نزدیک‌ترین تومان
+    expect(r.outputUnitCost).toBe(334) // گرد به نزدیک‌ترین ریال
     expect(r.outputUnitCost * 3).toBe(1_002) // ⚠️ ضرب به کل نمی‌رسد — و نباید برسد
     expect(r.roundingDelta).toBe(1) // اختلاف صریح است، پنهان نیست
   })

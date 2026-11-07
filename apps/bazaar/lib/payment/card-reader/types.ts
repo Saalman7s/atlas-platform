@@ -20,14 +20,12 @@ export interface CardReaderConfig {
   terminalCode: string | null
   merchantCode: string | null
   authToken: string | null
-  /** واحد پولی که دستگاه می‌فهمد. تلهٔ ۱۰ برابری — پیش‌فرض ریال است چون اکثر PSPهای ایرانی ریالی‌اند. */
-  amountUnit: 'RIAL' | 'TOMAN'
   timeoutSeconds: number
 }
 
 export interface CardPaymentRequest {
-  /** مبلغ به تومان — همیشه. تبدیل به واحد دستگاه داخل درایور انجام می‌شود. */
-  amountToman: number
+  /** مبلغ به **ریال** — همیشه. دستگاه هم ریال می‌گیرد، هیچ تبدیلی در مسیر نیست. */
+  amountRial: number
   /** شناسهٔ یکتای این تلاش پرداخت — پیش از تماس با دستگاه ساخته و ذخیره شده */
   refId: string
   /** شمارهٔ فاکتور، فقط برای نمایش روی دستگاه/رسید اگر پشتیبانی شود */
@@ -58,19 +56,7 @@ export interface CardReaderDriver {
   requestPayment(config: CardReaderConfig, req: CardPaymentRequest): Promise<CardPaymentResult>
 }
 
-/**
- * تبدیل تومان به واحدی که دستگاه می‌فهمد.
- *
- * این تابع کوچک عمداً جدا و تست‌شده است: تلهٔ ۱۰ برابری ریال/تومان یک بار در همین
- * پروژه سر فاکتورهای import رخ داده و آن‌جا هم راه‌حل، بردن تبدیل به یک نقطهٔ واحد بود.
- */
-export function toDeviceAmount(amountToman: number, unit: 'RIAL' | 'TOMAN'): number {
-  const toman = Math.max(0, Math.round(amountToman))
-  return unit === 'RIAL' ? toman * 10 : toman
-}
-
-/** برعکسش — وقتی دستگاه مبلغ تأییدشده را برمی‌گرداند و باید با فاکتور تطبیق شود. */
-export function fromDeviceAmount(deviceAmount: number, unit: 'RIAL' | 'TOMAN'): number {
-  const value = Math.max(0, Math.round(deviceAmount))
-  return unit === 'RIAL' ? Math.round(value / 10) : value
-}
+// ۰۴ · ۱۴۰۵/۰۸/۱۰ · OQ-11 = ب — این‌جا قبلاً `toDeviceAmount`/`fromDeviceAmount` بود: تبدیل
+// بین ریال و واحد پول قدیمی دستگاه. دستگاه هم همیشه ریال می‌گیرد؛ چیزی برای تبدیل نمانده
+// و دیگر هم نباید بمانَد. یک ×۱۰ یا ÷۱۰ هر جای این درخت از این به بعد یعنی تلهٔ قدیمی
+// واحد پول دوباره برگشته — باگ است، نه «بازگردانی» یک رفتار قدیمی.

@@ -9,14 +9,19 @@
  * ⚠️ قبلاً تخفیف در سطح فاکتور بود و باید به نسبت مبلغ قلم بین اقلام سرشکن می‌شد
  * (prorateAcrossLines). حالا هر InvoiceItem اسنپ‌شات تخفیف واقعی خودش را دارد
  * (discountAmount، از درصد دستهٔ همان قلم) — دیگر سرشکن‌سازی لازم نیست، فقط جمع مستقیم.
+ *
+ * کارت ۲۴b (۰۴ ۱۴۰۵/۰۸/۱۰): «قلم بی‌تأمین‌کننده = کالای خود فروشگاه». یک قلم با
+ * `supplierId: null` در تسویهٔ هیچ تأمین‌کننده‌ای شمرده نمی‌شود — این تابع عمداً آن را
+ * نادیده می‌گیرد، نه فقط صدازننده‌ها. جمع‌های کل فاکتور (subtotal/total) از جای دیگری
+ * می‌آیند و با این صرف‌نظر تغییر نمی‌کنند.
  */
 
 export interface SettlementLineItem {
-  supplierId: string
+  supplierId: string | null
   qty: number
-  lineTotal: number // تومان = unitPrice × qty
-  purchaseUnitCost: number // تومان — اسنپ‌شات لحظهٔ فروش
-  discountAmount: number // تومان — اسنپ‌شات تخفیف واقعی همین قلم
+  lineTotal: number // ریال = unitPrice × qty
+  purchaseUnitCost: number // ریال — اسنپ‌شات لحظهٔ فروش
+  discountAmount: number // ریال — اسنپ‌شات تخفیف واقعی همین قلم
 }
 
 export interface SupplierSettlementShare {
@@ -33,6 +38,9 @@ export interface SupplierSettlementShare {
 export function computeSupplierSettlementForInvoice(items: SettlementLineItem[]): SupplierSettlementShare[] {
   const bySupplier = new Map<string, SupplierSettlementShare>()
   for (const item of items) {
+    // کارت ۲۴b: کالای بی‌تأمین‌کننده (قلم با supplierId: null) کالای خود فروشگاه است —
+    // در تسویهٔ هیچ تأمین‌کننده‌ای نمی‌آید.
+    if (item.supplierId === null) continue
     let group = bySupplier.get(item.supplierId)
     if (!group) {
       group = {

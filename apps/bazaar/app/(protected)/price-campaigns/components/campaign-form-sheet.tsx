@@ -16,7 +16,7 @@ import {
   SheetTitle,
   Switch,
 } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useCategoryList } from '../../categories/hooks/use-categories'
 import { computeCampaignPrice } from '@/lib/pricing/campaign-price'
 import { useCreatePriceCampaign, useUpdatePriceCampaign } from '../hooks/use-price-campaigns'
@@ -62,6 +62,7 @@ function CampaignForm({ campaign, onDone }: { campaign: PriceCampaignRow | null;
   const [isActive, setIsActive] = useState(campaign?.isActive ?? true)
   const [categoryIds, setCategoryIds] = useState<string[]>(campaign?.categoryIds ?? [])
 
+  const { formatMoney: fmt, unitLabel } = useMoney()
   const { data: categoryData } = useCategoryList()
   const categories = categoryData?.data?.items ?? []
 
@@ -154,8 +155,8 @@ function CampaignForm({ campaign, onDone }: { campaign: PriceCampaignRow | null;
         </div>
 
         <p className="text-xs text-muted-foreground rounded-md border border-dashed border-border p-2">
-          پیش‌نمایش: قیمت پایهٔ {formatToman(PREVIEW_BASE_PRICE)} تومان با این قاعده می‌شود{' '}
-          <span className="font-mono font-medium text-foreground">{formatToman(previewPrice)} تومان</span>
+          پیش‌نمایش: قیمت پایهٔ {fmt(PREVIEW_BASE_PRICE)} با این قاعده می‌شود{' '}
+          <span className="font-mono font-medium text-foreground">{fmt(previewPrice)}</span>
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

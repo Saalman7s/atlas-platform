@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
+import { sumRial } from '@/lib/money/decimal'
 
 const updateSchema = z.object({
   name: z.string().trim().min(1, 'نام ذی‌نفع الزامی است').optional(),
@@ -75,6 +76,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   return NextResponse.json({
     success: true,
-    data: { ...stakeholder, capitalBalance: sum._sum.amount ?? 0 },
+    data: { ...stakeholder, capitalBalance: sumRial(sum._sum.amount) },
   })
 }

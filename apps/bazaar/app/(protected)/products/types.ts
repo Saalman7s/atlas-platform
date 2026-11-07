@@ -22,12 +22,13 @@ export interface ProductRow {
   noBarcode: boolean
   categoryName: string | null
   brandName: string | null
-  // فاز ۴ بند ۲: دسته‌بندی و تأمین‌کننده اجباری‌اند
+  // فاز ۴ بند ۲: دسته‌بندی اجباری است (تأمین‌کننده کارت ۲۴ اختیاری کرد — پایین‌تر)
   categoryId: string
   category: { id: string; name: string } | null
   // پیوست ۱ بند ۱-۲ (کارت اضافه‌شده): null یعنی تخفیف از دسته‌بندی ارث می‌برد
   discountPercent: number | null
-  supplierId: string
+  // ۰۴ ۱۴۰۵/۰۸/۱۰ (کارت ۲۴): اختیاری شد — null یعنی این کالا به تأمین‌کننده‌ای وصل نیست
+  supplierId: string | null
   supplier: { id: string; name: string } | null
   trackInventory: boolean
   stockQty: number | null

@@ -2,7 +2,7 @@
 
 import { Badge, Card } from '@atlas/ui'
 import { toJalaliDateTime } from '@atlas/persian-date'
-import { formatToman } from '../../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { formatItemQty } from '@/lib/units/format-item-qty'
 import type { StockMoveRow, StockMoveType } from '../../hooks/use-inventory'
 
@@ -38,6 +38,7 @@ interface StockMovesTableProps {
 
 export function StockMovesTable({ moves, isLoading, unitCode = null, unit = null }: StockMovesTableProps) {
   const fmt = (qty: number) => formatItemQty(qty, unitCode, unit)
+  const { formatMoney: fmtMoney } = useMoney()
   return (
     <Card className="p-4 space-y-3">
       {isLoading ? (
@@ -74,7 +75,7 @@ export function StockMovesTable({ moves, isLoading, unitCode = null, unit = null
                       {fmt(move.qty)}
                     </td>
                     <td className="py-2 text-center font-mono">{fmt(move.balanceAfter)}</td>
-                    <td className="py-2 text-center font-mono">{move.unitCost !== null ? formatToman(move.unitCost) : '—'}</td>
+                    <td className="py-2 text-center font-mono">{fmtMoney(move.unitCost)}</td>
                     <td className="py-2">
                       <span className="text-xs">{sourceLabel(move)}</span>
                       {move.note && move.invoiceId === null && move.salesReturnId === null && move.importBatchId === null && (

@@ -23,7 +23,6 @@ import { normalizeBarcode } from '@atlas/persian-text'
 import { unitsForDimension, type Dimension } from '@/lib/units/catalog'
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import { useCreateProduct, useUpdateProduct } from '../hooks/use-products'
-import { SupplierSelect } from './supplier-select'
 import { useCategoryList } from '../../categories/hooks/use-categories'
 import {
   defaultProductFormValues,
@@ -31,7 +30,7 @@ import {
   toProductPayload,
   type ProductFormValues,
 } from '../lib/validation'
-import { parseTomanInput } from '../lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { ProductRow } from '../types'
 
 const DIMENSION_LABEL: Record<Dimension, string> = { WEIGHT: 'وزن', VOLUME: 'حجم', COUNT: 'شمارشی' }
@@ -46,7 +45,6 @@ function productToFormValues(product: ProductRow): ProductFormValues {
     name: product.name,
     price: product.price,
     categoryId: product.categoryId,
-    supplierId: product.supplierId,
     discountPercent: product.discountPercent,
     brandName: product.brandName ?? '',
     unit: product.unit ?? '',
@@ -79,6 +77,7 @@ export function ProductFormSheet({
   const isSaving = createMutation.isPending || updateMutation.isPending
   const categories = useCategoryList()
   const { settings } = useStoreSettings()
+  const { parseMoneyInput, unitLabel, rialEquivalentHint, moneyInputValue } = useMoney()
 
   const {
     register,
@@ -99,17 +98,16 @@ export function ProductFormSheet({
   useEffect(() => {
     if (!open) return
     if (isNewMode || !product) {
-      // پیش‌فرض دسته‌بندی/تأمین‌کننده از تنظیمات فروشگاه — تا اپراتور مجبور نباشد هر بار
-      // انتخاب کند. کاربر همچنان می‌تواند قبل از ثبت عوضش کند.
+      // پیش‌فرض دسته‌بندی از تنظیمات فروشگاه — تا اپراتور مجبور نباشد هر بار انتخاب کند.
+      // کاربر همچنان می‌تواند قبل از ثبت عوضش کند. تأمین‌کننده کارت ۲۴ از این فرم حذف شد.
       reset({
         ...defaultProductFormValues,
         categoryId: settings.defaultCategoryId ?? defaultProductFormValues.categoryId,
-        supplierId: settings.defaultSupplierId ?? defaultProductFormValues.supplierId,
       })
     } else {
       reset(productToFormValues(product))
     }
-  }, [open, isNewMode, product, settings.defaultCategoryId, settings.defaultSupplierId, reset])
+  }, [open, isNewMode, product, settings.defaultCategoryId, reset])
 
   function handleBarcodeBlur(index: number) {
     const current = getValues(`barcodes.${index}.value`)
@@ -136,7 +134,8 @@ export function ProductFormSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="left" className="sm:max-w-lg">
         <SheetHeader>
-          <SheetTitle>{isNewMode ? 'محصول جدید' : 'ویرایش محصول'}</SheetTitle>
+          {/* ۰۴ ۱۴۰۵/۰۸/۱۰ (کارت ۲۴): عنوان ایجاد — تغییر «کالا»→«کالا» سراسری کار کارت ۲۵ است */}
+          <SheetTitle>{isNewMode ? 'ایجاد کالای جدید' : 'ویرایش کالا'}</SheetTitle>
         </SheetHeader>
         <SheetBody>
           <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-5">
@@ -145,7 +144,7 @@ export function ProductFormSheet({
             )}
             <div className="space-y-1.5">
               <Label htmlFor={`${formId}-name`}>
-                نام محصول <span className="text-destructive">*</span>
+                نام کالا <span className="text-destructive">*</span>
               </Label>
               <Input id={`${formId}-name`} {...register('name')} />
               <FieldError message={errors.name?.message} />
@@ -153,18 +152,24 @@ export function ProductFormSheet({
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor={`${formId}-price`}>قیمت (تومان)</Label>
+                <Label htmlFor={`${formId}-price`}>قیمت فروش ({unitLabel})</Label>
                 <Controller
                   control={control}
                   name="price"
                   render={({ field }) => (
-                    <Input
-                      id={`${formId}-price`}
-                      dir="ltr"
-                      inputMode="numeric"
-                      value={field.value === null ? '' : field.value.toLocaleString('en-US')}
-                      onChange={(e) => field.onChange(parseTomanInput(e.target.value))}
-                    />
+                    <>
+                      <Input
+                        id={`${formId}-price`}
+                        dir="ltr"
+                        inputMode="numeric"
+                        value={moneyInputValue(field.value)}
+                        onChange={(e) => field.onChange(parseMoneyInput(e.target.value))}
+                      />
+                      {/* OQ-9 = ب: معادل ریالی زیر فیلد — فقط در حالت تومان نمایش داده می‌شود */}
+                      {rialEquivalentHint(field.value) && (
+                        <p className="text-xs text-muted-foreground">{rialEquivalentHint(field.value)}</p>
+                      )}
+                    </>
                   )}
                 />
                 <FieldError message={errors.price?.message} />
@@ -193,28 +198,12 @@ export function ProductFormSheet({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor={`${formId}-supplier`}>
-                  تأمین‌کننده <span className="text-destructive">*</span>
-                </Label>
-                <Controller
-                  control={control}
-                  name="supplierId"
-                  render={({ field }) => (
-                    <SupplierSelect
-                      id={`${formId}-supplier`}
-                      value={field.value}
-                      onChange={field.onChange}
-                    />
-                  )}
-                />
-                <FieldError message={errors.supplierId?.message} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor={`${formId}-brand`}>برند</Label>
-                <Input id={`${formId}-brand`} {...register('brandName')} />
-              </div>
+            {/* ۰۴ ۱۴۰۵/۰۸/۱۰ (کارت ۲۴): کادر تأمین‌کننده، دکمهٔ «تأمین‌کننده جدید» و لینک
+                «مدیریت تأمین‌کننده‌ها» از این فرم حذف شدند — تأمین‌کننده روی کالا اختیاری
+                است و دیگر در فرم ایجاد/ویرایش کنترل نمی‌شود. */}
+            <div className="space-y-1.5">
+              <Label htmlFor={`${formId}-brand`}>برند</Label>
+              <Input id={`${formId}-brand`} {...register('brandName')} />
             </div>
 
             <div className="space-y-2">
@@ -333,7 +322,7 @@ export function ProductFormSheet({
                 )}
               />
               <Label htmlFor={`${formId}-trackInventory`} className="cursor-pointer font-normal">
-                مدیریت موجودی برای این محصول فعال باشد
+                مدیریت موجودی برای این کالا فعال باشد
               </Label>
             </div>
 
@@ -384,7 +373,7 @@ export function ProductFormSheet({
             انصراف
           </Button>
           <Button form={formId} type="submit" variant="primary" disabled={isSaving}>
-            {isSaving ? 'در حال ذخیره...' : isNewMode ? 'ثبت محصول' : 'ذخیره'}
+            {isSaving ? 'در حال ذخیره...' : isNewMode ? 'ثبت کالا' : 'ذخیره'}
           </Button>
         </SheetFooter>
       </SheetContent>

@@ -25,7 +25,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params
   const existing = await db.expenseCategory.findFirst({
     where: { id, organizationId },
-    select: { id: true, kind: true, stage: true, _count: { select: { expenseDocs: true } } },
+    select: { id: true, kind: true, stage: true, isSystem: true, _count: { select: { expenseDocs: true } } },
   })
   if (!existing) return jsonError('دستهٔ هزینه یافت نشد', 404)
 
@@ -38,6 +38,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const parsed = updateSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
+
+  // فاز ۲۱ ق۵: تغییر stage (و در نتیجه kind) روی دستهٔ سیستمی ممنوع است.
+  // اگر «استهلاک دارایی ثابت» به PACKAGING تبدیل شود، expenseKindForStage آن را
+  // PRODUCT_COST برمی‌گرداند و کل بار استهلاک بی‌سر‌و‌صدا از periodExpenses به
+  // landed cost می‌رود — سود غلط می‌شود و هیچ خطایی هم نمی‌دهد (ق۵ پک).
+  // name، parentId و isActive همچنان قابل ویرایش‌اند.
+  if (existing.isSystem && parsed.data.stage !== undefined) {
+    return jsonError(
+      'مرحلهٔ دستهٔ سیستمی قابل تغییر نیست — این دسته توسط ماژول استهلاک دارایی ثابت مدیریت می‌شود',
+      409,
+    )
+  }
 
   // ⚠️ عوض‌کردن مرحلهٔ یک دستهٔ استفاده‌شده — وقتی `kind` را هم عوض کند — یعنی همهٔ
   // هزینه‌های گذشتهٔ آن دسته یک‌شبه معنای حسابداری‌شان برمی‌گردد، بدون اینکه سرشکن‌های
@@ -83,4 +95,42 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   })
 
   return NextResponse.json({ success: true, data: category })
+}
+
+// فاز ۲۱ ق۵: حذف دستهٔ هزینه. دستهٔ سیستمی (isSystem=true) حذف‌پذیر نیست؛
+// دستهٔ استفاده‌شده هم حذف نمی‌شود — نه‌تنها سرشکن‌های موجود ورداشته می‌شوند
+// بلکه سندهای هزینهٔ ثبت‌شده fk بدون مرجع می‌مانند.
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const user = await requireSession()
+  if (!user) return jsonError('دسترسی غیرمجاز', 401)
+  const deny = requireAdmin(user)
+  if (deny) return deny
+
+  const organizationId = await requireOrgId(user)
+  if (!organizationId) return jsonError('کاربر به سازمانی متصل نیست', 403)
+
+  const { id } = await params
+  const existing = await db.expenseCategory.findFirst({
+    where: { id, organizationId },
+    select: { id: true, isSystem: true, _count: { select: { expenseDocs: true } } },
+  })
+  if (!existing) return jsonError('دستهٔ هزینه یافت نشد', 404)
+
+  // ق۵: دستهٔ سیستمی را نمی‌توان حذف کرد؛ از ماژول مربوطه مدیریت شود.
+  if (existing.isSystem) {
+    return jsonError(
+      'دستهٔ سیستمی قابل حذف نیست — این دسته توسط ماژول استهلاک دارایی ثابت مدیریت می‌شود',
+      409,
+    )
+  }
+  // دستهٔ استفاده‌شده هم حذف نمی‌شود — غیرفعال کردن راه درست است.
+  if (existing._count.expenseDocs > 0) {
+    return jsonError(
+      'این دسته هزینه‌هایی ثبت‌شده دارد — دستهٔ استفاده‌شده قابل حذف نیست، غیرفعالش کنید',
+      409,
+    )
+  }
+
+  await db.expenseCategory.delete({ where: { id } })
+  return NextResponse.json({ success: true })
 }

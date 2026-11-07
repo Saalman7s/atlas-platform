@@ -34,18 +34,19 @@ import {
 } from '@atlas/ui'
 import { ColumnDef, PaginationState, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { toJalali } from '@atlas/persian-date'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { PaymentOutDialog } from '../../purchases/components/payment-out-dialog'
 import { useDeleteExpense, useExpenseList } from '../hooks/use-expenses'
 import { EXPENSE_KIND_LABEL, expensePaidAmount, type ExpenseDocRow, type ExpenseKind } from '../types'
 
 const KIND_TABS: Array<{ key: ExpenseKind | null; label: string }> = [
   { key: null, label: 'همه' },
-  { key: 'PRODUCT_COST', label: 'هزینهٔ محصول' },
+  { key: 'PRODUCT_COST', label: 'هزینهٔ کالا' },
   { key: 'PERIOD_COST', label: 'هزینهٔ دوره' },
 ]
 
 export function ExpenseList() {
+  const { formatMoney: fmt } = useMoney()
   const [{ pageIndex, pageSize }, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
   const [search, setSearch] = useState('')
   const [kind, setKind] = useState<ExpenseKind | null>(null)
@@ -97,7 +98,7 @@ export function ExpenseList() {
       accessorKey: 'amount',
       size: 130,
       header: ({ column }) => <DataGridColumnHeader column={column} title="مبلغ" />,
-      cell: ({ row }) => <span className="font-mono">{formatToman(row.original.amount)}</span>,
+      cell: ({ row }) => <span className="font-mono">{fmt(row.original.amount)}</span>,
     },
     {
       id: 'allocations',
@@ -125,7 +126,7 @@ export function ExpenseList() {
         }
         return (
           <Badge variant="warning" appearance="light" size="sm">
-            مانده {formatToman(remaining)}
+            مانده {fmt(remaining)}
           </Badge>
         )
       },
@@ -315,10 +316,10 @@ export function ExpenseList() {
                         </Button>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-border">
-                        <span className="text-sm font-mono">{formatToman(expense.amount)}</span>
+                        <span className="text-sm font-mono">{fmt(expense.amount)}</span>
                         {remaining > 0 ? (
                           <Badge variant="warning" appearance="light" size="sm">
-                            مانده {formatToman(remaining)}
+                            مانده {fmt(remaining)}
                           </Badge>
                         ) : (
                           <Badge variant="success" appearance="light" size="sm">پرداخت‌شده</Badge>

@@ -84,7 +84,8 @@ export async function POST(req: NextRequest) {
   // اقلام درخواستی را تطبیق بده
   const invoiceItemMap = new Map(invoice.items.map((i) => [i.id, i]))
   for (const ri of data.items) {
-    if (!invoiceItemMap.has(ri.invoiceItemId)) {
+    const invoiceItem = invoiceItemMap.get(ri.invoiceItemId)
+    if (!invoiceItem) {
       return jsonError(`قلم ${ri.invoiceItemId} در این فاکتور وجود ندارد`, 422)
     }
   }
@@ -127,6 +128,8 @@ export async function POST(req: NextRequest) {
       unitPrice: inv.unitPrice,
       lineTotal: inv.unitPrice * ri.qty,
       discountAmount: Math.round((inv.discountAmount * ri.qty) / inv.qty),
+      // کارت ۲۴c: اسنپ‌شات مستقیم قلم اصلی — null یعنی کالای بی‌تأمین‌کننده (کالای خود
+      // فروشگاه، کارت ۲۴b) و null همین‌جا هم می‌ماند؛ در تسویهٔ هیچ تأمین‌کننده‌ای شمرده نمی‌شود.
       supplierId: inv.supplierId,
       purchaseUnitCost: inv.purchaseUnitCost,
     }

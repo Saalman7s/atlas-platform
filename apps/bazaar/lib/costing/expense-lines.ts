@@ -21,8 +21,9 @@
 //   • چون به همان سند گره خورده، لازم نیست هدفش CONFIRMED باشد — انحراف ۹ سند برای
 //     جلوگیری از «سرشکن به قلمی که با ویرایش پیش‌نویس حذف شده» بود، و این‌جا آن ریسک
 //     وجود ندارد چون با هر ویرایش خودکار بازسرشکن می‌شود.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { splitProportional } from '@/lib/money/allocate'
+import { sumRial } from '@/lib/money/decimal'
 import { recomputeLandedCost } from '@/lib/costing/recompute-landed-cost'
 import {
   DEFAULT_STAGE_FOR_SOURCE,
@@ -30,7 +31,6 @@ import {
   expenseKindForStage,
 } from '@/lib/costing/expense-stage'
 
-type Tx = Prisma.TransactionClient
 
 // ⚠️ اصلاح ۱۴۰۵/۰۶/۱۵: پیش‌فرض ردیف‌ها دیگر یک **فهرست هاردکدِ نام** نیست. فرم هر سند
 // دسته‌های همان `stage` را پیشنهاد می‌دهد (`DEFAULT_STAGE_FOR_SOURCE` در
@@ -127,6 +127,25 @@ async function resolveExpenseCategory(
 export class ExpenseLineError extends Error {}
 
 /**
+ * وزن سرشکن هزینه برای اقلام یک فاکتور خرید (فاز ۱۹ OQ-7 = ج، PACK.md ۱۴۰۵/۰۸/۰۱).
+ *
+ * قاعده: اگر فاکتور دست‌کم یک قلم `isFreebie` دارد، وزن **مقدار** (`qty`) است — قلم
+ * اشانتیون همیشه `netAmount = 0` دارد، و وزن صفر یعنی سهم صفر از حمل/گمرک با آنکه آن
+ * کالا واقعاً جابه‌جا شده و واقعاً انباری/فروشی مصرف می‌کند؛ یعنی `landedUnitCost` آن
+ * قلم برای همیشه صفر می‌ماند حتی وقتی فاکتور هزینهٔ حمل واقعی دارد. برای فاکتورهای
+ * بدون اشانتیون وزن همان `netAmount` فاز ۱۷ می‌ماند (کالای گران‌تر سهم بیشتری از حمل
+ * می‌گیرد) — این رفتار قبلی عوض نمی‌شود. هر دو مسیر سرشکن (`replaceExpenseLines` و
+ * `reallocatePurchaseInvoiceExpenseLines`) همین یک تابع را صدا می‌زنند تا هیچ‌وقت از
+ * هم جدا نیفتند.
+ */
+function expenseSplitWeights(
+  items: { netAmount: number; qty: number; isFreebie: boolean }[],
+): number[] {
+  const hasFreebie = items.some((i) => i.isFreebie)
+  return hasFreebie ? items.map((i) => i.qty) : items.map((i) => i.netAmount)
+}
+
+/**
  * ردیف‌های هزینهٔ یک سند را **جایگزین** می‌کند (نه اضافه).
  *
  * چرا جایگزینی و نه ویرایش تک‌تک: دقیقاً همان الگوی `PurchaseInvoiceItem` روی فاکتور
@@ -199,19 +218,21 @@ export async function replaceExpenseLines(
     })
 
     if (source.kind === 'PURCHASE_INVOICE') {
-      // ۱۰۰٪ به همین فاکتور، ولی بین اقلامش به نسبت `netAmount` (تصمیم ۲ سند: کالای
-      // گران‌تر سهم بیشتری از حمل می‌گیرد). ترتیب `id` قطعی است چون باقی‌ماندهٔ گرد
-      // کردن به بزرگ‌ترین سهم می‌رود و در تساوی به اولین اندیس.
+      // ۱۰۰٪ به همین فاکتور، ولی بین اقلامش به نسبت وزن `expenseSplitWeights` (فاز ۱۹
+      // OQ-7 = ج: netAmount برای فاکتور معمولی، qty وقتی قلم اشانتیون هست — شرح بالا).
+      // ترتیب `id` قطعی است چون باقی‌ماندهٔ گرد کردن به بزرگ‌ترین سهم می‌رود و در
+      // تساوی به اولین اندیس.
       const items = await tx.purchaseInvoiceItem.findMany({
         where: { purchaseInvoiceId: source.purchaseInvoiceId },
-        select: { id: true, netAmount: true },
+        select: { id: true, netAmount: true, qty: true, isFreebie: true },
         orderBy: { id: 'asc' },
       })
       if (items.length === 0) throw new ExpenseLineError('NO_ITEMS')
-      const base = items.reduce((sum, i) => sum + i.netAmount, 0)
+      const weights = expenseSplitWeights(items)
+      const base = weights.reduce((sum, w) => sum + w, 0)
       if (base <= 0) throw new ExpenseLineError('ZERO_BASE')
 
-      const shares = splitProportional(line.amount, items.map((i) => i.netAmount))
+      const shares = splitProportional(line.amount, weights)
       await tx.expenseAllocation.createMany({
         data: items.map((item, i) => ({
           expenseDocId: doc.id,
@@ -277,11 +298,12 @@ export async function reallocatePurchaseInvoiceExpenseLines(
 
   const items = await tx.purchaseInvoiceItem.findMany({
     where: { purchaseInvoiceId },
-    select: { id: true, netAmount: true },
+    select: { id: true, netAmount: true, qty: true, isFreebie: true },
     orderBy: { id: 'asc' },
   })
   if (items.length === 0) throw new ExpenseLineError('NO_ITEMS')
-  const base = items.reduce((sum, i) => sum + i.netAmount, 0)
+  const weights = expenseSplitWeights(items)
+  const base = weights.reduce((sum, w) => sum + w, 0)
   if (base <= 0) throw new ExpenseLineError('ZERO_BASE')
 
   let expenseTotal = 0
@@ -289,7 +311,7 @@ export async function reallocatePurchaseInvoiceExpenseLines(
     // سرشکن قدیمی ممکن است هنوز باشد (اگر اقلام عوض نشده بودند) — پاک و از نو، تا
     // نتیجه به «آیا اقلام عوض شدند یا نه» وابسته نباشد.
     await tx.expenseAllocation.deleteMany({ where: { expenseDocId: doc.id } })
-    const shares = splitProportional(doc.amount, items.map((i) => i.netAmount))
+    const shares = splitProportional(doc.amount, weights)
     await tx.expenseAllocation.createMany({
       data: items.map((item, i) => ({
         expenseDocId: doc.id,
@@ -323,7 +345,7 @@ export async function sumExpenseLines(
       : { productionOrderId: source.productionOrderId }
 
   const agg = await tx.expenseAllocation.aggregate({ where, _sum: { amount: true } })
-  return agg._sum.amount ?? 0
+  return sumRial(agg._sum.amount)
 }
 
 /** پیام فارسی خطاهای این ماژول — یک جا تا route handlerها از هم درنروند. */
@@ -331,7 +353,7 @@ export const EXPENSE_LINE_ERROR_MESSAGES: Record<string, string> = {
   CATEGORY_NOT_FOUND: 'دستهٔ هزینهٔ انتخاب‌شده یافت نشد',
   CATEGORY_INACTIVE: 'دستهٔ هزینهٔ انتخاب‌شده غیرفعال است',
   CATEGORY_NOT_PRODUCT_COST:
-    'این دسته «هزینهٔ دورهٔ مالی» است و وارد بهای تمام‌شده نمی‌شود — ردیف هزینهٔ روی سند باید «هزینهٔ محصول» باشد',
+    'این دسته «هزینهٔ دورهٔ مالی» است و وارد بهای تمام‌شده نمی‌شود — ردیف هزینهٔ روی سند باید «هزینهٔ کالا» باشد',
   CATEGORY_MISSING: 'برای هر ردیف هزینه باید دسته انتخاب یا نام آن وارد شود',
   AMOUNT_NOT_POSITIVE: 'مبلغ ردیف هزینه باید بزرگ‌تر از صفر باشد',
   NO_ITEMS: 'تا وقتی فاکتور هیچ قلمی ندارد، ردیف هزینه روی آن سرشکن نمی‌شود',

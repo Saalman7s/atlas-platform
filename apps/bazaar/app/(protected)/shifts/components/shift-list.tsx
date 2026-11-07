@@ -17,7 +17,7 @@ import {
 } from '@atlas/ui'
 import { useShifts } from '../hooks/use-shifts'
 import { ShiftReport } from './shift-report'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { ShiftRow } from '../types'
 
 function formatDateTime(iso: string) {
@@ -25,6 +25,7 @@ function formatDateTime(iso: string) {
 }
 
 export function ShiftList() {
+  const { formatMoney: fmt } = useMoney()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const { data, isLoading } = useShifts()
 
@@ -82,9 +83,9 @@ export function ShiftList() {
                       {s.status === 'OPEN' ? 'باز' : 'بسته'}
                     </span>
                   </td>
-                  <td className="py-2 pe-3 text-end font-mono">{formatToman(s.openingCash)}</td>
+                  <td className="py-2 pe-3 text-end font-mono">{fmt(s.openingCash)}</td>
                   <td className={`py-2 text-end font-mono ${s.difference && s.difference !== 0 ? 'text-destructive' : ''}`}>
-                    {s.difference != null ? formatToman(s.difference) : '—'}
+                    {s.difference != null ? fmt(s.difference) : '—'}
                   </td>
                 </tr>
                 {selectedId === s.id && (
@@ -120,7 +121,7 @@ export function ShiftList() {
             {s.difference != null && s.difference !== 0 && (
               <p className="text-xs text-destructive mt-1">
                 <KeenIcon icon="warning" className="size-3 me-1 inline" />
-                مغایرت: {formatToman(s.difference)}
+                مغایرت: {fmt(s.difference)}
               </p>
             )}
             {selectedId === s.id && (

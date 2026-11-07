@@ -1,21 +1,32 @@
 'use client'
 
 import { Card, CardContent, KeenIcon } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { ReportKpi } from '../types'
 
 interface Props { kpi: ReportKpi }
 
 export function KpiCards({ kpi }: Props) {
+  // کارت ۰۹ ریال: واحد نمایش از تنظیم فروشگاه می‌آید. `items` در بدنهٔ کامپوننت
+  // ساخته می‌شود، پس hook همین‌جا صدا زده می‌شود و آرایه روی `fmt` بسته می‌شود.
+  const { formatMoney: fmt } = useMoney()
+
   const items = [
-    { label: 'فروش کل بازه', value: formatToman(kpi.totalSales), icon: 'dollar', bg: 'bg-primary/10', fg: 'text-primary' },
-    { label: 'سود ناخالص', value: formatToman(kpi.grossProfit), icon: 'chart-line-up-2', bg: 'bg-success/10', fg: 'text-success' },
+    { label: 'فروش کل بازه', value: fmt(kpi.totalSales), icon: 'dollar', bg: 'bg-primary/10', fg: 'text-primary' },
+    { label: 'سود ناخالص', value: fmt(kpi.grossProfit), icon: 'chart-line-up-2', bg: 'bg-success/10', fg: 'text-success' },
     { label: 'تعداد فاکتور', value: kpi.invoiceCount.toLocaleString('en-US'), icon: 'receipt-square', bg: 'bg-info/10', fg: 'text-info' },
-    { label: 'میانگین مبلغ فاکتور', value: formatToman(kpi.avgInvoiceAmount), icon: 'chart-pie-3', bg: 'bg-warning/10', fg: 'text-warning' },
+    { label: 'میانگین مبلغ فاکتور', value: fmt(kpi.avgInvoiceAmount), icon: 'chart-pie-3', bg: 'bg-warning/10', fg: 'text-warning' },
+    {
+      label: 'اشانتیون (تعداد)',
+      value: kpi.freebies.qty.toLocaleString('en-US'),
+      icon: 'gift',
+      bg: 'bg-purple-500/10',
+      fg: 'text-purple-500',
+    },
   ]
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
       {items.map((item) => (
         <Card key={item.label}>
           <CardContent className="p-5">

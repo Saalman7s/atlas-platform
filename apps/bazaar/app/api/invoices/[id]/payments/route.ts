@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
+import { formatMoney, resolveMoneyDisplay } from '@/lib/money/display'
 import { ensureOpenShift } from '@/lib/shift/ensure-open-shift'
 
 const paymentRowSchema = z.object({
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // مبلغ خود فاکتور دست‌نخورده می‌ماند؛ فقط مبلغ نقدِ دریافتی گرد شده است.
   const org = await db.organization.findUnique({
     where: { id: organizationId },
-    select: { cashRoundingStep: true },
+    select: { cashRoundingStep: true, displayTomanInsteadOfRial: true, tomanDisplayScope: true },
   })
   const step = org?.cashRoundingStep ?? 0
   const hasCash = parsed.data.payments.some((p) => p.method === 'CASH')
@@ -91,8 +92,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const total = parsed.data.payments.reduce((s, p) => s + p.amount, 0)
   if (Math.abs(total - invoice.customerAmount) > tolerance) {
+    const display = resolveMoneyDisplay(org ?? { displayTomanInsteadOfRial: false, tomanDisplayScope: 'INVOICE_AND_PRINT' }, 'SCREEN')
     return jsonError(
-      `مجموع پرداخت‌ها (${total.toLocaleString('fa')} تومان) باید برابر سهم مشتری (${invoice.customerAmount.toLocaleString('fa')} تومان) باشد`,
+      `مجموع پرداخت‌ها (${formatMoney(total, display)}) باید برابر سهم مشتری (${formatMoney(invoice.customerAmount, display)}) باشد`,
       422,
     )
   }

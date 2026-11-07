@@ -12,7 +12,6 @@ const TERMINAL_SELECT = {
   port: true,
   terminalCode: true,
   merchantCode: true,
-  amountUnit: true,
   timeoutSeconds: true,
   isActive: true,
   isDefault: true,
@@ -40,7 +39,7 @@ const terminalUpdateSchema = z.object({
   // هر ویرایش سادهٔ نام، توکن دستگاه را می‌پراند.
   // (باگ واقعی: nullable نبودن همین فیلد باعث شد ذخیرهٔ ویرایش با ۴۲۲ بی‌صدا رد شود.)
   authToken: z.string().trim().max(300).nullable().optional(),
-  amountUnit: z.enum(['RIAL', 'TOMAN']).optional(),
+  // فیلد واحد پول دستگاه حذف شد (OQ-11 = ب) — نگاه کن به توضیح مشابه در route.ts
   timeoutSeconds: z.number().int().min(5).max(600).optional(),
   isActive: z.boolean().optional(),
   isDefault: z.boolean().optional(),

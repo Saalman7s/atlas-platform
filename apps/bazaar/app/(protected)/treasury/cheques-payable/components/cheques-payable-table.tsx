@@ -5,7 +5,7 @@
 import { SampleDataNotice, SampleDataTable, Badge } from '@atlas/ui'
 import { toJalali } from '@atlas/persian-date'
 import type { ColumnDef } from '@tanstack/react-table'
-import { formatToman } from '@/app/(protected)/products/lib/format'
+import { formatMoney, RIAL_LABEL } from '@/lib/money/display'
 import { sampleChequesPayable, CHEQUE_STATUS_LABEL, type SampleCheque, type ChequeStatus } from '@/lib/sample-data'
 
 const STATUS_VARIANT: Partial<Record<ChequeStatus, 'warning' | 'success'>> = {
@@ -17,7 +17,7 @@ const columns: ColumnDef<SampleCheque>[] = [
   { accessorKey: 'number', header: 'شمارهٔ چک', cell: ({ row }) => <span className="font-mono text-sm">{row.original.number}</span> },
   { accessorKey: 'party', header: 'طرف حساب', cell: ({ row }) => <span className="text-sm">{row.original.party}</span> },
   { accessorKey: 'bank', header: 'بانک', cell: ({ row }) => <span className="text-sm">{row.original.bank}</span> },
-  { accessorKey: 'amount', header: 'مبلغ', cell: ({ row }) => <span className="font-mono text-sm">{formatToman(row.original.amount)}</span> },
+  { accessorKey: 'amount', header: 'مبلغ', cell: ({ row }) => <span className="font-mono text-sm">{formatMoney(row.original.amount, { unit: 'RIAL', unitLabel: RIAL_LABEL })}</span> },
   { accessorKey: 'dueDate', header: 'سررسید', cell: ({ row }) => <span className="text-xs">{toJalali(row.original.dueDate)}</span> },
   {
     accessorKey: 'status',

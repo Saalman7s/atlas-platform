@@ -65,7 +65,7 @@ export function CampaignList() {
     return (
       <EmptyState
         title="هیچ کمپینی ثبت نشده"
-        description="کمپین قیمت جشنواره بسازید تا قیمت رُند و جذاب خودکار روی محصولات اعمال شود"
+        description="کمپین قیمت جشنواره بسازید تا قیمت رُند و جذاب خودکار روی کالاها اعمال شود"
         illustration="1"
       />
     )

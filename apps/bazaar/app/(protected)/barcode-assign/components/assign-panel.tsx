@@ -12,7 +12,7 @@ import {
   RadioGroupItem,
 } from '@atlas/ui'
 import { BarcodeScannerInput } from '../../pos/components/barcode-scanner-input'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { AssignedBarcode, SelectedProduct } from '../types'
 
 const KIND_LABEL: Record<AssignedBarcode['kind'], string> = {
@@ -75,6 +75,8 @@ export function AssignPanel({
   onNoBarcode,
   onClearSelection,
 }: AssignPanelProps) {
+  const { formatMoney: fmt } = useMoney()
+
   return (
     <Card className="p-4 space-y-4">
       <BarcodeScannerInput onScan={onScan} disabled={isAssigning} errorMessage={scanError} />
@@ -130,7 +132,7 @@ export function AssignPanel({
           <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
             <span dir="ltr">{selectedProduct.sku}</span>
             <span>·</span>
-            <span>{formatToman(selectedProduct.price)}</span>
+            <span>{fmt(selectedProduct.price)}</span>
           </div>
 
           <div className="space-y-1.5">

@@ -50,7 +50,7 @@ export function useCreateProduct() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bazaar-products'] })
-      toast.success('محصول با موفقیت ثبت شد')
+      toast.success('کالا با موفقیت ثبت شد')
     },
     onError: (err: Error) => toast.error(err.message),
   })
@@ -67,7 +67,7 @@ export function useUpdateProduct(id: string) {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bazaar-products'] })
-      toast.success('محصول ویرایش شد')
+      toast.success('کالا ویرایش شد')
     },
     onError: (err: Error) => toast.error(err.message),
   })
@@ -79,7 +79,7 @@ export function useDeleteProduct() {
     mutationFn: (id: string) => apiFetch(`/api/products/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bazaar-products'] })
-      toast.success('محصول حذف شد')
+      toast.success('کالا حذف شد')
     },
     onError: (err: Error) => toast.error(err.message),
   })

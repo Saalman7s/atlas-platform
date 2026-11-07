@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireOrgId, requireSession } from '@/lib/api-helpers'
+import { sumRial } from '@/lib/money/decimal'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -26,12 +27,19 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   // تفکیک پرداخت به روش — گزارش پایان شیفت
-  const paymentBreakdown = await db.payment.groupBy({
+  // کارت ۰۱c — `groupBy`/`_sum` را result extension نمی‌گیرد؛ بدون این نگاشت صریح
+  // `amount` یک `Prisma.Decimal` از آب در می‌آمد که JSON.stringify آن را رشته می‌کند،
+  // نه عددی که `PaymentBreakdownRow` (شیفت‌ها/types.ts) وعده می‌دهد.
+  const rawPaymentBreakdown = await db.payment.groupBy({
     by: ['method'],
     where: { shiftId: id, status: 'SUCCESS' },
     _sum: { amount: true },
     _count: { id: true },
   })
+  const paymentBreakdown = rawPaymentBreakdown.map((row) => ({
+    ...row,
+    _sum: { amount: sumRial(row._sum.amount) },
+  }))
 
   const invoiceCount = await db.invoice.count({
     where: {

@@ -7,7 +7,8 @@
 //
 // شکل و تجزیهٔ کلید در `member-key.ts` است (توابع خالص، قابل استفاده در کلاینت)؛
 // این فایل فقط «چه کسی عضو است» را از دیتابیس می‌پرسد.
-import type { Prisma, SponsorMemberGroup } from '@prisma/bazaar-client'
+import type { SponsorMemberGroup } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { type MemberKey } from './member-key'
 
 export {
@@ -41,7 +42,7 @@ export interface FoundMember {
  * نباید بتواند فهرست پرسنل شرکت را براوز یا استخراج کند (شرط محرمانگی فاز ۸ در ROADMAP).
  */
 export async function findSponsorMember(
-  client: Prisma.TransactionClient,
+  client: Tx,
   params: { organizationId: string; sponsorCompanyId: string; key: MemberKey },
 ): Promise<FoundMember | null> {
   const { organizationId, sponsorCompanyId, key } = params

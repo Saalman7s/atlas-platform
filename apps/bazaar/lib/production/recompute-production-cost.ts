@@ -5,10 +5,10 @@
 // شود، ردیف هزینه عوض شود، مقدار خروجی اصلاح شود). اگر افزایشی حساب می‌شد، حذف یک ردیف
 // هزینه باید معکوس دقیق همان محاسبه می‌بود و هر خطای گرد کردن برای همیشه در عدد می‌ماند.
 // با خواندن دوبارهٔ Σ از دفتر، عدد همیشه با دفتر می‌خواند.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { computeProductionCost } from '@/lib/production/compute-production-cost'
+import { sumRial } from '@/lib/money/decimal'
 
-type Tx = Prisma.TransactionClient
 
 /**
  * باید داخل همان `$transaction`ِ ثبت/ویرایش/تأیید سند تولید صدا زده شود.
@@ -36,7 +36,7 @@ export async function recomputeProductionCost(tx: Tx, productionOrderId: string)
     }),
   ])
 
-  const result = computeProductionCost(inputs, expenseAgg._sum.amount ?? 0, order.outputQty)
+  const result = computeProductionCost(inputs, sumRial(expenseAgg._sum.amount), order.outputQty)
 
   await tx.productionOrder.update({
     where: { id: productionOrderId },

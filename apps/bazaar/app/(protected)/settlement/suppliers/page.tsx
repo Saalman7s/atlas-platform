@@ -23,7 +23,7 @@ import {
   TableRow,
 } from '@atlas/ui'
 import { Button } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { useSupplierOptions } from '../../products/hooks/use-products'
 import { useExhibitionList } from '../../sponsors/hooks/use-sponsors'
 import { useSupplierSettlement } from './hooks/use-supplier-settlement'
@@ -67,6 +67,7 @@ export default function SupplierSettlementPage() {
 // apps/bazaar/app/(protected)/pos/page.tsx. فقط برای خواندن `supplierId` اولیه از لینک
 // صفحهٔ مدیریت تأمین‌کننده (/suppliers) استفاده می‌شود؛ بعد از آن state معمولی است.
 function SupplierSettlementPageInner() {
+  const { formatMoney: fmt } = useMoney()
   const initialSupplierId = useSearchParams().get('supplierId')
   const [supplierId, setSupplierId] = useState<string | null>(initialSupplierId)
   const [exhibitionId, setExhibitionId] = useState<string | null>(null)
@@ -138,16 +139,16 @@ function SupplierSettlementPageInner() {
           <Card className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <p className="text-sm text-muted-foreground">بدهی ما (مجموع)</p>
-              <p className="text-2xl font-mono font-semibold">{formatToman(data?.data.totalDebt ?? 0)}</p>
+              <p className="text-2xl font-mono font-semibold">{fmt(data?.data.totalDebt ?? 0)}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">درآمد ناخالص</p>
-              <p className="text-2xl font-mono font-semibold">{formatToman(data?.data.totalGrossRevenue ?? 0)}</p>
+              <p className="text-2xl font-mono font-semibold">{fmt(data?.data.totalGrossRevenue ?? 0)}</p>
             </div>
             <div className="flex items-center justify-between sm:block">
               <div>
                 <p className="text-sm text-muted-foreground">سود ناخالص ما</p>
-                <p className="text-2xl font-mono font-semibold">{formatToman(data?.data.totalMargin ?? 0)}</p>
+                <p className="text-2xl font-mono font-semibold">{fmt(data?.data.totalMargin ?? 0)}</p>
               </div>
               <Button
                 variant="outline"
@@ -198,9 +199,9 @@ function SupplierSettlementPageInner() {
                             </TableCell>
                             <TableCell className="text-sm font-medium">{supplier.supplierName}</TableCell>
                             <TableCell className="font-mono text-sm">{supplier.itemCount.toLocaleString('en-US')}</TableCell>
-                            <TableCell className="font-mono text-sm font-medium">{formatToman(supplier.debtToSupplier)}</TableCell>
-                            <TableCell className="font-mono text-sm">{formatToman(supplier.grossRevenue)}</TableCell>
-                            <TableCell className="font-mono text-sm">{formatToman(supplier.netMargin)}</TableCell>
+                            <TableCell className="font-mono text-sm font-medium">{fmt(supplier.debtToSupplier)}</TableCell>
+                            <TableCell className="font-mono text-sm">{fmt(supplier.grossRevenue)}</TableCell>
+                            <TableCell className="font-mono text-sm">{fmt(supplier.netMargin)}</TableCell>
                           </TableRow>
                           {expanded === supplier.supplierId &&
                             supplier.invoices.map((invoice) => (
@@ -211,9 +212,9 @@ function SupplierSettlementPageInner() {
                                   {invoice.exhibitionTitle && ` · ${invoice.exhibitionTitle}`}
                                   {invoice.confirmedAt && ` · ${toJalali(invoice.confirmedAt)}`}
                                 </TableCell>
-                                <TableCell className="font-mono text-xs">{formatToman(invoice.debtToSupplier)}</TableCell>
-                                <TableCell className="font-mono text-xs">{formatToman(invoice.grossRevenue)}</TableCell>
-                                <TableCell className="font-mono text-xs">{formatToman(invoice.netMargin)}</TableCell>
+                                <TableCell className="font-mono text-xs">{fmt(invoice.debtToSupplier)}</TableCell>
+                                <TableCell className="font-mono text-xs">{fmt(invoice.grossRevenue)}</TableCell>
+                                <TableCell className="font-mono text-xs">{fmt(invoice.netMargin)}</TableCell>
                               </TableRow>
                             ))}
                         </Fragment>
@@ -229,10 +230,10 @@ function SupplierSettlementPageInner() {
                   <Card key={supplier.supplierId} className="p-4 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium">{supplier.supplierName}</span>
-                      <span className="font-mono text-sm font-medium">{formatToman(supplier.debtToSupplier)}</span>
+                      <span className="font-mono text-sm font-medium">{fmt(supplier.debtToSupplier)}</span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {supplier.itemCount} قلم · درآمد {formatToman(supplier.grossRevenue)} · سود {formatToman(supplier.netMargin)}
+                      {supplier.itemCount} قلم · درآمد {fmt(supplier.grossRevenue)} · سود {fmt(supplier.netMargin)}
                     </p>
                   </Card>
                 ))}

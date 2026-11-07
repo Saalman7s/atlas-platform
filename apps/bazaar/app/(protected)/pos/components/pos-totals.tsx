@@ -9,7 +9,7 @@
 'use client'
 
 import { Button, Card, CardContent, CardFooter, CardHeader, CardTitle, Input, KeenIcon, Label } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { CartTotals } from '@/lib/pricing/compute-cart-totals'
 
 interface Props {
@@ -23,6 +23,12 @@ interface Props {
   canApplyManualDiscount: boolean
   manualDiscountInput: string
   onManualDiscountChange: (value: string) => void
+  /**
+   * تعداد قلم اشانتیونِ سبد — ۰۴ ۱۴۰۵/۰۸/۰۳ (کارت ۱۸c بند ۳-الف): فقط یک ردیفِ شمارشی،
+   * هیچ عددی را تغییر نمی‌دهد (سهم اشانتیون همین حالا هم از subtotal/itemDiscount/total
+   * بیرون است — `cartTotalsLines`). ۰ یعنی ردیف اصلاً رندر نمی‌شود.
+   */
+  freebieCount: number
 }
 
 export function PosTotals({
@@ -33,7 +39,13 @@ export function PosTotals({
   canApplyManualDiscount,
   manualDiscountInput,
   onManualDiscountChange,
+  freebieCount,
 }: Props) {
+  const { formatMoney: fmt, parseMoneyInput, rialEquivalentHint, display } = useMoney()
+  // OQ-9 = ب — زیر فیلدِ ورودیِ مبلغ، معادل ریالیِ همان چیزی که اپراتور تایپ کرده.
+  // زیر ریال `null` برمی‌گردد و ردیف اصلاً رندر نمی‌شود.
+  const manualDiscountHint = rialEquivalentHint(parseMoneyInput(manualDiscountInput))
+
   return (
     <Card className="bg-accent/50">
       <CardHeader className="px-5">
@@ -41,7 +53,7 @@ export function PosTotals({
         {/* عدد جمع کل از فهرست ردیف‌ها به کنار عنوان آمد (به درخواست سعید ۱۴۰۵/۰۶/۱۲)،
             با همان قالبِ «قابل پرداخت» — دو عدد اصلی کارت حالا هم‌شکل‌اند */}
         <span className="font-mono text-2xl font-bold tabular-nums text-mono">
-          {formatToman(totals.subtotal)}
+          {fmt(totals.subtotal)}
         </span>
       </CardHeader>
 
@@ -52,14 +64,21 @@ export function PosTotals({
         {totals.itemDiscount > 0 && (
           <div className="flex justify-between items-center">
             <span className="text-sm font-normal text-secondary-foreground">تخفیف کالاها</span>
-            <span className="text-sm font-medium text-success">−{formatToman(totals.itemDiscount)}</span>
+            <span className="text-sm font-medium text-success">−{fmt(totals.itemDiscount)}</span>
+          </div>
+        )}
+
+        {freebieCount > 0 && (
+          <div className="flex justify-between items-center" data-testid="pos-totals-freebie-count">
+            <span className="text-sm font-normal text-secondary-foreground">اشانتیون</span>
+            <span className="text-sm font-medium text-mono">{freebieCount.toLocaleString('fa-IR')} قلم</span>
           </div>
         )}
 
         {sponsorAmount > 0 && (
           <div className="flex justify-between items-center">
             <span className="text-sm font-normal text-secondary-foreground">سهم {sponsorLabel ?? 'شرکت پشتیبان'}</span>
-            <span className="text-sm font-medium text-success">−{formatToman(sponsorAmount)}</span>
+            <span className="text-sm font-medium text-success">−{fmt(sponsorAmount)}</span>
           </div>
         )}
 
@@ -84,6 +103,9 @@ export function PosTotals({
                 id="pos-manual-discount"
                 type="number"
                 min={0}
+                // زیر تومان مبلغ می‌تواند یک رقم اعشار داشته باشد (NQ-3 = الف)؛ با
+                // step پیش‌فرضِ ۱، خودِ مرورگر «۱۲۳۴٫۵» را نامعتبر می‌گرفت.
+                step={display.unit === 'TOMAN' ? 0.1 : 1}
                 variant="sm"
                 dir="ltr"
                 className="w-36 text-end font-mono"
@@ -99,7 +121,7 @@ export function PosTotals({
       <CardFooter className="flex items-center justify-between px-5">
         <span className="text-sm font-normal text-secondary-foreground">قابل پرداخت</span>
         <span className="font-mono text-2xl font-bold tabular-nums text-mono" data-testid="pos-payable">
-          {formatToman(customerAmount)}
+          {fmt(customerAmount)}
         </span>
       </CardFooter>
     </Card>

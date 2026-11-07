@@ -4,10 +4,10 @@
 // بخورد (حمل، بعداً گمرک، بعداً بسته‌بندی) و یکی از آن‌ها هم می‌تواند حذف شود. اگر
 // افزایشی حساب شود، حذف یک هزینه باید معکوس دقیق همان محاسبه باشد و هر خطای گرد کردن
 // برای همیشه در عدد می‌ماند. با خواندن دوبارهٔ Σ allocations، عدد همیشه با دفتر می‌خواند.
-import type { Prisma } from '@prisma/bazaar-client'
+import type { Tx } from '@/lib/db'
 import { landedUnitCost } from '@/lib/money/allocate'
+import { sumRial } from '@/lib/money/decimal'
 
-type Tx = Prisma.TransactionClient
 
 /** باید داخل همان `$transaction`ِ ثبت/حذف سند هزینه صدا زده شود. */
 export async function recomputeLandedCost(tx: Tx, purchaseInvoiceItemIds: string[]) {
@@ -23,7 +23,7 @@ export async function recomputeLandedCost(tx: Tx, purchaseInvoiceItemIds: string
     where: { purchaseInvoiceItemId: { in: purchaseInvoiceItemIds } },
     _sum: { amount: true },
   })
-  const allocatedById = new Map(sums.map((s) => [s.purchaseInvoiceItemId, s._sum.amount ?? 0]))
+  const allocatedById = new Map(sums.map((s) => [s.purchaseInvoiceItemId, sumRial(s._sum.amount)]))
 
   for (const item of items) {
     const allocated = allocatedById.get(item.id) ?? 0

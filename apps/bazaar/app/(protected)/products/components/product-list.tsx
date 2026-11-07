@@ -33,7 +33,7 @@ import { KeenIcon } from '@atlas/ui'
 import { ListToolbar } from '@atlas/ui'
 import { ScrollArea, ScrollBar } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
-import { formatToman } from '../lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { formatItemQty } from '@/lib/units/format-item-qty'
 import { useDebouncedSearch } from '../hooks/use-debounced-search'
 import { useDeleteProduct, useProductList } from '../hooks/use-products'
@@ -87,13 +87,14 @@ export function ProductList() {
 
   const items: ProductRow[] = data?.data?.items ?? []
   const total = data?.data?.pagination?.total ?? 0
+  const { formatMoney: fmt } = useMoney()
 
   const columns = useMemo<ColumnDef<ProductRow>[]>(
     () => [
       {
         accessorKey: 'name',
         id: 'name',
-        header: ({ column }) => <DataGridColumnHeader title="نام محصول" visibility column={column} />,
+        header: ({ column }) => <DataGridColumnHeader title="نام کالا" visibility column={column} />,
         cell: ({ row }) => (
           <div className="flex flex-col">
             <span className="font-medium text-sm text-foreground">{row.original.name}</span>
@@ -103,13 +104,13 @@ export function ProductList() {
           </div>
         ),
         size: 260,
-        meta: { headerTitle: 'نام محصول', skeleton: <Skeleton className="h-5 w-40" /> },
+        meta: { headerTitle: 'نام کالا', skeleton: <Skeleton className="h-5 w-40" /> },
         enableSorting: false,
       },
       {
         id: 'price',
         header: ({ column }) => <DataGridColumnHeader title="قیمت" visibility column={column} />,
-        cell: ({ row }) => <span className="text-sm font-mono">{formatToman(row.original.price)}</span>,
+        cell: ({ row }) => <span className="text-sm font-mono">{fmt(row.original.price)}</span>,
         size: 140,
         meta: { headerTitle: 'قیمت', skeleton: <Skeleton className="h-5 w-24" /> },
         enableSorting: false,
@@ -191,7 +192,7 @@ export function ProductList() {
         enableHiding: false,
       },
     ],
-    [],
+    [fmt],
   )
 
   const table = useReactTable({
@@ -216,7 +217,7 @@ export function ProductList() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>حذف محصول</AlertDialogTitle>
+            <AlertDialogTitle>حذف کالا</AlertDialogTitle>
             <AlertDialogDescription>
               آیا از حذف «{deleteTarget?.name}» مطمئن هستید؟
             </AlertDialogDescription>
@@ -258,7 +259,7 @@ export function ProductList() {
             <ListToolbar
               search={search}
               onSearch={setSearch}
-              searchPlaceholder="جستجو: نام محصول یا بارکد"
+              searchPlaceholder="جستجو: نام کالا یا بارکد"
               searchClassName="ps-9 w-full sm:w-80"
             />
           </CardHeader>
@@ -266,8 +267,8 @@ export function ProductList() {
           {!isLoading && items.length === 0 ? (
             <div className="p-4">
               <EmptyState
-                title="هیچ محصولی یافت نشد"
-                description="اولین محصول را با نام، قیمت و بارکد ثبت کنید"
+                title="هیچ کالایی یافت نشد"
+                description="اولین کالا را با نام، قیمت و بارکد ثبت کنید"
                 illustration="1"
               />
             </div>
@@ -305,7 +306,7 @@ export function ProductList() {
                         </Button>
                       </div>
                       <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
-                        <span className="text-sm font-mono">{formatToman(product.price)}</span>
+                        <span className="text-sm font-mono">{fmt(product.price)}</span>
                         {product.unit && (
                           <span className="text-xs text-muted-foreground">{product.unit}</span>
                         )}

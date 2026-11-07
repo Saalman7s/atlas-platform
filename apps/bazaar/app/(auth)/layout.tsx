@@ -28,7 +28,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <div className="flex flex-col p-8 lg:p-16 gap-4">
             <div className="flex flex-col gap-3 mt-8">
               <h3 className="text-2xl font-semibold text-mono">سامانهٔ فروش بازار</h3>
-              <p className="text-base font-medium text-secondary-foreground">ثبت محصول، بارکد و فروش — یکپارچه برای چند سازمان</p>
+              <p className="text-base font-medium text-secondary-foreground">ثبت کالا، بارکد و فروش — یکپارچه برای چند سازمان</p>
             </div>
           </div>
         </div>

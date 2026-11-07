@@ -16,8 +16,12 @@ export interface StoreSettingsPayload {
   featureExhibition: boolean
   featureCapital: boolean
   featureAccounting: boolean
+  featureFixedAssets: boolean
   /** فاز ۲۴ / ت۱۴-ب — فقط نمایشی، روی ساختار ذخیره‌سازی اثر ندارد */
   showCostCenterAsSubsidiary: boolean
+  /** کارت ۰۴ ریال — فقط نمایشی، ذخیره و محاسبه همیشه ریال است */
+  displayTomanInsteadOfRial: boolean
+  tomanDisplayScope: 'INVOICE_AND_PRINT' | 'WHOLE_APP'
   cashRoundingStep: number
   /** فاز ۱۷ بخش ج — قاعدهٔ قیمت فروش. ضریب به **درصد** است: ۱۶۰ یعنی ۱.۶ برابر. */
   pricingMarkupPercent: number

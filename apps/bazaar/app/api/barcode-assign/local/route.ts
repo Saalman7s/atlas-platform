@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     where: { id: data.productId, organizationId },
     include: { barcodes: true },
   })
-  if (!product) return jsonError('محصول یافت نشد', 404)
+  if (!product) return jsonError('کالا یافت نشد', 404)
 
   // idempotent: اگر قبلاً بارکد محلی برای همین کالا ساخته شده، همان را برگردان
   const existingLocal = product.barcodes.find((b) => b.kind === 'LOCAL')

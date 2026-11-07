@@ -3,9 +3,9 @@
 // برای هر دو کافی است — نیازی به join به InvoiceItem برای مرجوعی‌ها نیست.
 export interface ReportLineItem {
   qty: number
-  lineTotal: number // تومان = unitPrice × qty
-  discountAmount: number // تومان — اسنپ‌شات تخفیف واقعی همین قلم
-  purchaseUnitCost: number // تومان — اسنپ‌شات قیمت خرید لحظهٔ فروش
+  lineTotal: number // ریال = unitPrice × qty
+  discountAmount: number // ریال — اسنپ‌شات تخفیف واقعی همین قلم
+  purchaseUnitCost: number // ریال — اسنپ‌شات قیمت خرید لحظهٔ فروش
 }
 
 export function computeItemProfit(item: ReportLineItem): number {

@@ -40,6 +40,7 @@ export function SidebarPrimaryMenu() {
     if (item.feature === 'exhibition' && !settings.featureExhibition) return false;
     if (item.feature === 'capital' && !settings.featureCapital) return false;
     if (item.feature === 'accounting' && !settings.featureAccounting) return false;
+    if (item.feature === 'fixedAssets' && !settings.featureFixedAssets) return false;
     return true;
   });
 

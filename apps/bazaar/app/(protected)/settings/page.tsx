@@ -6,7 +6,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import {
   Button,
   Card,
@@ -25,6 +25,7 @@ import { DefaultProductCard } from './components/default-product-card'
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import { DEFAULT_RECEIPT_FOOTER, roundCash } from '@/lib/store-settings'
 import { formatToman } from '../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { CardReaderTerminals } from './components/card-reader-terminals'
 import { useUpdateStoreSettings, type StoreSettingsPayload } from './hooks/use-store-settings-form'
 
@@ -38,12 +39,18 @@ interface FormValues {
   featureExhibition: boolean
   featureCapital: boolean
   featureAccounting: boolean
+  featureFixedAssets: boolean
   showCostCenterAsSubsidiary: boolean
+  displayTomanInsteadOfRial: boolean
+  tomanDisplayScope: 'INVOICE_AND_PRINT' | 'WHOLE_APP'
   cashRoundingStep: string
   pricingMarkupPercent: string
-  pricingThreshold: string
-  pricingStepBelow: string
-  pricingStepAtOrAbove: string
+  // کارت ۲۰ — این سه مبلغ (برخلاف `pricingMarkupPercent` که درصد است، نه پول) با
+  // الگوی مشترک ریال/تومانِ کارت ۰۳b نگه داشته می‌شوند: state همیشه ریال، `number | null`
+  // (نه `string`) تا «خالی» و «صفر» مثل بقیهٔ فرم‌های پولی از هم تفکیک بمانند.
+  pricingThreshold: number | null
+  pricingStepBelow: number | null
+  pricingStepAtOrAbove: number | null
   activeExhibitionId: string | null
   defaultCategoryId: string | null
   defaultSupplierId: string | null
@@ -54,8 +61,9 @@ const ROUNDING_OPTIONS = [0, 500, 1000, 5000]
 export default function SettingsPage() {
   const { settings, isLoading } = useStoreSettings()
   const update = useUpdateStoreSettings()
+  const { unitLabel, moneyInputValue, parseMoneyInput, rialEquivalentHint } = useMoney()
 
-  const { register, handleSubmit, reset, watch, setValue } = useForm<FormValues>({
+  const { register, control, handleSubmit, reset, watch, setValue } = useForm<FormValues>({
     defaultValues: {
       storeDisplayName: '',
       storePhone: '',
@@ -66,14 +74,18 @@ export default function SettingsPage() {
       featureExhibition: true,
       featureCapital: false,
       featureAccounting: false,
+      featureFixedAssets: false,
       showCostCenterAsSubsidiary: false,
+      displayTomanInsteadOfRial: false,
+      tomanDisplayScope: 'INVOICE_AND_PRINT' as const,
       cashRoundingStep: '0',
-      // همان اعداد تأییدشدهٔ ۱۴۰۵/۰۶/۰۶ — تا پیش از رسیدن تنظیمات سرور، فرم عدد
-      // متفاوتی نشان ندهد و کاربر به‌اشتباه ذخیره‌اش نکند.
+      // همان اعداد تأییدشدهٔ ۱۴۰۵/۰۶/۰۶، به ریال (کارت ۲۰ — ده‌برابر اعداد تومانیِ
+      // پیشین، هم‌تراز با DEFAULT_SELL_PRICING_SETTINGS) — تا پیش از رسیدن تنظیمات
+      // سرور، فرم عدد متفاوتی نشان ندهد و کاربر به‌اشتباه ذخیره‌اش نکند.
       pricingMarkupPercent: '160',
-      pricingThreshold: '100000',
-      pricingStepBelow: '5000',
-      pricingStepAtOrAbove: '10000',
+      pricingThreshold: 1_000_000,
+      pricingStepBelow: 50_000,
+      pricingStepAtOrAbove: 100_000,
       activeExhibitionId: null,
       defaultCategoryId: null,
       defaultSupplierId: null,
@@ -93,12 +105,15 @@ export default function SettingsPage() {
       featureExhibition: settings.featureExhibition,
       featureCapital: settings.featureCapital,
       featureAccounting: settings.featureAccounting,
+      featureFixedAssets: settings.featureFixedAssets,
       showCostCenterAsSubsidiary: settings.showCostCenterAsSubsidiary,
+      displayTomanInsteadOfRial: settings.displayTomanInsteadOfRial,
+      tomanDisplayScope: settings.tomanDisplayScope,
       cashRoundingStep: String(settings.cashRoundingStep),
       pricingMarkupPercent: String(settings.pricingMarkupPercent),
-      pricingThreshold: String(settings.pricingThreshold),
-      pricingStepBelow: String(settings.pricingStepBelow),
-      pricingStepAtOrAbove: String(settings.pricingStepAtOrAbove),
+      pricingThreshold: settings.pricingThreshold,
+      pricingStepBelow: settings.pricingStepBelow,
+      pricingStepAtOrAbove: settings.pricingStepAtOrAbove,
       activeExhibitionId: settings.activeExhibitionId,
       defaultCategoryId: settings.defaultCategoryId,
       defaultSupplierId: settings.defaultSupplierId,
@@ -109,7 +124,10 @@ export default function SettingsPage() {
   const featureExhibition = watch('featureExhibition')
   const featureCapital = watch('featureCapital')
   const featureAccounting = watch('featureAccounting')
+  const featureFixedAssets = watch('featureFixedAssets')
   const showCostCenterAsSubsidiary = watch('showCostCenterAsSubsidiary')
+  const displayTomanInsteadOfRial = watch('displayTomanInsteadOfRial')
+  const tomanDisplayScope = watch('tomanDisplayScope')
   const activeExhibitionId = watch('activeExhibitionId')
   const defaultCategoryId = watch('defaultCategoryId')
   const defaultSupplierId = watch('defaultSupplierId')
@@ -126,15 +144,20 @@ export default function SettingsPage() {
       featureExhibition: values.featureExhibition,
       featureCapital: values.featureCapital,
       featureAccounting: values.featureAccounting,
+      featureFixedAssets: values.featureFixedAssets,
       showCostCenterAsSubsidiary: values.showCostCenterAsSubsidiary,
+      displayTomanInsteadOfRial: values.displayTomanInsteadOfRial,
+      tomanDisplayScope: values.tomanDisplayScope,
       cashRoundingStep: parseInt(values.cashRoundingStep || '0', 10) || 0,
-      // ⚠️ fallback عمداً روی **رشتهٔ خالی** است نه روی عدد صفر: فیلد خالی یعنی «همان
-      // پیش‌فرض»، ولی ۰ی که کاربر صریحاً تایپ کرده یک تصمیم معتبر است و باید بماند
-      // (ضریب صفر = فروش رایگان، پلهٔ صفر = گرد نکن).
+      // ⚠️ fallback عمداً روی **رشتهٔ خالی**/`null` است نه روی عدد صفر: فیلد خالی یعنی
+      // «همان پیش‌فرض»، ولی ۰ی که کاربر صریحاً تایپ کرده یک تصمیم معتبر است و باید
+      // بماند (ضریب صفر = فروش رایگان، پلهٔ صفر = گرد نکن). سه فیلد پولی زیر با `??`
+      // سنجیده می‌شوند نه `||` — چون `number | null`اند و `||` عدد ۰ معتبر را هم با
+      // پیش‌فرض عوض می‌کرد.
       pricingMarkupPercent: parseInt(values.pricingMarkupPercent || '160', 10),
-      pricingThreshold: parseInt(values.pricingThreshold || '100000', 10),
-      pricingStepBelow: parseInt(values.pricingStepBelow || '5000', 10),
-      pricingStepAtOrAbove: parseInt(values.pricingStepAtOrAbove || '10000', 10),
+      pricingThreshold: values.pricingThreshold ?? 1_000_000,
+      pricingStepBelow: values.pricingStepBelow ?? 50_000,
+      pricingStepAtOrAbove: values.pricingStepAtOrAbove ?? 100_000,
       activeExhibitionId: values.activeExhibitionId,
       defaultCategoryId: values.defaultCategoryId,
       defaultSupplierId: values.defaultSupplierId,
@@ -292,6 +315,23 @@ export default function SettingsPage() {
                 />
               </div>
 
+              <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
+                <div>
+                  <Label htmlFor="featureFixedAssets" className="cursor-pointer">
+                    دارایی ثابت و استهلاک
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    ثبت دارایی‌های ثابت، محاسبهٔ استهلاک دوره‌ای، و عملیات واگذاری. فقط
+                    سازمانی که این ماژول را خریده روشنش می‌کند.
+                  </p>
+                </div>
+                <Switch
+                  id="featureFixedAssets"
+                  checked={featureFixedAssets}
+                  onCheckedChange={(v) => setValue('featureFixedAssets', v, { shouldDirty: true })}
+                />
+              </div>
+
               {/* فاز ۲۴ / ت۱۴-ب — نمایش مرکز هزینه در بخش تفصیلی‌ها */}
               <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
                 <div>
@@ -330,13 +370,83 @@ export default function SettingsPage() {
               />
             )}
 
+            {/* ─── کارت ۰۴ ریال: نمایش تومان به‌جای ریال ─── */}
+            <Card className="p-5 space-y-4">
+              <CardHeader className="px-0 pt-0">
+                <CardTitle>واحد نمایش مبلغ</CardTitle>
+              </CardHeader>
+
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label htmlFor="displayTomanInsteadOfRial" className="cursor-pointer">
+                    نمایش تومان به‌جای ریال
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    ثبت و محاسبه همیشه <strong>ریال</strong> است و این تنظیم فقط نمایش را
+                    عوض می‌کند.
+                  </p>
+                </div>
+                <Switch
+                  id="displayTomanInsteadOfRial"
+                  checked={displayTomanInsteadOfRial}
+                  onCheckedChange={(v) =>
+                    setValue('displayTomanInsteadOfRial', v, { shouldDirty: true })
+                  }
+                />
+              </div>
+
+              {displayTomanInsteadOfRial && (
+                <div className="border-t border-border pt-4 space-y-3">
+                  <Label>دامنهٔ نمایش تومان</Label>
+                  <div className="space-y-2">
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="radio"
+                        className="mt-0.5"
+                        checked={tomanDisplayScope === 'INVOICE_AND_PRINT'}
+                        onChange={() =>
+                          setValue('tomanDisplayScope', 'INVOICE_AND_PRINT', {
+                            shouldDirty: true,
+                          })
+                        }
+                      />
+                      <div>
+                        <span className="text-sm font-medium">فقط در فاکتور و پرینت</span>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          فقط <strong>فیش فروش</strong> و <strong>برگهٔ چاپ لیبل</strong>؛
+                          همهٔ صفحه‌های دیگر ریال می‌مانند.
+                        </p>
+                      </div>
+                    </label>
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="radio"
+                        className="mt-0.5"
+                        checked={tomanDisplayScope === 'WHOLE_APP'}
+                        onChange={() =>
+                          setValue('tomanDisplayScope', 'WHOLE_APP', { shouldDirty: true })
+                        }
+                      />
+                      <div>
+                        <span className="text-sm font-medium">کل نرم‌افزار</span>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          همهٔ صفحه‌ها — فهرست کالا، فاکتور، گزارش‌ها، و فیش فروش — به تومان
+                          نشان داده می‌شوند.
+                        </p>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+              )}
+            </Card>
+
             <Card className="p-5 space-y-4">
               <CardHeader className="px-0 pt-0">
                 <CardTitle>گرد کردن مبلغ نقدی</CardTitle>
               </CardHeader>
 
               <div className="space-y-1.5">
-                <Label htmlFor="cashRoundingStep">مضرب گرد کردن (تومان)</Label>
+                <Label htmlFor="cashRoundingStep">مضرب گرد کردن (ریال)</Label>
                 <div className="flex flex-wrap gap-2">
                   {ROUNDING_OPTIONS.map((opt) => (
                     <Button
@@ -392,25 +502,71 @@ export default function SettingsPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="pricingThreshold">آستانه (تومان)</Label>
-                  <Input id="pricingThreshold" type="number" min="0" {...register('pricingThreshold')} />
+                  <Label htmlFor="pricingThreshold">آستانه ({unitLabel})</Label>
+                  <Controller
+                    control={control}
+                    name="pricingThreshold"
+                    render={({ field }) => (
+                      <>
+                        <Input
+                          id="pricingThreshold"
+                          dir="ltr"
+                          inputMode="numeric"
+                          value={moneyInputValue(field.value)}
+                          onChange={(e) => field.onChange(parseMoneyInput(e.target.value))}
+                        />
+                        {rialEquivalentHint(field.value) && (
+                          <p className="text-xs text-muted-foreground">{rialEquivalentHint(field.value)}</p>
+                        )}
+                      </>
+                    )}
+                  />
                   <p className="text-xs text-muted-foreground">
                     روی <span className="font-medium">بهای تمام‌شده</span> سنجیده می‌شود، نه قیمت فروش.
                   </p>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="pricingStepBelow">پلهٔ گرد کردن زیر آستانه (تومان)</Label>
-                  <Input id="pricingStepBelow" type="number" min="0" {...register('pricingStepBelow')} />
+                  <Label htmlFor="pricingStepBelow">پلهٔ گرد کردن زیر آستانه ({unitLabel})</Label>
+                  <Controller
+                    control={control}
+                    name="pricingStepBelow"
+                    render={({ field }) => (
+                      <>
+                        <Input
+                          id="pricingStepBelow"
+                          dir="ltr"
+                          inputMode="numeric"
+                          value={moneyInputValue(field.value)}
+                          onChange={(e) => field.onChange(parseMoneyInput(e.target.value))}
+                        />
+                        {rialEquivalentHint(field.value) && (
+                          <p className="text-xs text-muted-foreground">{rialEquivalentHint(field.value)}</p>
+                        )}
+                      </>
+                    )}
+                  />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="pricingStepAtOrAbove">پلهٔ گرد کردن روی آستانه (تومان)</Label>
-                  <Input
-                    id="pricingStepAtOrAbove"
-                    type="number"
-                    min="0"
-                    {...register('pricingStepAtOrAbove')}
+                  <Label htmlFor="pricingStepAtOrAbove">پلهٔ گرد کردن روی آستانه ({unitLabel})</Label>
+                  <Controller
+                    control={control}
+                    name="pricingStepAtOrAbove"
+                    render={({ field }) => (
+                      <>
+                        <Input
+                          id="pricingStepAtOrAbove"
+                          dir="ltr"
+                          inputMode="numeric"
+                          value={moneyInputValue(field.value)}
+                          onChange={(e) => field.onChange(parseMoneyInput(e.target.value))}
+                        />
+                        {rialEquivalentHint(field.value) && (
+                          <p className="text-xs text-muted-foreground">{rialEquivalentHint(field.value)}</p>
+                        )}
+                      </>
+                    )}
                   />
                 </div>
               </div>

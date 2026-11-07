@@ -36,7 +36,7 @@ import {
   type ProductCostStage,
 } from '@/components/expense-lines-editor'
 import { ProductSearchCombobox, type ProductSearchHit } from '@/components/product-search-combobox'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { fromBaseQty, getUnit, toBaseQty, validateQtyPrecision } from '@/lib/units/catalog'
 import { QuantityInput } from '@/components/quantity-input'
 import { useCreateProduction, useRecipeByProduct, useUpdateProduction } from '../hooks/use-production'
@@ -51,7 +51,7 @@ interface DraftInput {
   productName: string
   unit: string | null
   unitCode: string | null
-  /** مقدار **نمایشی** (اعشاری، به واحد خودِ محصول) — سرور به واحد پایه تبدیل می‌کند */
+  /** مقدار **نمایشی** (اعشاری، به واحد خودِ کالا) — سرور به واحد پایه تبدیل می‌کند */
   qty: number
   /** بهای شناخته‌شدهٔ فعلی — فقط پیش‌نمایش؛ اسنپ‌شات واقعی سر تأیید گرفته می‌شود */
   unitCost: number
@@ -78,6 +78,8 @@ function nextKey(): string {
 }
 
 export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
+  // فقط formatMoney: نام `unitLabel` این‌جا از قبل برای واحد **اندازه‌گیری** به کار رفته (:۴۱۰)
+  const { formatMoney: fmt } = useMoney()
   const router = useRouter()
   const createMutation = useCreateProduction()
   const updateMutation = useUpdateProduction()
@@ -308,12 +310,12 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
                 />
               )}
               {outputProductId && recipeQuery.isLoading && (
-                <p className="text-xs text-muted-foreground">در حال بررسی ترکیب این محصول…</p>
+                <p className="text-xs text-muted-foreground">در حال بررسی ترکیب این کالا…</p>
               )}
               {outputProductId && !recipeQuery.isLoading && !recipe && (
                 <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3 text-xs">
                   <span className="text-muted-foreground">
-                    این محصول ترکیب تعریف‌شده‌ای ندارد — ورودی‌ها را دستی اضافه کنید، یا
+                    این کالا ترکیب تعریف‌شده‌ای ندارد — ورودی‌ها را دستی اضافه کنید، یا
                     ترکیبش را تعریف کنید تا از این پس خودکار پر شود.
                   </span>
                   <Button variant="outline" size="sm" asChild>
@@ -325,7 +327,7 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
               )}
               {outputProductId && recipe && (
                 <p className="text-xs text-muted-foreground">
-                  ترکیب این محصول تعریف شده — با واردکردن تعداد، ورودی‌ها خودکار پر می‌شوند
+                  ترکیب این کالا تعریف شده — با واردکردن تعداد، ورودی‌ها خودکار پر می‌شوند
                   (بعدش کاملاً قابل ویرایش).
                 </p>
               )}
@@ -436,7 +438,7 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
                   </div>
                   <div className="sm:col-span-3 text-sm">
                     <div className="text-xs text-muted-foreground">بهای تقریبی</div>
-                    <div>{formatToman(toBaseQty(i.qty, i.unitCode) * i.unitCost)} تومان</div>
+                    <div>{fmt(toBaseQty(i.qty, i.unitCode) * i.unitCost)}</div>
                   </div>
                   <div className="sm:col-span-1 flex justify-end">
                     <Button
@@ -477,16 +479,16 @@ export function ProductionForm({ order }: { order?: ProductionOrderRow }) {
           <CardContent className="space-y-2 text-sm pb-5">
             <div className="flex justify-between">
               <span className="text-muted-foreground">جمع بهای ورودی‌ها</span>
-              <span>{formatToman(inputsTotal)} تومان</span>
+              <span>{fmt(inputsTotal)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">جمع ردیف‌های هزینه</span>
-              <span>{formatToman(expenseLines.reduce((s, l) => s + l.amount, 0))} تومان</span>
+              <span>{fmt(expenseLines.reduce((s, l) => s + l.amount, 0))}</span>
             </div>
             <div className="flex justify-between border-t border-border pt-2 font-medium">
               <span>بهای کل</span>
               <span>
-                {formatToman(inputsTotal + expenseLines.reduce((s, l) => s + l.amount, 0))} تومان
+                {fmt(inputsTotal + expenseLines.reduce((s, l) => s + l.amount, 0))}
               </span>
             </div>
 

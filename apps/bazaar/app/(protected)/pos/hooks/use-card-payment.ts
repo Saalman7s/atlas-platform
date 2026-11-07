@@ -15,7 +15,6 @@ export interface CardReaderTerminal {
   port: number | null
   terminalCode: string | null
   merchantCode: string | null
-  amountUnit: 'RIAL' | 'TOMAN'
   timeoutSeconds: number
   isActive: boolean
   isDefault: boolean

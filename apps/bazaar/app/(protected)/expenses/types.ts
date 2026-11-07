@@ -54,7 +54,7 @@ export interface ExpensePayload {
 }
 
 export const EXPENSE_KIND_LABEL: Record<ExpenseKind, string> = {
-  PRODUCT_COST: 'هزینهٔ محصول',
+  PRODUCT_COST: 'هزینهٔ کالا',
   PERIOD_COST: 'هزینهٔ دوره',
 }
 

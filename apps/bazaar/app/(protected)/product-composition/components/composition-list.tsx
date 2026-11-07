@@ -37,7 +37,7 @@ interface DraftInput {
   productName: string
   unit: string | null
   unitCode: string | null
-  /** مقدار **نمایشی** (اعشاری، به واحد خودِ محصول) */
+  /** مقدار **نمایشی** (اعشاری، به واحد خودِ کالا) */
   qty: number
 }
 
@@ -55,7 +55,7 @@ export function CompositionList() {
       <Input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="جست‌وجوی محصول — نام یا SKU"
+        placeholder="جست‌وجوی کالا — نام یا SKU"
         className="max-w-sm"
       />
 
@@ -65,7 +65,7 @@ export function CompositionList() {
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-muted-foreground">
                 <tr>
-                  <th className="text-start p-3 font-medium">محصول</th>
+                  <th className="text-start p-3 font-medium">کالا</th>
                   <th className="text-start p-3 font-medium">SKU</th>
                   <th className="text-start p-3 font-medium">وضعیت</th>
                   <th className="text-start p-3 font-medium">ورودی‌ها</th>
@@ -79,7 +79,7 @@ export function CompositionList() {
                 {!isLoading && items.length === 0 && (
                   <tr>
                     <td colSpan={5} className="p-6 text-center text-muted-foreground">
-                      {q.trim() ? 'محصولی با این نام یافت نشد' : 'هیچ محصول قابل‌تولیدی ثبت نشده'}
+                      {q.trim() ? 'کالایی با این نام یافت نشد' : 'هیچ کالای قابل‌تولیدی ثبت نشده'}
                     </td>
                   </tr>
                 )}

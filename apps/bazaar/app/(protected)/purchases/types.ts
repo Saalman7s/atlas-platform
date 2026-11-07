@@ -1,5 +1,5 @@
 // فاز ۱۷ گام ۱ — شکل دادهٔ فاکتور خرید سمت کلاینت.
-// مبالغ همه `number` تومان‌اند (Int در دیتابیس) — هیچ Decimal ای در مرز API نیست.
+// مبالغ همه `number` ریال‌اند (Decimal(20,0) در دیتابیس) — هیچ Decimal ای در مرز API نیست.
 export type PurchaseInvoiceStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED'
 export type PaymentMethod = 'CASH' | 'CARD_TRANSFER' | 'CARD_READER'
 

@@ -45,7 +45,7 @@ import { parseMemberKey } from '@/lib/sponsor/member-key'
 // Radix Select آیتم با value="" را نمی‌پذیرد — پس گزینهٔ «بدون شرکت پشتیبان» یک مقدار
 // نگهبان (sentinel) دارد و در onChange دوباره به null نگاشت می‌شود
 const NONE_SPONSOR = '__none__'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import type { CartTotals } from '@/lib/pricing/compute-cart-totals'
 import type { SponsorSplitPreview } from '../hooks/use-sponsor-split'
 
@@ -91,6 +91,7 @@ export function SponsorPanel({
   customerPhone,
   onCustomerPhoneChange,
 }: SponsorPanelProps) {
+  const { formatMoney: fmt } = useMoney()
   const { active, selected, lookup } = split
   const [detailsOpen, setDetailsOpen] = useState(false)
 
@@ -226,7 +227,7 @@ export function SponsorPanel({
               {member.personnelNo && (
                 <DetailRow label="شمارهٔ پرسنلی" value={member.personnelNo} />
               )}
-              <DetailRow label="سقف باقیمانده" value={formatToman(lookup.data!.remainingCeiling)} />
+              <DetailRow label="سقف باقیمانده" value={fmt(lookup.data!.remainingCeiling)} />
             </div>
             <p className="text-xs text-success">
               مشمول تخفیف شرکت — کد ملی بالا را با کارت شخص تطبیق دهید و امضا بگیرید
@@ -291,19 +292,19 @@ export function SponsorPanel({
                     <p className="text-xs font-medium text-secondary-foreground">
                       سقف این مشتری {lookup.data.fullName && `· ${lookup.data.fullName}`}
                     </p>
-                    <DetailRow label="سقف کل" value={formatToman(lookup.data.terms.ceilingPerPerson)} />
-                    <DetailRow label="قبلاً خرج شده" value={formatToman(lookup.data.usedCeiling)} />
-                    <DetailRow label="این خرید" value={formatToman(split.eligibleAmount)} />
+                    <DetailRow label="سقف کل" value={fmt(lookup.data.terms.ceilingPerPerson)} />
+                    <DetailRow label="قبلاً خرج شده" value={fmt(lookup.data.usedCeiling)} />
+                    <DetailRow label="این خرید" value={fmt(split.eligibleAmount)} />
                     <DetailRow
                       label="از این خرید، شرکت می‌دهد"
-                      value={formatToman(split.sponsorAmount)}
+                      value={fmt(split.sponsorAmount)}
                       strong
                     />
-                    <DetailRow label="سقف باقیمانده" value={formatToman(split.remainingCeiling)} />
+                    <DetailRow label="سقف باقیمانده" value={fmt(split.remainingCeiling)} />
                     {split.excessAmount > 0 && (
                       <p className="flex items-center gap-1 pt-1 text-xs text-warning">
                         <KeenIcon icon="information-2" className="size-3.5 shrink-0" />
-                        {formatToman(split.excessAmount)} از سقف بیشتر است — این مقدار را مشتری خودش
+                        {fmt(split.excessAmount)} از سقف بیشتر است — این مقدار را مشتری خودش
                         می‌پردازد
                       </p>
                     )}
@@ -320,8 +321,8 @@ export function SponsorPanel({
               {/* تفکیک اقلام — بند ۱-۴، مستقل از انتخاب شرکت پشتیبان */}
               {totals.subtotal > 0 && (
                 <div className="rounded-lg border border-border p-3 space-y-2">
-                  <DetailRow label="اقلام مشمول طرح تخفیف" value={formatToman(totals.planEligibleBase)} />
-                  <DetailRow label="سایر اقلام" value={formatToman(totals.otherItemsTotal)} />
+                  <DetailRow label="اقلام مشمول طرح تخفیف" value={fmt(totals.planEligibleBase)} />
+                  <DetailRow label="سایر اقلام" value={fmt(totals.otherItemsTotal)} />
                 </div>
               )}
             </CollapsibleContent>

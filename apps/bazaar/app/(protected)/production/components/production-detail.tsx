@@ -19,7 +19,7 @@ import {
   CardTitle,
   KeenIcon,
 } from '@atlas/ui'
-import { formatToman } from '../../products/lib/format'
+import { useMoney } from '@/hooks/use-money'
 import { formatItemQty } from '@/lib/units/format-item-qty'
 import { formatMassBalanceMessage } from '@/lib/production/mass-balance'
 import {
@@ -38,6 +38,7 @@ import {
 } from '../types'
 
 export function ProductionDetail({ id }: { id: string }) {
+  const { formatMoney: fmt } = useMoney()
   const router = useRouter()
   const { data, isLoading } = useProductionOrder(id)
   const confirmMutation = useConfirmProduction()
@@ -172,8 +173,8 @@ export function ProductionDetail({ id }: { id: string }) {
                     <tr key={i.id}>
                       <td className="p-3">{i.product?.name}</td>
                       <td className="p-3">{formatItemQty(i.qty, i.product?.unitCode, i.product?.unit)}</td>
-                      <td className="p-3">{formatToman(i.unitCost)}</td>
-                      <td className="p-3">{formatToman(i.amount)}</td>
+                      <td className="p-3">{fmt(i.unitCost)}</td>
+                      <td className="p-3">{fmt(i.amount)}</td>
                       <td className="p-3">
                         {i.shortageQty > 0 ? (
                           <span className="text-warning">
@@ -220,14 +221,14 @@ export function ProductionDetail({ id }: { id: string }) {
                     <tr key={l.id}>
                       <td className="p-3">{l.title}</td>
                       <td className="p-3 text-muted-foreground">{l.expenseCategory?.name}</td>
-                      <td className="p-3">{formatToman(l.amount)}</td>
+                      <td className="p-3">{fmt(l.amount)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <p className="px-3 pb-4 pt-3 text-xs text-muted-foreground">
-              هر ردیف یک سند هزینهٔ مستقل با دستهٔ «هزینهٔ محصول» است که ۱۰۰٪ به همین سند تخصیص
+              هر ردیف یک سند هزینهٔ مستقل با دستهٔ «هزینهٔ کالا» است که ۱۰۰٪ به همین سند تخصیص
               خورده — پس در گزارش هزینه‌ها **دقیقاً یک بار** دیده می‌شود، نه دو بار.
             </p>
           </CardContent>
@@ -239,22 +240,22 @@ export function ProductionDetail({ id }: { id: string }) {
         <Card>
           <CardHeader><CardTitle>بهای تمام‌شده</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm pb-5">
-            <Row label="جمع بهای ورودی‌ها" value={`${formatToman(inTotal)} تومان`} />
-            <Row label="جمع ردیف‌های هزینه" value={`${formatToman(expTotal)} تومان`} />
+            <Row label="جمع بهای ورودی‌ها" value={fmt(inTotal)} />
+            <Row label="جمع ردیف‌های هزینه" value={fmt(expTotal)} />
             <div className="border-t border-border pt-2">
-              <Row label="بهای کل (دقیق)" value={`${formatToman(order.totalCost)} تومان`} bold />
+              <Row label="بهای کل (دقیق)" value={fmt(order.totalCost)} bold />
             </div>
             <Row
               label="بهای هر واحد خروجی"
-              value={`${formatToman(order.outputUnitCost)} تومان`}
+              value={fmt(order.outputUnitCost)}
               bold
             />
 
             {roundingDelta !== 0 && (
-              // صریح، نه پنهان: کاربر نباید فکر کند «۱ تومان گم شد».
+              // صریح، نه پنهان: کاربر نباید فکر کند «۱ ریال گم شد».
               <p className="text-xs text-muted-foreground pt-2 border-t border-border">
                 بهای هر واحد گرد شده است، پس ضربش در مقدار خروجی{' '}
-                {formatToman(Math.abs(roundingDelta))} تومان با بهای کل فرق دارد. عدد ممیزی‌پذیر
+                {fmt(Math.abs(roundingDelta))} با بهای کل فرق دارد. عدد ممیزی‌پذیر
                 همان «بهای کل (دقیق)» است.
               </p>
             )}

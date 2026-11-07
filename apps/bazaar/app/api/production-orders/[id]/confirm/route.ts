@@ -18,10 +18,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
+import { openProductionShortageDiscrepancy } from '@/lib/inventory/open-discrepancy'
 import { buildProductionInputs, buildWarnings } from '@/lib/production/build-inputs'
 import { recomputeProductionCost } from '@/lib/production/recompute-production-cost'
 import { computeMassBalance, formatMassBalanceMessage } from '@/lib/production/mass-balance'
 import { PRODUCTION_ORDER_INCLUDE } from '@/lib/production/load-order'
+import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
@@ -60,6 +62,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
   try {
     await db.$transaction(async (tx) => {
+      // ق۷ پک: دورهٔ بسته‌ای که `producedAt` داخلش می‌افتد این تأیید را رد می‌کند —
+      // پیش از هر نوشتن.
+      await assertPeriodOpen(tx, organizationId, order.producedAt)
+
       // قفل خوش‌بینانه روی خودِ وضعیت — همان الگوی تأیید فاکتور خرید. بدون این، دو
       // درخواست هم‌زمان هر دو `StockMove` می‌ساختند و موجودی دو برابر جابه‌جا می‌شد.
       const claimed = await tx.productionOrder.updateMany({
@@ -90,6 +96,19 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
             stockQtyAtProduction: fresh.stockQtyAtProduction,
             shortageQty: fresh.shortageQty,
           },
+        })
+
+        // فاز ۱۹ کارت ۰۲ (سند §۲-۲ ردیف ۱): ردیف دفتر مغایرت باز برای کمبود همین
+        // ورودی — هنوز داخل همین `$transaction`، پیش از خروج ماده از انبار. اگر این‌جا
+        // نبود و بعد از تراکنش می‌آمد، شکست بین این دو یعنی موجودی کم شده ولی هیچ
+        // ردیفی برای بررسی بعدی (فاز ۱۹) ثبت نشده بود — همان تلهٔ ۶-۱ بالا.
+        await openProductionShortageDiscrepancy(tx, {
+          organizationId,
+          productId: row.productId,
+          productionInputId: row.id,
+          shortageQty: fresh.shortageQty,
+          stockQtyAtProduction: fresh.stockQtyAtProduction,
+          createdById: user.id,
         })
 
         // ۳ — خروج ماده از انبار.
@@ -139,6 +158,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       })
     })
   } catch (err) {
+    if (err instanceof ClosedPeriodError) {
+      return jsonError(closedPeriodMessage(err.jalaliYear, err.quarter, 'سند'), 409)
+    }
     const message = (err as Error).message
     if (message === 'ALREADY_CONFIRMED') return jsonError('این سند تولید قبلاً تأیید شده است', 409)
     if (message === 'ORDER_VANISHED') return jsonError('سند تولید یافت نشد', 404)

@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   ])
 
   if (!match || !match.product.isActive) {
-    return jsonError(`محصولی با بارکد «${raw}» یافت نشد`, 404)
+    return jsonError(`کالایی با بارکد «${raw}» یافت نشد`, 404)
   }
 
   // پیش‌نمایش سبد — منبع حقیقت مبلغی همان resolveEffectiveDiscount سمت ثبت فاکتور است؛
