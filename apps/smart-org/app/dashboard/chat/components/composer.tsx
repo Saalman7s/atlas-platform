@@ -56,6 +56,12 @@ export interface ComposerProps {
   onRemoveAttachment?: (key: string) => void
   /** true while files are being uploaded (disables send + prevents new picks). */
   uploadBusy?: boolean
+  /**
+   * Override the default placeholder text. Used by session-chat to surface
+   * the session's current status (e.g. "منتظر پیام شما…") when the session
+   * is in a waiting/blocked state, without a separate banner.
+   */
+  placeholder?: string
 }
 
 /** Fraction of the viewport height used as the textarea's growth cap. */
@@ -95,6 +101,7 @@ export function Composer({
   onAttach,
   onRemoveAttachment,
   uploadBusy = false,
+  placeholder,
 }: ComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -193,7 +200,7 @@ export function Composer({
           disabled={blocked}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={chatStrings.composerPlaceholder}
+          placeholder={placeholder ?? chatStrings.composerPlaceholder}
           className="min-h-7 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-1 py-0.5 leading-7 shadow-none focus-visible:border-0 focus-visible:ring-0 disabled:opacity-100"
         />
 
