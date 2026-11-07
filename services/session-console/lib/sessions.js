@@ -2,11 +2,13 @@
 
 const { listAgents } = require('./claude-cli');
 const { readJobState } = require('./session-state');
+const { assertContains } = require('./path-guard');
+const { readContextTokens } = require('./context-tokens');
 
 /**
  * `GET /sessions`'s logic: for every station, `claude agents --json --all`
  * + enrich each `background` row with `jobs/<id>/state.json`'s `state`,
- * `detail`, `tokens` (DESIGN.md §۴). A station that errors becomes ONE
+ * `detail`, `tokens` (DESIGN.md §۴), plus `contextTokens` (SMO-M36/C). A station that errors becomes ONE
  * `{station, error}` row and does NOT stop the others — card 21's lesson,
  * carried over from start-stations.sh's `|| overall_rc=1` fix into this
  * service's own `must:` list.
@@ -40,6 +42,20 @@ async function listAllSessions(claudeBin, stations) {
             if (state.state !== undefined) row.state = state.state;
             if (state.detail !== undefined) row.detail = state.detail;
             if (state.tokens !== undefined) row.tokens = state.tokens;
+            // SMO-M36/C: `tokens` is NOT the context size (measured, see
+            // lib/context-tokens.js); `contextTokens` is, from the
+            // transcript's tail. Same station-containment guard as the
+            // /transcript route; any failure ⇒ field simply absent.
+            if (typeof state.linkScanPath === 'string') {
+              let safePath = null;
+              try {
+                safePath = assertContains(dir, state.linkScanPath);
+              } catch {
+                safePath = null;
+              }
+              const ctx = safePath ? readContextTokens(safePath) : undefined;
+              if (ctx !== undefined) row.contextTokens = ctx;
+            }
           }
         } catch (err) {
           // Enrichment failing (corrupt/oversized state.json for ONE job)

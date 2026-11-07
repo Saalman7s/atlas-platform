@@ -12,6 +12,8 @@ export const sidePanelStrings = {
   labelStation: 'ایستگاه',
   labelCwd: 'پوشه',
   labelStartedAt: 'شروع',
+  // SMO-M36/C: اندازه‌ی context در سربرگ کارت «محیط»
+  contextLabel: 'کانتکست',
   // بخش «تغییرات»
   timelineSectionTitle: 'تغییرات',
   timelineEmpty: 'هنوز خطی ثبت نشده.',

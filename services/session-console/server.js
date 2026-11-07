@@ -48,6 +48,7 @@ const { listAllSessions } = require('./lib/sessions');
 const { buildChains } = require('./lib/chains');
 const { readJobState, jobDir } = require('./lib/session-state');
 const { safeJoin, assertContains } = require('./lib/path-guard');
+const { readContextTokens } = require('./lib/context-tokens');
 const {
   tailMessages,
   tailSystemEvents,
@@ -460,7 +461,12 @@ async function handleTranscript(req, res, station, short, query) {
     events = [];
   }
 
-  sendJson(res, 200, { messages, events });
+  // SMO-M36/C: current context size (last main-thread assistant usage),
+  // read from the file's tail only; absent when unknown, never 0.
+  const contextTokens = readContextTokens(safeTranscriptPath);
+  const body = { messages, events };
+  if (contextTokens !== undefined) body.contextTokens = contextTokens;
+  sendJson(res, 200, body);
 }
 
 /** Maximum file size (bytes) the /file endpoint will serve. */

@@ -33,6 +33,7 @@ import { compactSessionTitle, shortenCwd, type ConsoleSessionRow } from '@/app/d
 import { cn } from '@/lib/utils'
 import { NewSessionButton } from '@/app/dashboard/chat/components/new-session/new-session-button'
 import type { NewSessionResult } from '@/app/dashboard/chat/components/new-session/hooks'
+import { contextSize } from '@/app/dashboard/chat/components/side-panel/context-size'
 
 // ---- ردیف فشرده -------------------------------------------------------
 // یک خط، ۳۲px ارتفاع (`h-8` ی منوی demo4). نقطه‌ی وضعیت رنگی + نام truncate + Tooltip.
@@ -58,6 +59,8 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
   const dotColor = STATUS_DOT[cls]
   const displayName = row.name ?? row.sessionId ?? row.id ?? '—'
   const parsed = compactSessionTitle(displayName)
+  // SMO-M36/C: اندازه‌ی context — نبودِ عدد ⇒ هیچ چیز
+  const ctx = contextSize(row.contextTokens)
   const stationLabel = showInstance && row.instance
     ? `${row.station} · ${row.instance}`
     : row.station
@@ -95,6 +98,16 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
             <span className="min-w-0 flex-1 truncate">
               {parsed.title}
             </span>
+            {/* SMO-M36/C: عدد فشرده‌ی context؛ عدد کامل در Tooltip ردیف */}
+            {ctx && (
+              <span
+                dir="ltr"
+                className={cn('shrink-0 text-xs font-medium tabular-nums', ctx.toneClass)}
+                aria-label={ctx.full}
+              >
+                {ctx.compact}
+              </span>
+            )}
             {/* SMO-M32/4 (سعید ۰۸/۱۴): done ⇒ فقط یک تیک در دایره کنار نام */}
             {row.state === 'done' && (
               <span className="shrink-0" title={stateLabelFa(row.state)} aria-label={stateLabelFa(row.state)}><KeenIcon icon="check-circle" className="text-sm text-success" /></span>
@@ -116,6 +129,9 @@ function CompactRow({ row, active, onSelect, showInstance }: CompactRowProps) {
           )}
           {row.detail && (
             <p className="text-white/70">{row.detail}</p>
+          )}
+          {ctx && (
+            <p className="text-white/70">{`کانتکست: ${ctx.full}`}</p>
           )}
           <p className="text-white/50">{relativeTimeFa(row.startedAt)}</p>
         </TooltipContent>
