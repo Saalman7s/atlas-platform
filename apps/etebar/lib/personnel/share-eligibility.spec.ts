@@ -147,10 +147,10 @@ describe('getShareEligibility — ترتیب دلایل', () => {
       ).toEqual({ ok: false, reason: 'NOT_IN_LATEST_ROSTER' })
     })
 
-    it('تأییدشده ولی ABSENT → هنوز ABSENT (گیت حضور جدا از گیت رُستر)', async () => {
+    it('تأییدشده و ABSENT → مجاز (غیبت فقط اعضای فهرست را بلاک می‌کند؛ خارج از فهرست تأییدشده شامل غیبت نمی‌شود)', async () => {
       expect(
-        await getShareEligibility(personnel({ rosterStatus: 'LISTED', attendanceStatus: 'ABSENT', selfRegisteredOffRoster: true, registrationApprovalStatus: 'APPROVED' })),
-      ).toEqual({ ok: false, reason: 'ABSENT' })
+        await getShareEligibility(personnel({ rosterStatus: 'NOT_LISTED', attendanceStatus: 'ABSENT', selfRegisteredOffRoster: true, registrationApprovalStatus: 'APPROVED' })),
+      ).toEqual({ ok: true })
     })
   })
 })

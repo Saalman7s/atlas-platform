@@ -278,6 +278,8 @@ export async function POST(req: NextRequest) {
                 bankAccount: data.bankAccount,
                 shebaNumber: data.shebaNumber,
                 cardNumber: data.cardNumber,
+                // پرسنل ایجادشده توسط مدیر (bulk) = عضو تأییدشده‌ی فهرست
+                rosterStatus: 'LISTED',
               },
             })
             createdPersonnel.push(personnel)
@@ -315,6 +317,8 @@ export async function POST(req: NextRequest) {
               bankAccount: data.bankAccount,
               shebaNumber: data.shebaNumber,
               cardNumber: data.cardNumber,
+              // پرسنل ایجادشده توسط مدیر (bulk) = عضو تأییدشده‌ی فهرست
+              rosterStatus: 'LISTED',
             },
           })
           createdPersonnel.push(personnel)
