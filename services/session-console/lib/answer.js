@@ -632,6 +632,37 @@ async function peekQuestionShapes({ claudeBin, stationDir, short, block, snapsho
   return { ok: true, questions };
 }
 
+// --- computeAnswerSubmitTimeoutMs --------------------------------------------
+
+/**
+ * SMO-M34/D — Canonical timeout for a `submitAnswerWithRetry` / `runAttachAnswer`
+ * call.  Scales with BOTH the number of questions (existing factor, via
+ * `config.answerSubprocessTimeoutMsFor`) AND the total length of any free-text
+ * answers (new factor — `attach_answer.py` writes the full text as a single
+ * `os.write`, so there is no per-character delay, but the pty may need extra
+ * drain time for large pastes).
+ *
+ * Lives here (answer.js) rather than in config.js because it needs to inspect
+ * `freeTexts` — a runtime value, not a tuneable constant.  `config` is
+ * injected so the function stays pure and testable without a real config
+ * object.
+ *
+ * @param {{ questionCount: number, freeTexts?: (string|null|undefined)[]|null }} opts
+ * @param {{ answerSubprocessTimeoutMsFor: (n: number) => number, answerFreeTextTimeoutPerKbMs: number }} config
+ * @returns {number} timeout in milliseconds
+ */
+function computeAnswerSubmitTimeoutMs({ questionCount, freeTexts }, config) {
+  const base = config.answerSubprocessTimeoutMsFor(questionCount);
+  const totalChars = Array.isArray(freeTexts)
+    ? freeTexts.reduce((sum, t) => sum + (typeof t === 'string' ? t.length : 0), 0)
+    : 0;
+  const perKbMs = typeof config.answerFreeTextTimeoutPerKbMs === 'number'
+    ? config.answerFreeTextTimeoutPerKbMs
+    : 2_000;
+  const textBudget = Math.ceil(totalChars / 1000) * perKbMs;
+  return base + textBudget;
+}
+
 // --- runAttachAnswer ---------------------------------------------------------
 
 /**
@@ -900,6 +931,7 @@ function releaseAnswerLock(key) {
 module.exports = {
   hashQuestionBlock,
   computeAnswerKeys,
+  computeAnswerSubmitTimeoutMs,
   resolveQuestionShapes,
   parseQuestionShapeFromScreen,
   parseQuestionShapesFromTabScreens,
