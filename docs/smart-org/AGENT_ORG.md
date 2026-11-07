@@ -155,7 +155,7 @@ claude --bg --permission-mode bypassPermissions -n "$T" --remote-control="$T" --
 | بستن | `claude stop <id>` | kill = settled، برنمی‌گردد |
 | پایداری | daemon کاربری (`claude-daemon.service` + linger) | سشن‌ها بعد از قطع برق با **همان شناسه** برمی‌گردند (شبیه‌سازی ۱۴۰۵/۰۷/۲۰). بوت واقعی LXC: سنجیده نشده |
 
-ابزارهای Desktop (`scheduled-tasks`، `spawn_task`، `ccd_session_mgmt`) در CLI **نیستند**؛ `ListAgents`، `SendMessage`، `ScheduleWakeup`، `CronCreate` هستند. مدیرهای تازه را با CLI بساز؛ روال روتین/چیپ Desktop (IMPLEMENTATION_MANAGEMENT §۲-۶) فقط وقتی سازنده خودش Desktop است.
+ابزارهای Desktop (`scheduled-tasks`، `spawn_task`، `ccd_session_mgmt`) در CLI **نیستند**؛ `ListAgents` و `SendMessage` هستند. ScheduleWakeup و worktree از EXC-M7 بسته‌اند؛ زمان‌بندی با systemd و پایتون است. مدیرهای تازه را با CLI بساز؛ روال روتین/چیپ Desktop (IMPLEMENTATION_MANAGEMENT §۲-۶) فقط وقتی سازنده خودش Desktop است.
 
 ## ۶. پیام بین مدیران
 
