@@ -68,3 +68,40 @@ export function parse409ErrorCode(body: unknown): string {
 export function snapshotUnchanged(oldSnapshot: string, newSnapshot: string): boolean {
   return oldSnapshot === newSnapshot
 }
+
+/**
+ * SMO-M33/11 — Whether a single question (by index) has been answered.
+ *
+ * A question is answered when the user has chosen at least one real option,
+ * OR chosen «دیگر» AND typed non-empty free text. This is the canonical
+ * "answered" predicate extracted from `session-chat.tsx` so it can be tested
+ * and used both for «بعدی» (gate on current step) and «ارسال پاسخ» (gate on
+ * all steps).
+ */
+export function isQuestionAnswered(
+  qi: number,
+  selections: Map<number, Set<number>>,
+  otherSelected: Set<number>,
+  freeTexts: Map<number, string>,
+): boolean {
+  if (otherSelected.has(qi)) {
+    return (freeTexts.get(qi) ?? '').trim().length > 0
+  }
+  const s = selections.get(qi)
+  return Boolean(s && s.size > 0)
+}
+
+/**
+ * SMO-M33/11 — Clamp a step index to the valid range [0, total−1].
+ *
+ * Used after a 409 refreshes the question list to guard against an
+ * out-of-bounds step when the question count changes (defensive, should
+ * not fire in normal use since an unchanged snapshot keeps the same
+ * question count).
+ *
+ * Returns 0 when `total` is 0 or negative.
+ */
+export function clampStep(step: number, total: number): number {
+  if (total <= 0) return 0
+  return Math.max(0, Math.min(step, total - 1))
+}

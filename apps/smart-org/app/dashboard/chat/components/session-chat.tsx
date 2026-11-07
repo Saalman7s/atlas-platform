@@ -35,7 +35,7 @@ import { Composer, type PendingAttachment } from './composer'
 import { chatStrings, questionAnswerErrorFor } from '../strings'
 import { textDir, splitParagraphs } from '../text-dir'
 import { isWorkingStatusLine, isStatusOnlyLine, mergeTranscriptMessages, formatElapsedTimeFa } from '../working-status'
-import { resolveIsMulti, isShapeUnknown, snapshotUnchanged } from '../question-card'
+import { resolveIsMulti, isShapeUnknown, snapshotUnchanged, isQuestionAnswered, clampStep } from '../question-card'
 import { formatMessageTimeFa } from '../message-time'
 import { Markdown } from '../markdown'
 import { SystemTagsView } from './system-tag-card'
@@ -661,7 +661,8 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           setQuestionResult(null)
         } else {
           // New question arrived. If the snapshot is the same, leave the user's
-          // existing selection intact; otherwise reset to a fresh selection.
+          // existing selection intact (and clamp the step defensively); otherwise
+          // reset to step 0 with a fresh selection.
           setQuestionResult((prev) => {
             if (prev?.snapshot !== result.snapshot) {
               setQuestionStep(0)
@@ -669,6 +670,9 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               setQuestionOtherSelected(new Set())
               setQuestionFreeTexts(new Map())
               setQuestionError(null)
+            } else {
+              // Snapshot unchanged: keep step, but clamp in case count changed.
+              setQuestionStep((s) => clampStep(s, result.questions.length))
             }
             return result
           })
@@ -816,8 +820,13 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                 setQuestionSelections(new Map())
                 setQuestionOtherSelected(new Set())
                 setQuestionFreeTexts(new Map())
+              } else {
+                // SMO-M33/11: snapshot unchanged — stay on the last step the
+                // user was on (they just tried to submit from there). Clamp
+                // defensively in case question count shifted.
+                setQuestionStep((s) => clampStep(s, fresh.questions.length))
               }
-              // If snapshot unchanged, selections are preserved as-is.
+              // Selections preserved as-is when snapshot unchanged.
             } else {
               // 204 — question cleared while we were waiting; treat as done.
               setQuestionResult(null)
@@ -1237,22 +1246,19 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           }
         }
 
-        /** A question is answered when it has a real option chosen, or
-         * "دیگر" is chosen AND its free text is non-empty (card: "وقتی «دیگر»
-         * انتخاب شده خالی نباشد"). */
-        function isAnswered(qi: number): boolean {
-          if (questionOtherSelected.has(qi)) {
-            return (questionFreeTexts.get(qi) ?? '').trim().length > 0
-          }
-          const s = questionSelections.get(qi)
-          return Boolean(s && s.size > 0)
-        }
-
         const otherChosen = questionOtherSelected.has(questionStep)
         const otherText = questionFreeTexts.get(questionStep) ?? ''
 
+        // SMO-M33/11: step-by-step navigation helpers.
+        // `isLastStep` gates whether the main button is «بعدی» or «ارسال پاسخ».
+        const isLastStep = total <= 1 || questionStep === total - 1
+        // «بعدی» is disabled until the CURRENT question has an answer.
+        const canGoNextStep = !questionBusy &&
+          isQuestionAnswered(questionStep, questionSelections, questionOtherSelected, questionFreeTexts)
+        // «ارسال پاسخ» requires ALL questions answered (last step only).
         const canSubmit = !questionBusy &&
-          questionResult.questions.every((_unused, qi) => isAnswered(qi))
+          questionResult.questions.every((_unused, qi) =>
+            isQuestionAnswered(qi, questionSelections, questionOtherSelected, questionFreeTexts))
 
         return (
           <div className="shrink-0 border-t border-border bg-background/95 px-4 py-3">
@@ -1371,47 +1377,42 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
               </div>
             </div>
 
-            {/* Step nav (multi-question) */}
-            {total > 1 && (
-              <div className="mb-2 flex gap-2">
-                {questionStep > 0 && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={questionBusy}
-                    onClick={() => setQuestionStep((s) => s - 1)}
-                  >
-                    <KeenIcon icon="arrow-right" className="text-xs" />
-                  </Button>
-                )}
-                {questionStep < total - 1 && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={questionBusy || !isAnswered(questionStep)}
-                    onClick={() => setQuestionStep((s) => s + 1)}
-                    className="ms-auto"
-                  >
-                    <KeenIcon icon="arrow-left" className="text-xs" />
-                  </Button>
-                )}
-              </div>
-            )}
-
             {/* Error */}
             {questionError && (
               <p dir={textDir(questionError ?? '')} className="mb-2 text-xs text-destructive">{questionError}</p>
             )}
 
-            {/* Action buttons */}
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                disabled={!canSubmit}
-                onClick={() => void doAnswerQuestion(false)}
-              >
-                {questionBusy ? chatStrings.questionCardSubmitting : chatStrings.questionCardSubmit}
-              </Button>
+            {/* Action buttons — SMO-M33/11: «بعدی» on non-last steps, «ارسال پاسخ»
+                on the last. «قبلی» appears from the second question on. «رد کردن»
+                is always present. flex-wrap so all three fit on narrow screens. */}
+            <div className="flex flex-wrap gap-2">
+              {isLastStep ? (
+                <Button
+                  size="sm"
+                  disabled={!canSubmit}
+                  onClick={() => void doAnswerQuestion(false)}
+                >
+                  {questionBusy ? chatStrings.questionCardSubmitting : chatStrings.questionCardSubmit}
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  disabled={!canGoNextStep}
+                  onClick={() => setQuestionStep((s) => s + 1)}
+                >
+                  {chatStrings.questionCardNext}
+                </Button>
+              )}
+              {questionStep > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={questionBusy}
+                  onClick={() => setQuestionStep((s) => s - 1)}
+                >
+                  {chatStrings.questionCardPrev}
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
