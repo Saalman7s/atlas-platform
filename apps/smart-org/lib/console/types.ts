@@ -239,3 +239,22 @@ export type ConsoleAnswerResult =
   | { ok: true }
   | { ok: false; reason: string }
   | { questionChanged: true; code: string }
+
+// ── Subagent list (SMO-M35/F) ─────────────────────────────────────────────
+
+/**
+ * یک دستیار (sub-agent) متعلق به یک سشن والد، از
+ * `GET /sessions/:station/:short/subagents`.
+ * - `id`/`agentId`: شناسه‌های داخلی — روی صفحه نیایند.
+ * - `summary`: ≤ ۲۰۰ نویسه، از transcript.
+ */
+export interface ConsoleSessionSubagent {
+  id: string | null
+  agentId: string | null
+  title: string
+  type: string | null
+  model: string | null
+  status: 'running' | 'completed' | 'failed'
+  summary: string
+  at: string | null
+}
