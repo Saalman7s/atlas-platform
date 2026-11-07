@@ -116,6 +116,10 @@ export const chatStrings = {
   voiceInsecureHint:
     'مرورگر در این آدرس به میکروفون دسترسی نمی‌دهد؛ یک فایل صوتی آپلود کنید.',
 
+  // Card SMO-M35/C — activity status line labels
+  activityTools: 'در حال اجرای دستورات…',
+  activityThinking: 'در حال بررسی…',
+
   // Card SMO-M34/C — delivery tick state labels and tooltips
   tickSending: 'در حال ارسال…',
   tickQueued: 'در صف',
