@@ -30,7 +30,22 @@ export type ShareEligibilityPersonnel = IdentitySnapshotPersonnel &
   ProfileConfirmationPersonnel & {
     rosterStatus: 'NOT_LISTED' | 'LISTED' | 'REMOVED'
     attendanceStatus: 'PRESENT' | 'ABSENT' | 'ON_MISSION'
+    /** ثبت‌نام خودکار خارج از فهرست (registerOffRosterPersonnel) */
+    selfRegisteredOffRoster: boolean
+    /** وضعیت تأیید ثبت‌نام توسط مدیر */
+    registrationApprovalStatus: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED'
   }
+
+/**
+ * آیا این عضو از گیت رُستر معاف است؟
+ * عضو خارج از فهرست که از طریق ثبت‌نام خودکار وارد شده و مدیر تأییدش کرده،
+ * نیازی به حضور در آخرین لیست ندارد — تأیید مدیر جای آن را می‌گیرد.
+ * rosterStatus را دستکاری نمی‌کنیم چون import بعدی آن را بازنویسی می‌کند؛
+ * registrationApprovalStatus هیچ‌گاه توسط roster import عوض نمی‌شود.
+ */
+function isExemptFromRosterGate(personnel: ShareEligibilityPersonnel): boolean {
+  return personnel.selfRegisteredOffRoster && personnel.registrationApprovalStatus === 'APPROVED'
+}
 
 // requireConfirmation: false فقط برای تأیید مدیر پس از پرداخت — تأیید عضو گیت شروع پرداخت است،
 // و ویرایش پروفایل پس از پرداخت نباید تأیید خرید پرداخت‌شده را قفل کند.
@@ -39,7 +54,7 @@ export async function getShareEligibility(
   { requireConfirmation = true }: { requireConfirmation?: boolean } = {},
 ): Promise<ShareEligibility> {
   const rosterEnforced = await getRosterEnforceSharePurchase()
-  if (rosterEnforced) {
+  if (rosterEnforced && !isExemptFromRosterGate(personnel)) {
     if (personnel.rosterStatus !== 'LISTED') return { ok: false, reason: 'NOT_IN_LATEST_ROSTER' }
     if (personnel.attendanceStatus === 'ABSENT') return { ok: false, reason: 'ABSENT' }
   }
