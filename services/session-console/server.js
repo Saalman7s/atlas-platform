@@ -47,6 +47,8 @@ const { parseStations } = require('./lib/stations');
 const { listAllSessions } = require('./lib/sessions');
 const { buildChains } = require('./lib/chains');
 const { readJobState, jobDir } = require('./lib/session-state');
+const { listAgents } = require('./lib/claude-cli');
+const { movability, moveSession, waitUntilMovable } = require('./lib/move');
 const { safeJoin, assertContains } = require('./lib/path-guard');
 const { readContextTokens } = require('./lib/context-tokens');
 const {
@@ -164,6 +166,44 @@ const STATE_FILE = process.env.SESSION_CONSOLE_STATE_FILE || config.defaultState
 
 const rateLimiter = new ReadRateLimiter();
 const writeRateLimiter = new WriteRateLimiter();
+
+// --- Move (SMO-M37/m3) -------------------------------------------------
+//
+// `moveLocks`: one entry per `${station}/${short}` currently moving —
+// held from the moment a POST .../move request passes every up-front
+// check (target valid, not already there, not already locked) until the
+// move is fully resolved (done or failed), covering BOTH the immediate
+// (movable-now, synchronous) path and the queued (`wait:true`,
+// background `waitUntilMovable` then `moveSession`) path. A second
+// request for the same session while either is in flight is the card's
+// own `move_in_progress` 409 — never two `moveSession` calls racing the
+// same `jobs/<short>` dir and the same target `claude --bg --resume`.
+//
+// `moveLog`: in-memory ring of the last 50 move outcomes (card's own
+// cap), served read-only by `GET /moves`. Lost on a service restart —
+// deliberately: this is a live-status feed for the panel/CLI, not an
+// audit trail (`ConsoleAuditLog`'s `MOVE` verb, card m6, is that).
+const moveLocks = new Set();
+const moveLog = [];
+const MOVE_LOG_SIZE = 50;
+
+/**
+ * Appends one `{at, from, to, short, status, reason?}` record to the
+ * ring (oldest dropped past `MOVE_LOG_SIZE`) and prints the matching
+ * `console.log` line the card asks for — ONE call site for both, so a
+ * transition is never logged without also landing in `GET /moves`, or
+ * vice versa.
+ */
+function recordMove(entry) {
+  const record = { at: new Date().toISOString(), ...entry };
+  moveLog.push(record);
+  if (moveLog.length > MOVE_LOG_SIZE) moveLog.shift();
+  const reasonSuffix = record.reason ? ` (${record.reason})` : '';
+  console.log(
+    `[session-console] move ${record.from}/${record.short} -> ${record.to}: ${record.status}${reasonSuffix}`
+  );
+  return record;
+}
 
 // --- Auth (claude-runner's pattern, verbatim) ------------------------------
 
@@ -862,6 +902,78 @@ async function handleSubagents(req, res, station, short) {
   sendJson(res, 200, { subagents });
 }
 
+/**
+ * SMO-M37/m3 — composes the exact `{state, detail, startedAt, stopped,
+ * subagents}` shape `lib/move.js`'s `movability` (and, unmodified, its
+ * `rowLoader(stationDir, short)` parameter for `waitUntilMovable`) take,
+ * from the SAME two sources `handleStop`/`handleSubagents` above already
+ * read — never a second, divergent reader of `state.json` or the
+ * transcript. Also carries the raw `row` (`listAgents`'s own entry —
+ * `sessionId`/`cwd`/`startedAt`) and `rawState` (the full `state.json`
+ * object `moveSession` itself needs for `.respawnFlags`/`.linkScanPath`),
+ * so one call here is enough for both the movability check AND, once it
+ * says `ok:true`, the move itself — no second listing, no second
+ * `readJobState`.
+ *
+ * Resolves `null` when the row or its `state.json` is gone (job dir
+ * raced away under a stop/archive, or a bad `listAgents` call) —
+ * `waitUntilMovable`'s own contract already treats that as "not movable
+ * this tick", never a terminal error; `handleMove`'s own direct call
+ * treats it as `session_not_found`.
+ */
+async function loadMovabilityRow(dir, short) {
+  let listResult;
+  try {
+    listResult = await listAgents(CLAUDE_RUNNER_BIN, dir);
+  } catch {
+    return null;
+  }
+  if (!listResult.ok) return null;
+  const row = listResult.agents.find(
+    (agent) => agent && agent.kind === 'background' && agent.id === short
+  );
+  if (!row) return null;
+
+  let state;
+  try {
+    state = readJobState(dir, short);
+  } catch (err) {
+    console.error(`[session-console] move: state.json read error for ${short}: ${err.message}`);
+    return null;
+  }
+  if (!state) return null;
+
+  let subagents = [];
+  const transcriptPath = state.linkScanPath;
+  if (typeof transcriptPath === 'string' && transcriptPath) {
+    try {
+      const safeTranscriptPath = assertContains(dir, transcriptPath);
+      subagents = await extractSubagents(safeTranscriptPath);
+    } catch (err) {
+      // Same posture as `handleSubagents`: a missing transcript is simply
+      // "no subagents yet", never an error that should block a move.
+      // Anything else (path escaping the station, a read failure) is
+      // logged but still treated as "none seen" — `movability`'s own
+      // default for an absent list is permissive, and the transcript
+      // path is not something a caller can fix by retrying `/move`.
+      if (!err || err.code !== 'ENOENT') {
+        console.error(`[session-console] move: subagents read error for ${short}: ${err && err.message}`);
+      }
+      subagents = [];
+    }
+  }
+
+  return {
+    row,
+    rawState: state,
+    state: state.state,
+    detail: state.detail,
+    startedAt: row.startedAt,
+    stopped: state.state === 'stopped',
+    subagents,
+  };
+}
+
 // --- Write verbs (card 30) ---------------------------------------------------
 //
 // Three, and only three — the card's own "واژگان بسته‌ی فعل‌ها" rule (§1
@@ -1210,6 +1322,234 @@ async function handleStop(req, res, station, short) {
     console.error(`[session-console] stop error for ${station}/${short}: ${err.stack || err.message}`);
     sendJson(res, 500, { error: 'internal_error' });
   }
+}
+
+/**
+ * Runs the queued half of a move after a `202 {queued:true}` response has
+ * already gone out: waits for `movability` to say `ok:true` three
+ * consecutive reads in a row (`lib/move.js`'s own `waitUntilMovable`),
+ * then runs `moveSession` exactly like the immediate path does. Every
+ * transition — queued (already recorded by the caller before this runs),
+ * `moving`, `done`/`failed` — goes through `recordMove`. `moveLocks` is
+ * released in a `finally` no matter how this resolves, so a session that
+ * fails here is immediately eligible for a fresh `/move` call, not stuck
+ * behind a lock nobody will ever clear.
+ */
+async function runQueuedMove(station, to, short, dir) {
+  const moveKey = `${station}/${short}`;
+  try {
+    const waited = await waitUntilMovable(dir, short, loadMovabilityRow, {
+      timeoutMs: config.moveWaitTimeoutMs,
+      intervalMs: config.moveWaitIntervalMs,
+    });
+    if (!waited.ok) {
+      recordMove({ from: station, to, short, status: 'failed', reason: waited.reason });
+      return;
+    }
+
+    recordMove({ from: station, to, short, status: 'moving' });
+
+    const loaded = await loadMovabilityRow(dir, short);
+    if (!loaded) {
+      recordMove({ from: station, to, short, status: 'failed', reason: 'session_not_found' });
+      return;
+    }
+
+    const result = await moveSession({
+      claudeBin: CLAUDE_RUNNER_BIN,
+      stations: STATIONS,
+      from: station,
+      to,
+      row: loaded.row,
+      state: loaded.rawState,
+      continuePrompt: config.moveContinuePromptTemplate(station, to),
+    });
+
+    if (!result.ok) {
+      recordMove({
+        from: station,
+        to,
+        short,
+        status: 'failed',
+        reason: result.error,
+        quota: result.quota,
+        stoppedOnly: result.stoppedOnly,
+      });
+      return;
+    }
+
+    recordMove({
+      from: station,
+      to,
+      short,
+      status: 'done',
+      sessionId: result.sessionId,
+      idle: result.idle,
+      archiveError: result.archiveError,
+    });
+  } catch (err) {
+    console.error(`[session-console] move ${moveKey} -> ${to}: unhandled error: ${err.stack || err.message}`);
+    recordMove({ from: station, to, short, status: 'failed', reason: 'internal_error' });
+  } finally {
+    moveLocks.delete(moveKey);
+  }
+}
+
+/**
+ * `POST /sessions/:station/:short/move` — SMO-M37/m3, wire contract
+ * STATION_MOVE_PACK.md Decision 7. `copy:`'s own order: validate
+ * station/short → `verifyUnlock(req, 'destructive')` → per-user write
+ * rate limit → `readJsonBody` → the one fixed thing (here: either move
+ * now, or queue and move once `movability` says so).
+ *
+ * `to` must be a key of `STATIONS` (`unknown_target_station`, 400) and
+ * different from `station` (`already_on_station`, 409) BEFORE the
+ * `moveLocks` check — an obviously-bad request must never take the lock
+ * away from a real move already in flight. `moveLocks` then makes "one
+ * move per `${station}/${short}` at a time" true for both branches below,
+ * not just the queued one.
+ */
+async function handleMove(req, res, station, short) {
+  const invalid = validateStationAndShort(station, short);
+  if (invalid) {
+    sendJson(res, 400, { error: invalid });
+    return;
+  }
+
+  const unlock = verifyUnlock(req, 'destructive');
+  if (!unlock) {
+    sendEmpty(res, 401);
+    return;
+  }
+
+  if (!writeRateLimiter.tryWrite(unlock.userId)) {
+    sendJson(res, 429, { error: 'write_rate_limited' });
+    return;
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req, config.maxWriteBodyBytes);
+  } catch {
+    sendJson(res, 400, { error: 'invalid_body' });
+    return;
+  }
+
+  const to = typeof body.to === 'string' ? body.to : null;
+  const wait = body.wait === true;
+
+  if (!to || !config.stationKeyPattern.test(to) || !STATIONS.has(to)) {
+    sendJson(res, 400, { error: 'unknown_target_station' });
+    return;
+  }
+  if (to === station) {
+    sendJson(res, 409, { error: 'already_on_station' });
+    return;
+  }
+
+  const moveKey = `${station}/${short}`;
+  if (moveLocks.has(moveKey)) {
+    sendJson(res, 409, { error: 'move_in_progress' });
+    return;
+  }
+  moveLocks.add(moveKey);
+
+  const dir = STATIONS.get(station);
+  let loaded;
+  try {
+    loaded = await loadMovabilityRow(dir, short);
+  } catch (err) {
+    moveLocks.delete(moveKey);
+    console.error(`[session-console] move load error for ${moveKey}: ${err.stack || err.message}`);
+    sendJson(res, 502, { error: 'state_read_failed' });
+    return;
+  }
+  if (!loaded) {
+    moveLocks.delete(moveKey);
+    sendJson(res, 404, { error: 'session_not_found' });
+    return;
+  }
+
+  const verdict = movability(
+    { state: loaded.state, detail: loaded.detail, startedAt: loaded.startedAt, stopped: loaded.stopped },
+    loaded.subagents
+  );
+
+  if (!verdict.ok) {
+    if (!wait) {
+      moveLocks.delete(moveKey);
+      sendJson(res, 409, { error: 'session_busy', reason: verdict.reason });
+      return;
+    }
+
+    recordMove({ from: station, to, short, status: 'queued', reason: verdict.reason });
+    sendJson(res, 202, { queued: true, reason: verdict.reason });
+    // Lock stays held — `runQueuedMove` releases it in its own `finally`,
+    // whichever way the wait/move ends up resolving.
+    runQueuedMove(station, to, short, dir);
+    return;
+  }
+
+  let result;
+  try {
+    result = await moveSession({
+      claudeBin: CLAUDE_RUNNER_BIN,
+      stations: STATIONS,
+      from: station,
+      to,
+      row: loaded.row,
+      state: loaded.rawState,
+      continuePrompt: config.moveContinuePromptTemplate(station, to),
+    });
+  } catch (err) {
+    moveLocks.delete(moveKey);
+    console.error(`[session-console] move ${moveKey} -> ${to}: unhandled error: ${err.stack || err.message}`);
+    sendJson(res, 500, { error: 'internal_error' });
+    return;
+  }
+  moveLocks.delete(moveKey);
+
+  if (!result.ok) {
+    recordMove({
+      from: station,
+      to,
+      short,
+      status: 'failed',
+      reason: result.error,
+      quota: result.quota,
+      stoppedOnly: result.stoppedOnly,
+    });
+    sendJson(res, 502, { error: result.error, quota: result.quota, stoppedOnly: result.stoppedOnly });
+    return;
+  }
+
+  recordMove({
+    from: station,
+    to,
+    short,
+    status: 'done',
+    sessionId: result.sessionId,
+    idle: result.idle,
+    archiveError: result.archiveError,
+  });
+  sendJson(res, 200, {
+    moved: true,
+    from: station,
+    to,
+    short,
+    sessionId: result.sessionId,
+    idle: result.idle,
+  });
+}
+
+/**
+ * `GET /moves` — read-only tail of the last `MOVE_LOG_SIZE` move
+ * outcomes (card's own cap), newest last, same ordering as `moveLog`
+ * itself. In-memory only (see `moveLog`'s own comment) — restart clears
+ * it, deliberately.
+ */
+function handleMoves(req, res) {
+  sendJson(res, 200, { moves: moveLog.slice() });
 }
 
 /**
@@ -1987,11 +2327,12 @@ const server = http.createServer((req, res) => {
 
   // Resolve which route this is BEFORE auth, so an unknown path is a plain
   // 404 regardless of token — same ordering claude-runner uses. The closed
-  // vocabulary is now 15 routes total (5 GET from card 27, 1 GET `roles`
+  // vocabulary is now 17 routes total (5 GET from card 27, 1 GET `roles`
   // from card 54, 1 GET `question` from card SMO-M29/6A, 1 GET `tasks` from
   // card SMO-M31/11b, 3 POST from card 30, 1 POST `wake` from card 47, 1
   // POST `upload` from card SMO-M29/4, 1 POST `answer` from card
-  // SMO-M29/6A, 1 POST `interrupt` from card SMO-M35/A) — no write verb for
+  // SMO-M29/6A, 1 POST `interrupt` from card SMO-M35/A, 1 POST `move` + 1
+  // GET `moves` from card SMO-M37/m3) — no write verb for
   // `roles` is ever matched here, by
   // construction (card 54's own `pass:` check: `POST /roles` must fall
   // through to the same 404 every other unmatched path gets).
@@ -2017,6 +2358,8 @@ const server = http.createServer((req, res) => {
       route = { name: 'tasks', station: segments[1], short: segments[2] };
     } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'subagents') {
       route = { name: 'subagents', station: segments[1], short: segments[2] };
+    } else if (segments.length === 1 && segments[0] === 'moves') {
+      route = { name: 'moves' };
     }
   } else if (req.method === 'POST') {
     if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'message') {
@@ -2033,6 +2376,8 @@ const server = http.createServer((req, res) => {
       route = { name: 'upload', station: segments[1], short: segments[2] };
     } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'answer') {
       route = { name: 'answer', station: segments[1], short: segments[2] };
+    } else if (segments.length === 4 && segments[0] === 'sessions' && segments[3] === 'move') {
+      route = { name: 'move', station: segments[1], short: segments[2] };
     }
   }
 
@@ -2048,7 +2393,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'roles', 'timeline', 'transcript', 'file', 'question', 'tasks', 'subagents']);
+  const READ_ROUTES = new Set(['stations', 'sessions', 'chains', 'roles', 'timeline', 'transcript', 'file', 'question', 'tasks', 'subagents', 'moves']);
   if (READ_ROUTES.has(route.name)) {
     // Unchanged from card 27: the 60/minute-per-token read bucket, and the
     // request carries no body worth reading.
@@ -2078,6 +2423,7 @@ const server = http.createServer((req, res) => {
     question: () => handleQuestion(req, res, route.station, route.short),
     tasks: () => handleTasks(req, res, route.station, route.short),
     subagents: () => handleSubagents(req, res, route.station, route.short),
+    moves: () => handleMoves(req, res),
     message: () => handleMessage(req, res, route.station, route.short),
     stop: () => handleStop(req, res, route.station, route.short),
     interrupt: () => handleInterrupt(req, res, route.station, route.short),
@@ -2085,6 +2431,7 @@ const server = http.createServer((req, res) => {
     wake: () => handleWake(req, res, route.station, route.short),
     upload: () => handleUpload(req, res, route.station, route.short),
     answer: () => handleAnswer(req, res, route.station, route.short),
+    move: () => handleMove(req, res, route.station, route.short),
   };
 
   Promise.resolve()
