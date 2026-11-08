@@ -86,6 +86,7 @@ model User {
   chatConversations ChatConversation[]
   consoleDevices    ConsoleDevice[]
   consoleAuditLogs  ConsoleAuditLog[]
+  stationSchedules  StationSchedule[]
 }
 
 model PlatformAdmin {
@@ -918,6 +919,31 @@ model ConsoleDevice {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// برنامه‌ی هفتگی جابه‌جایی ایستگاه کنسول این کاربر (کارت SMO-M37 m1، STATION_MOVE_PACK
+/// تصمیم ۲). هر ردیف یک روز هفته‌ی شمسی است؛ نبود ردیف برای یک روز = آن روز جابه‌جایی
+/// خودکار مجاز نیست (OWNER در دکمه‌ی دستی از این فهرست رد می‌شود، در auto-move نه).
+/// ویرایش فقط با OWNER محیط کاری.
+model StationSchedule {
+  id     String @id @default(cuid())
+  userId String
+  /// روز هفته‌ی شمسی، ۰=شنبه … ۶=جمعه، منطقه‌ی زمانی Asia/Tehran
+  weekday Int
+  /// کلیدهای ایستگاه محلی‌ِ همین نمونه، به ترتیب اولویت — `[]` یعنی آن روز جابه‌جایی نشود
+  stations String[]
+  autoMove Boolean @default(true)
+  /// کاربری که آخرین بار این ردیف را ویرایش کرد (OWNER) — بدون رابطه، مثل
+  /// `PlatformAdmin.grantedByUserId` بالا
+  updatedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // بی کاربر معنا ندارد — حذف User یعنی برنامه‌ی هفتگی‌اش هم بی‌فایده است
+  // (مثل ConsoleDevice بالا، همان توجیه).
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekday])
 }
 
 /// لاگ ممیزی کنسول — append-only، سه لایه (DESIGN.md §۳ T7): این جدول +
