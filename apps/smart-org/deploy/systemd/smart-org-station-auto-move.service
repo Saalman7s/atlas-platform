@@ -1,0 +1,14 @@
+[Unit]
+Description=smart-org station auto-move tick (SMO-M37 m9)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/atlas/smart-org-automove.env
+ExecStart=/usr/bin/python3 -I /opt/atlas-platform/apps/smart-org/scripts/station-auto-move.py
+# Hardening — this unit only ever makes one outbound HTTP POST and reads
+# two env vars; no filesystem/network surface beyond that is needed.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
