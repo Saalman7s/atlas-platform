@@ -6,15 +6,15 @@ tsc baseline (measured 1405/08/16): `cd apps/smart-org && ./node_modules/.bin/ts
 
 | # | title | paths | agent | depends | status | commit |
 |---|---|---|---|---|---|---|
-| [m1](./cards/smo-m36-move-1.md) | `StationSchedule` model + migration | `packages/core/database/prisma/smart-org/schema.prisma`, `packages/core/database/prisma/smart-org/migrations/*_add_station_schedule/**` | impl-build | — | ⬜ | |
-| [m2](./cards/smo-m36-move-2.md) | console `lib/move.js` (movability, stop → transcript → resume → archive) | `services/session-console/lib/move.js`, `services/session-console/lib/quota.js` | impl-build | O1, O2 (partial) | ⬜ | |
-| [m3](./cards/smo-m36-move-3.md) | console `POST …/move` + wait queue + `GET /moves` | `services/session-console/server.js`, `services/session-console/config.js` | impl-build | m2 | ⬜ | |
-| [m4](./cards/smo-m36-move-4.md) | CLI `station-move.js` for manager/PMO | `services/session-console/scripts/station-move.js` | impl-feature | m2 | ⬜ | |
-| [m5](./cards/smo-m36-move-5.md) | panel schedule lib + `station-schedule` (OWNER) + `move-targets` API | `apps/smart-org/lib/console/station-move/{weekday,schedule,targets}.ts`, `apps/smart-org/app/api/console/station-schedule/**`, `apps/smart-org/app/api/console/move-targets/**` | impl-feature | m1 | ⬜ | |
-| [m6](./cards/smo-m36-move-6.md) | panel `actions/move` + `perform.ts` (audit, relink chat) | `apps/smart-org/lib/console/station-move/perform.ts`, `apps/smart-org/app/api/console/actions/move/**` | impl-feature | m3, m5 | ⬜ | |
-| [m7](./cards/smo-m36-move-7.md) | OWNER editor «ایستگاه‌ها» dialog on users page | `apps/smart-org/app/dashboard/users/_components/station-schedule-dialog.tsx`, `apps/smart-org/app/dashboard/users/_components/users-table.tsx` | impl-feature | m5 | ⬜ | |
-| [m8](./cards/smo-m36-move-8.md) | «انتقال به ایستگاه …» button + dialog | `apps/smart-org/app/dashboard/console/_actions/{move-dialog.tsx,hooks.ts,strings.ts}`, `apps/smart-org/app/dashboard/chat/components/session-actions.tsx` | impl-feature | m5, m6 | ⬜ | |
-| [m9](./cards/smo-m36-move-9.md) | auto-move: panel tick route + python + systemd units | `apps/smart-org/app/api/public/console/auto-move/**`, `apps/smart-org/scripts/station-auto-move.py`, `apps/smart-org/deploy/systemd/**` | impl-build | m5, m6 | ⬜ | |
+| [m1](./cards/smo-m36-move-1.md) | `StationSchedule` model + migration | `packages/core/database/prisma/smart-org/schema.prisma`, `packages/core/database/prisma/smart-org/migrations/*_add_station_schedule/**` | impl-build | — | ✅ | `f0d4e583` |
+| [m2](./cards/smo-m36-move-2.md) | console `lib/move.js` (movability, stop → transcript → resume → archive) | `services/session-console/lib/move.js`, `services/session-console/lib/quota.js` | impl-build | O1, O2 (partial) | ✅ | `5a9f6fbc` |
+| [m3](./cards/smo-m36-move-3.md) | console `POST …/move` + wait queue + `GET /moves` | `services/session-console/server.js`, `services/session-console/config.js` | impl-build | m2 | ✅ | `061e9b74` |
+| [m4](./cards/smo-m36-move-4.md) | CLI `station-move.js` for manager/PMO | `services/session-console/scripts/station-move.js` | impl-feature | m2 | ✅ | `534cf232` |
+| [m5](./cards/smo-m36-move-5.md) | panel schedule lib + `station-schedule` (OWNER) + `move-targets` API | `apps/smart-org/lib/console/station-move/{weekday,schedule,targets}.ts`, `apps/smart-org/app/api/console/station-schedule/**`, `apps/smart-org/app/api/console/move-targets/**` | impl-feature | m1 | ✅ | `bc850e9c` |
+| [m6](./cards/smo-m36-move-6.md) | panel `actions/move` + `perform.ts` (audit, relink chat) | `apps/smart-org/lib/console/station-move/perform.ts`, `apps/smart-org/app/api/console/actions/move/**` | impl-feature | m3, m5 | ✅ | `64fce9fb` |
+| [m7](./cards/smo-m36-move-7.md) | OWNER editor «ایستگاه‌ها» dialog on users page | `apps/smart-org/app/dashboard/users/_components/station-schedule-dialog.tsx`, `apps/smart-org/app/dashboard/users/_components/users-table.tsx` | impl-feature | m5 | ✅ | `cbafa99c` |
+| [m8](./cards/smo-m36-move-8.md) | «انتقال به ایستگاه …» button + dialog | `apps/smart-org/app/dashboard/console/_actions/{move-dialog.tsx,hooks.ts,strings.ts}`, `apps/smart-org/app/dashboard/chat/components/session-actions.tsx` | impl-feature | m5, m6 | ✅ | `fdc76d3b` |
+| [m9](./cards/smo-m36-move-9.md) | auto-move: panel tick route + python + systemd units | `apps/smart-org/app/api/public/console/auto-move/**`, `apps/smart-org/scripts/station-auto-move.py`, `apps/smart-org/deploy/systemd/**` | impl-build | m5, m6 | ✅ | `18640d6c` |
 | m10 | successor-with-HANDOFF instead of resume (high context) | — | — | O1 | ✖ not needed (O1: resume restarts subagents; SMO-M37) | |
 
 Waves: **A** = m1, m2 (parallel, disjoint) · **B** = m3, m4, m5 · **C** = m6, m7 · **D** = m8, m9. Then one deploy to 3019 + all three consoles (`cons2.sh`) and Saeed's check. prod only with Saeed's approval.
