@@ -1,0 +1,17 @@
+{
+  "flows": [
+    {
+      "name": "admin-not-gated",
+      "steps": [
+        { "goto": "/login" },
+        { "fill": ["#phone", "09154290363"] },
+        { "click": "button:has-text(\"ادامه\")" },
+        { "fill": ["#password", "123456"] },
+        { "click": "button:has-text(\"ورود به سامانه\")" },
+        { "expectUrl": "/dashboard(/overview)?$" },
+        { "expectNoConsoleErrors": true }
+      ]
+    }
+  ],
+  "_note": "ETB-M17 off-roster PENDING -> alert -> approvals -> SMS -> login was driven manually via playwright MCP (needs DB SystemSetting toggle + OTP read + Jalali date picker, not expressible in flow-check's step schema yet). See BROWSER_NOTES.md wave 17 entry for the manual repro steps."
+}
