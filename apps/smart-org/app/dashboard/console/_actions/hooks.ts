@@ -2,11 +2,13 @@
 // `../_security/hooks.ts` (card ۲۹'s own nonce-fetch shape, duplicated
 // locally rather than importing a `'use client'` file from another card's
 // directory for one helper function).
+// m8 (SMO-M37): `useMoveTargets` + `useMoveConsoleSessionAction` added.
 'use client'
 
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import type { ConsoleVerbClass } from '../_security/hooks'
 import { wakeErrorMessage } from './strings'
+import type { TargetStation } from '@/lib/console/station-move/targets'
 
 // Not imported from '@/lib/console/auth': that barrel pulls otp.ts → db (pg) and
 // csrf.ts → node crypto into the client bundle. Keep equal to csrf.ts's CONSOLE_NONCE_HEADER.
@@ -211,6 +213,93 @@ export function useRequestSuccessorAction() {
       if (status === 422) throw new Error('زنجیره‌ای با این کد وجود ندارد')
       if (!data?.success) throw new Error(data?.error ?? 'ساخت جانشین ناموفق بود')
       return { name: data.name ?? null, shortId: data.shortId ?? null, queued: false }
+    },
+  })
+}
+
+// ─── SMO-M37 m8: Move session ─────────────────────────────────────────────────
+
+/** Thrown by `useMoveConsoleSessionAction` on HTTP 409 busy — the dialog
+ *  shows the reason in Persian and a «صبر کن تا بیکار شود» checkbox. */
+export class ConsoleBusyError extends Error {
+  reason: string
+  constructor(reason: string) {
+    super(reason)
+    this.name = 'ConsoleBusyError'
+    this.reason = reason
+  }
+}
+
+/** A single move target as returned by `GET /api/console/move-targets`. */
+export type MoveTarget = TargetStation
+
+export interface MoveTargetsInput {
+  instance: string
+  station: string
+  short: string
+}
+
+export interface MoveTargetsData {
+  targets: MoveTarget[]
+  /** Present only for OWNER scope (gate.scope.kind === 'all'). */
+  allStations?: Array<{ id: string; label: string }>
+  current: string
+  autoTarget: string | null
+  autoMove: boolean
+}
+
+/**
+ * React-Query `useQuery` wrapper for `GET /api/console/move-targets`.
+ * Only enabled while `open` is true — avoids a network round-trip when the
+ * dialog is closed.
+ */
+export function useMoveTargets(input: MoveTargetsInput, open: boolean) {
+  return useQuery({
+    queryKey: ['move-targets', input.instance, input.station, input.short],
+    queryFn: async (): Promise<MoveTargetsData> => {
+      const params = new URLSearchParams({
+        instance: input.instance,
+        station: input.station,
+        short: input.short,
+      })
+      const res = await fetch(`/api/console/move-targets?${params}`)
+      const json = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(json?.error ?? 'دریافت اهداف انتقال ناموفق بود')
+      return {
+        targets: (json.targets ?? []) as MoveTarget[],
+        allStations: json.allStations,
+        current: json.current ?? input.station,
+        autoTarget: json.autoTarget ?? null,
+        autoMove: !!json.autoMove,
+      }
+    },
+    enabled: open && !!input.instance && !!input.station,
+    staleTime: 30_000,
+  })
+}
+
+export interface MoveSessionInput {
+  station: string
+  short: string
+  to: string
+  wait?: boolean
+  instance?: string
+}
+export type MoveSessionResult =
+  | { moved: true; from?: string; to?: string; idle?: boolean; queued?: false }
+  | { queued: true; reason?: string; moved?: false }
+
+export function useMoveConsoleSessionAction() {
+  return useMutation({
+    mutationFn: async (input: MoveSessionInput): Promise<MoveSessionResult> => {
+      const { status, data } = await postJson('/api/console/actions/move', input)
+      throwIfStepUp(status, data, 'destructive')
+      // 409 busy — decision 7: reason tells the UI what state the session is in
+      if (status === 409 && data?.busy) throw new ConsoleBusyError(data.reason ?? 'session_busy')
+      // 202 queued
+      if (status === 202 && data?.queued) return { queued: true, reason: data.reason ?? null }
+      if (!data?.success) throw new Error(data?.error ?? 'انتقال ناموفق بود')
+      return { moved: true, from: data.from, to: data.to, idle: data.idle === true }
     },
   })
 }
