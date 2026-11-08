@@ -175,23 +175,10 @@ function spawnDetached(argv, short) {
 
 // ── continuePrompt ────────────────────────────────────────────────────────
 
-/**
- * Decision 6: fixed Persian template, never user text.
- * Says the session moved from X to Y, that background subagents were cut
- * at stop and Claude Code restarts them from their saved transcript on
- * resume (their in-flight tool call is lost — O1), so check git log /
- * result files when their notifications arrive and re-dispatch only what
- * is really missing; do not launch duplicates.
- */
-function buildContinuePrompt(from, to) {
-  return (
-    `این سشن از ایستگاه «${from}» به «${to}» منتقل شد. ` +
-    `ایجنت‌های پس‌زمینه با stop متوقف شدند؛ Claude Code آن‌ها را از transcript ذخیره‌شده‌شان ` +
-    `دوباره راه می‌اندازد — فراخوانی ابزار در حال انجام از دست رفته (O1). ` +
-    `وقتی اعلان‌شان رسید git log و فایل‌های نتیجه را بررسی کن و فقط آنچه واقعاً ناقص است را دوباره بفرست؛ ` +
-    `نسخه تکراری راه‌اندازی نکن. ادامه بده.`
-  );
-}
+// Decision 6: one fixed Persian template, owned by config.js (shared with the
+// console route) — never user text.
+const { moveContinuePromptTemplate } = require('../config');
+const buildContinuePrompt = (from, to) => moveContinuePromptTemplate(from, to);
 
 // ── main ──────────────────────────────────────────────────────────────────
 
