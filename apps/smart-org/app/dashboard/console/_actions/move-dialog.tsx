@@ -87,7 +87,7 @@ export function MoveDialog({
     // Build the full merged list once so the toast can look up the label
     const todayTargets: MoveTarget[] = targetsData?.targets ?? []
     const allExtras: MoveTarget[] = (() => {
-      if (!isOwner || !targetsData?.allStations) return []
+      if (!targetsData?.allStations) return []
       const todayIds = new Set(todayTargets.map((t) => t.id))
       return targetsData.allStations
         .filter((s) => s.id !== station && !todayIds.has(s.id))
@@ -130,7 +130,7 @@ export function MoveDialog({
 
   const todayTargets: MoveTarget[] = targetsData?.targets ?? []
   const ownerExtras: MoveTarget[] = (() => {
-    if (!isOwner || !targetsData?.allStations) return []
+    if (!targetsData?.allStations) return []
     const todayIds = new Set(todayTargets.map((tgt) => tgt.id))
     return targetsData.allStations
       .filter((s) => s.id !== station && !todayIds.has(s.id))
@@ -173,7 +173,7 @@ export function MoveDialog({
           )}
 
           {/* همه‌ی ایستگاه‌ها — فقط OWNER */}
-          {isOwner && ownerExtras.length > 0 && (
+          {ownerExtras.length > 0 && (
             <>
               <Separator />
               <p className="text-xs text-muted-foreground">{t.allStationsLabel}</p>
