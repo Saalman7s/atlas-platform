@@ -28,4 +28,24 @@ function detectQuotaExhaustion(text) {
   return { resetTime24h: `${String(hour).padStart(2, '0')}:${match[2]}` };
 }
 
-module.exports = { detectQuotaExhaustion };
+/**
+ * SMO-M36/M2 (Decision 4): `detectQuotaExhaustion`'s own `SESSION_LIMIT_PATTERN`
+ * is narrower than what a real blocked session's `state.json` `detail`
+ * carries — measured live: `You've hit your weekly limit · resets
+ * 9:30am (Asia/Tehran)` matches none of `/session limit/i`. This is a
+ * SEPARATE, wider check used only against a `state.json` `detail` string
+ * (never against `claude`'s stderr/stdout, which stays on
+ * `detectQuotaExhaustion` above — byte-identical, untouched) to decide
+ * `movability`'s "blocked with a quota detail ⇒ movable now" branch.
+ *
+ * `[a-z0-9 -]*` deliberately excludes punctuation like `·`/`(`/`)` — the
+ * real sample's "weekly limit" is covered by the literal `hit your ... limit`
+ * alternative without needing to span the punctuation after it.
+ */
+const QUOTA_DETAIL_PATTERN = /session limit|hit your [a-z0-9 -]*limit|usage limit/i;
+
+function isQuotaDetail(text) {
+  return typeof text === 'string' && QUOTA_DETAIL_PATTERN.test(text);
+}
+
+module.exports = { detectQuotaExhaustion, isQuotaDetail };
