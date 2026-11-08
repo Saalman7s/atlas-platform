@@ -36,9 +36,10 @@ import {
 } from '@atlas/ui'
 import { classifySession } from '../../console/components/session-classify'
 import { consoleStrings, stateLabelFa, relativeTimeFa } from '../../console/strings'
-import { consoleActionStrings } from '../../console/_actions/strings'
+import { consoleActionStrings, moveDialogStrings } from '../../console/_actions/strings'
 import { StopDialog } from '../../console/_actions/stop-dialog'
 import { WakeDialog } from '../../console/_actions/wake-dialog'
+import { MoveDialog } from '../../console/_actions/move-dialog'
 import { shortenCwd } from '../../console/types'
 import type { ConsoleSessionRow } from '../../console/types'
 import { useChatToolbarSlot } from './chat-toolbar'
@@ -97,6 +98,8 @@ export interface SessionActionsProps {
    * پیش‌فرض true. در side-panel false پاس بده تا با کارت «محیط» تکرار نشود.
    */
   showInfo?: boolean
+  /** آیا کاربر نقش OWNER دارد — در MoveDialog «همه‌ی ایستگاه‌ها» را می‌بیند. */
+  isOwner?: boolean
 }
 
 export function SessionActions({
@@ -106,9 +109,11 @@ export function SessionActions({
   connStatus,
   variant = 'full',
   showInfo = true,
+  isOwner,
 }: SessionActionsProps) {
   const [stopOpen, setStopOpen] = useState(false)
   const [wakeOpen, setWakeOpen] = useState(false)
+  const [moveOpen, setMoveOpen] = useState(false)
   const slot = useChatToolbarSlot()
 
   const station = row.station
@@ -118,6 +123,8 @@ export function SessionActions({
   const isStopDisabled = row.state === 'stopped' || !row.id
   const sessionClass = classifySession(row)
   const canWake = sessionClass !== 'active' && !row.pid
+  // «انتقال» دکمه: هر وقت row.id وجود دارد (سشن متوقف هم قابل انتقال است — card m8 must:)
+  const canMove = !!row.id
 
   // ─── دیالوگ‌ها ─────────────────────────────────────────────────────────────
   const dialogs = (
@@ -149,10 +156,25 @@ export function SessionActions({
           instance={instance}
         />
       )}
+      {canMove && (
+        <MoveDialog
+          open={moveOpen}
+          onOpenChange={(next) => {
+            setMoveOpen(next)
+            if (!next) onSessionMutated?.()
+          }}
+          station={station}
+          short={shortId}
+          name={row.name ?? row.sessionId ?? shortId}
+          instance={instance}
+          onSessionMutated={onSessionMutated}
+          isOwner={isOwner}
+        />
+      )}
     </>
   )
 
-  // ─── منوی «…» — توقف سشن (+ بیدار کردن در موبایل) ──────────────────────────
+  // ─── منوی «…» — توقف سشن (+ بیدار کردن / انتقال در موبایل) ─────────────────
   const moreMenu = (withWake: boolean) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -161,6 +183,11 @@ export function SessionActions({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        {canMove && (
+          <DropdownMenuItem onClick={() => setMoveOpen(true)}>
+            {moveDialogStrings.actionMove}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           variant="destructive"
           disabled={isStopDisabled}
@@ -225,6 +252,11 @@ export function SessionActions({
             {consoleActionStrings.actionWake}
           </Button>
         )}
+        {canMove && (
+          <Button size="sm" variant="outline" onClick={() => setMoveOpen(true)}>
+            {moveDialogStrings.actionMove}
+          </Button>
+        )}
         {connStatus && <ConnBadge status={connStatus} />}
         <Button
           size="sm"
@@ -258,6 +290,11 @@ export function SessionActions({
       {canWake && (
         <Button size="sm" variant="outline" onClick={() => setWakeOpen(true)}>
           {consoleActionStrings.actionWake}
+        </Button>
+      )}
+      {canMove && (
+        <Button size="sm" variant="outline" onClick={() => setMoveOpen(true)}>
+          {moveDialogStrings.actionMove}
         </Button>
       )}
       <div className={slot ? 'flex items-center gap-2' : 'ms-auto flex items-center gap-2'}>

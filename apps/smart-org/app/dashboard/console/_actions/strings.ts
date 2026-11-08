@@ -1,5 +1,6 @@
 // Persian strings for card ۳۰'s write-verb dialogs — pattern:
 // `../strings.ts` (one static table per feature area).
+// m8 (SMO-M37): `moveDialogStrings` added.
 import { stateLabelFa, toPersianDigits } from '../strings'
 
 export const consoleActionStrings = {
@@ -94,4 +95,51 @@ export function wakeErrorMessage(
     default:
       return extra?.error ?? 'خطای کنسول رخ داد.'
   }
+}
+
+// ─── SMO-M37 m8: انتقال به ایستگاه ──────────────────────────────────────────
+
+/**
+ * Busy-reason codes from the console (`Decision 3` in STATION_MOVE_PACK.md).
+ * The panel receives `reason` as a raw string from the route; this table
+ * converts it to Persian. Unknown codes fall back to the raw value.
+ */
+function busyReasonFa(reason: string): string {
+  switch (reason) {
+    case 'working':
+      return 'سشن هم‌اکنون در حال کار است.'
+    case 'question_blocked':
+    case 'question blocked':
+      return 'سشن منتظر پاسخ کاربر است.'
+    case 'subagents_running':
+      return 'زیرعامل‌های فعال هنوز در حال اجرا هستند.'
+    case 'session_busy':
+      return 'سشن در حال حاضر مشغول است.'
+    default:
+      return reason || 'سشن در حال حاضر مشغول است.'
+  }
+}
+
+export const moveDialogStrings = {
+  // button label (also used in session-actions.tsx)
+  actionMove: 'انتقال به ایستگاه …',
+
+  moveTitle: 'انتقال به ایستگاه',
+  moveDescription: (name: string) => `سشن «${name}» به ایستگاه دیگری منتقل می‌شود.`,
+  loading: 'در حال بارگذاری ایستگاه‌ها…',
+  noTargets: 'امروز ایستگاه دیگری برای شما تعریف نشده',
+  allStationsLabel: 'همه‌ی ایستگاه‌ها',
+  limitedBadge: 'سقف خورده',
+
+  waitForIdleLabel: 'صبر کن تا بیکار شود، بعد منتقل کن',
+  busyReason: (reason: string) => busyReasonFa(reason),
+
+  moveButton: 'انتقال',
+  moving: 'در حال انتقال…',
+  movedTo: (label: string) => `منتقل شد به ${label}`,
+  idleHint: '— یک پیام «ادامه بده» بفرستید.',
+  queued: 'در صف انتقال',
+
+  cancel: 'انصراف',
+  genericError: 'خطایی رخ داد.',
 }
