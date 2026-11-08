@@ -10,6 +10,10 @@ import { Skeleton } from '@atlas/ui'
 import { Card, CardContent } from '@atlas/ui'
 import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
+import { Alert, AlertIcon, AlertContent, AlertTitle, AlertDescription, AlertToolbar } from '@atlas/ui'
+import type { AtlasRole } from '@atlas/auth'
+import { getOrgFilter } from '@/lib/api-helpers'
+import { IDENTITY_ADMIN_ROLES } from '@/lib/identity/settings'
 import { PersonnelFilters } from './_components/personnel-filters'
 import { PersonnelCards } from './_components/personnel-cards'
 import { RosterImportActions } from './_components/roster-import-actions'
@@ -59,11 +63,25 @@ export default async function PersonnelPage() {
   const orgId = user.organizationId
   const orgWhere = orgId ? { organizationId: orgId } : {}
 
-  const [total, active, creditCount, activeIntroCount] = await Promise.all([
+  // صف تأیید ثبت‌نام خارج از فهرست (§۷.۴) — همان فیلتر سازمانی `GET /api/personnel/registration-approvals`
+  // تا عدد نوار با فهرست صف یکی باشد؛ فقط IDENTITY_ADMIN_ROLES (ETB-M17).
+  const canReviewRegistrations = IDENTITY_ADMIN_ROLES.includes(user.role as AtlasRole)
+  const approvalOrgFilter = getOrgFilter(user)
+
+  const [total, active, creditCount, activeIntroCount, pendingRegistrations] = await Promise.all([
     db.personnel.count({ where: { deletedAt: null, ...orgWhere } }),
     db.personnel.count({ where: { deletedAt: null, status: 'ACTIVE', ...orgWhere } }),
     db.creditRequest.count({ where: { status: 'APPROVED', ...orgWhere } }),
     db.introduction.count({ where: { status: 'ACTIVE', ...orgWhere } }),
+    canReviewRegistrations
+      ? db.personnel.count({
+          where: {
+            registrationApprovalStatus: 'PENDING',
+            deletedAt: null,
+            ...(approvalOrgFilter ? { organizationId: approvalOrgFilter } : {}),
+          },
+        })
+      : Promise.resolve(0),
   ])
 
   return (
@@ -97,6 +115,23 @@ export default async function PersonnelPage() {
       </Container>
 
       <Container>
+        {pendingRegistrations > 0 && (
+          <Alert variant="warning" appearance="light" className="mb-5" data-testid="pending-registrations-alert">
+            <AlertIcon><KeenIcon icon="information-2" className="text-base" /></AlertIcon>
+            <AlertContent>
+              <AlertTitle>{formatNum(pendingRegistrations)} ثبت‌نام منتظر تأیید</AlertTitle>
+              <AlertDescription>
+                افراد خارج از فهرست پرسنل ثبت‌نام کرده‌اند و تا تأیید شما نمی‌توانند وارد شوند.
+              </AlertDescription>
+            </AlertContent>
+            <AlertToolbar>
+              <Link href="/dashboard/personnel/registration-approvals">
+                <Button variant="outline" size="sm">بررسی صف</Button>
+              </Link>
+            </AlertToolbar>
+          </Alert>
+        )}
+
         {/* ── KPI Cards ── */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5 mb-5">
           <StatCard
