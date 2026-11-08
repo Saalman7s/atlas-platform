@@ -376,4 +376,46 @@ module.exports = {
     const n = Number.isInteger(questionCount) && questionCount > 0 ? questionCount : 1;
     return this.answerSubprocessTimeoutMs + this.answerSubprocessTimeoutPerQuestionMs * (n - 1);
   },
+
+  // --- SMO-M37/m3 (`POST .../move`, `GET /moves`) -------------------------
+
+  // `wait:true` on `POST .../move` keeps polling `movability` (3
+  // consecutive movable reads, `lib/move.js`'s own cadence) until this
+  // deadline. Saeed (STATION_MOVE_PACK.md Decision 7/`must:`): a question
+  // may stay open for hours, so the default has to outlast a human, not
+  // just a CI run — 6h, overridable per-deployment via
+  // `SESSION_CONSOLE_MOVE_WAIT_MS`.
+  moveWaitTimeoutMs: Number(process.env.SESSION_CONSOLE_MOVE_WAIT_MS) || 6 * 60 * 60 * 1000,
+
+  // Poll cadence for that same wait — slower than `lib/move.js`'s own
+  // 3s `waitUntilMovable` default (ported from the shell script's bare
+  // `state !== working` check): at a 6h ceiling, 3s ticks would be 7200
+  // reads of `claude agents --json --all` per queued move for no benefit
+  // over a much cheaper 15s.
+  moveWaitIntervalMs: 15_000,
+
+  // Continue prompt (Decision 6, UPDATED per SMO-M37's own O1/O2 probe):
+  // fixed Persian text, NEVER user input (`from`/`to` are closed-
+  // vocabulary station keys validated by `config.stationKeyPattern` +
+  // `STATIONS.has()` before this is ever called, same posture as every
+  // other fixed-template call site in this file). Measured, not guessed:
+  // `claude stop` kills an in-flight subagent's process, but `claude --bg
+  // --resume` on the OTHER station restarts it from its own saved
+  // transcript and it carries on with its NEXT step — only the single
+  // tool call that was cut mid-flight is actually lost, not the whole
+  // subagent. The resumed manager must check real evidence (`git log`,
+  // result files) for exactly what that one cut call left unfinished
+  // before re-dispatching ANYTHING, and must never launch a duplicate
+  // subagent for work a restarted one may already be continuing.
+  moveContinuePromptTemplate(from, to) {
+    return (
+      `این سشن همین الان از ایستگاه «${from}» به ایستگاه «${to}» منتقل شد. ساب‌ایجنت‌های ` +
+      `پس‌زمینه‌ی این سشن در لحظه‌ی stop قطع شدند، اما Claude Code خودش آن‌ها را از transcript ` +
+      `ذخیره‌شده‌شان دوباره راه انداخته و از قدم بعدی ادامه داده‌اند — فقط همان یک فراخوانی ابزار ` +
+      `که وسط کارش قطع شد از دست رفته، نه کل کار ساب‌ایجنت. وقتی اعلان بازگشت هر ساب‌ایجنت رسید، ` +
+      `اول با git log و فایل‌های نتیجه بسنج دقیقاً همان یک قدم چه بود و آیا واقعاً ناتمام مانده، ` +
+      `و فقط همان را دوباره بفرست. هرگز یک ساب‌ایجنت تازه برای کاری موازی نساز که ممکن است همان ` +
+      `ساب‌ایجنتِ ری‌استارت‌شده همین الان دارد ادامه‌اش را می‌گیرد.`
+    );
+  },
 };
