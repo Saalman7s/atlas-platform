@@ -1,0 +1,242 @@
+[
+  {
+    "name": "تهران",
+    "numberPrefix": "021",
+    "isHq": true,
+    "kind": "BRANCH",
+    "weight": 10,
+    "branchName": "دفتر مرکزی تهران"
+  },
+  {
+    "name": "مشهد",
+    "numberPrefix": "051",
+    "isHq": false,
+    "kind": "BRANCH",
+    "weight": 8,
+    "branchName": "شعبه مشهد"
+  },
+  {
+    "name": "اصفهان",
+    "numberPrefix": "031",
+    "isHq": false,
+    "kind": "BRANCH",
+    "weight": 7,
+    "branchName": "شعبه اصفهان"
+  },
+  {
+    "name": "شیراز",
+    "numberPrefix": "071",
+    "isHq": false,
+    "kind": "BRANCH",
+    "weight": 6,
+    "branchName": "شعبه شیراز"
+  },
+  {
+    "name": "تبریز",
+    "numberPrefix": "041",
+    "isHq": false,
+    "kind": "BRANCH",
+    "weight": 6,
+    "branchName": "شعبه تبریز"
+  },
+  {
+    "name": "کرج",
+    "numberPrefix": "026",
+    "isHq": false,
+    "kind": "BRANCH",
+    "weight": 6,
+    "branchName": "شعبه کرج"
+  },
+  {
+    "name": "اهواز",
+    "numberPrefix": "061",
+    "isHq": false,
+    "kind": "BRANCH",
+    "weight": 5,
+    "branchName": "شعبه اهواز"
+  },
+  {
+    "name": "قم",
+    "numberPrefix": "025",
+    "isHq": false,
+    "kind": "BRANCH",
+    "weight": 5,
+    "branchName": "شعبه قم"
+  },
+  {
+    "name": "کرمانشاه",
+    "numberPrefix": "083",
+    "isHq": false,
+    "kind": "BRANCH",
+    "weight": 4,
+    "branchName": "شعبه کرمانشاه"
+  },
+  {
+    "name": "رشت",
+    "numberPrefix": "013",
+    "isHq": false,
+    "kind": "BRANCH",
+    "weight": 4,
+    "branchName": "شعبه رشت"
+  },
+  {
+    "name": "ارومیه",
+    "numberPrefix": "044",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 3,
+    "branchName": "نمایندگی ارومیه"
+  },
+  {
+    "name": "زاهدان",
+    "numberPrefix": "054",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 3,
+    "branchName": "نمایندگی زاهدان"
+  },
+  {
+    "name": "کرمان",
+    "numberPrefix": "034",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 3,
+    "branchName": "نمایندگی کرمان"
+  },
+  {
+    "name": "اراک",
+    "numberPrefix": "086",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 3,
+    "branchName": "نمایندگی اراک"
+  },
+  {
+    "name": "یزد",
+    "numberPrefix": "035",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 3,
+    "branchName": "نمایندگی یزد"
+  },
+  {
+    "name": "اردبیل",
+    "numberPrefix": "045",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 3,
+    "branchName": "نمایندگی اردبیل"
+  },
+  {
+    "name": "بندرعباس",
+    "numberPrefix": "076",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 3,
+    "branchName": "نمایندگی بندرعباس"
+  },
+  {
+    "name": "زنجان",
+    "numberPrefix": "024",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 2,
+    "branchName": "نمایندگی زنجان"
+  },
+  {
+    "name": "سنندج",
+    "numberPrefix": "087",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 2,
+    "branchName": "نمایندگی سنندج"
+  },
+  {
+    "name": "قزوین",
+    "numberPrefix": "028",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 2,
+    "branchName": "نمایندگی قزوین"
+  },
+  {
+    "name": "خرم‌آباد",
+    "numberPrefix": "066",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 2,
+    "branchName": "نمایندگی خرم‌آباد"
+  },
+  {
+    "name": "گرگان",
+    "numberPrefix": "017",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 2,
+    "branchName": "نمایندگی گرگان"
+  },
+  {
+    "name": "ساری",
+    "numberPrefix": "011",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 2,
+    "branchName": "نمایندگی ساری"
+  },
+  {
+    "name": "همدان",
+    "numberPrefix": "081",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 2,
+    "branchName": "نمایندگی همدان"
+  },
+  {
+    "name": "بجنورد",
+    "numberPrefix": "058",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 2,
+    "branchName": "نمایندگی بجنورد"
+  },
+  {
+    "name": "بوشهر",
+    "numberPrefix": "077",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 2,
+    "branchName": "نمایندگی بوشهر"
+  },
+  {
+    "name": "بیرجند",
+    "numberPrefix": "056",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 2,
+    "branchName": "نمایندگی بیرجند"
+  },
+  {
+    "name": "ایلام",
+    "numberPrefix": "084",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 1,
+    "branchName": "نمایندگی ایلام"
+  },
+  {
+    "name": "شهرکرد",
+    "numberPrefix": "038",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 1,
+    "branchName": "نمایندگی شهرکرد"
+  },
+  {
+    "name": "یاسوج",
+    "numberPrefix": "074",
+    "isHq": false,
+    "kind": "AGENCY",
+    "weight": 1,
+    "branchName": "نمایندگی یاسوج"
+  }
+]
