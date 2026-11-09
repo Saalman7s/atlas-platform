@@ -1,7 +1,7 @@
 app: etebar
 owner role: impl-tester
 dev url/port: http://localhost:3002
-updated: ۱۴۰۵/۰۸/۱۶
+updated: ۱۴۰۵/۰۸/۱۹
 
 # دفترچهٔ تست مرورگری — etebar
 
@@ -25,6 +25,10 @@ updated: ۱۴۰۵/۰۸/۱۶
 
 ## تله‌ها
 
+- ۱۴۰۵/۰۸/۱۹ (ETB-M19 verify): MCP مرورگر در این سشن اصلاً موجود نبود — اندازه‌گیری کنتراست با اسکریپت playwright یک‌بارمصرف بیرون از repo (`/tmp/etb-m19-verify`, نه flow-check چون آن ابزار step `evaluate` ندارد). رنگ‌ها را Chromium به‌صورت `lab()` برمی‌گرداند نه `rgb()` — برای نسبت کنتراست باید رنگ را روی canvas ۱×۱ رسم و پیکسل sRGB خواند.
+- ۱۴۰۵/۰۸/۱۹ (ETB-M19 verify): تغییر تم با `localStorage.setItem('etebar-theme', ...)` بعد از لود صفحه اثر ندارد (next-themes فقط موقع mount می‌خواند) — باید با `context.addInitScript` قبل از `goto` ست شود. کلید storage: `etebar-theme`.
+- ۱۴۰۵/۰۸/۱۹: چک‌باکس shadcn با `border-muted-foreground` اصلاح شد — تأیید شد کنتراست واقعی اندازه‌گیری‌شده ۴.۸۳:۱ (روشن) و ۴.۱۲:۱ (تاریک) روی `[data-testid=signup-consent]`؛ عرض صفحه (۱۲۸۰/۳۹۰) اثری روی رنگ ندارد (انتظار می‌رفت).
+- ۱۴۰۵/۰۸/۱۹: نکته‌ی قبلی «submit بعد از تیک همچنان disabled می‌ماند» دیگر تکرار نشد — کد فعلی `step-1/page.tsx` منطق `!consent` درست در شرط disabled دارد؛ با پر کردن کد ملی/تاریخ تولد و تیک، `signup-submit` درست enable شد. احتمالاً در آن اجرا یکی از فیلدهای دیگر (تاریخ تولد) پر نشده بود.
 - ۱۴۰۵/۰۸/۱۷: جلالی‌ تاریخ‌تولد در `/register/personnel/step-1` — کلیک ماهانه کند است؛ کلیک روی برچسب ماه/سال (مثل «مهر،۱۴۰۵») گرید سال باز می‌کند، هر کلیک روی فلش قبلی/بعدی در آن گرید ۱۲ سال می‌پرد (نه یک ماه).
 - ۱۴۰۵/۰۸/۱۷: `/register/personnel/step-1` بدون `?mobile=09xxxxxxxxx` در URL فوراً به `/login` ریدایرکت می‌کند (چک `MOBILE_REGEX` در `useEffect`).
 - ۱۴۰۵/۰۸/۱۶: ثبت‌نام پرسنل (`/register/personnel/step-1`) خودش KYC mock را صدا می‌زند و `identityVerifiedAt`/`mobileVerifiedAt` را همان لحظه پر می‌کند — یعنی هر حساب تازه‌ثبت‌نام‌شده از نظر احراز هویت already-verified است؛ برای تست «پرسنل بی‌احراز» باید دنبال مسیر دیگری (import roster + ورود بدون ثبت‌نام کامل) بود، نه ثبت‌نام معمولی.
@@ -32,13 +36,15 @@ updated: ۱۴۰۵/۰۸/۱۶
 
 ## هشدار نادرست
 
-- ۱۴۰۵/۰۸/۱۶: گیت exit 3 ابزار flow-check بابت sha نبود، فقط محدودیت docker-proxy (بالا) — تأیید دستی git کافی بود، مدیر پذیرفت.
+- (آرشیو شد — `BROWSER_NOTES-archive.md`)
 
 ## فایل‌های flows
 
 - `docs/etebar/testing/flows/wave-m16.json` — گیت احراز (identity-gate-personnel-no-loop, admin-not-gated).
 
 ## سابقه‌ی موج‌ها
+
+- ۱۴۰۵/۰۸/۱۹ موج ۱۹ (ETB-M19، چک‌باکس border-muted-foreground): گیت ابزار بازهم exit 3 (همان محدودیت docker-proxy)، `git merge-base --is-ancestor 3b635ca8 HEAD` روی checkout مشترک OK. سناریو ۱ (step-1) سبز کامل. سناریو ۲ (buy dialog) نرسید — پرسنل تست پروفایل ناقص دارد (تصویر شناسنامه/کارت ملی الزامی، fixture موجود ندارد) و `/dashboard/my-shares` به `complete-profile` ریدایرکت شد که چک‌باکس ندارد؛ هیچ ShareOffering/Share در DB نبود. سناریو ۳ (جدول ادمین) نرسید — جدول‌های credits و expenses در dev خالی‌اند (۰ ردیف)، header checkbox اصلاً render نمی‌شود وقتی صفر ردیف است.
 
 <!-- یک سطر به ازای هر موج: تاریخ، موج، ok/failed، sha -->
 - ۱۴۰۵/۰۸/۱۷ موج ۱۷ (ETB-M17): همه‌ی سناریو ۲–۷ دستی سبز (flow-check gate روی این app به‌خاطر docker-proxy همیشه exit 3 می‌دهد، تأیید دستی git ancestor جایگزین). کد ملی تست `1000000001`/موبایل `09120000031` در دیتابیس باقی ماند (APPROVED). SystemSetting دو کلید registration.* بعد از تست پاک شد (قبلاً هم خالی بود).
