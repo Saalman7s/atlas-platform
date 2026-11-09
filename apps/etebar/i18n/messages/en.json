@@ -429,6 +429,7 @@
         "CODE_NOT_FILLED": "Code belongs to another person — not filled",
         "DELETED_RECORD": "Code belongs to a deleted person — row not applied",
         "AMBIGUOUS_NAME": "Name matches several records — a new record was created",
+        "POSSIBLE_DUPLICATE": "Possible duplicate: another record with the same name and complementary code exists — merge manually",
         "NAME_NOT_UPDATED_VERIFIED": "Name of an identity-verified record was not overwritten",
         "OVERLAP": "Overlap — already on a higher-priority list",
         "UNKNOWN_ATTENDANCE": "Unknown status — row not applied",

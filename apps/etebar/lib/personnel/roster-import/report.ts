@@ -15,6 +15,7 @@ export const REPORT_SEVERITY: Record<RosterReportKind, RosterReportSeverity> = {
   MISSING_NATIONAL_CODE: 'warning',
   CODE_NOT_FILLED: 'warning',
   AMBIGUOUS_NAME: 'warning',
+  POSSIBLE_DUPLICATE: 'warning',
   NAME_NOT_UPDATED_VERIFIED: 'warning',
   OVERLAP: 'warning',
   UNMATCHED: 'warning',
