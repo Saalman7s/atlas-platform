@@ -26,7 +26,11 @@ export interface MenuItem {
 export const sidebarMenu: MenuItem[] = [
   // پیشخوان
   { heading: "پیشخوان" },
-  { title: "داشبورد", path: "/dashboard/overview", icon: "home-2", roles: ["SYSTEM_ADMIN"] },
+  // کارت ۱۴: داشبورد برای هر چهار نقش معنا دارد و اعدادش در خودِ کوئری به نقش محدود می‌شود
+  // (`app/dashboard/overview/_lib/overview-access.ts` — متصدی فقط صدور شعبه‌ی خودش، نماینده فقط
+  // توزیع شعبه‌ی خودش)، نه با پنهان‌کردن کارت‌ها پس از محاسبه. صفحه‌ی فرودِ هر نقش جداست
+  // (`overview/_lib/role-home.ts`) ولی دسترسی به داشبورد را از کسی نمی‌گیریم.
+  { title: "داشبورد", path: "/dashboard/overview", icon: "home-2", roles: ["SYSTEM_ADMIN", "HQ_EXPERT", "ISSUER", "CITY_AGENT"] },
   { title: "صدور بارنامه", path: "/dashboard/issue", icon: "notepad-edit", roles: ["ISSUER"] },
   { title: "توزیع امروز", path: "/dashboard/distribution", icon: "delivery", roles: ["CITY_AGENT"] },
   // متصدی صدور فقط بارنامه‌های شهر خودش را می‌بیند (گیت در خودِ صفحه، کارت ۸)
@@ -34,8 +38,15 @@ export const sidebarMenu: MenuItem[] = [
 
   // گزارش‌ها
   { heading: "گزارش‌ها", roles: ["SYSTEM_ADMIN", "HQ_EXPERT"] },
-  { title: "گزارش بارنامه‌ها", path: "/dashboard/reports/waybills", icon: "chart-line-up-2", roles: ["SYSTEM_ADMIN", "HQ_EXPERT"] },
-  { title: "گزارش کسری و مفقودی", path: "/dashboard/reports/discrepancies", icon: "information-2", roles: ["SYSTEM_ADMIN", "HQ_EXPERT"] },
+  // کارت ۱۴ — اصلاح دو لینک مرده: این دو مسیر هیچ‌وقت ساخته نشدند. کارت ۱۰ `reports/monthly` و
+  // `reports/settlement` را ساخت (و یک hub روی `/dashboard/reports`)؛ «گزارش کسری و مفقودی»
+  // صفحه‌ی مستقلی ندارد و فیلتر وضعیتِ کارت ۸ همان را نشان می‌دهد.
+  { title: "تفکیک ماهانه‌ی شهرها", path: "/dashboard/reports/monthly", icon: "chart-line-up-2", roles: ["SYSTEM_ADMIN", "HQ_EXPERT"] },
+  // ⚠️ هایلایتِ آیتم فعال در sidebar با `pathname` سنجیده می‌شود (`components/layouts/sidebar/
+  // sidebar-menu.tsx:33`) و query string را نمی‌بیند؛ پس وقتی این لینک باز است، آیتم «بارنامه‌ها»
+  // هایلایت می‌شود، نه این یکی. لینک درست کار می‌کند و صفحه‌ی موجود را با فیلتر «کسری» باز
+  // می‌کند — رفعِ هایلایت به `components/**` (مالکِ کارت ۵) نیاز دارد، پس در این کارت نیست.
+  { title: "کسری و مفقودی", path: "/dashboard/waybills?status=SHORTAGE", icon: "information-2", roles: ["SYSTEM_ADMIN", "HQ_EXPERT"] },
   // ت۱۰: گزارش تسویه با برچسب «نمونه» ارائه می‌شود
   { title: "گزارش تسویه", path: "/dashboard/reports/settlement", icon: "calculator", badge: "نمونه", badgeVariant: "warning", roles: ["SYSTEM_ADMIN", "HQ_EXPERT"] },
 
