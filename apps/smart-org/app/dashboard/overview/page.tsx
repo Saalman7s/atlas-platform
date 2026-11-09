@@ -12,6 +12,7 @@ import { Button, Card, CardContent, CardHeader, CardHeading, CardTitle, KeenIcon
 import { toJalali, toJalaliDateTime } from '@atlas/persian-date'
 import { requireAuth } from '@/lib/current-user'
 import { db } from '@/lib/db'
+import { ClaudeUsageCard } from './_components/claude-usage-card'
 
 export const metadata = { title: 'داشبورد' }
 // سشن و شمارش‌ها هر دو per-request اند.
@@ -52,6 +53,9 @@ export default async function OverviewPage() {
             </p>
           </CardContent>
         </Card>
+        {/* SMO-M38 card ۱: سقف مصرف حساب‌های Claude — فقط مدیریت پلتفرم، چون
+            هیچ ربطی به یک محیط کاری ندارد. */}
+        {user.isPlatformAdmin && <ClaudeUsageCard />}
       </PageShell>
     )
   }

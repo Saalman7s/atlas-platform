@@ -1,0 +1,15 @@
+[Unit]
+Description=smart-org Claude account usage sample (SMO-M38 card 1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /home/saeed/projects/atlas-platform/apps/smart-org/scripts/claude-usage-collector.py
+# Hardening — reads three .credentials.json files (read-only) and makes
+# up to three outbound HTTPS GETs; writes one JSON file under /tmp. No
+# other filesystem/network surface is needed.
+NoNewPrivileges=true
+PrivateTmp=false
+ProtectSystem=strict
+ReadWritePaths=/tmp

@@ -1,0 +1,11 @@
+[Unit]
+Description=Run smart-org-claude-usage.service every 5 minutes (SMO-M38 card 1)
+
+[Timer]
+OnActiveSec=10s
+OnUnitActiveSec=5min
+Persistent=true
+Unit=smart-org-claude-usage.service
+
+[Install]
+WantedBy=timers.target
