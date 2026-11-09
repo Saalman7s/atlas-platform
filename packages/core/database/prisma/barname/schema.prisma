@@ -1,0 +1,282 @@
+// packages/core/database/prisma/barname/schema.prisma
+// Source: docs/barbari-demo/tasks/demo-1/DECISIONS.md §ت۸ (model list, enums, status
+// machine) + §ت۱ (every query carrierId-scoped from day one — this app hosts
+// carrier ۱ of what will become many, not one customer's private schema).
+
+generator client {
+  provider   = "prisma-client-js"
+  output     = "../../../../../node_modules/@prisma/barname-client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  SYSTEM_ADMIN
+  HQ_EXPERT
+  ISSUER
+  CITY_AGENT
+}
+
+enum FreightMode {
+  PREPAID
+  COLLECT
+}
+
+enum WaybillStatus {
+  REGISTERED
+  IN_TRANSIT
+  AWAITING_DISTRIBUTION
+  DELIVERED
+  SHORTAGE
+  LOST
+  CLOSED
+}
+
+enum DiscrepancyKind {
+  SHORTAGE
+  LOST
+}
+
+enum SmsStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+model Carrier {
+  id        String   @id @default(uuid())
+  name      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cities          City[]
+  branches        Branch[]
+  users           User[]
+  tariffs         Tariff[]
+  waybills        Waybill[]
+  deliveries      Delivery[]
+  discrepancies   Discrepancy[]
+  smsMessages     SmsMessage[]
+  activityLogs    ActivityLog[]
+  settlementRules SettlementRule[]
+  dispatchTrips   DispatchTrip[]
+}
+
+model City {
+  id        String   @id @default(uuid())
+  carrierId String
+  name      String
+  createdAt DateTime @default(now())
+
+  carrier       Carrier  @relation(fields: [carrierId], references: [id])
+  branches      Branch[]
+  originTariffs Tariff[] @relation("TariffOriginCity")
+  destTariffs   Tariff[] @relation("TariffDestCity")
+
+  @@unique([carrierId, name])
+  @@index([carrierId])
+}
+
+model Branch {
+  id           String   @id @default(uuid())
+  carrierId    String
+  cityId       String
+  name         String
+  numberPrefix String   @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  carrier        Carrier   @relation(fields: [carrierId], references: [id])
+  city           City      @relation(fields: [cityId], references: [id])
+  users          User[]
+  originWaybills Waybill[] @relation("WaybillOriginBranch")
+  destWaybills   Waybill[] @relation("WaybillDestBranch")
+
+  @@index([carrierId])
+  @@index([cityId])
+}
+
+model User {
+  id        String   @id @default(uuid())
+  carrierId String
+  branchId  String?
+  phone     String   @unique
+  password  String
+  name      String
+  role      Role     @default(ISSUER)
+  isLocked  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  carrier        Carrier       @relation(fields: [carrierId], references: [id])
+  branch         Branch?       @relation(fields: [branchId], references: [id])
+  issuedWaybills Waybill[]     @relation("WaybillIssuedBy")
+  deliveries     Delivery[]    @relation("DeliveryDeliveredBy")
+  discrepancies  Discrepancy[] @relation("DiscrepancyReportedBy")
+  activityLogs   ActivityLog[]
+
+  @@index([carrierId])
+  @@index([branchId])
+}
+
+model Tariff {
+  id            String   @id @default(uuid())
+  carrierId     String
+  originCityId  String
+  destCityId    String
+  perUnitAmount Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  carrier    Carrier @relation(fields: [carrierId], references: [id])
+  originCity City    @relation("TariffOriginCity", fields: [originCityId], references: [id])
+  destCity   City    @relation("TariffDestCity", fields: [destCityId], references: [id])
+
+  @@unique([carrierId, originCityId, destCityId])
+  @@index([carrierId])
+}
+
+model Waybill {
+  id               String        @id @default(uuid())
+  carrierId        String
+  number           String
+  clientUuid       String        @unique
+  originBranchId   String
+  destBranchId     String
+  senderName       String
+  senderPhone      String
+  receiverName     String
+  receiverPhone    String
+  cargoDescription String
+  pieces           Int
+  amount           Int
+  freightMode      FreightMode
+  status           WaybillStatus @default(REGISTERED)
+  issuedByUserId   String
+  issuedAt         DateTime
+  closedAt         DateTime?
+  monthKey         String
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  carrier       Carrier       @relation(fields: [carrierId], references: [id])
+  originBranch  Branch        @relation("WaybillOriginBranch", fields: [originBranchId], references: [id])
+  destBranch    Branch        @relation("WaybillDestBranch", fields: [destBranchId], references: [id])
+  issuedByUser  User          @relation("WaybillIssuedBy", fields: [issuedByUserId], references: [id])
+  delivery      Delivery?
+  discrepancies Discrepancy[]
+  smsMessages   SmsMessage[]
+
+  @@unique([carrierId, number])
+  @@index([carrierId, monthKey])
+  @@index([carrierId, status])
+}
+
+model Delivery {
+  id                   String   @id @default(uuid())
+  carrierId            String
+  waybillId            String   @unique
+  receiverName         String
+  receiverNationalCode String?
+  receiverPhone        String
+  signatureKey         String?
+  cargoPhotoKey        String?
+  collectedAmount      Int
+  deliveredByUserId    String
+  deliveredAt          DateTime
+  createdAt            DateTime @default(now())
+
+  carrier         Carrier @relation(fields: [carrierId], references: [id])
+  waybill         Waybill @relation(fields: [waybillId], references: [id])
+  deliveredByUser User    @relation("DeliveryDeliveredBy", fields: [deliveredByUserId], references: [id])
+
+  @@index([carrierId])
+}
+
+model Discrepancy {
+  id           String          @id @default(uuid())
+  carrierId    String
+  waybillId    String
+  kind         DiscrepancyKind
+  description  String?
+  count        Int
+  photoKeys    String[]
+  reportedById String
+  createdAt    DateTime        @default(now())
+
+  carrier    Carrier @relation(fields: [carrierId], references: [id])
+  waybill    Waybill @relation(fields: [waybillId], references: [id])
+  reportedBy User    @relation("DiscrepancyReportedBy", fields: [reportedById], references: [id])
+
+  @@index([carrierId])
+  @@index([waybillId])
+}
+
+model SmsMessage {
+  id        String    @id @default(uuid())
+  carrierId String
+  to        String
+  template  String
+  body      String
+  status    SmsStatus @default(QUEUED)
+  waybillId String?
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  carrier Carrier  @relation(fields: [carrierId], references: [id])
+  waybill Waybill? @relation(fields: [waybillId], references: [id])
+
+  @@index([carrierId])
+  @@index([waybillId])
+}
+
+model ActivityLog {
+  id          String   @id @default(uuid())
+  userId      String
+  userEmail   String
+  action      String
+  entity      String
+  entityId    String?
+  description String?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+  carrierId   String
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  carrier Carrier @relation(fields: [carrierId], references: [id])
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([entity])
+  @@index([carrierId])
+}
+
+model SettlementRule {
+  id          String   @id @default(uuid())
+  carrierId   String
+  percent     Float
+  fixedAmount Int
+  label       String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  carrier Carrier @relation(fields: [carrierId], references: [id])
+
+  @@index([carrierId])
+}
+
+model DispatchTrip {
+  id         String   @id @default(uuid())
+  carrierId  String
+  vehicle    String
+  driverName String
+  tripDate   DateTime
+  createdAt  DateTime @default(now())
+
+  carrier Carrier @relation(fields: [carrierId], references: [id])
+
+  @@index([carrierId])
+}
