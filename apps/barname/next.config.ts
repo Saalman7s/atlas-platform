@@ -1,0 +1,29 @@
+// Source: apps/etebar/next.config.ts
+import type { NextConfig } from 'next'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const currentDir = dirname(fileURLToPath(import.meta.url))
+
+const nextConfig: NextConfig = {
+ output: 'standalone',
+ outputFileTracingRoot: resolve(currentDir, '../..'),
+ // Next's file tracer misses the generated Prisma client (it lives outside
+ // this app's own directory tree, in the monorepo-root node_modules, and
+ // its real entrypoint isn't reachable via static analysis) — force-include
+ // it so `standalone` output actually has it. @prisma/adapter-pg and
+ // @prisma/client-runtime-utils are handled separately in
+ // docker/prod/Dockerfile via `pnpm deploy` (NOT included here — Next's
+ // partial trace of them collides with that deploy's copy at build time).
+ outputFileTracingIncludes: {
+   '/**': ['../../node_modules/@prisma/barname-client/**/*'],
+ },
+ images: {},
+ transpilePackages: [
+   '@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config',
+    '@atlas/ui', '@atlas/print', '@atlas/persian-date', '@atlas/persian-text', '@atlas/s3', '@atlas/sms',
+    '@atlas/excel-import', '@atlas/export', '@atlas/entitlements',
+  ],
+}
+
+export default nextConfig

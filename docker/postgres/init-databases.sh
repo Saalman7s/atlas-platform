@@ -11,6 +11,7 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-E
   SELECT 'CREATE DATABASE kalapix_db' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'kalapix_db')\gexec
   SELECT 'CREATE DATABASE bazaar_db' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'bazaar_db')\gexec
   SELECT 'CREATE DATABASE smart_org_db' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'smart_org_db')\gexec
+  SELECT 'CREATE DATABASE barname_db' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'barname_db')\gexec
   GRANT ALL PRIVILEGES ON DATABASE etebar_db TO $POSTGRES_USER;
   GRANT ALL PRIVILEGES ON DATABASE payroll_db TO $POSTGRES_USER;
   GRANT ALL PRIVILEGES ON DATABASE aip_db TO $POSTGRES_USER;
@@ -20,6 +21,7 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-E
   GRANT ALL PRIVILEGES ON DATABASE kalapix_db TO $POSTGRES_USER;
   GRANT ALL PRIVILEGES ON DATABASE bazaar_db TO $POSTGRES_USER;
   GRANT ALL PRIVILEGES ON DATABASE smart_org_db TO $POSTGRES_USER;
+  GRANT ALL PRIVILEGES ON DATABASE barname_db TO $POSTGRES_USER;
 EOSQL
 
-echo "✅ Databases etebar_db, payroll_db, aip_db, mizban_db, aatilis_db, vakil_yar_db, kalapix_db, bazaar_db, smart_org_db ready."
+echo "✅ Databases etebar_db, payroll_db, aip_db, mizban_db, aatilis_db, vakil_yar_db, kalapix_db, bazaar_db, smart_org_db, barname_db ready."
