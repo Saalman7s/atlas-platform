@@ -5,7 +5,9 @@
 // never at module scope, so importing this file makes no S3 connection.
 import { createS3Service } from '@atlas/s3'
 
-const BUCKET = 'barname'
+/** Bucket name for all barname objects (signatures + photos). Exported so card 8's
+ * `waybills/[id]/_lib/presign.ts` can reference the same constant without mirroring the literal. */
+export const BUCKET = 'barname'
 
 function randomSuffix(): string {
   return Math.random().toString(36).slice(2, 8)

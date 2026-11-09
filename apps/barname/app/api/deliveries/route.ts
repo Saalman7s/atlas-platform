@@ -71,6 +71,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'حجم عکس نباید بیشتر از ۱۰ مگابایت باشد' }, { status: 400 })
   }
 
+  // card 19: read offline replay headers (sent by card 16's service worker)
+  const isOffline = req.headers.get('x-barname-offline') === '1'
+  const queuedAt = req.headers.get('x-barname-queued-at') ?? undefined
+
   let deliveredAt = new Date()
   if (input.deliveredAt) {
     const parsedDate = new Date(input.deliveredAt)
@@ -133,6 +137,8 @@ export async function POST(req: NextRequest) {
         entityId: waybill.id,
         description: `بارنامه ${waybill.number} به ${input.receiverName} تحویل شد`,
         carrierId: viewer.carrierId,
+        offline: isOffline,
+        queuedAt,
       })
     }
 

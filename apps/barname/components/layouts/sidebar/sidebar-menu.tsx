@@ -7,7 +7,7 @@
 
 import { JSX, useCallback } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { sidebarMenu, MenuItem } from '@/config/menu'
 import { useCurrentUser } from '../hooks/use-current-user'
 import {
@@ -25,13 +25,35 @@ import { KeenIcon } from '@atlas/ui'
 
 export function SidebarMenu() {
   const pathname = usePathname()
+  const searchParams = useSearchParams()
   const { user } = useCurrentUser()
   const role = user?.role
 
+  // card 19: an item with a `?query` portion is active only when both pathname and all its
+  // query params match the current URL. A plain item (no `?`) must NOT be highlighted when a
+  // more-specific sibling (same path + query) is active.
   const matchPath = useCallback(
-    (path: string): boolean =>
-      path === pathname || (path.length > 1 && pathname.startsWith(path)),
-    [pathname]
+    (path: string): boolean => {
+      const qIdx = path.indexOf('?')
+      if (qIdx !== -1) {
+        // Item has query params — require exact pathname + all those params present in current URL
+        const itemPathname = path.slice(0, qIdx)
+        const itemParams = new URLSearchParams(path.slice(qIdx + 1))
+        if (itemPathname !== pathname) return false
+        for (const [key, value] of itemParams.entries()) {
+          if (searchParams.get(key) !== value) return false
+        }
+        return true
+      }
+      // Plain item — only match if no sibling with the same pathname + extra query params is active
+      // (i.e. do not highlight /dashboard/waybills when ?status=SHORTAGE is active)
+      if (path === pathname) {
+        // Active only if the current URL has no query params that belong to a more-specific sibling
+        return searchParams.toString() === ''
+      }
+      return path.length > 1 && pathname.startsWith(path) && searchParams.toString() === ''
+    },
+    [pathname, searchParams]
   )
 
   const classNames: AccordionMenuClassNames = {

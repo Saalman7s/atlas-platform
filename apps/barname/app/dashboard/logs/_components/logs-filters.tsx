@@ -29,6 +29,11 @@ const ENTITY_OPTIONS = [
   { value: 'Tariff', label: 'تعرفه' },
 ]
 
+// card 19: offline filter — matches rows that contain the «(ثبت آفلاین» suffix in description
+const OFFLINE_OPTIONS = [
+  { value: 'offline', label: 'آفلاین' },
+]
+
 export function LogsFilters() {
   const searchParams = useSearchParams()
   const { search, setSearch } = useUrlDebouncedSearch()
@@ -36,6 +41,7 @@ export function LogsFilters() {
 
   const activeAction = searchParams.get('action')
   const activeEntity = searchParams.get('entity')
+  const activeOffline = searchParams.get('offline')
   const from = searchParams.get('from') ?? ''
   const to = searchParams.get('to') ?? ''
 
@@ -48,10 +54,12 @@ export function LogsFilters() {
         filters={[
           { key: 'action', label: 'نوع عملیات', options: ACTION_OPTIONS },
           { key: 'entity', label: 'موجودیت', options: ENTITY_OPTIONS },
+          { key: 'offline', label: 'نوع ثبت', options: OFFLINE_OPTIONS },
         ]}
         activeFilters={{
           action: activeAction ? [activeAction] : [],
           entity: activeEntity ? [activeEntity] : [],
+          offline: activeOffline ? [activeOffline] : [],
         }}
         onFilterChange={(key, values) => update(key, values[values.length - 1] ?? '')}
         extra={

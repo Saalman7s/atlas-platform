@@ -97,6 +97,7 @@ services:
     environment:
       NODE_ENV: development
       BARNAME_DATABASE_URL: "postgresql://atlas:atlas@db:5432/barname_db"
+      BARNAME_FEATURES: "dispatch,excelImport"
       NEXTAUTH_URL: "http://localhost:3017"
       REDIS_URL: "redis://redis:6379"
       S3_ENDPOINT: "minio"

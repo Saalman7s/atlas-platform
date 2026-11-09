@@ -57,6 +57,9 @@ export default function WaybillImportPage() {
   const router = useRouter()
   const [step, setStep] = useState<Step>('setup')
 
+  // card 19: banner shown when feature flag is on (env BARNAME_FEATURES includes excelImport)
+  const [featureBannerVisible, setFeatureBannerVisible] = useState(false)
+
   const [branches, setBranches] = useState<BranchItem[]>([])
   const [loadingBranches, setLoadingBranches] = useState(true)
   const [originBranchId, setOriginBranchId] = useState('')
@@ -79,9 +82,13 @@ export default function WaybillImportPage() {
   const [result, setResult] = useState<ImportResponse | null>(null)
 
   useEffect(() => {
-    // بررسی فلگ از سمت کلاینت — API هم 404 می‌دهد اگر خاموش باشد
+    // بررسی فلگ از سمت کلاینت — API هم 404 می‌دهد اگر خاموش باشد (card 19: banner if on)
     fetch('/api/import', { method: 'HEAD' }).then((r) => {
-      if (r.status === 404) router.replace('/dashboard')
+      if (r.status === 404) {
+        router.replace('/dashboard')
+      } else {
+        setFeatureBannerVisible(true)
+      }
     })
     fetch('/api/admin/branches?limit=200')
       .then((r) => r.json())
@@ -187,6 +194,14 @@ export default function WaybillImportPage() {
 
   return (
     <Container>
+      {/* پیوست ۱، بند ۲-۱: امکان ساخته‌شده ولی برای این تنانت فعال نشده — card 19 */}
+      {featureBannerVisible && (
+        <Alert variant="warning" className="mt-4 mb-2">
+          <AlertDescription>
+            این امکان در پلن شما ساخته شده ولی برای شما فعال نشده است؛ فعال‌سازی بعدی بی‌هزینه است (پیوست ۱، بند ۲-۱).
+          </AlertDescription>
+        </Alert>
+      )}
       <Toolbar>
         <ToolbarHeading>
           <ToolbarTitle>ورود دسته‌ای بارنامه از اکسل</ToolbarTitle>

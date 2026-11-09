@@ -75,6 +75,10 @@ export async function POST(req: NextRequest) {
   })
   if (!waybill) return NextResponse.json({ error: 'دسترسی غیرمجاز به این بارنامه' }, { status: 403 })
 
+  // card 19: read offline replay headers (sent by card 16's service worker)
+  const isOffline = req.headers.get('x-barname-offline') === '1'
+  const queuedAt = req.headers.get('x-barname-queued-at') ?? undefined
+
   // آپلود پیش از تراکنش، بعد از تأیید مجوز شهر (همان الگوی api/deliveries/route.ts).
   const photoKeys = await Promise.all(photoFiles.map((file) => putPhoto(file, waybill.id)))
 
@@ -106,6 +110,8 @@ export async function POST(req: NextRequest) {
       entityId: waybill.id,
       description: `مغایرت (${input.kind === 'SHORTAGE' ? 'کسری' : 'مفقودی'}) برای بارنامه ${waybill.number} ثبت شد`,
       carrierId: viewer.carrierId,
+      offline: isOffline,
+      queuedAt,
     })
 
     return created

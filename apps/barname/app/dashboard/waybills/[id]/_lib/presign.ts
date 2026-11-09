@@ -6,12 +6,7 @@
 // waybill this viewer may see, and only then redirect to a short-lived presigned URL.
 import { NextResponse } from 'next/server'
 import { createS3Service } from '@atlas/s3'
-
-/**
- * Mirrors `apps/barname/lib/server/upload.ts:8`, which writes every object of this app into this
- * bucket but does not export the constant (card ۶'s path — card ۸ does not edit it).
- */
-const BUCKET = 'barname'
+import { BUCKET } from '@/lib/server/upload'
 
 /** Short on purpose: the URL ends up in the browser's image cache and in the Referer of nothing. */
 const EXPIRY_SECONDS = 300
