@@ -8,8 +8,10 @@ spec (بیرون مخزن، **دست‌نخورده**) — `SPEC_DIR` = `~/proje
 قالب و قواعد: `docs/core/ops/IMPLEMENTATION_MANAGEMENT.md` §۳ و §۴ · UI: `docs/core/AGENT_TEMPLATE.md` (قانون ۰ تا ۱۴، الزامی)
 commit prefix: `feat(barname):` مگر کارت چیز دیگری بگوید · parallel sessions: ≤۴ در هر موج
 
-> **وضعیت این سند:** اجرای معمار **مرحله‌ی ۱** (تصمیم + فهرست کارت). متن کارت‌ها (`cards/NN.md`) در
-> اجرای تازه‌ی معمار نوشته می‌شود — ۱۶ کارت ⇒ **دو اجرا** (موج ۱+۲ = ۶ کارت، موج ۳+۴ = ۱۰ کارت، ≤۸ در هر اجرا).
+> **وضعیت این سند:** تصمیم‌ها و فهرست کارت در اجرای **مرحله‌ی ۱**، متن کارت‌ها در اجرای ۲ (۰۱–۰۶) و
+> اجرای ۳ (۰۷–۱۷). **۱۷ کارت:** کارت ۱۶ ی قبلی در اجرای ۳ به دو کارت شکست — صف آفلاین «واقعاً کارکرده»
+> (۱۶) در یک کارت جا نمی‌شد؛ manifest/نشانگر به کارت ۱۷ رفت و موج ۵ ساخته شد. `public/**` ی کارت ۱ به
+> `public/{fonts,media}/**` باریک شد (sw.js ← ۱۶، icons ← ۱۷) و گارد `isLocked` در `lib/auth.ts` مالک گرفت (۱۱).
 
 ---
 
@@ -79,7 +81,7 @@ commit prefix: `feat(barname):` مگر کارت چیز دیگری بگوید · 
 
 | # | عنوان | agent | چرا این agent | موج | وابسته به | paths | status | commit |
 |---|---|---|---|---|---|---|---|---|
-| [۱](./cards/01.md) | App skeleton + dev service + DB + env + i18n | impl-build | Compose، DB تازه، workspace — اشتباهش گران برمی‌گردد | ۱ | — | `apps/barname/{package.json,next.config.ts,tsconfig.json,postcss.config.mjs,tailwind.config.ts,eslint.config.js,globals.d.ts,app/layout.tsx,app/globals.css,app/providers.tsx,app/page.tsx,lib/db.ts,lib/utils.ts,config/settings.config.ts,providers/**,styles/**,i18n/**,public/**}` · `docker-compose.dev.yml` · `docker/postgres/init-databases.sh` · `.env.development.example` | ⬜ | |
+| [۱](./cards/01.md) | App skeleton + dev service + DB + env + i18n | impl-build | Compose، DB تازه، workspace — اشتباهش گران برمی‌گردد | ۱ | — | `apps/barname/{package.json,next.config.ts,tsconfig.json,postcss.config.mjs,tailwind.config.ts,eslint.config.js,globals.d.ts,app/layout.tsx,app/globals.css,app/providers.tsx,app/page.tsx,lib/db.ts,lib/utils.ts,config/settings.config.ts,providers/**,styles/**,i18n/**,public/{fonts,media}/**}` · `docker-compose.dev.yml` · `docker/postgres/init-databases.sh` · `.env.development.example` | ⬜ | |
 | [۲](./cards/02.md) | Prisma schema + config + migration + base seed | impl-build | اسکیما و migration | ۱ | — | `packages/core/database/prisma/barname/{schema.prisma,migrations/**,seed.ts}` · `packages/core/database/prisma.config.barname.ts` · `packages/core/database/package.json` | ⬜ | |
 | [۳](./cards/03.md) | Demo spec (declarative) + generic seed loader | impl-build | مولد چند‌هزار ردیف واقع‌نما + قاعده‌ی «کد بی نام مشتری» | ۱ | ۲ | `demos/barbari/**` · `packages/core/database/prisma/barname/seed-demo.ts` | ⬜ | |
 | [۴](./cards/04.md) | `SignaturePad` در `@atlas/ui` | impl-build | کامپوننت مشترک core با canvas/touch و قانون ۱۳ | ۱ | — | `packages/core/ui/components/ui/signature-pad.tsx` · یک خط export در `packages/core/ui/index.ts` | ⬜ | |
@@ -89,14 +91,15 @@ commit prefix: `feat(barname):` مگر کارت چیز دیگری بگوید · 
 | [۸](./cards/08.md) | دفتر مرکزی: جست‌وجو/فیلتر + جزئیات (تحویل‌گیرنده و امضا) | impl-metronic | DataGrid سمت‌سرور + صفحه‌ی جزئیات تب‌دار، کپی وفادار | ۳ | ۵، ۶ | `apps/barname/app/dashboard/waybills/**` | ⬜ | |
 | [۹](./cards/09.md) | نماینده: فهرست توزیع امروز + ثبت تحویل (امضا/عکس) + کسری و مفقودی | impl-build | آپلود چندفایلی، فهرست فقط‌خواندنی، نمای تبلت | ۳ | ۴، ۵، ۶ | `apps/barname/app/dashboard/distribution/**` · `apps/barname/app/api/{deliveries,discrepancies}/**` | ⬜ | |
 | [۱۰](./cards/10.md) | گزارش‌ها: تفکیک ماهانه‌ی شهرها + اکسل + تسویه‌ی نمایندگی («نمونه») | impl-build | جمع‌های پولی و گروه‌بندی ماهانه | ۳ | ۵، ۶ | `apps/barname/app/dashboard/reports/**` · `apps/barname/app/api/reports/**` | ⬜ | |
-| [۱۱](./cards/11.md) | مدیریت: شهر، شعبه/نمایندگی، کاربر و نقش، تعرفه، قفل کاربر | impl-feature | CRUD متعارف با الگوی موجود `suppliers` | ۳ | ۵، ۶ | `apps/barname/app/dashboard/admin/**` · `apps/barname/app/api/admin/**` | ⬜ | |
+| [۱۱](./cards/11.md) | مدیریت: شهر، شعبه/نمایندگی، کاربر و نقش، تعرفه، قفل کاربر | impl-feature | CRUD متعارف با الگوی موجود `suppliers` | ۳ | ۵، ۶ | `apps/barname/app/dashboard/admin/**` · `apps/barname/app/api/admin/**` · `apps/barname/lib/auth.ts` (**فقط** گارد `isLocked`؛ کارت ۵ در موج ۲ تمام شده ⇒ نویسنده‌ی هم‌زمان ندارد) | ⬜ | |
 | [۱۲](./cards/12.md) | صندوق پیامک ساختگی + صفحه‌ی پیگیری عمومی | impl-feature | لیست + یک صفحه‌ی عمومی، الگو موجود | ۳ | ۵، ۶ | `apps/barname/app/dashboard/sms/**` · `apps/barname/app/track/**` · `apps/barname/app/api/track/**` | ⬜ | |
 | [۱۳](./cards/13.md) | سابقه‌ی تغییرات (صفحه + فیلتر) | impl-feature | لیست فیلتردار روی `ActivityLog`، مرجع مستقیم دارد | ۳ | ۵، ۶ | `apps/barname/app/dashboard/logs/**` | ⬜ | |
 | [۱۴](./cards/14.md) | داشبورد KPI (کارت آمار + چارت) | impl-metronic | کپی `overview`، قضاوت «کدام داده واقعی، کدام نمونه» | ۴ | ۷–۱۳ | `apps/barname/app/dashboard/overview/**` | ⬜ | |
 | [۱۵](./cards/15.md) | امکانات ساخته‌شده ولی خاموش: ثبت اعزام + ورود اکسل | impl-feature | دو صفحه پشت فلگ، بی منطق تازه | ۴ | ۵، ۶ | `apps/barname/app/dashboard/{dispatch,import}/**` · `apps/barname/app/api/{dispatch,import}/**` | ⬜ | |
-| [۱۶](./cards/16.md) | PWA: قابل نصب + نشانگر آفلاین + اسکلت صف (بی sync واقعی) | impl-build | service worker و صف محلی، بی سابقه در مخزن | ۴ | ۱، ۵ | `apps/barname/app/manifest.ts` · `apps/barname/public/sw.js` · `apps/barname/lib/offline/**` · `apps/barname/components/offline/**` | ⬜ | |
+| [۱۶](./cards/16.md) | صف آفلاین واقعی: service worker + IndexedDB + ارسال پس از وصل‌شدن | impl-build | بی هیچ سابقه در مخزن (نه sw، نه IndexedDB، نه workbox — سنجیده)؛ بی‌تکراری/بی‌گم‌شدنی منطق واقعی است | ۴ | ۷، ۹ | `apps/barname/public/sw.js` · `apps/barname/lib/offline/**` | ⬜ | |
+| [۱۷](./cards/17.md) | PWA قابل‌نصب + ثبت sw + نشانگر آفلاین و شمارنده‌ی صف | impl-feature | manifest و یک نشانگر؛ منطقش در کارت ۱۶ است | ۵ | ۱۶ | `apps/barname/app/manifest.ts` · `apps/barname/public/icons/**` · `apps/barname/app/dashboard/template.tsx` · `apps/barname/app/dashboard/_components/offline/**` | ⬜ | |
 
-**موج‌ها:** ۱ = ۴ کارت موازی · ۲ = ۲ کارت موازی · ۳ = ۷ کارت موازی (سقف ۴ در هر نوبت ⇒ ۲ نوبت) · ۴ = ۳ کارت موازی.
+**موج‌ها:** ۱ = ۴ کارت موازی · ۲ = ۲ کارت موازی · ۳ = ۷ کارت موازی (سقف ۴ در هر نوبت ⇒ ۲ نوبت) · ۴ = ۳ کارت موازی (۱۴، ۱۵، ۱۶) · ۵ = ۱ کارت (۱۷، وابسته به ۱۶).
 هر موج ⇒ یک `wave-runner`؛ پایان هر موج یک `impl-tester` با `scripts/ops/flow-check.mjs` روی
 `http://localhost:3017` (کارگر جریان زنده نمی‌زند). بیرون از کارت‌ها، کار مدیر:
 `docs/barbari-demo/DEMO_SCRIPT.md` (مسیر کلیکی جلسه، به ترتیب ۱۳ امکان بند ۲) در پایان موج ۴.
