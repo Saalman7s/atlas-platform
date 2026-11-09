@@ -390,3 +390,9 @@ audit ی ۵۱ و ۵۲ ⇒ PACK ⇒ موج E (۵۴ + کارت پیگیری Sideba
 - CLI: `node services/session-console/scripts/station-move.js --short <id> --to <station> [--wait] [--detach]` (برای جابه‌جایی خود مدیر: `--detach`).
 - **انتقال خودکار خاموش است** تا CORE واحدهای `apps/smart-org/deploy/systemd/` را نصب کند و `SMART_ORG_AUTOMOVE_ENABLED=1` و `SMART_ORG_AUTOMOVE_TOKEN` (≥۳۲ نویسه) را روی یک پنل بگذارد. اکنون route پاسخ ۴۰۴ می‌دهد.
 - **باز برای سعید:** (۱) ایستگاه `tech01-zeynali` (CORE)، (۲) کدام پنل تایمر را اجرا کند (پیشنهاد: prod)، (۳) سقف ۳ انتقال در روز. prod فقط با تأیید سعید.
+
+## SMO-M38 (۱۴۰۵/۰۸/۱۸) — سقف ۵ ساعته و هفتگی حساب‌های Claude در داشبورد
+- **منبع داده (سنجیده):** `GET https://api.anthropic.com/api/oauth/usage` با توکن OAuth ی `.credentials.json` هر `CLAUDE_CONFIG_DIR` و `anthropic-beta: oauth-2025-04-20` ⇒ `five_hour`/`seven_day` با `utilization` (٪، دقیق) و `resets_at`. برآورد لازم نشد. همین عدد در JSON ی statusLine (`rate_limits`) هم هست. collector توکن را refresh نمی‌کند؛ توکن منقضی/خطا ⇒ نمونه‌ی قبلی با برچسب «کهنه».
+- **کد:** `7ed0d6b7` (collector `apps/smart-org/scripts/claude-usage-collector.py`، تایمر **user** ی saeed `smart-org-claude-usage.timer` هر ۵ دقیقه، خروجی `/tmp/smart-org-claude-usage.json` چون `/home/saeed` 0700 است و svc-smart-org نمی‌خواند؛ API `/api/claude-usage`؛ کارت `overview/_components/claude-usage-card.tsx` با `ProgressCircle` ی `@atlas/ui`، بی وابستگی تازه) + `e0ffe836` (دسترسی = `scopeFor`، OWNER یا PlatformAdmin).
+- **روی 3019:** rollback `smo-m38-rollback-1..2`؛ dump ها `~/backups/smart-org/smart_org_db-pre-smo-m38-deploy-*`. curl با OWNER ی fixture: API 200، کارت در HTML؛ MEMBER 403. با چشم دیده نشده ⇒ سعید روی 3019 داشبورد را ببیند. prod نه (با تأیید سعید؛ روی prod تایمر و مسیر خروجی هم باید جدا نصب شود).
+- **باز:** fixture ی PlatformAdmin در dev نیست (`DEV_LOGIN.md`)؛ تایمر user است و Linger=yes ی saeed سنجیده شد (پس از reboot بالا می‌آید).
