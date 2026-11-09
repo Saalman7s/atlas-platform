@@ -151,6 +151,10 @@ export async function POST(req: NextRequest) {
 
   const issuedAt = new Date()
 
+  // card 19: read offline replay headers (sent by card 16's service worker)
+  const isOffline = req.headers.get('x-barname-offline') === '1'
+  const queuedAt = req.headers.get('x-barname-queued-at') ?? undefined
+
   const result = await db.$transaction(async (tx) => {
     // Offline-queue replay safety (card 16): a replayed POST with the same `clientUuid` must
     // never mint a second number — if a waybill with this `clientUuid` already exists, hand it
@@ -195,6 +199,8 @@ export async function POST(req: NextRequest) {
       entityId: waybill.id,
       description: `بارنامه ${waybill.number} صادر شد`,
       carrierId,
+      offline: isOffline,
+      queuedAt,
     })
 
     return { waybill, isNew: true }

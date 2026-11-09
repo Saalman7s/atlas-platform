@@ -29,6 +29,11 @@ const ACTION_LABELS: Record<
   DISCREPANCY_REPORTED:   { label: 'ثبت کسری/مفقودی',    variant: 'warning' },
 }
 
+// card 19: detect offline-replayed rows from the description suffix appended by activity-log.ts
+function isOfflineRow(description: string | null): boolean {
+  return description?.includes('(ثبت آفلاین') ?? false
+}
+
 export interface LogRow {
   id: string
   action: string
@@ -92,9 +97,16 @@ export function LogsList({ rows, total, page, pageSize }: LogsListProps) {
                       {log.userEmail} · {log.createdAt}
                     </div>
                   </div>
-                  <Badge variant={meta.variant} className="text-xs shrink-0">
-                    {meta.label}
-                  </Badge>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <Badge variant={meta.variant} className="text-xs">
+                      {meta.label}
+                    </Badge>
+                    {isOfflineRow(log.description) && (
+                      <Badge variant="secondary" className="text-[10px] px-1 py-0">
+                        آفلاین
+                      </Badge>
+                    )}
+                  </div>
                 </div>
               )
             })

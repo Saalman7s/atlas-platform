@@ -39,6 +39,8 @@ interface RawSearchParams {
   page?: string
   from?: string
   to?: string
+  /** card 19: `offline=offline` filters to rows that have the «(ثبت آفلاین» suffix */
+  offline?: string
 }
 
 interface PageProps {
@@ -64,11 +66,14 @@ export default async function LogsPage({ searchParams }: PageProps) {
   const search   = str(raw.search)
   const from     = str(raw.from)   // Gregorian YYYY-MM-DD (JalaliDatePicker output)
   const to       = str(raw.to)     // Gregorian YYYY-MM-DD
+  const offline  = str(raw.offline) === 'offline'
   const page     = Math.max(1, parseInt(str(raw.page) || '1', 10))
 
   const where = scoped(carrierId, {
     ...(action ? { action } : {}),
     ...(entity ? { entity } : {}),
+    // card 19: offline filter — matches the «(ثبت آفلاین» suffix appended by activity-log.ts
+    ...(offline ? { description: { contains: '(ثبت آفلاین', mode: 'insensitive' as const } } : {}),
     ...(search
       ? {
           OR: [

@@ -1,10 +1,12 @@
 // Source: apps/etebar/config/menu.ts
+// card 19: dispatch/import items now driven by FEATURES flag — real link when on, disabled (به زودی) when off
 //
 // تفاوت‌ها با مرجع: فیلد `creditModule` (مخصوص etebar) حذف شد و `roles` از `string[]` به
 // `Role[]` سخت شد. دلیل دوم: با `string[]` یک نقشِ جامانده از etebar (مثلاً "ADMIN")
 // بی هیچ خطای کامپایل می‌نشیند و منوی کناری را برای همه‌ی کاربرهای دمو **خالی** می‌کند؛
 // با `Role[]` همان اشتباه خطای tsc می‌دهد.
 import type { Role } from '@prisma/barname-client'
+import { FEATURES } from '@/config/features'
 
 export interface MenuItem {
   title?: string
@@ -61,7 +63,11 @@ export const sidebarMenu: MenuItem[] = [
   { heading: "سامانه", roles: ["SYSTEM_ADMIN", "HQ_EXPERT"] },
   { title: "صندوق پیامک", path: "/dashboard/sms", icon: "sms", roles: ["SYSTEM_ADMIN"] },
   { title: "گزارش فعالیت‌ها", path: "/dashboard/logs", icon: "scroll", roles: ["SYSTEM_ADMIN", "HQ_EXPERT"] },
-  // ت۸/ت۹: بارگیری-دیسپچ و ورود اکسل ساخته می‌شوند ولی فلگشان در این دمو خاموش است
-  { title: "بارگیری و دیسپچ", icon: "delivery-3", roles: ["SYSTEM_ADMIN"], disabled: true },
-  { title: "ورود اکسل", icon: "file-up", roles: ["SYSTEM_ADMIN"], disabled: true },
+  // ت۸/ت۹: بارگیری-دیسپچ و ورود اکسل — card 19: real link when env flag is on, disabled (به زودی) when off
+  FEATURES.dispatch
+    ? { title: "بارگیری و دیسپچ", path: "/dashboard/dispatch", icon: "delivery-3", roles: ["SYSTEM_ADMIN"] as Role[] }
+    : { title: "بارگیری و دیسپچ", icon: "delivery-3", roles: ["SYSTEM_ADMIN"] as Role[], disabled: true },
+  FEATURES.excelImport
+    ? { title: "ورود اکسل", path: "/dashboard/import", icon: "file-up", roles: ["SYSTEM_ADMIN"] as Role[] }
+    : { title: "ورود اکسل", icon: "file-up", roles: ["SYSTEM_ADMIN"] as Role[], disabled: true },
 ]

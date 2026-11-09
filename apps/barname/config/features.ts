@@ -7,13 +7,26 @@
 // `resolveCapabilities()` would be the early abstraction `DECISIONS.md` §ت۳ already rules out.
 //
 // outcome: picked the plain fallback — `@atlas/entitlements` needs a plan dimension this app
-// doesn't have. Cards 11 and 15 read `FEATURES` directly.
+// doesn't have. Cards 11, 15, and 19 read `FEATURES` directly.
+//
+// card 19: flags now read from env `BARNAME_FEATURES` (comma-separated list, e.g.
+// `dispatch,excelImport`). Default is off. The dev service sets it to `dispatch,excelImport`
+// (docker-compose.dev.yml), so the demo shows both pages.
 export interface BarnameFeatureFlags {
   dispatch: boolean
   excelImport: boolean
 }
 
-export const FEATURES: BarnameFeatureFlags = {
-  dispatch: false,
-  excelImport: false,
+function parseFeatureFlags(): BarnameFeatureFlags {
+  const raw = process.env.BARNAME_FEATURES ?? ''
+  const enabled = raw
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+  return {
+    dispatch: enabled.includes('dispatch'),
+    excelImport: enabled.includes('excelimport'),
+  }
 }
+
+export const FEATURES: BarnameFeatureFlags = parseFeatureFlags()
