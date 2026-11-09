@@ -1,0 +1,46 @@
+{
+  "slug": "barbari",
+  "carrierName": "باربری نمونه",
+  "branding": {
+    "displayName": "باربری نمونه",
+    "logoPath": "/demo/barbari/logo.svg",
+    "primaryColor": "#1B4F72",
+    "secondaryColor": "#F2A900"
+  },
+  "windowDays": 90,
+  "perWorkingDay": 250,
+  "features": {
+    "dispatch": false,
+    "excelImport": false
+  },
+  "settlement": {
+    "percent": 8,
+    "fixedAmount": 50000,
+    "label": "نمونه"
+  },
+  "amountRangeRial": {
+    "min": 300000,
+    "max": 25000000
+  },
+  "piecesRange": {
+    "min": 1,
+    "max": 20
+  },
+  "freightModeMix": {
+    "PREPAID": 0.6,
+    "COLLECT": 0.4
+  },
+  "statusMix": {
+    "REGISTERED": 0.08,
+    "IN_TRANSIT": 0.14,
+    "AWAITING_DISTRIBUTION": 0.1,
+    "DELIVERED": 0.45,
+    "SHORTAGE": 0.05,
+    "LOST": 0.03,
+    "CLOSED": 0.15
+  },
+  "todayAwaitingDistributionPerCity": {
+    "min": 2,
+    "max": 6
+  }
+}

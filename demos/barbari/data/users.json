@@ -1,0 +1,479 @@
+{
+  "devPassword": "123456",
+  "hq": [
+    {
+      "name": "علی احمدی",
+      "mobile": "09120001000",
+      "role": "SYSTEM_ADMIN"
+    },
+    {
+      "name": "فاطمه محمدی",
+      "mobile": "09120001001",
+      "role": "SYSTEM_ADMIN"
+    },
+    {
+      "name": "حسین حسینی",
+      "mobile": "09120001002",
+      "role": "SYSTEM_ADMIN"
+    },
+    {
+      "name": "سارا رضایی",
+      "mobile": "09120001003",
+      "role": "HQ_EXPERT"
+    },
+    {
+      "name": "مهدی کریمی",
+      "mobile": "09120001004",
+      "role": "HQ_EXPERT"
+    },
+    {
+      "name": "لیلا موسوی",
+      "mobile": "09120001005",
+      "role": "HQ_EXPERT"
+    },
+    {
+      "name": "حسن جعفری",
+      "mobile": "09120001006",
+      "role": "HQ_EXPERT"
+    },
+    {
+      "name": "شیرین صادقی",
+      "mobile": "09120001007",
+      "role": "HQ_EXPERT"
+    },
+    {
+      "name": "ابراهیم نوری",
+      "mobile": "09120001008",
+      "role": "HQ_EXPERT"
+    },
+    {
+      "name": "سمیرا رستمی",
+      "mobile": "09120001009",
+      "role": "HQ_EXPERT"
+    },
+    {
+      "name": "کریم قاسمی",
+      "mobile": "09120001010",
+      "role": "HQ_EXPERT"
+    },
+    {
+      "name": "مینا یوسفی",
+      "mobile": "09120001011",
+      "role": "HQ_EXPERT"
+    }
+  ],
+  "perCity": [
+    {
+      "cityName": "تهران",
+      "issuer": {
+        "name": "بهروز شریفی",
+        "mobile": "09120001012",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "فریبا عباسی",
+        "mobile": "09120001013",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "مشهد",
+      "issuer": {
+        "name": "کامران مرادی",
+        "mobile": "09120001014",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "آیدا حیدری",
+        "mobile": "09120001015",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "اصفهان",
+      "issuer": {
+        "name": "مجید صفایی",
+        "mobile": "09120001016",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "ناهید طاهری",
+        "mobile": "09120001017",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "شیراز",
+      "issuer": {
+        "name": "اکبر اکبری",
+        "mobile": "09120001018",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "سحر نجفی",
+        "mobile": "09120001019",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "تبریز",
+      "issuer": {
+        "name": "هادی فرجی",
+        "mobile": "09120001020",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "روشنک سلطانی",
+        "mobile": "09120001021",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "کرج",
+      "issuer": {
+        "name": "رامین هاشمی",
+        "mobile": "09120001022",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "هانیه باقری",
+        "mobile": "09120001023",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "اهواز",
+      "issuer": {
+        "name": "شاهین رحیمی",
+        "mobile": "09120001024",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "مهتاب صالحی",
+        "mobile": "09120001025",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "قم",
+      "issuer": {
+        "name": "نیما کاظمی",
+        "mobile": "09120001026",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "نسرین امینی",
+        "mobile": "09120001027",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "کرمانشاه",
+      "issuer": {
+        "name": "سینا فتحی",
+        "mobile": "09120001028",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "ثمین غفاری",
+        "mobile": "09120001029",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "رشت",
+      "issuer": {
+        "name": "علی احمدی",
+        "mobile": "09120001030",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "فاطمه محمدی",
+        "mobile": "09120001031",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "ارومیه",
+      "issuer": {
+        "name": "حسین حسینی",
+        "mobile": "09120001032",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "سارا رضایی",
+        "mobile": "09120001033",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "زاهدان",
+      "issuer": {
+        "name": "مهدی کریمی",
+        "mobile": "09120001034",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "لیلا موسوی",
+        "mobile": "09120001035",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "کرمان",
+      "issuer": {
+        "name": "حسن جعفری",
+        "mobile": "09120001036",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "شیرین صادقی",
+        "mobile": "09120001037",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "اراک",
+      "issuer": {
+        "name": "ابراهیم نوری",
+        "mobile": "09120001038",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "سمیرا رستمی",
+        "mobile": "09120001039",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "یزد",
+      "issuer": {
+        "name": "کریم قاسمی",
+        "mobile": "09120001040",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "مینا یوسفی",
+        "mobile": "09120001041",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "اردبیل",
+      "issuer": {
+        "name": "بهروز شریفی",
+        "mobile": "09120001042",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "فریبا عباسی",
+        "mobile": "09120001043",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "بندرعباس",
+      "issuer": {
+        "name": "کامران مرادی",
+        "mobile": "09120001044",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "آیدا حیدری",
+        "mobile": "09120001045",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "زنجان",
+      "issuer": {
+        "name": "مجید صفایی",
+        "mobile": "09120001046",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "ناهید طاهری",
+        "mobile": "09120001047",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "سنندج",
+      "issuer": {
+        "name": "اکبر اکبری",
+        "mobile": "09120001048",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "سحر نجفی",
+        "mobile": "09120001049",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "قزوین",
+      "issuer": {
+        "name": "هادی فرجی",
+        "mobile": "09120001050",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "روشنک سلطانی",
+        "mobile": "09120001051",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "خرم‌آباد",
+      "issuer": {
+        "name": "رامین هاشمی",
+        "mobile": "09120001052",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "هانیه باقری",
+        "mobile": "09120001053",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "گرگان",
+      "issuer": {
+        "name": "شاهین رحیمی",
+        "mobile": "09120001054",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "مهتاب صالحی",
+        "mobile": "09120001055",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "ساری",
+      "issuer": {
+        "name": "نیما کاظمی",
+        "mobile": "09120001056",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "نسرین امینی",
+        "mobile": "09120001057",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "همدان",
+      "issuer": {
+        "name": "سینا فتحی",
+        "mobile": "09120001058",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "ثمین غفاری",
+        "mobile": "09120001059",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "بجنورد",
+      "issuer": {
+        "name": "علی احمدی",
+        "mobile": "09120001060",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "فاطمه محمدی",
+        "mobile": "09120001061",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "بوشهر",
+      "issuer": {
+        "name": "حسین حسینی",
+        "mobile": "09120001062",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "سارا رضایی",
+        "mobile": "09120001063",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "بیرجند",
+      "issuer": {
+        "name": "مهدی کریمی",
+        "mobile": "09120001064",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "لیلا موسوی",
+        "mobile": "09120001065",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "ایلام",
+      "issuer": {
+        "name": "حسن جعفری",
+        "mobile": "09120001066",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "شیرین صادقی",
+        "mobile": "09120001067",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "شهرکرد",
+      "issuer": {
+        "name": "ابراهیم نوری",
+        "mobile": "09120001068",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "سمیرا رستمی",
+        "mobile": "09120001069",
+        "role": "CITY_AGENT"
+      }
+    },
+    {
+      "cityName": "یاسوج",
+      "issuer": {
+        "name": "کریم قاسمی",
+        "mobile": "09120001070",
+        "role": "ISSUER"
+      },
+      "cityAgent": {
+        "name": "مینا یوسفی",
+        "mobile": "09120001071",
+        "role": "CITY_AGENT"
+      }
+    }
+  ],
+  "fixtures": [
+    {
+      "role": "SYSTEM_ADMIN",
+      "mobile": "09120001000",
+      "cityName": "تهران"
+    },
+    {
+      "role": "HQ_EXPERT",
+      "mobile": "09120001003",
+      "cityName": "تهران"
+    },
+    {
+      "role": "ISSUER",
+      "mobile": "09120001014",
+      "cityName": "مشهد"
+    },
+    {
+      "role": "CITY_AGENT",
+      "mobile": "09120001017",
+      "cityName": "اصفهان"
+    }
+  ]
+}
