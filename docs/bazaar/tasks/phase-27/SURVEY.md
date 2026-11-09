@@ -611,3 +611,96 @@ length after definition) for a flexibility no current install has asked for.
 
 *Written by the phase-27 survey pass (BZR-M30). Research appendix on groups/hierarchy was
 re-read at the end of this pass; see the note at the top of §5 for the source path.*
+
+---
+
+## 8. Pass 2 impact — what the two reversed answers cost
+
+Added after the owner answered Q1–Q20 (table at the end of `docs/bazaar/features/base-data.md`,
+۱۴۰۵/۰۸/۱۸). Seventeen answers matched §7; three did not, and two of those enlarge the
+phase materially. Follow-up business questions: `QUESTIONS-2.fa.md` (Q21–Q35).
+
+### 8.1 Q1 = الف — items on leaf groups only (small)
+
+Cheaper than §7's recommendation for reports, more expensive for writes: every write path
+that assigns a category must now reject a non-leaf, and "create a child under a group that
+holds items" becomes a compound operation (Q21/Q22). Affected: `app/api/products/{,[id]}`,
+`products/hypermarket-quick-add`, `app/api/categories/{,[id]}`, `ImportBatch.categoryId`
+(`app/api/import/pdf/*`), `Organization.defaultCategoryId` (`app/api/settings`), plus the
+category/product pickers in the UI. No new table; one derived predicate (`hasChildren`,
+answerable from `parentId`/`path` in the same query the tree list already runs).
+
+### 8.2 Q8 = ب — a per-organization `Unit` table (medium, and it is *re-work*, not new work)
+
+This reverses `features/real-units.md` §1 (shipped ۱۴۰۵/۰۶/۱۶), whose argument was: a unit
+is universal, so a per-tenant table buys only seeding, migration and drift; and pack units
+(«بسته»/«کارتن») are per-item, not global, which is why `ProductBarcode.packQty` exists.
+The reversal therefore does not *add* a feature — it moves a working in-code catalog into
+tenant data.
+
+| | Today | After |
+|---|---|---|
+| Unit source | `apps/bazaar/lib/units/catalog.ts` — static, 9 units / 3 dimensions, pure sync functions | `Unit` table per org (+ seeds, locked per Q23), catalog becomes the seed definition |
+| New tables | — | **1** (`Unit`) |
+| `Product` columns | `unit` (free text), `unitCode` | + `unitId`, `secondaryUnitId`, `unitsRatio`; `unit`/`unitCode` kept as migration source (Q24) |
+| Files that must change | — | **46** reference `unitCode` / `catalog` / `formatQty` / `toBaseQty` / `formatItemQty` / `convertRequestQty` |
+
+The real cost is not the table, it is that `toBaseQty`/`formatQty`/`validateQtyPrecision`
+stop being pure functions over a constant and need the org's unit map in scope. Those 46
+files split roughly 15 server routes / 6 `lib/` modules / 25 client components, and the
+client ones currently import the catalog directly. Mitigation that keeps the blast radius
+at ~15 files instead of 46: load the org unit map once per request and pass it into the
+same pure functions (signature gains a map argument), and ship the map to the client the
+way pricing settings already travel — the functions stay unit-testable and
+`lib/units/catalog.test.ts` keeps its fixtures. Also needed: a seed path in
+`packages/core/database/prisma/bazaar/add-tenant.ts` and a migration that turns each distinct `Product.unit` string per
+org into a `COUNT ×1` row (Q24 = الف ⇒ zero behaviour change by construction).
+
+### 8.3 Q12 = ب — full batch / serial / expiry tracking (large; this is the phase driver)
+
+Tracking is a new **dimension on every inventory movement**, not one table. `StockMove`
+(schema.prisma, `qty Int` + `unitCost`) is the single ledger all valuation reads, and
+`Product.stockQty` is its cached total (`lib/inventory/rebuild-stock-qty.ts`). A batch
+ledger has to reconcile with both.
+
+| | Count |
+|---|---|
+| New tables | **2** (`ProductBatch`, `ProductSerial`; serial = batch with qty 1 per Q28 — one of them may collapse) |
+| Models gaining a tracking reference | **6** (`StockMove`, `InvoiceItem`, `PurchaseInvoiceItem`, `SalesReturnItem`, `ProductionInput`, `ProductionOrder` output) + `InventoryDiscrepancy` resolution kinds |
+| `Product` columns | + `tracingMode`, `shelfLifeDays` |
+| `Organization` columns | + `featureTracing`, `expiryWarnDays` (Q31/Q35) |
+| Files writing stock moves / `stockQty` | **27** write, **42** read |
+| Flows to wire (Q32 = الف) | purchase confirm · POS sale · sales return · inventory count + discrepancy ledger · production inputs · production output · wastage |
+
+Hot spots, in order of risk: `lib/inventory/apply-stock-move.ts` (+ its concurrency test —
+the batch quantity needs the same guarantee as `stockQty`); the POS path
+(`app/api/pos/product-search`, `app/api/invoices/{,autosave}`, `app/(protected)/pos/*`)
+which must gain FEFO selection without losing scan speed; `lib/inventory/resolve-*.ts`
+(8 discrepancy resolution kinds, each with its own test, all of which now name a batch);
+`lib/periods/*` and `lib/inventory/valuation.ts` — **untouched if Q33 = الف**, rewritten if
+Q33 = ب. Q33 is the single answer that decides whether this is a large phase or a new one.
+
+### 8.4 Revised blast radius for the whole phase
+
+| Metric | Pass 1 estimate | Pass 2 |
+|---|---|---|
+| New Prisma models | 0 | **3** (`Unit`, `ProductBatch`, `ProductSerial`) |
+| Models gaining columns | 2 (`Category`, `Product`) | **9** (+`Organization`, `StockMove`, `InvoiceItem`, `PurchaseInvoiceItem`, `SalesReturnItem`, `ProductionInput`, `ProductionOrder`) |
+| Migrations | 1 | **1** (one schema card owns all of it — later waves must not touch the schema) |
+| `apps/bazaar` files in scope | ~60 | **~110** (52 `categoryId` ∪ 46 unit-aware ∪ 27 stock-move writers, with overlap) |
+
+### 8.5 Proposed wave split — 5 waves
+
+Cards are not written yet; this is the decomposition the pack will follow.
+
+| Wave | Content | Why it is one wave |
+|---|---|---|
+| **W1 — schema & migration** | `Category.path/depth` + nullable `discountPercent`; `Unit`; `Product` column set (type, tax, Moadian id, image, min stock, secondary unit, manual code, `tracingMode`, `shelfLifeDays`); tracking tables; account-link columns on `Category`; `Organization` flags. One migration with all backfills (path/depth recursive CTE, unit rows from `Product.unit`, opening batches per Q34). | A single owner for the schema means no wave after this one writes a migration. Acceptance = before/after snapshot of all ~210 products' `stockQty`, price and discount: zero diff (the `real-units.md` §3 precedent). `impl-build`. |
+| **W2 — core folds, pure `lib/`** | inheritance fold over the ancestor chain (pricing, discount, tax, accounts, min stock); SKU prefix + `numericCode` nearest-ancestor resolution; leaf-only predicate; unit resolver + `toBaseQty`/`formatQty`/precision with the org unit map; FEFO selection as a pure function. All unit-tested, no routes. | Every later wave consumes these; they are pure and cheap to test, and getting them wrong is expensive. `impl-build`. |
+| **W3 — group & item API + UI** | `categories` tree API/UI (move subtree, confirm screen with counts, `isActive`, delete/transfer), `products` API/UI (new fields, image upload, manual code), campaign subtree scope, quick-add group from settings, reports roll-up. | One coherent surface, follows existing patterns; splits into ~6–8 cards. Mostly `impl-feature`, Metronic-heavy screens to `impl-metronic`. |
+| **W4 — tracking across the seven flows** | purchase entry creates batches; POS FEFO + override + serial scan + expiry warn/block; return to original batch; count & discrepancy per batch; production in/out; wastage. Feature-flagged per Q35. | Each flow is a judgement call against an existing tested flow — this is the wave that must not be rushed or parallelised blindly. `impl-build` for POS and `apply-stock-move`, `impl-feature` for the rest. |
+| **W5 — integration** | one browser pass over group tree → item create → purchase → sale → return → count, on the shared dev env; docs/ROADMAP update; retro. | Per the standing rule, there are no per-card browser tests; one integrated run at pack end. `impl-tester`. |
+
+W1 and W2 are strictly sequential. W3 and W4 can overlap only if W4 owns no file in W3's
+product/category UI — likely false for the POS cart and the product form, so plan them
+sequentially and revisit when the cards are written.
