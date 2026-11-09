@@ -1,6 +1,6 @@
 # HANDOFF — ETB-M19: چک‌باکس نامرئی + قفل خرید مقبلی (۱۴۰۵/۰۸/۱۸)
 
-> production روی `d1e0916f` (ایمیج `atlas/etebar:etbm19b` = `:local`). push نشد. دسترسی: `ssh -F <ssh.cfg ی HANDOFF_ETB-M17> tav`.
+> production روی `0d888ce4` (ایمیج `atlas/etebar:etbm19c` = `:local`؛ rollback یک قدم: `rollback-etbm19c`). push نشد. دسترسی: `ssh -F <ssh.cfg ی HANDOFF_ETB-M17> tav`.
 
 ## انجام شد
 | کار | وضع |
@@ -11,8 +11,13 @@
 | رفع کد قفل | `d1e0916f` — `isOpenPurchase()` + `STALE_PENDING_MINUTES` در `lib/personnel/share-purchase-rules.ts`، یک تعریف برای me و purchase؛ `requestZibalPayment` خطای شبکه را می‌گیرد و timeout ۲۰ ثانیه دارد ⇒ ردیف‌ها FAILED می‌شوند نه PENDING ی یتیم. spec: ۱۰۱ سبز |
 | deploy دوازدهم و سیزدهم | build روی dev (`turbo-build.sh etebar`) ⇒ `docker save \| gzip \| ssh tav docker load`. بکاپ `/opt/atlas-stack/backup/etebar-deploy-etbm19-14050818/` (dump `etebar_db-pre-etbm19-20261109T0631Z.dump`، compose، `.env`، `etbm19-stale-pending.csv`). rollback: `docker tag atlas/etebar:rollback-etbm19b atlas/etebar:local` (فقط چک‌باکس) یا `rollback-etbm19` (پیش از M19) + `cd /opt/atlas-stack && sudo -n docker compose up -d --no-build --no-deps --force-recreate etebar`. migration نداشت. دود: `/` `/login` `/register/personnel/step-1` 200، `/dashboard/*` 307، API 401، healthy |
 
+| جهانبخش (مهدی) | مشکل سمت ما نیست: ۷ تلاش، همه به درگاه رسیده؛ callback به `https://tavonigas.ir/api/shares/payment-callback` می‌رسد؛ استعلام زیبال status=3/-1، پولی کسر نشده؛ آخرین بار (۰۷:۲۷ UTC) کارت وارد شده و سامان (sep) رد کرده. متن صفحه‌ی بانک از او خواسته شد. یک ردیف دوقلوی او هم ادغام شد |
+| ردیف‌های تکراری رُستر | ۱۰۳ گروه / ۱۱۲ دوقلوی بی کد ملی (فقط کد پرسنلی؛ بارگذاری اولیه ۱۴۰۵/۰۳/۲۸). ۲۳ ردیف اصلی NOT_LISTED بودند چون فهرست ۰۶/۲۴ با کد پرسنلی به دوقلو خورده بود. با تأیید سعید: ۹۳ جفت ادغام شد (کد پرسنلی و رُستر روی ردیف اصلی، ۵ CreditRequest قدیمی منتقل، دوقلو soft-delete)، بکاپ `etebar_db-pre-merge-20261109T0739Z.dump` + `etbm19-merge-*.csv` در همان پوشه‌ی بکاپ. همه‌ی ۲۳ نفر LISTED شدند |
+| رفع ریشه‌ی ایمپورت | `0d888ce4` — `plan-list.ts` وقتی ردیف با کد تطبیق می‌خورد و رکورد هم‌نامی با کد مکمل هست، `POSSIBLE_DUPLICATE` گزارش می‌کند (بی ادغام خودکار). ۴۸ تست roster-import سبز. deploy چهاردهم، healthy |
+
 ## باز
 1. خرید واقعی مقبلی روی prod هنوز دیده نشده — سعید پیامک می‌دهد؛ بعد `SharePurchase` او را بسنجید (PAID یا FAILED با gatewayStatus).
 2. دیالوگ خرید با چک‌باکس تازه در مرورگر تست نشد (dev داده ندارد)؛ دود prod فقط HTTP.
 3. ۷۰ ردیف `FAILED` با `gatewayStatus=-1` و ۵۶ با `3` (لغو کاربر) در prod — بررسی نشد که همه رهاشده‌ی واقعی‌اند.
-4. بازهای HANDOFF_ETB-M17 (پیامک تأیید ثبت‌نام) سر جایشان.
+4. گروه‌های دستی تکراری (دو‌دوقلو یا هم‌نام چندنفره: علی اکبری، محمد نخعی، مهدی اسماعیلی، هادی برزویی، امید جعفری ثانی، بهنام خطیب، حامد رضایی، حسن زارع خاس، حمید قاسمی، علی ابراهیمی، علی اصغر حاجیان، محمد اقبالی؛ متعارض: محمد زارع سعدآباد، کامران خانی) — همه‌ی ردیف‌های اصلی LISTED‌اند؛ برای ادغام، کد ملی از تعاونی لازم است.
+5. بازهای HANDOFF_ETB-M17 (پیامک تأیید ثبت‌نام) سر جایشان.
