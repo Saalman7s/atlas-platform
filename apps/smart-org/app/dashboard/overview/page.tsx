@@ -12,6 +12,7 @@ import { Button, Card, CardContent, CardHeader, CardHeading, CardTitle, KeenIcon
 import { toJalali, toJalaliDateTime } from '@atlas/persian-date'
 import { requireAuth } from '@/lib/current-user'
 import { db } from '@/lib/db'
+import { scopeFor } from '@/lib/console/auth'
 import { ClaudeUsageCard } from './_components/claude-usage-card'
 
 export const metadata = { title: 'داشبورد' }
@@ -29,6 +30,17 @@ const DEPLOYMENT_LABELS: Record<string, string> = {
 }
 
 const fa = new Intl.NumberFormat('fa-IR')
+
+/** همان گیت «OWNER محیط کاری یا PlatformAdmin» ی `lib/console/auth`
+ * (`scopeFor` — کارت ۶۶)، نه قاعده‌ی تازه: کارت SMO-M38/2 به‌جای
+ * `isPlatformAdmin` تنها، همین را می‌خواهد تا OWNER (مثل سعید، با
+ * workspaceId) هم کارت را ببیند، نه فقط حساب‌های مدیریت پلتفرم.
+ * `linuxUser: null` چون شاخه‌ی `'own'` (عضو ایستگاه‌دار غیر OWNER) اینجا
+ * عمداً رد می‌شود — این کارت مصرف حساب‌های Claude است، نه دامنه‌ی کنسول. */
+function canSeeClaudeUsage(user: { role?: string; isPlatformAdmin: boolean }): boolean {
+  const scope = scopeFor({ role: user.role ?? 'MEMBER', isPlatformAdmin: user.isPlatformAdmin, linuxUser: null })
+  return scope?.kind === 'all'
+}
 
 export default async function OverviewPage() {
   const user = await requireAuth()
@@ -53,9 +65,9 @@ export default async function OverviewPage() {
             </p>
           </CardContent>
         </Card>
-        {/* SMO-M38 card ۱: سقف مصرف حساب‌های Claude — فقط مدیریت پلتفرم، چون
-            هیچ ربطی به یک محیط کاری ندارد. */}
-        {user.isPlatformAdmin && <ClaudeUsageCard />}
+        {/* SMO-M38 card ۱/۲: سقف مصرف حساب‌های Claude — همان گیت OWNER/PlatformAdmin
+            ی کنسول (`canSeeClaudeUsage` بالا). */}
+        {canSeeClaudeUsage(user) && <ClaudeUsageCard />}
       </PageShell>
     )
   }
@@ -181,6 +193,10 @@ export default async function OverviewPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* SMO-M38 card ۱/۲: سقف مصرف حساب‌های Claude — همان گیت OWNER/PlatformAdmin
+          ی کنسول (`canSeeClaudeUsage` بالا)، نه یک کارت برای همه‌ی اعضا. */}
+      {canSeeClaudeUsage(user) && <ClaudeUsageCard />}
 
       {/* آخرین گفتگو — حالت خالی واقعی است، نه یک ردیف نمونه */}
       <Card>
