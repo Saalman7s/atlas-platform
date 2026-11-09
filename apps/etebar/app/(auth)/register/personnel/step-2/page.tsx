@@ -2,13 +2,13 @@
 
 // Source: OTP segmented input pattern — vendor/metronic/metronic-tailwind-react-demos/components/ui/input-otp.tsx
 import { useEffect, useRef, useState } from 'react'
+import { loadSignupState, saveSignupState } from '@/lib/registration/signup-storage'
 import { useRouter } from 'next/navigation'
 import { Button } from '@atlas/ui'
 import { Alert, AlertIcon, AlertDescription } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@atlas/ui'
 
-const STORAGE_KEY = 'etebar-personnel-signup'
 const RESEND_SECONDS = 120
 
 interface SignupState {
@@ -27,13 +27,13 @@ export default function PersonnelSignupStep2() {
   const submittedRef = useRef(false)
 
   useEffect(() => {
-    const raw = sessionStorage.getItem(STORAGE_KEY)
-    if (!raw) {
+    const stored = loadSignupState<SignupState & { otpCode?: string }>()
+    if (!stored) {
       router.replace('/register/personnel/step-1')
       return
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from sessionStorage
-    setState(JSON.parse(raw))
+    setState(stored)
   }, [router])
 
   useEffect(() => {
@@ -70,7 +70,7 @@ export default function PersonnelSignupStep2() {
       setError('کد تایید باید ۶ رقم باشد')
       return
     }
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, otpCode: code }))
+    saveSignupState({ ...state, otpCode: code })
     router.push('/register/personnel/step-3')
   }
 

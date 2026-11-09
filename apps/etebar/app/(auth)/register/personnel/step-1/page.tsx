@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense, useEffect, useState } from 'react'
+import { saveSignupState } from '@/lib/registration/signup-storage'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@atlas/ui'
@@ -15,7 +16,6 @@ import { useTranslation } from '@/hooks/useTranslation'
 import { toJalaliBirthDate, toLatinDigits } from '@atlas/kyc/utils'
 import { useEnrollmentStatus } from '@/hooks/use-enrollment-status'
 
-const STORAGE_KEY = 'etebar-personnel-signup'
 const MOBILE_REGEX = /^09\d{9}$/
 
 /** Only allow relative same-origin paths — no absolute URLs, no protocol-relative //evil.com */
@@ -93,7 +93,7 @@ function PersonnelSignupStep1Content() {
         return
       }
 
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+      saveSignupState({
         personnelId: verifyData.personnelId,
         mobile,
         organizationName: verifyData.organizationName,
@@ -101,7 +101,7 @@ function PersonnelSignupStep1Content() {
         birthDate: birthDateJalali,
         attendanceStatus: verifyData.attendanceStatus ?? null,
         callbackUrl,
-      }))
+      })
       router.push('/register/personnel/step-2')
     } catch {
       setError('خطای سرور — لطفاً دوباره تلاش کنید')

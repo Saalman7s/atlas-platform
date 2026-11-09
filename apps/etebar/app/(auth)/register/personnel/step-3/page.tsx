@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { clearSignupState, loadSignupState } from '@/lib/registration/signup-storage'
 import { useRouter } from 'next/navigation'
 import { signIn } from 'next-auth/react'
 import { Button } from '@atlas/ui'
@@ -10,7 +11,6 @@ import { Alert, AlertIcon, AlertContent, AlertTitle, AlertDescription } from '@a
 import { KeenIcon } from '@atlas/ui'
 import { useTranslation } from '@/hooks/useTranslation'
 
-const STORAGE_KEY = 'etebar-personnel-signup'
 
 interface SignupState {
   personnelId: string
@@ -32,12 +32,12 @@ export default function PersonnelSignupStep3() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    const raw = sessionStorage.getItem(STORAGE_KEY)
-    if (!raw) {
+    const stored = loadSignupState<SignupState & { otpCode?: string }>()
+    if (!stored) {
       router.replace('/register/personnel/step-1')
       return
     }
-    const parsed = JSON.parse(raw)
+    const parsed = stored
     if (!parsed.otpCode) {
       router.replace('/register/personnel/step-2')
       return
@@ -74,7 +74,7 @@ export default function PersonnelSignupStep3() {
         return
       }
 
-      sessionStorage.removeItem(STORAGE_KEY)
+      clearSignupState()
 
       // فرد «غیبت» (§۷.۳): ثبت‌نام و احراز هویت کامل شده، ولی ورود خودکار نه —
       // منبع مرجع پاسخ `register` است، نه `attendanceStatus` مرحلهٔ ۱
