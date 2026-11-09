@@ -145,6 +145,7 @@ export type RosterReportKind =
   | 'CODE_NOT_FILLED' // کد خالی رکورد پر نشد چون مال رکورد دیگری است
   | 'DELETED_RECORD' // کد متعلق به پرسنل حذف‌شده است
   | 'AMBIGUOUS_NAME' // تطبیق با نام بیش از یک رکورد → رکورد جدید ساخته شد
+  | 'POSSIBLE_DUPLICATE' // رکورد دیگری با همین نام و کدهای مکمل وجود دارد — باید دستی ادغام شود
   | 'NAME_NOT_UPDATED_VERIFIED'
   | 'OVERLAP' // در لیست با اولویت بالاتر LISTED است
   | 'UNKNOWN_ATTENDANCE'

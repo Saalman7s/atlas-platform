@@ -191,6 +191,45 @@ describe('planListSheet — ساخت و به‌روزرسانی', () => {
   })
 })
 
+describe('planListSheet — POSSIBLE_DUPLICATE (رکورد دوقلو با کدهای مکمل)', () => {
+  it('الف. ردیف با شماره پرسنلی تطبیق می‌خورد و رکورد دیگری با همین نام و کد ملی (بدون پرسنلی) وجود دارد → POSSIBLE_DUPLICATE + به‌روزرسانی اعمال می‌شود', () => {
+    const existing = [
+      // رکورد «دوقلو B»: شماره پرسنلی دارد، کد ملی ندارد
+      person({ id: 'twin-b', firstName: 'علی', lastName: 'صادقی', personnelCode: '800001', nationalCode: null }),
+      // رکورد «اصلی A»: کد ملی دارد، شماره پرسنلی ندارد
+      person({ id: 'real-a', firstName: 'علی', lastName: 'صادقی', nationalCode: '0020000091', personnelCode: null }),
+    ]
+    const p = plan('PERMANENT', [row({ personnelCode: '800001', firstName: 'علی', lastName: 'صادقی' })], existing)
+    // تطبیق روی twin-b انجام شده و به‌روزرسانی هم هست
+    expect(p.updates.map((u) => u.id)).toContain('twin-b')
+    // هشدار POSSIBLE_DUPLICATE هم گزارش شده
+    expect(kinds(p)).toContain('POSSIBLE_DUPLICATE')
+    const dupEntry = p.entries.find((e) => e.kind === 'POSSIBLE_DUPLICATE')
+    expect(dupEntry?.value).toBe('real-a')
+    expect(dupEntry?.severity).toBe('warning')
+  })
+
+  it('ب. هم‌نامانی با دو کد ملی متفاوت → POSSIBLE_DUPLICATE گزارش نمی‌شود', () => {
+    const existing = [
+      person({ id: 'x', firstName: 'مریم', lastName: 'احمدی', nationalCode: '0020000011', personnelCode: null }),
+      person({ id: 'y', firstName: 'مریم', lastName: 'احمدی', nationalCode: '0020000022', personnelCode: null }),
+    ]
+    // تطبیق با کد ملی روی x؛ y کد ملی دارد پس مکمل نیست
+    const p = plan('PERMANENT', [row({ nationalCode: '0020000011', firstName: 'مریم', lastName: 'احمدی' })], existing)
+    expect(kinds(p)).not.toContain('POSSIBLE_DUPLICATE')
+  })
+
+  it('ج. رکورد مکمل حذف‌شده باشد → POSSIBLE_DUPLICATE گزارش نمی‌شود', () => {
+    const existing = [
+      person({ id: 'twin-b', firstName: 'رضا', lastName: 'کریمی', personnelCode: '800002', nationalCode: null }),
+      // رکورد مکمل حذف شده است
+      person({ id: 'real-a', firstName: 'رضا', lastName: 'کریمی', nationalCode: '0020000033', personnelCode: null, deletedAt: new Date() }),
+    ]
+    const p = plan('PERMANENT', [row({ personnelCode: '800002', firstName: 'رضا', lastName: 'کریمی' })], existing)
+    expect(kinds(p)).not.toContain('POSSIBLE_DUPLICATE')
+  })
+})
+
 describe('planListSheet — snapshot و REMOVED', () => {
   const listed = (id: string, code: string, type: MemberListType = 'PERMANENT') =>
     person({ id, personnelCode: code, firstName: id, lastName: 'x', rosterStatus: 'LISTED', rosterListType: type })

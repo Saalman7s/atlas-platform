@@ -125,11 +125,13 @@ export function planListSheet(input: {
 
     // ── تطبیق سه‌مرحله‌ای ──
     let match: ExistingPersonnel | undefined
+    let matchedByCode = false
     const byCodeNational = row.nationalCode ? byNational.get(row.nationalCode) : undefined
     const byCodePersonnel = row.personnelCode ? byPersonnel.get(row.personnelCode) : undefined
 
     if (byCodeNational) {
       match = byCodeNational
+      matchedByCode = true
       if (row.personnelCode && match.personnelCode && match.personnelCode !== row.personnelCode) {
         report('CODE_CONFLICT', row, match.personnelCode)
         if (!isDeleted(match)) seenIds.add(match.id)
@@ -137,6 +139,7 @@ export function planListSheet(input: {
       }
     } else if (byCodePersonnel) {
       match = byCodePersonnel
+      matchedByCode = true
       if (row.nationalCode && match.nationalCode && match.nationalCode !== row.nationalCode) {
         report('CODE_CONFLICT', row, match.nationalCode)
         if (!isDeleted(match)) seenIds.add(match.id)
@@ -148,6 +151,26 @@ export function planListSheet(input: {
       )
       if (candidates.length === 1) match = candidates[0]
       else if (candidates.length > 1) report('AMBIGUOUS_NAME', row, String(candidates.length))
+    }
+
+    // ── تشخیص ردیف احتمالی تکراری (رکورد دوقلو با کدهای مکمل) ──
+    // فقط برای تطبیق کدی (مرحله ۱ یا ۲)؛ رکورد دیگری با همین نام که کدهایش مکمل رکورد تطبیق‌یافته
+    // باشند (یکی کد ملی دارد و دیگری شماره پرسنلی) نشانهٔ ادغام‌نشدن دستی دو ردیف است.
+    if (match && matchedByCode && !isDeleted(match)) {
+      const mk = nameKey(match.firstName, match.lastName)
+      const namesakes = byName.get(mk)
+      if (namesakes) {
+        for (const [otherId, other] of namesakes) {
+          if (otherId === match.id) continue
+          if (
+            (!match.nationalCode && other.nationalCode && !other.personnelCode) ||
+            (!match.personnelCode && other.personnelCode && !other.nationalCode)
+          ) {
+            report('POSSIBLE_DUPLICATE', row, other.id)
+            break
+          }
+        }
+      }
     }
 
     if (match && isDeleted(match)) {
