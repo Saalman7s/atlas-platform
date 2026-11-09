@@ -3,6 +3,19 @@
  * `POST /api/shares/purchase`، `payment-callback`، `GET /api/shares/me` و UI.
  */
 
+/** PENDING قدیمی‌تر از این در درگاه رها شده است و دیگر «خرید باز» حساب نمی‌شود */
+export const STALE_PENDING_MINUTES = 30
+
+/**
+ * آیا این خرید جلوی خرید جدید را می‌گیرد؟ PENDING/AWAITING_APPROVAL/REJECTED — جز PENDING ی
+ * کهنه (رهاشده در درگاه یا درخواست زیبالِ نیمه‌کاره). `GET /api/shares/me` و `POST /api/shares/purchase`
+ * باید یک تعریف داشته باشند؛ وگرنه UI دکمه‌ی خرید را برای همیشه قفل می‌کند (ETB-M19).
+ */
+export function isOpenPurchase(p: { status: string; createdAt: Date }, now: number = Date.now()): boolean {
+  if (p.status === 'AWAITING_APPROVAL' || p.status === 'REJECTED') return true
+  return p.status === 'PENDING' && p.createdAt.getTime() >= now - STALE_PENDING_MINUTES * 60 * 1000
+}
+
 export type PurchaseQuantityRule =
   | { kind: 'BLOCKED' }
   | { kind: 'EXACT'; quantity: number }

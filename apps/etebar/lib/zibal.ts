@@ -28,21 +28,27 @@ export async function requestZibalPayment(params: {
     return { ok: false, error: 'تنظیمات درگاه پرداخت (زیبال) تکمیل نشده است' }
   }
 
-  const res = await fetch(`${ZIBAL_BASE_URL}/request`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      merchant,
-      amount: params.amountRial,
-      callbackUrl: params.callbackUrl,
-      description: params.description,
-      orderId: params.orderId,
-    }),
-  })
-
-  if (!res.ok) return { ok: false, error: 'خطا در اتصال به درگاه پرداخت' }
-
-  const data = await res.json()
+  // خطای شبکه/timeout باید به `{ ok: false }` تبدیل شود، نه exception — وگرنه ردیف‌های PENDING ی
+  // ساخته‌شده در `POST /api/shares/purchase` بی trackId می‌مانند و خرید بعدی را قفل می‌کنند (ETB-M19)
+  let data: { trackId?: unknown; result?: unknown } | null
+  try {
+    const res = await fetch(`${ZIBAL_BASE_URL}/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        merchant,
+        amount: params.amountRial,
+        callbackUrl: params.callbackUrl,
+        description: params.description,
+        orderId: params.orderId,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    })
+    if (!res.ok) return { ok: false, error: 'خطا در اتصال به درگاه پرداخت' }
+    data = await res.json()
+  } catch {
+    return { ok: false, error: 'خطا در اتصال به درگاه پرداخت' }
+  }
   const trackId = data?.trackId
   if (!trackId) return { ok: false, error: `درخواست پرداخت رد شد (کد ${data?.result})` }
 
