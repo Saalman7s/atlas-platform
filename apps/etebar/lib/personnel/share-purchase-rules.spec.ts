@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { purchaseQuantityRule, remainingPurchasable } from './share-purchase-rules'
+import { isOpenPurchase, purchaseQuantityRule, remainingPurchasable, STALE_PENDING_MINUTES } from './share-purchase-rules'
 
 describe('purchaseQuantityRule — min/max پویا (SHAREHOLDER_REGISTER.md §۴)', () => {
   describe('min === max === 20 (پیش‌فرض — باید دقیقاً رفتار قدیم requiredPurchaseQuantity را بدهد)', () => {
@@ -69,5 +69,25 @@ describe('remainingPurchasable', () => {
   })
   it('RANGE → همان max', () => {
     expect(remainingPurchasable({ kind: 'RANGE', min: 1, max: 12 })).toBe(12)
+  })
+})
+
+describe('isOpenPurchase — PENDING کهنه قفل نمی‌کند (ETB-M19)', () => {
+  const now = Date.UTC(2026, 10, 9, 8, 0, 0)
+  const ago = (min: number) => new Date(now - min * 60 * 1000)
+  it('PENDING تازه باز است', () => {
+    expect(isOpenPurchase({ status: 'PENDING', createdAt: ago(5) }, now)).toBe(true)
+  })
+  it('PENDING کهنه‌تر از آستانه باز نیست', () => {
+    expect(isOpenPurchase({ status: 'PENDING', createdAt: ago(STALE_PENDING_MINUTES + 1) }, now)).toBe(false)
+  })
+  it('AWAITING_APPROVAL و REJECTED همیشه بازند، حتی قدیمی', () => {
+    expect(isOpenPurchase({ status: 'AWAITING_APPROVAL', createdAt: ago(10_000) }, now)).toBe(true)
+    expect(isOpenPurchase({ status: 'REJECTED', createdAt: ago(10_000) }, now)).toBe(true)
+  })
+  it('PAID/FAILED/CANCELLED/REFUNDED باز نیستند', () => {
+    for (const status of ['PAID', 'FAILED', 'CANCELLED', 'REFUNDED']) {
+      expect(isOpenPurchase({ status, createdAt: ago(1) }, now)).toBe(false)
+    }
   })
 })

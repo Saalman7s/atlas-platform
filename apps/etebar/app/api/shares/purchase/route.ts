@@ -5,7 +5,7 @@ import { clientIp, jsonError, requireSession } from '@/lib/api-helpers'
 import { SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 import { requestZibalPayment } from '@/lib/zibal'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
-import { purchaseQuantityRule } from '@/lib/personnel/share-purchase-rules'
+import { purchaseQuantityRule, STALE_PENDING_MINUTES } from '@/lib/personnel/share-purchase-rules'
 import { getShareSettings } from '@/lib/shares/share-settings'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { shareEligibilityMessage } from '@/lib/personnel/share-eligibility-messages'
@@ -16,7 +16,6 @@ import { getEnrollmentSettings, isPurchaseClosed, enrollmentClosedMessage, enrol
 // SHAREHOLDER_REGISTER.md §۶: خرید جدید تا «ثبت عودت وجه» (REJECTED → REFUNDED) بسته می‌ماند —
 // وگرنه سهامدار ردشده بلافاصله دوباره پرداخت می‌کند و دو ردیف AWAITING_APPROVAL هم‌زمان می‌گیرد
 const OPEN_PURCHASE_STATUSES = ['PENDING', 'AWAITING_APPROVAL', 'REJECTED'] as const
-const STALE_PENDING_MINUTES = 30
 
 class PurchaseRejected extends Error {
   constructor(public readonly message: string) {

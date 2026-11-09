@@ -5,7 +5,7 @@ import { SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
 import { getMissingProfileFields, isProfileComplete } from '@/lib/utils/personnel-profile'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
 import { isProfileConfirmed } from '@/lib/personnel/profile-confirmation'
-import { purchaseQuantityRule } from '@/lib/personnel/share-purchase-rules'
+import { isOpenPurchase, purchaseQuantityRule } from '@/lib/personnel/share-purchase-rules'
 import { getShareSettings } from '@/lib/shares/share-settings'
 import { shareEligibilityMessage } from '@/lib/personnel/share-eligibility-messages'
 import { getTenantName } from '@/lib/organization/tenant-name'
@@ -35,9 +35,8 @@ export async function GET() {
 
   const quantity = share?.quantity ?? 0
   // REJECTED هم «باز» حساب می‌شود (SHAREHOLDER_REGISTER.md §۶: خرید جدید تا ثبت عودت وجه بسته است)
-  const hasOpenPurchase = (share?.purchases ?? []).some(
-    (p) => p.status === 'PENDING' || p.status === 'AWAITING_APPROVAL' || p.status === 'REJECTED',
-  )
+  // PENDING ی کهنه‌تر از STALE_PENDING_MINUTES باز نیست — همان قاعده‌ی POST /api/shares/purchase
+  const hasOpenPurchase = (share?.purchases ?? []).some((p) => isOpenPurchase(p))
   const shareSettings = await getShareSettings()
   const purchaseRule = purchaseQuantityRule(quantity, hasOpenPurchase, shareSettings)
   const eligibility = await getShareEligibility(personnel)
