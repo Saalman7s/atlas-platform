@@ -278,7 +278,36 @@ Legend: ✅ exists · 🟡 partly · ❌ missing
 | supplier link | ✅ (richer) | `Product.supplierId` (508) + `ProductSupplierCode` (584) |
 | brand | ✅ | `Brand` (421) + legacy `brandName` text (498) |
 | `BrokerSellable` (visitor-sellable) | ❌ | no visitor/broker concept |
+| separate گروه خرید / گروه فروش (appendix پ.۲) | ❌ | one `categoryId` serves both roles → Q19 |
+| group-level discount object (`SLS.DiscountItemGroup`) | 🟡 | `Category.discountPercent` is a bare percent with no validity window, no quantity break, no customer-group dimension |
+| price by sale-group × customer-group («اعلامیهٔ قیمت») | ❌ | no customer entity yet (phase 8) and no price list → Q16 |
+| configurable item-code format (appendix پ.۲) | ❌ | SKU and local barcode formats are hardcoded → Q20 |
 | `min/max/reorder level` | ❌ | not in the Sepidar superset either, but asked for by every retail install |
+
+### 5.1 What the research appendix (پیوست: گروه کالا و سلسله‌مراتب) adds
+
+Re-read at the end of this pass. Five findings change or sharpen the design:
+
+1. **Sepidar has two independent group dimensions, not one.** «گروه خرید» is used in
+   inventory reports and may be the basis of item coding; «گروه فروش» is used in sales
+   reports — and `Item.SaleGroupRef` is confirmed to be only the *sale* group (appendix
+   پ.۱, پ.۲). bazaar has exactly one `categoryId` serving both. → **Q19**.
+2. **Auto-coding from the group code is a configurable feature**, not a fixed format:
+   group-code length, how many of the group's digits are copied into the item code,
+   the variable part's length, and the counter's starting value; since v5.1.4 the counter
+   can restart per sub-group (appendix پ.۲). bazaar hardcodes `«prefix»-NNNNN` and
+   `2│CC│9 digits│D`. → **Q20**, and it reinforces Q6.
+3. **Group-level discount is a real schema object in Sepidar** (`SLS.DiscountItemGroup`,
+   `SLS.DiscountItemGroupItem` — names confirmed), which supports Q2/Q16: a discount
+   attached to a group is the normal shape, not an improvisation.
+4. **Price by sale-group × customer-group** exists in Sepidar as «اعلامیهٔ قیمت» —
+   relevant to Q16 option (c). Whether a parent group's price reaches its children was
+   **not** confirmed by any source, so it stays our decision.
+5. **Confirmed absent in Sepidar:** any account link at the group level, and any explicit
+   rule about whether an item may sit on a non-leaf group. Both therefore remain genuine
+   business decisions for bazaar (Q1, Q4) rather than something to copy. Also unconfirmed:
+   the exact FK column name on `INV.Item`, and the columns of `INV.ItemCategory`/`INV.Group`
+   — so the superset below is the only usable mapping target, not a column-for-column port.
 
 **bazaar has that Sepidar does not** (must survive the rewrite): `nameNormalized` (Persian
 matching key), per-category `skuPrefix`/`skuSeq`, `localBarcodeSeq` local EAN-13,
@@ -519,8 +548,10 @@ whether it drives an alert page is a later decision.
 Today: one `Product.price`, plus `PriceCampaign` (percent, time-bounded, flat category list).
 (a) keep one price and extend `PriceCampaign` so a campaign scoped to a group also covers
 its descendants; (b) add a real price list (`item_price(item, price, validFrom, validTo)`)
-and resolve the effective price by date; (c) (b) plus a sale-type dimension (wholesale /
-retail / co-op).
+and resolve the effective price by date; (c) (b) plus a sale-type / customer-group
+dimension (wholesale / retail / co-op) — this is Sepidar's «اعلامیهٔ قیمت», which prices by
+sale group × customer group (research appendix پ.۴), and it needs the customer entity that
+phase 8 has not built yet.
 **Recommendation: (a) for phase 27.** The campaign engine with its rounding and charm-pricing
 is already approved and tested; the one real defect is that a campaign on a parent group
 does not reach its children — that is a small fix inside this phase. (b)/(c) change the POS
@@ -545,6 +576,36 @@ With a real tree, where should quick-add put an item?
 (c) leave the hardcoded slug.
 **Recommendation: (a).** A hardcoded slug breaks the moment someone renames the group, and
 `Organization.defaultCategoryId` already exists as exactly this pattern.
+
+**Q19 — One group dimension, or a separate purchase group and sale group?**
+Sepidar keeps them apart: «گروه خرید» drives inventory reports and item coding, «گروه فروش»
+drives sales reports and price announcements (research appendix پ.۲). bazaar has one
+`categoryId` doing both jobs today.
+(a) one tree, as today — the same group answers "where is it in the warehouse" and "how does
+it report in sales"; (b) two independent trees, two references on the item; (c) one tree
+plus an optional second «گروه فروش» reference on the item, used only by sales reports and
+campaigns, defaulting to the main group.
+**Recommendation: (a).** Two trees doubles every screen, every picker and every inheritance
+fold, and no current install has asked for a sales grouping that differs from its shelf
+grouping. (c) is the cheap escape hatch if you later find one store that needs it — but
+adding it now means maintaining a dimension nobody fills. If you know of a store whose
+sales reporting groups differ from its warehouse groups, say so and the answer becomes (c).
+
+**Q20 — How configurable should the item code format be?**
+Sepidar lets the user set the group-code length, how many of the group's digits are copied
+into the item code, the variable part's length and the counter's start, and (from v5.1.4)
+can restart the counter per sub-group. bazaar hardcodes `«پیشوند»-NNNNN` for the SKU and
+`2│CC│9 رقم│D` for the local barcode.
+(a) keep both formats fixed, and only change *which* ancestor supplies the prefix/`CC`
+(= Q6 option a); (b) make the item-code format configurable per organization (prefix source,
+digit counts, counter start) like Sepidar; (c) (b) plus a per-group choice of whether the
+counter restarts in that group.
+**Recommendation: (a).** The local barcode is EAN-13 and its 13 digits are **not**
+negotiable — `2` + 2 + 9 + check digit is already the maximum packing, so a configurable
+length would only break the barcode. The SKU prefix is already per-group and human-chosen,
+which is the part that actually varies between stores. A code-format settings screen is a
+real cost (and a permanent migration hazard: Dasht itself forbids editing a group's code
+length after definition) for a flexibility no current install has asked for.
 
 ---
 
