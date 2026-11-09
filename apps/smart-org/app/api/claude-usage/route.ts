@@ -3,16 +3,20 @@
 // timer, see `deploy/systemd/README.md`) and adds a `stale` flag per
 // account for the dashboard card to render.
 //
-// Platform-admin only: this is Claude CLI account usage for the three
-// internal stations (saeed/zeynali/redman), not workspace/tenant data —
-// no `WorkspaceRole` has any business reading it, unlike the
-// `OWNER|ADMIN`-gated endpoints elsewhere in this directory
-// (`app/api/users/route.ts`, `app/api/staff-access/route.ts`). Auth gate
-// is `proxy.ts` for "signed in at all"; `currentUser()` below is the
-// only source of `isPlatformAdmin` and is checked as defence in depth.
+// Gate — SMO-M38/2 fix: the SAME "OWNER or PlatformAdmin" rule as the
+// console's `scopeFor` (`lib/console/auth`, card ۶۶), reused rather than
+// re-invented — card 1 had this `isPlatformAdmin`-only, which meant
+// Saeed (a workspace OWNER, not a PlatformAdmin row) could never read
+// it. `linuxUser: null` is deliberate: the `'own'` scope (a non-OWNER
+// member with a pinned station) is for the console, not for these three
+// named CLI accounts, so it's excluded here same as on the dashboard
+// page. Auth gate is `proxy.ts` for "signed in at all"; `currentUser()`
+// below is the only source of `role`/`isPlatformAdmin` and is checked as
+// defence in depth.
 import { NextResponse } from 'next/server'
 import { readFile } from 'node:fs/promises'
 import { currentUser } from '@/lib/current-user'
+import { scopeFor } from '@/lib/console/auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -64,8 +68,9 @@ function isStale(sample: AccountSample): boolean {
 export async function GET() {
   const user = await currentUser()
   if (!user?.id) return err('احراز هویت نشدید', 401)
-  if (!user.isPlatformAdmin) {
-    return err('فقط مدیریت پلتفرم به این بخش دسترسی دارد', 403)
+  const scope = scopeFor({ role: user.role ?? 'MEMBER', isPlatformAdmin: Boolean(user.isPlatformAdmin), linuxUser: null })
+  if (scope?.kind !== 'all') {
+    return err('فقط مالک محیط کاری یا مدیریت پلتفرم دسترسی دارد', 403)
   }
 
   let raw: string
