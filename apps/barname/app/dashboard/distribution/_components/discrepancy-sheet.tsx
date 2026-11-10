@@ -49,6 +49,9 @@ export function DiscrepancySheet({ open, waybill, onOpenChange }: DiscrepancyShe
   const router = useRouter()
   const [photos, setPhotos] = useState<File[]>([])
   const [photoError, setPhotoError] = useState<string | null>(null)
+  // کارت ۲۵: `Discrepancy.clientUuid` تازه بی‌تکرار شد — یک مقدار تازه به ازای هر بارنامه/هر
+  // ثبت دوباره، عیناً منطق `delivery-sheet.tsx`.
+  const [clientUuid, setClientUuid] = useState(() => crypto.randomUUID())
 
   const {
     register,
@@ -66,6 +69,7 @@ export function DiscrepancySheet({ open, waybill, onOpenChange }: DiscrepancyShe
       reset({ waybillId: waybill.id, kind: 'SHORTAGE', count: 1, description: '' })
       setPhotos([])
       setPhotoError(null)
+      setClientUuid(crypto.randomUUID())
     }
   }, [waybill, reset])
 
@@ -73,16 +77,12 @@ export function DiscrepancySheet({ open, waybill, onOpenChange }: DiscrepancyShe
     mutationFn: (values: DiscrepancyFormValues) => {
       const body = new FormData()
       body.set('waybillId', values.waybillId)
+      body.set('clientUuid', clientUuid)
       body.set('kind', values.kind)
       body.set('count', String(values.count))
       if (values.description) body.set('description', values.description)
       for (const file of photos) body.append('photos', file)
-      // کارت ۲۱: برخلاف بارنامه/تحویل، `clientUuid` به این بدنه اضافه نمی‌شود — روت این
-      // مسیر (`discrepancy-schema.ts`'s `DISCREPANCY_ALLOWED_KEYS`، مالک کارت ۲۰) هر کلید
-      // خارج از این فهرست را با ۴۰۰ رد می‌کند و `Discrepancy` هیچ ستون بی‌تکراری ندارد
-      // (`packages/core/database/prisma/barname/schema.prisma:199`) — افزودن آن مسیر
-      // schema را نیاز دارد که مسیر این کارت نیست (`lib/offline/constants.ts`’s header دارد
-      // جزئیات ریسک replay را).
+      // کارت ۲۵: کلید افزوده شد.
 
       return submitQueueable<{ id: string }>('/api/discrepancies', { method: 'POST', body })
     },
