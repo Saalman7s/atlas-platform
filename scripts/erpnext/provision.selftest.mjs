@@ -2,9 +2,11 @@
 // scripts/erpnext/provision.selftest.mjs
 //
 // In-memory fake ERPNext REST server (node:http) + two runs of provision's
-// run() against it. Acceptance test 2 of card 2 (SMO-M41): first run must
-// report 15 changes (7 custom fields + 5 activity types + 3 webhooks),
-// second run 0 changes. No network, no real ERPNext needed.
+// run() against it. First run must report 15 changes (7 custom fields +
+// 5 activity types + 3 webhooks), second run 0 changes. No network, no
+// real ERPNext needed. Webhooks are located by their fixed `name` field
+// (atlas-task-on-update / atlas-todo-after-insert / atlas-project-on-update)
+// — not by filter — so computeName must honour body.name when present.
 
 import http from 'node:http';
 import { run } from './provision.mjs';
@@ -22,6 +24,9 @@ function startFakeErp() {
   function computeName(doctype, body) {
     if (doctype === 'Custom Field') return `${body.dt}-${body.fieldname}`;
     if (doctype === 'Activity Type') return body.activity_type;
+    // Webhooks are provisioned with a fixed `name` so the second run finds
+    // them by that name via GET; honour it here so idempotency works.
+    if (body.name) return body.name;
     counter += 1;
     return `${doctype}-${counter}`;
   }

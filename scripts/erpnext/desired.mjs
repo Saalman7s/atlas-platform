@@ -98,19 +98,56 @@ export function customFields() {
 
 export const ACTIVITY_TYPES = ['توسعه', 'طراحی', 'پشتیبانی', 'جلسه', 'agent'];
 
-// Webhook docs have no deterministic name in Frappe (naming_series: hash), so
-// they are located by filter (doctype + event + url), not by name.
+// Webhook docs — fixed names so inserts are idempotent (Frappe raises
+// "Please set the document name" if `name` is missing on insert).
+// Three webhooks, not four: Timesheet is deferred to phase 2 (no
+// notification need in phase 1; card 9 architecture note).
+// request_structure: 'JSON' + webhook_json (Jinja template) — 'Form' and
+// 'Form URL-Encoded' are the only valid non-JSON values in Frappe v16; our
+// earlier 'Form' value sent an empty body (no webhook_data/webhook_json).
 export function webhookDocs({ webhookUrl, webhookSecret }) {
-  return ['Project', 'Task', 'Timesheet'].map((doctype) => ({
-    webhook_doctype: doctype,
-    webhook_docevent: 'on_update',
-    request_url: webhookUrl,
-    // Form posts the full doc as form fields (incl. name/doctype/modified) —
-    // simpler than JSON's webhook_data row mapping for what card 9 needs.
-    request_structure: 'Form',
-    enable_security: 1,
-    webhook_secret: webhookSecret || '',
-  }));
+  return [
+    {
+      name: 'atlas-task-on-update',
+      webhook_doctype: 'Task',
+      webhook_docevent: 'on_update',
+      request_url: webhookUrl,
+      request_structure: 'JSON',
+      request_method: 'POST',
+      timeout: 5,
+      enable_security: 1,
+      webhook_secret: webhookSecret || '',
+      webhook_json:
+        '{\n "doctype": "{{ doc.doctype }}",\n "name": "{{ doc.name }}",\n "status": "{{ doc.status }}",\n "subject": "{{ doc.subject }}",\n "project": "{{ doc.project }}",\n "exp_end_date": "{{ doc.exp_end_date }}",\n "owner": "{{ doc.owner }}",\n "modified_by": "{{ doc.modified_by }}",\n "atlas_session_code": "{{ doc.atlas_session_code }}"\n}',
+    },
+    {
+      name: 'atlas-todo-after-insert',
+      webhook_doctype: 'ToDo',
+      webhook_docevent: 'after_insert',
+      condition: 'doc.reference_type == "Task"',
+      request_url: webhookUrl,
+      request_structure: 'JSON',
+      request_method: 'POST',
+      timeout: 5,
+      enable_security: 1,
+      webhook_secret: webhookSecret || '',
+      webhook_json:
+        '{\n "doctype": "ToDo",\n "name": "{{ doc.name }}",\n "reference_type": "{{ doc.reference_type }}",\n "reference_name": "{{ doc.reference_name }}",\n "allocated_to": "{{ doc.allocated_to }}",\n "assigned_by": "{{ doc.assigned_by }}",\n "status": "{{ doc.status }}",\n "date": "{{ doc.date }}"\n}',
+    },
+    {
+      name: 'atlas-project-on-update',
+      webhook_doctype: 'Project',
+      webhook_docevent: 'on_update',
+      request_url: webhookUrl,
+      request_structure: 'JSON',
+      request_method: 'POST',
+      timeout: 5,
+      enable_security: 1,
+      webhook_secret: webhookSecret || '',
+      webhook_json:
+        '{\n "doctype": "Project",\n "name": "{{ doc.name }}",\n "project_name": "{{ doc.project_name }}",\n "status": "{{ doc.status }}",\n "atlas_workspace_id": "{{ doc.atlas_workspace_id }}"\n}',
+    },
+  ];
 }
 
 // Roles are only checked for existence, never created (card's explicit rule).
