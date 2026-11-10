@@ -122,7 +122,21 @@ class LiveSession:
     """All per-session windowing state. One instance for the process's
     entire lifetime (one child == one session)."""
 
-    def __init__(self, model, T, sample_rate, chunk_ms, overlap_ms, window_cap_ms, language):
+    def __init__(
+        self,
+        model,
+        T,
+        sample_rate,
+        chunk_ms,
+        overlap_ms,
+        window_cap_ms,
+        language,
+        max_new_tokens=None,
+        hallucination_silence_threshold=2.0,
+        no_repeat_ngram_size=3,
+        repetition_penalty=1.1,
+        temperature=(0.0, 0.2),
+    ):
         self.model = model
         self.T = T
         self.sample_rate = sample_rate
@@ -130,6 +144,43 @@ class LiveSession:
         self.overlap_ms = overlap_ms
         self.window_cap_ms = window_cap_ms
         self.language = language
+        # 🔴 Bug fix (measured on 103: one fa-large chunk decoded for 32.7s —
+        # hallucination/long autoregressive run, see README "Live sessions"
+        # measurement table). Four faster-whisper 1.2.1 knobs (verified
+        # present via `inspect.signature(WhisperModel.transcribe)` against
+        # the installed /opt/transcriber/site/faster_whisper, all four
+        # accepted) bound worst-case decode time for one window instead of
+        # only bounding it indirectly through WINDOW_CAP_MS (which bounds
+        # input length, not generated-token count):
+        #   - max_new_tokens: hard cap on generated tokens. Sized for the
+        #     window length at ~10 tokens/s of audio (a live window is
+        #     speech-dense Persian, not silence) if the caller did not pass
+        #     one explicitly — ~120 tokens for the default 12s cap, matching
+        #     the card's own "~100-120 tokens" estimate, but tied to
+        #     `window_cap_ms` so it does not silently mismatch if that
+        #     changes later.
+        #   - no_repeat_ngram_size=3: stops the SAME 3-gram from being
+        #     generated twice — this is the direct cause of the 32.7s run
+        #     (faster-whisper's own repeated "خیلی خیلی خیلی..." loop), so
+        #     this prevents the slow decode from happening at all, not just
+        #     filtering its output after the fact (the existing
+        #     `is_repetitive_segment` filter below still runs as a
+        #     belt-and-suspenders drop for whatever gets through).
+        #   - repetition_penalty=1.1: mild additional discouragement of
+        #     repeated tokens, cheap and compounds with no_repeat_ngram_size.
+        #   - temperature=[0.0, 0.2] (not the library default
+        #     [0.0,0.2,0.4,0.6,0.8,1.0]): faster-whisper retries the WHOLE
+        #     window at the next temperature whenever compression_ratio or
+        #     avg_logprob fail their thresholds, so six candidate
+        #     temperatures is a worst case of 6x decode time for one window;
+        #     capping the fallback ladder at two keeps that worst case at 2x
+        #     and anything beyond fa-large's two best temperatures was never
+        #     it getting MORE right, so quality has no downside here.
+        self.max_new_tokens = max_new_tokens or max(60, min(200, round(window_cap_ms / 1000.0 * 10)))
+        self.hallucination_silence_threshold = hallucination_silence_threshold
+        self.no_repeat_ngram_size = no_repeat_ngram_size
+        self.repetition_penalty = repetition_penalty
+        self.temperature = list(temperature)
 
         self._np = __import__("numpy")
         self._carry = self._np.zeros(0, dtype="float32")
@@ -185,6 +236,13 @@ class LiveSession:
             # into a repetition loop across the whole rest of a long file.
             condition_on_previous_text=False,
             initial_prompt=None,
+            # Decode-time bound — see the long comment in __init__ for why
+            # each of these five.
+            max_new_tokens=self.max_new_tokens,
+            hallucination_silence_threshold=self.hallucination_silence_threshold,
+            no_repeat_ngram_size=self.no_repeat_ngram_size,
+            repetition_penalty=self.repetition_penalty,
+            temperature=self.temperature,
         )
 
         out = []
@@ -229,7 +287,24 @@ def main():
     ap.add_argument("--chunk-ms", type=float, default=10000.0, help="nominal chunk duration, used only to size a gap when a seq is missing")
     ap.add_argument("--overlap-ms", type=float, default=2000.0)
     ap.add_argument("--window-cap-ms", type=float, default=12000.0)
+    # Decode-time bound knobs (see LiveSession.__init__'s comment) — all
+    # optional, all documented in README.md "Live sessions" with their
+    # defaults so a measurement re-run can override them without editing
+    # this file.
+    ap.add_argument("--max-new-tokens", type=int, default=None, help="default: ~10 tokens/s of --window-cap-ms, clamped to [60,200]")
+    ap.add_argument("--hallucination-silence-threshold", type=float, default=2.0)
+    ap.add_argument("--no-repeat-ngram-size", type=int, default=3)
+    ap.add_argument("--repetition-penalty", type=float, default=1.1)
+    ap.add_argument("--temperature", default="0.0,0.2", help="comma-separated fallback ladder, e.g. '0.0,0.2'")
     args = ap.parse_args()
+    try:
+        temperature = [float(t) for t in args.temperature.split(",") if t.strip()]
+    except ValueError as err:
+        _emit({"type": "fatal", "message": f"bad --temperature {args.temperature!r}: {err}"})
+        sys.exit(1)
+    if not temperature:
+        _emit({"type": "fatal", "message": f"--temperature {args.temperature!r} produced an empty list"})
+        sys.exit(1)
 
     try:
         T = _load_transcribe_module(args.tool_dir)
@@ -268,6 +343,11 @@ def main():
         overlap_ms=args.overlap_ms,
         window_cap_ms=args.window_cap_ms,
         language=args.language,
+        max_new_tokens=args.max_new_tokens,
+        hallucination_silence_threshold=args.hallucination_silence_threshold,
+        no_repeat_ngram_size=args.no_repeat_ngram_size,
+        repetition_penalty=args.repetition_penalty,
+        temperature=temperature,
     )
 
     _emit({"type": "ready", "model": args.model, "device": dev, "computeType": ct})
