@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { currentUser } from '@/lib/current-user'
 import { db, WorkspaceRole } from '@/lib/db'
+import { revokeMembership, provisionMembership } from '@/lib/pm/provision-user'
 
 export const dynamic = 'force-dynamic'
 
@@ -79,6 +80,16 @@ export async function PATCH(
       data: { isActive },
       select: { id: true, isActive: true, role: true },
     })
+    // ERP hook: بی ErpSiteLink ⇒ بی‌صدا هیچ؛ خطای ERP لاگ می‌شود ولی پاسخ را نمی‌شکند
+    try {
+      if (isActive) {
+        await provisionMembership(id)
+      } else {
+        await revokeMembership(id)
+      }
+    } catch (erpErr) {
+      console.error('[api/users/[id]] خطای ERP در hook isActive:', erpErr instanceof Error ? erpErr.message : erpErr)
+    }
     return NextResponse.json({ success: true, data: updated })
   }
 
