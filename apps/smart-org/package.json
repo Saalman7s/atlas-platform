@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@atlas/database": "workspace:*",
+    "@atlas/erpnext": "workspace:*",
     "@atlas/persian-date": "workspace:*",
     "@atlas/s3": "workspace:*",
     "@atlas/sms": "workspace:*",
