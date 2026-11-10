@@ -31,6 +31,13 @@ export function createSubmit(
    *   that rejects with a network `TypeError` even while `onLine` is stale-`true`) and no worker
    *   is controlling this page yet, so the request never reached the worker at all. `enqueueRaw`
    *   writes it into the same store the worker drains, so it is not lost either way.
+   *
+   * Caller requirement (found the hard way, card 33, BRB-M3): any TanStack Query `useMutation`
+   * whose `mutationFn` calls this needs `networkMode: 'always'`. The default, `'online'`, pauses
+   * a mutation — never calls `mutationFn` — while `navigator.onLine` is false, which starves
+   * this exact offline branch of the one call it exists to handle; the mutation sits forever in
+   * `isPending` instead of queuing. This function's own `navigator.onLine` check is what the
+   * mutation needs React Query to get out of the way for, not a second layer of the same gating.
    */
   return async function submitQueueable<T>(url: string, init: RequestInit): Promise<QueueableResult<T>> {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
