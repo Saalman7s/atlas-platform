@@ -138,6 +138,55 @@ const CONFIGURED_MODEL_NAMES = (process.env.TRANSCRIBER_MODELS || 'fa-turbo,fa-l
   .map((s) => s.trim())
   .filter(Boolean);
 
+// ──────────────────────────────────────────────────── live sessions, config
+// Card 1 (docs/smart-org/tasks/meeting-assistant/PLAN.md §2.2, §4) — one
+// resident `worker/live_worker.py` child per live session, never more than
+// one at a time (second `POST /live` ⇒ 409 `live_busy`). See the "live
+// session" section below for the implementation; everything here is just
+// the knobs, same spirit as the clip policy knobs above.
+
+// Overridable so __checks__ can point this at a fake worker with no real
+// model (same idea as TRANSCRIBER_HOST_MEMAVAIL_FILE below) — the real
+// default is this service's own worker/live_worker.py.
+const TRANSCRIBER_LIVE_WORKER_PATH =
+  process.env.TRANSCRIBER_LIVE_WORKER_PATH || path.join(__dirname, 'worker', 'live_worker.py');
+if (!fs.existsSync(TRANSCRIBER_LIVE_WORKER_PATH)) {
+  fail(`TRANSCRIBER_LIVE_WORKER_PATH="${TRANSCRIBER_LIVE_WORKER_PATH}" does not exist.`);
+}
+
+// Separate from TRANSCRIBER_MIN_AVAILABLE_MB: a live session holds its
+// model resident for the whole meeting, not just one spawn — see
+// README.md "Live sessions" for the measured peak RSS this default is
+// derived from (re-measure before trusting it on a different machine).
+const TRANSCRIBER_LIVE_MIN_AVAILABLE_MB = Number(process.env.TRANSCRIBER_LIVE_MIN_AVAILABLE_MB) || 2560;
+// Card: "idle close after TRANSCRIBER_LIVE_IDLE_MS (default 60000) kills
+// the child" — reset on every chunk, not just at session start.
+const TRANSCRIBER_LIVE_IDLE_MS = Number(process.env.TRANSCRIBER_LIVE_IDLE_MS) || 60_000;
+// Card's own measurement sweep (4/6/8); this is the thread count a
+// `POST /live` call gets when it omits `threads`.
+const TRANSCRIBER_LIVE_THREADS = Number(process.env.TRANSCRIBER_LIVE_THREADS) || 4;
+// Nominal chunk duration, passed straight through to the worker's own
+// `--chunk-ms` (used there only to size a gap when a seq is missing) and
+// used here identically for the same purpose in the lag calculation below
+// — the two MUST agree, hence one env var feeding both sides instead of
+// two numbers that could drift apart.
+const TRANSCRIBER_LIVE_CHUNK_MS = Number(process.env.TRANSCRIBER_LIVE_CHUNK_MS) || 10_000;
+// Model load can legitimately take a while (a few seconds for fa-turbo,
+// more under memory pressure) — generous on purpose; a slow load is not
+// the same failure as a wedged worker (see TRANSCRIBER_LIVE_CHUNK_TIMEOUT_MS).
+const TRANSCRIBER_LIVE_READY_TIMEOUT_MS = Number(process.env.TRANSCRIBER_LIVE_READY_TIMEOUT_MS) || 60_000;
+// 🔴 Not in the card's own list — added because the window cap (12s)
+// bounds the worker's own DECODE time but not wall-clock time if it gets
+// CPU-starved or wedges; without a per-chunk timeout here, a hung worker
+// would hold the one live slot forever with no way for a caller to
+// recover short of restarting this whole service. On timeout, the worker
+// is killed and the session torn down (see sendChunkToWorker/closeLiveSession).
+const TRANSCRIBER_LIVE_CHUNK_TIMEOUT_MS = Number(process.env.TRANSCRIBER_LIVE_CHUNK_TIMEOUT_MS) || 20_000;
+// Protocol constant, not a knob: the card fixes the wire format as "raw
+// PCM s16le mono 16 kHz" — changing this number alone would silently
+// mis-decode every chunk, so it is not read from the environment.
+const LIVE_SAMPLE_RATE = 16000;
+
 // ───────────────────────────────────── model availability probe (startup)
 
 /**
@@ -409,6 +458,77 @@ function readBodyToFile(req, destPath, maxBytes) {
   });
 }
 
+/** Same streaming-with-a-cap shape as readBodyToFile, but collecting into
+ * memory for the small JSON bodies `POST /live` takes (never a file —
+ * there is nothing to clean up on this path). */
+function readJsonBody(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let rejected = false;
+    req.on('data', (chunk) => {
+      if (rejected) return;
+      size += chunk.length;
+      if (size > maxBytes) {
+        rejected = true;
+        reject(Object.assign(new Error('body too large'), { code: 'TOO_LARGE' }));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (rejected) return;
+      const raw = Buffer.concat(chunks).toString('utf8').trim();
+      if (!raw) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(raw));
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', (err) => {
+      if (!rejected) {
+        rejected = true;
+        reject(err);
+      }
+    });
+  });
+}
+
+/** Same shape again, for the raw-PCM `POST /live/:id/chunk` body — kept in
+ * memory (never a file) because it needs to become base64 for the
+ * worker's stdin, and a ~10s mono 16kHz chunk (~320KB) is tiny next to
+ * TRANSCRIBER_MAX_BYTES. */
+function readBodyToBuffer(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let rejected = false;
+    req.on('data', (chunk) => {
+      if (rejected) return;
+      size += chunk.length;
+      if (size > maxBytes) {
+        rejected = true;
+        reject(Object.assign(new Error('body too large'), { code: 'TOO_LARGE' }));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (!rejected) resolve(Buffer.concat(chunks));
+    });
+    req.on('error', (err) => {
+      if (!rejected) {
+        rejected = true;
+        reject(err);
+      }
+    });
+  });
+}
+
 function sendJson(res, status, body) {
   if (res.writableEnded) return;
   res.writeHead(status, { 'content-type': 'application/json' });
@@ -595,6 +715,467 @@ async function runJob(req, res, model, ext) {
   }
 }
 
+// ──────────────────────────────────────────────────────────── live sessions
+//
+// At most one `LiveSession` at a time, tracked in the module-level
+// `liveSession` variable (null when idle). `liveSessionStarting` closes the
+// race where a second `POST /live` arrives while the first child is still
+// spawning/loading — Node runs one callback at a time so this is a simple
+// flag, not a mutex.
+//
+// Protocol with the child (worker/live_worker.py, documented in full
+// there): newline-delimited JSON over stdin/stdout. Node writes exactly one
+// `{"type":"chunk",...}` line per `POST /live/:id/chunk` and relies on
+// STRICT FIFO ORDER to match the one response line that comes back to the
+// request that caused it — never on `seq` (a duplicate `seq` gets its own
+// response line too, just a cached one). `session.writeLock` is a promise
+// chain that serializes "write this chunk's line, then await its matching
+// response" per session, so two chunk requests racing on the network can
+// never interleave their writes out of order.
+let liveSession = null;
+let liveSessionStarting = false;
+
+/** Feeds `session.child`'s stdout through a line splitter and hands each
+ * parsed JSON line to `session.onLine` — swapped out once, by the caller,
+ * from "waiting for ready/fatal" to "dispatch to the next pending chunk". */
+function wireLiveStdout(session) {
+  session.child.stdout.on('data', (chunk) => {
+    session.stdoutBuf += chunk.toString('utf8');
+    let idx;
+    while ((idx = session.stdoutBuf.indexOf('\n')) !== -1) {
+      const line = session.stdoutBuf.slice(0, idx);
+      session.stdoutBuf = session.stdoutBuf.slice(idx + 1);
+      if (!line.trim()) continue;
+      let msg;
+      try {
+        msg = JSON.parse(line);
+      } catch (err) {
+        console.error(`[transcriber] live session ${session.id} emitted a non-JSON stdout line: ${line.slice(0, 300)}`);
+        continue;
+      }
+      try {
+        session.onLine(msg);
+      } catch (err) {
+        console.error(`[transcriber] live session ${session.id} onLine handler threw: ${err.stack || err.message}`);
+      }
+    }
+  });
+}
+
+/** Normal-operation line handler (installed once `ready` has fired): every
+ * line after that point is the response to exactly the oldest still-pending
+ * chunk request, in order — see the big comment above. */
+function dispatchLiveLine(session, msg) {
+  const pending = session.pendingChunks.shift();
+  if (!pending) {
+    console.error(`[transcriber] live session ${session.id} emitted a line with no pending chunk request: ${JSON.stringify(msg)}`);
+    return;
+  }
+  pending.resolve(msg);
+}
+
+/** Writes one chunk request line and resolves/rejects with the worker's
+ * matching response line (FIFO — see dispatchLiveLine). Rejects with a
+ * `CHUNK_TIMEOUT`-coded error if nothing comes back within
+ * TRANSCRIBER_LIVE_CHUNK_TIMEOUT_MS — the caller is responsible for tearing
+ * the session down in that case (a worker that misses one deadline cannot
+ * be trusted to answer the next one either, and must not keep the single
+ * live slot occupied). */
+function sendChunkToWorker(session, seq, pcmBase64) {
+  return new Promise((resolve, reject) => {
+    const entry = {
+      resolve: (msg) => {
+        clearTimeout(entry.timer);
+        resolve(msg);
+      },
+      reject: (err) => {
+        clearTimeout(entry.timer);
+        reject(err);
+      },
+      timer: null,
+    };
+    entry.timer = setTimeout(() => {
+      const idx = session.pendingChunks.indexOf(entry);
+      if (idx !== -1) session.pendingChunks.splice(idx, 1);
+      reject(Object.assign(new Error('live worker did not respond in time'), { code: 'CHUNK_TIMEOUT' }));
+    }, TRANSCRIBER_LIVE_CHUNK_TIMEOUT_MS);
+    session.pendingChunks.push(entry);
+    try {
+      session.child.stdin.write(`${JSON.stringify({ type: 'chunk', seq, pcm: pcmBase64 })}\n`);
+    } catch (err) {
+      const idx = session.pendingChunks.indexOf(entry);
+      if (idx !== -1) session.pendingChunks.splice(idx, 1);
+      entry.reject(err);
+    }
+  });
+}
+
+function resetLiveIdleTimer(session) {
+  session.lastActivityAt = Date.now();
+  if (session.idleTimer) clearTimeout(session.idleTimer);
+  session.idleTimer = setTimeout(() => {
+    console.log(`[transcriber] live session ${session.id} idle for ${TRANSCRIBER_LIVE_IDLE_MS}ms — closing`);
+    closeLiveSession(session, 'idle_timeout').catch((err) =>
+      console.error(`[transcriber] live session ${session.id} idle close failed: ${err.message}`)
+    );
+  }, TRANSCRIBER_LIVE_IDLE_MS);
+}
+
+/** Graceful shutdown: tells the child to close, gives it 2s, SIGKILLs if
+ * it's still alive, then clears all session bookkeeping. Idempotent —
+ * `session.closed` guards against running twice (e.g. idle timer firing
+ * right as a DELETE request is also closing the same session). Any chunk
+ * request still queued behind `session.writeLock` when this runs is
+ * rejected, never left hanging. */
+async function closeLiveSession(session, reason) {
+  if (session.closed) return;
+  session.closed = true;
+  if (session.idleTimer) clearTimeout(session.idleTimer);
+  for (const pending of session.pendingChunks) {
+    pending.reject(Object.assign(new Error(`live session closed (${reason})`), { code: 'SESSION_CLOSED' }));
+  }
+  session.pendingChunks = [];
+  try {
+    session.child.stdin.write(`${JSON.stringify({ type: 'close' })}\n`);
+  } catch {
+    // stdin already gone — child is dead or dying, the kill-timer below covers it
+  }
+  await new Promise((resolve) => {
+    if (session.child.exitCode !== null || session.child.signalCode !== null) {
+      resolve();
+      return;
+    }
+    const killTimer = setTimeout(() => {
+      try {
+        session.child.kill('SIGKILL');
+      } catch {
+        // already gone
+      }
+    }, 2000);
+    session.child.once('exit', () => {
+      clearTimeout(killTimer);
+      resolve();
+    });
+  });
+  if (liveSession === session) liveSession = null;
+  console.log(`[transcriber] live session ${session.id} closed (${reason})`);
+}
+
+/** `POST /live` — spawns the resident worker, waits for its one `ready`
+ * line (or a `fatal` line / early exit), and only THEN publishes the
+ * session as the single global live slot. A worker that fails to load
+ * never occupies that slot. */
+async function handleCreateLiveSession(req, res) {
+  if (liveSession || liveSessionStarting) {
+    sendJson(res, 409, { error: 'live_busy', message: 'یک نشست زندهٔ رونویسی همین حالا در حال اجراست.' });
+    req.resume();
+    return;
+  }
+  liveSessionStarting = true;
+  try {
+    let body;
+    try {
+      body = await readJsonBody(req, 8192);
+    } catch (err) {
+      sendJson(res, err.code === 'TOO_LARGE' ? 413 : 400, {
+        error: err.code === 'TOO_LARGE' ? 'payload_too_large' : 'bad_request',
+        message: err.code === 'TOO_LARGE' ? 'بدنهٔ درخواست بیش از حد مجاز است.' : 'بدنهٔ درخواست JSON معتبر نیست.',
+      });
+      return;
+    }
+
+    const requestedModel = body && typeof body.model === 'string' ? body.model.trim() : '';
+    const model = requestedModel || TRANSCRIBER_DEFAULT_MODEL;
+    if (!allowedModels.has(model)) {
+      sendJson(res, 503, { error: 'model_unavailable', message: `مدل «${model}» آماده نیست.` });
+      return;
+    }
+
+    let threads = TRANSCRIBER_LIVE_THREADS;
+    if (body && body.threads !== undefined) {
+      const t = Number(body.threads);
+      if (Number.isInteger(t) && t > 0) threads = t;
+    }
+
+    // Same gate shape as the clip endpoint (min of CT/host MemAvailable),
+    // but against the live-specific floor — a resident model is held for
+    // the whole session, not released after one spawn.
+    const availableMb = memAvailableMb();
+    if (availableMb !== null && availableMb < TRANSCRIBER_LIVE_MIN_AVAILABLE_MB) {
+      sendJson(res, 503, {
+        error: 'insufficient_memory',
+        message: `حافظهٔ آزاد کافی نیست (${availableMb} مگابایت از ${TRANSCRIBER_LIVE_MIN_AVAILABLE_MB} مگابایت لازم) برای بار کردن مدل زندهٔ «${model}».`,
+      });
+      return;
+    }
+
+    const id = crypto.randomUUID();
+    const child = spawn(
+      TRANSCRIBER_PYTHON,
+      [
+        TRANSCRIBER_LIVE_WORKER_PATH,
+        '--tool-dir', TRANSCRIBER_TOOL_DIR,
+        '--model', model,
+        '--threads', String(threads),
+        '--chunk-ms', String(TRANSCRIBER_LIVE_CHUNK_MS),
+      ],
+      { cwd: TRANSCRIBER_TOOL_DIR, stdio: ['pipe', 'pipe', 'pipe'], env: process.env }
+    );
+
+    try {
+      // Card: "child nice 5" — live is more important than the second-pass
+      // job (nice 10) but still below interactive work on this shared host.
+      os.setPriority(child.pid, 5);
+    } catch (err) {
+      console.error(`[transcriber] live setPriority(5) failed for pid ${child.pid}: ${err.message}`);
+    }
+    try {
+      // Same must as the clip endpoint: the OOM victim must be this
+      // transcription worker, never a colleague's next-server.
+      fs.writeFileSync(`/proc/${child.pid}/oom_score_adj`, '1000');
+    } catch (err) {
+      console.error(`[transcriber] live oom_score_adj=1000 failed for pid ${child.pid}: ${err.message}`);
+    }
+
+    const session = {
+      id,
+      child,
+      model,
+      threads,
+      startedAt: 0,
+      lastActivityAt: 0,
+      idleTimer: null,
+      pendingChunks: [],
+      lastAccountedSeq: -1,
+      audioTimelineMs: 0,
+      chunksProcessed: 0,
+      writeLock: Promise.resolve(),
+      closed: false,
+      stdoutBuf: '',
+      onLine: null,
+    };
+
+    let stderrBuf = '';
+    child.stderr.on('data', (chunk) => {
+      const text = chunk.toString('utf8');
+      if (stderrBuf.length < 4000) stderrBuf += text;
+      process.stderr.write(`[transcriber] [live_worker ${id.slice(0, 8)}] ${text}`);
+    });
+
+    let readyResolve;
+    let readyReject;
+    const ready = new Promise((resolve, reject) => {
+      readyResolve = resolve;
+      readyReject = reject;
+    });
+    const readyTimer = setTimeout(
+      () => readyReject(new Error('live worker did not become ready in time')),
+      TRANSCRIBER_LIVE_READY_TIMEOUT_MS
+    );
+
+    session.onLine = (msg) => {
+      clearTimeout(readyTimer);
+      if (msg.type === 'ready') {
+        session.onLine = (m) => dispatchLiveLine(session, m);
+        readyResolve(msg);
+      } else if (msg.type === 'fatal') {
+        readyReject(Object.assign(new Error(msg.message || 'live worker failed to load'), { fatal: true }));
+      } else {
+        readyReject(new Error(`unexpected first line from live worker: ${JSON.stringify(msg)}`));
+      }
+    };
+    wireLiveStdout(session);
+
+    // Covers both "crashed before ever emitting a line" (rejects `ready`,
+    // a no-op if it already settled) and "crashed later, mid-session"
+    // (tears the published session down) — see closeLiveSession's own
+    // `session.closed` guard for why the graceful-close path doesn't
+    // double-run this.
+    child.once('exit', (code, signal) => {
+      clearTimeout(readyTimer);
+      readyReject(new Error(`live worker exited before becoming ready (code=${code} signal=${signal})`));
+      if (session.closed) return;
+      session.closed = true;
+      console.error(`[transcriber] live session ${id} worker exited unexpectedly (code=${code} signal=${signal})`);
+      if (session.idleTimer) clearTimeout(session.idleTimer);
+      for (const pending of session.pendingChunks) {
+        pending.reject(Object.assign(new Error('live worker exited unexpectedly'), { code: 'WORKER_DIED' }));
+      }
+      session.pendingChunks = [];
+      if (liveSession === session) liveSession = null;
+    });
+
+    try {
+      await ready;
+    } catch (err) {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // already gone
+      }
+      console.error(
+        `[transcriber] live session ${id} failed to start: ${err.message}${stderrBuf ? ` stderr=${stderrBuf.slice(0, 500)}` : ''}`
+      );
+      sendJson(res, 500, { error: 'live_start_failed', message: 'کارگر زندهٔ رونویسی بار نشد.' });
+      return;
+    }
+
+    if (session.closed) {
+      // Extremely unlikely but possible: the child emitted `ready` and then
+      // died in the same tick, before this line ran. Never publish a dead
+      // session as the live slot.
+      sendJson(res, 500, { error: 'live_start_failed', message: 'کارگر زندهٔ رونویسی بار شد اما فوراً بسته شد.' });
+      return;
+    }
+
+    session.startedAt = Date.now();
+    resetLiveIdleTimer(session);
+    liveSession = session;
+    sendJson(res, 200, { sessionId: id, model });
+  } finally {
+    liveSessionStarting = false;
+  }
+}
+
+/** One chunk's worth of work, always run inside `session.writeLock` so
+ * writes to the worker's stdin happen in arrival order. Never throws —
+ * every path resolves by writing to `res` (or returning early because the
+ * session already closed out from under this queued call). */
+async function processLiveChunk(session, seq, pcm, res) {
+  try {
+    if (session.closed) {
+      sendJson(res, 404, { error: 'session_not_found', message: 'نشست زندهٔ پیش از این بسته شده است.' });
+      return;
+    }
+    resetLiveIdleTimer(session);
+
+    // Absolute-time bookkeeping for `lagMs`: wall-clock time elapsed since
+    // the session became ready, minus the audio timeline accounted for so
+    // far. Real chunks advance the timeline by their OWN decoded duration
+    // (exact, from the PCM byte length — s16le mono LIVE_SAMPLE_RATE);
+    // a missing seq advances it by the NOMINAL chunk duration instead
+    // (there is no real audio to measure), same accounting the worker
+    // itself does for `buffer_end_ms`. A duplicate/stale seq (<=
+    // lastAccountedSeq) never double-advances it.
+    const durationMs = (pcm.length / 2 / LIVE_SAMPLE_RATE) * 1000;
+    if (seq > session.lastAccountedSeq) {
+      const missing = seq - session.lastAccountedSeq - 1;
+      if (missing > 0) session.audioTimelineMs += missing * TRANSCRIBER_LIVE_CHUNK_MS;
+      session.audioTimelineMs += durationMs;
+      session.lastAccountedSeq = seq;
+    }
+
+    let result;
+    try {
+      result = await sendChunkToWorker(session, seq, pcm.toString('base64'));
+    } catch (err) {
+      if (err.code === 'CHUNK_TIMEOUT') {
+        closeLiveSession(session, 'chunk_timeout').catch((closeErr) =>
+          console.error(`[transcriber] live session ${session.id} close-after-timeout failed: ${closeErr.message}`)
+        );
+        sendJson(res, 504, { error: 'timeout', message: 'کارگر زندهٔ رونویسی به‌موقع پاسخ نداد.' });
+      } else {
+        sendJson(res, 500, { error: 'worker_died', message: 'کارگر رونویسی زنده غیرمنتظره بسته شد.' });
+      }
+      return;
+    }
+
+    if (result.type === 'error') {
+      sendJson(res, 500, { error: 'chunk_failed', message: result.message || 'خطای پردازش تکه.' });
+      return;
+    }
+
+    session.chunksProcessed += 1;
+    const lagMs = Math.max(0, Date.now() - session.startedAt - session.audioTimelineMs);
+    // 🔴 Improvement over the card's own response shape: it lists
+    // `{segments, processingMs, lagMs}` but the Prisma plan (PLAN.md
+    // §2.1, `MeetingLiveSegment.gap`) needs to know per-chunk whether this
+    // was a jaafal (missing-seq) chunk to persist that flag — the worker
+    // already computes it, so surfacing it here costs nothing and saves
+    // card 4 from re-deriving it from seq gaps itself.
+    sendJson(res, 200, {
+      segments: Array.isArray(result.segments) ? result.segments : [],
+      processingMs: result.processingMs,
+      lagMs: Math.round(lagMs),
+      gap: Boolean(result.gap),
+    });
+  } catch (err) {
+    console.error(`[transcriber] live chunk handling error: ${err.stack || err.message}`);
+    sendJson(res, 500, { error: 'internal_error', message: 'خطای داخلی سرویس رونویسی زنده.' });
+  }
+}
+
+/** `POST /live/:id/chunk?seq=N` — validates the session id and seq, reads
+ * the raw PCM body, then hands off to `processLiveChunk` inside the
+ * session's write lock (see the big comment above `liveSession`). */
+async function handleLiveChunk(req, res, sessionId, seqRaw) {
+  if (!liveSession || liveSession.id !== sessionId) {
+    sendJson(res, 404, { error: 'session_not_found', message: 'نشست زندهٔ یافت نشد یا پیش از این بسته شده.' });
+    req.resume();
+    return;
+  }
+  const session = liveSession;
+  const seq = Number(seqRaw);
+  if (seqRaw === null || !Number.isInteger(seq) || seq < 0) {
+    sendJson(res, 400, { error: 'bad_request', message: 'پارامتر seq باید عدد صحیح نامنفی باشد.' });
+    req.resume();
+    return;
+  }
+
+  let pcm;
+  try {
+    pcm = await readBodyToBuffer(req, TRANSCRIBER_MAX_BYTES);
+  } catch (err) {
+    if (err.code === 'TOO_LARGE') {
+      sendJson(res, 413, { error: 'payload_too_large', message: 'تکه‌ی صوتی بیش از حد مجاز است.' });
+    } else {
+      sendJson(res, 400, { error: 'bad_request', message: 'بدنهٔ درخواست خوانده نشد.' });
+    }
+    return;
+  }
+
+  session.writeLock = session.writeLock
+    .then(() => processLiveChunk(session, seq, pcm, res))
+    .catch((err) => console.error(`[transcriber] live session ${session.id} writeLock chain error: ${err.stack || err.message}`));
+}
+
+/** `DELETE /live/:id`. */
+async function handleDeleteLiveSession(req, res, sessionId) {
+  req.resume();
+  if (!liveSession || liveSession.id !== sessionId) {
+    sendJson(res, 404, { error: 'session_not_found', message: 'نشست زندهٔ یافت نشد.' });
+    return;
+  }
+  const session = liveSession;
+  await closeLiveSession(session, 'client_request');
+  sendJson(res, 200, { ok: true, sessionId: session.id });
+}
+
+/** `GET /health` — same auth as every other endpoint (card: an
+ * unauthenticated caller must not even learn service state), so this is
+ * not a plain liveness probe a load balancer could hit anonymously. */
+function handleHealth(req, res) {
+  req.resume();
+  sendJson(res, 200, {
+    ok: true,
+    models: { configured: CONFIGURED_MODEL_NAMES, ready: [...allowedModels] },
+    clip: { busyCount, queueDepth: queueDepth() },
+    live: liveSession
+      ? {
+          sessionId: liveSession.id,
+          model: liveSession.model,
+          threads: liveSession.threads,
+          startedAt: liveSession.startedAt,
+          uptimeMs: Date.now() - liveSession.startedAt,
+          lastActivityAt: liveSession.lastActivityAt,
+          idleMsRemaining: Math.max(0, TRANSCRIBER_LIVE_IDLE_MS - (Date.now() - liveSession.lastActivityAt)),
+          chunksProcessed: liveSession.chunksProcessed,
+          lagMs: Math.round(Math.max(0, Date.now() - liveSession.startedAt - liveSession.audioTimelineMs)),
+        }
+      : null,
+  });
+}
+
 // ──────────────────────────────────────────────────────────────── HTTP
 
 const server = http.createServer((req, res) => {
@@ -605,6 +1186,64 @@ const server = http.createServer((req, res) => {
     res.writeHead(400);
     res.end();
     req.resume();
+    return;
+  }
+
+  // ── live sessions (card 1) — matched before the /transcribe fallback ──
+  if (req.method === 'GET' && url.pathname === '/health') {
+    if (!isAuthorized(req)) {
+      res.writeHead(401);
+      res.end();
+      req.resume();
+      return;
+    }
+    handleHealth(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/live') {
+    if (!isAuthorized(req)) {
+      res.writeHead(401);
+      res.end();
+      req.resume();
+      return;
+    }
+    handleCreateLiveSession(req, res).catch((err) => {
+      console.error(`[transcriber] unexpected /live error: ${err.stack || err.message}`);
+      sendJson(res, 500, { error: 'internal_error', message: 'خطای داخلی سرویس رونویسی.' });
+    });
+    return;
+  }
+
+  const liveChunkMatch = url.pathname.match(/^\/live\/([^/]+)\/chunk$/);
+  if (req.method === 'POST' && liveChunkMatch) {
+    if (!isAuthorized(req)) {
+      res.writeHead(401);
+      res.end();
+      req.resume();
+      return;
+    }
+    const sessionId = decodeURIComponent(liveChunkMatch[1]);
+    const seqRaw = url.searchParams.get('seq');
+    handleLiveChunk(req, res, sessionId, seqRaw).catch((err) => {
+      console.error(`[transcriber] unexpected /live/:id/chunk error: ${err.stack || err.message}`);
+      sendJson(res, 500, { error: 'internal_error', message: 'خطای داخلی سرویس رونویسی.' });
+    });
+    return;
+  }
+
+  const liveIdMatch = url.pathname.match(/^\/live\/([^/]+)$/);
+  if (req.method === 'DELETE' && liveIdMatch) {
+    if (!isAuthorized(req)) {
+      res.writeHead(401);
+      res.end();
+      req.resume();
+      return;
+    }
+    handleDeleteLiveSession(req, res, decodeURIComponent(liveIdMatch[1])).catch((err) => {
+      console.error(`[transcriber] unexpected DELETE /live/:id error: ${err.stack || err.message}`);
+      sendJson(res, 500, { error: 'internal_error', message: 'خطای داخلی سرویس رونویسی.' });
+    });
     return;
   }
 
