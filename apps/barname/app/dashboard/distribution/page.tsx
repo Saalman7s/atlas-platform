@@ -9,6 +9,7 @@ import { toJalali } from '@atlas/persian-date'
 import { db } from '@/lib/db'
 import { requireDistributionViewer } from './_lib/distribution-access'
 import { DistributionList } from './_components/distribution-list'
+import { InboundTransitList } from './_components/inbound-transit-list'
 
 export default async function DistributionPage() {
   const viewer = await requireDistributionViewer()
@@ -41,6 +42,27 @@ export default async function DistributionPage() {
     },
   })
 
+  // Card 22, flow gap step 2: own-branch inbound IN_TRANSIT waybills waiting for the «رسید به
+  // شعبه» action that moves them to AWAITING_DISTRIBUTION — the status the list above actually
+  // reads. Same read-only boundary as the query above (§ت۹): this never edits the waybill
+  // itself, the PATCH route is a separate, narrowly-guarded transition.
+  const inboundTransit = await db.waybill.findMany({
+    where: {
+      carrierId: viewer.carrierId,
+      destBranchId: viewer.branchId,
+      status: 'IN_TRANSIT',
+    },
+    orderBy: { issuedAt: 'asc' },
+    select: {
+      id: true,
+      number: true,
+      senderName: true,
+      cargoDescription: true,
+      pieces: true,
+      originBranch: { select: { name: true, city: { select: { name: true } } } },
+    },
+  })
+
   return (
     <>
       <Container>
@@ -56,6 +78,12 @@ export default async function DistributionPage() {
           </ToolbarActions>
         </Toolbar>
       </Container>
+      {inboundTransit.length > 0 ? (
+        <Container>
+          <h3 className="text-base font-semibold text-mono mb-3">در راه این شعبه</h3>
+          <InboundTransitList waybills={inboundTransit} />
+        </Container>
+      ) : null}
       <Container>
         <Suspense
           fallback={

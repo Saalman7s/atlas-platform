@@ -19,10 +19,15 @@ const phone = z
   .max(15, 'شماره تلفن نامعتبر است')
   .transform((val) => toLatinDigits(val))
 
+// Card 22, bug 3: `.optional()` only covers the key being absent — when the sheet submits an
+// empty string (receiver didn't have/give a national code, a real tablet scenario per
+// DECISIONS.md §ت۹), `toLatinDigits('')` is still `''`, and `/^\d{10}$/.test('')` is `false`, so
+// every delivery with no national code failed validation. `''` is now an explicit pass, same as
+// `undefined` already was via `.optional()` below.
 const nationalCode = z
   .string()
   .transform((val) => toLatinDigits(val))
-  .refine((val) => /^\d{10}$/.test(val), 'کد ملی باید ۱۰ رقم باشد')
+  .refine((val) => val === '' || /^\d{10}$/.test(val), 'کد ملی باید ۱۰ رقم باشد')
 
 export const deliveryFormSchema = z.object({
   waybillId: z.string().uuid('بارنامه نامعتبر است'),
