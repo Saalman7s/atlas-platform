@@ -1,0 +1,318 @@
+{
+  "flows": [
+    {
+      "name": "row1a-issue-and-dispatch",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/issuer-tehran.json"
+          }
+        },
+        {
+          "goto": "/dashboard/issue"
+        },
+        {
+          "expectText": "صدور بارنامه"
+        },
+        {
+          "click": "button[role=combobox] >> nth=0"
+        },
+        {
+          "click": "[role=option]:has-text(\"شعبه مشهد — مشهد\")"
+        },
+        {
+          "fill": [
+            "#cargoDescription",
+            "محموله تست موج ۶"
+          ]
+        },
+        {
+          "fill": [
+            "#pieces",
+            "2"
+          ]
+        },
+        {
+          "fill": [
+            "#amount",
+            "750000"
+          ]
+        },
+        {
+          "fill": [
+            "#senderName",
+            "WAVE6RUN"
+          ]
+        },
+        {
+          "fill": [
+            "#senderPhone",
+            "09120009101"
+          ]
+        },
+        {
+          "fill": [
+            "#receiverName",
+            "گیرنده تست۶"
+          ]
+        },
+        {
+          "fill": [
+            "#receiverPhone",
+            "09120009102"
+          ]
+        },
+        {
+          "click": "button[type=submit]"
+        },
+        {
+          "expectUrl": "/dashboard/issue/.+/print"
+        },
+        {
+          "expectText": "بارنامه حمل بار"
+        },
+        {
+          "expectNoConsoleErrors": true
+        },
+        {
+          "goto": "/dashboard/issue"
+        },
+        {
+          "click": "div[data-slot=\"card-content\"]:has-text(\"WAVE6RUN\") >> button:has-text(\"ارسال شد\") >> nth=0"
+        },
+        {
+          "click": "div[data-slot=\"card-content\"]:has-text(\"WAVE6RUN\") >> button:has-text(\"ارسال شد\") >> nth=0"
+        },
+        {
+          "expectText": "بارنامه ارسال شد"
+        }
+      ]
+    },
+    {
+      "name": "row1b-arrive-and-deliver",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/city-agent-mashhad.json"
+          }
+        },
+        {
+          "goto": "/dashboard/distribution"
+        },
+        {
+          "expectText": "WAVE6RUN"
+        },
+        {
+          "click": "div[data-slot=\"card-content\"]:has-text(\"WAVE6RUN\") >> button:has-text(\"رسید به شعبه\")"
+        },
+        {
+          "click": "div[data-slot=\"card-content\"]:has-text(\"WAVE6RUN\") >> button:has-text(\"رسید به شعبه\")"
+        },
+        {
+          "expectText": "بارنامه به شعبه رسید"
+        },
+        {
+          "goto": "/dashboard/distribution"
+        },
+        {
+          "expectText": "WAVE6RUN"
+        },
+        {
+          "click": "div[data-slot=\"card-content\"]:has-text(\"WAVE6RUN\") >> button:has-text(\"ثبت تحویل\")"
+        },
+        {
+          "click": "div[data-slot=\"card-content\"]:has-text(\"WAVE6RUN\") >> button:has-text(\"ثبت تحویل\")"
+        },
+        {
+          "expectText": "ثبت تحویل — بارنامه"
+        },
+        {
+          "click": "button[form=delivery-form]"
+        },
+        {
+          "expectText": "تحویل با موفقیت ثبت شد"
+        },
+        {
+          "expectNoConsoleErrors": true
+        },
+        {
+          "screenshot": "/home/saeed/.claude-zeynali/jobs/0016b4d6/tmp/row1-delivered.png"
+        }
+      ]
+    },
+    {
+      "name": "row2-sms-outbox-receiver",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/admin.json"
+          }
+        },
+        {
+          "goto": "/dashboard/sms"
+        },
+        {
+          "expectText": "09120009102"
+        },
+        {
+          "expectText": "پیگیری"
+        },
+        {
+          "expectNoConsoleErrors": true
+        }
+      ]
+    },
+    {
+      "name": "row2-track-page-public",
+      "steps": [
+        {
+          "goto": "/track/034-000004"
+        },
+        {
+          "expectText": "پیگیری بارنامه"
+        },
+        {
+          "expectNoConsoleErrors": true
+        }
+      ]
+    },
+    {
+      "name": "row3-monthly-report-jalali",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/admin.json"
+          }
+        },
+        {
+          "goto": "/dashboard/reports/monthly"
+        },
+        {
+          "expectText": "۱۴۰۵"
+        },
+        {
+          "expectNoConsoleErrors": true
+        }
+      ]
+    },
+    {
+      "name": "row4-dispatch-notice",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/admin.json"
+          }
+        },
+        {
+          "goto": "/dashboard/dispatch"
+        },
+        {
+          "expectText": "فعال نشده است"
+        },
+        {
+          "expectNoConsoleErrors": true
+        }
+      ]
+    },
+    {
+      "name": "row4-import-notice",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/admin.json"
+          }
+        },
+        {
+          "goto": "/dashboard/import"
+        },
+        {
+          "expectText": "فعال نشده است"
+        },
+        {
+          "expectNoConsoleErrors": true
+        }
+      ]
+    },
+    {
+      "name": "smoke-overview-kpi",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/admin.json"
+          }
+        },
+        {
+          "goto": "/dashboard/overview"
+        },
+        {
+          "expectNoConsoleErrors": true
+        }
+      ]
+    },
+    {
+      "name": "smoke-waybill-detail-hero",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/admin.json"
+          }
+        },
+        {
+          "goto": "/dashboard/waybills/3f20ba53-182c-4787-93b8-2f4f5d37d727"
+        },
+        {
+          "expectText": "061-000027"
+        },
+        {
+          "expectNoConsoleErrors": true
+        }
+      ]
+    },
+    {
+      "name": "smoke-discrepancy-submit",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/city-agent-mashhad.json"
+          }
+        },
+        {
+          "goto": "/dashboard/distribution"
+        },
+        {
+          "expectText": "034-000004"
+        },
+        {
+          "click": "div[data-slot=\"card-content\"]:has-text(\"034-000004\") >> button:has-text(\"کسری\")"
+        },
+        {
+          "click": "div[data-slot=\"card-content\"]:has-text(\"034-000004\") >> button:has-text(\"کسری\")"
+        },
+        {
+          "expectText": "ثبت کسری/مفقودی — بارنامه"
+        },
+        {
+          "click": "button[role=combobox] >> nth=0"
+        },
+        {
+          "click": "[role=option]:has-text(\"کسری\")"
+        },
+        {
+          "fill": [
+            "#count",
+            "1"
+          ]
+        },
+        {
+          "click": "button[form=discrepancy-form]"
+        },
+        {
+          "expectText": "مغایرت با موفقیت ثبت شد"
+        },
+        {
+          "expectNoConsoleErrors": true
+        }
+      ]
+    }
+  ]
+}
