@@ -1,4 +1,5 @@
 // Source: apps/bazaar/app/categories/components/category-form-sheet.tsx (همان الگو، بدون فیلد والد)
+// Q8=ب — برند کامل: کد، فعال/غیرفعال، یادداشت (لوگو از مسیر جداگانه)
 'use client'
 
 import { useEffect } from 'react'
@@ -15,6 +16,7 @@ import {
 import { Button } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
+import { Switch } from '@atlas/ui'
 import { useCreateBrand, useUpdateBrand } from '../hooks/use-brands'
 import {
   defaultBrandFormValues,
@@ -52,15 +54,28 @@ export function BrandFormSheet({
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<BrandFormValues>({
     resolver: zodResolver(brandFormSchema),
     defaultValues: defaultBrandFormValues,
   })
 
+  const isActive = watch('isActive') ?? true
+
   useEffect(() => {
     if (!open) return
-    reset(isNewMode || !brand ? defaultBrandFormValues : { name: brand.name })
+    reset(
+      isNewMode || !brand
+        ? defaultBrandFormValues
+        : {
+            name: brand.name,
+            code: brand.code ?? '',
+            isActive: brand.isActive,
+            note: brand.note ?? '',
+          },
+    )
   }, [open, isNewMode, brand, reset])
 
   async function onSubmit(values: BrandFormValues) {
@@ -81,12 +96,37 @@ export function BrandFormSheet({
         </SheetHeader>
         <SheetBody>
           <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+            {/* نام */}
             <div className="space-y-1.5">
               <Label htmlFor={`${formId}-name`}>
                 نام برند <span className="text-destructive">*</span>
               </Label>
               <Input id={`${formId}-name`} {...register('name')} />
               <FieldError message={errors.name?.message} />
+            </div>
+
+            {/* کد */}
+            <div className="space-y-1.5">
+              <Label htmlFor={`${formId}-code`}>کد برند</Label>
+              <Input id={`${formId}-code`} {...register('code')} dir="ltr" />
+              <FieldError message={errors.code?.message} />
+            </div>
+
+            {/* فعال */}
+            <div className="flex items-center justify-between">
+              <Label htmlFor={`${formId}-active`}>فعال</Label>
+              <Switch
+                id={`${formId}-active`}
+                checked={isActive}
+                onCheckedChange={(v) => setValue('isActive', v)}
+              />
+            </div>
+
+            {/* یادداشت */}
+            <div className="space-y-1.5">
+              <Label htmlFor={`${formId}-note`}>یادداشت</Label>
+              <Input id={`${formId}-note`} {...register('note')} />
+              <FieldError message={errors.note?.message} />
             </div>
           </form>
         </SheetBody>
