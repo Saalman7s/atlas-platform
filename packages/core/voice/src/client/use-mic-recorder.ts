@@ -38,8 +38,26 @@ export interface StreamingRecorderOptions {
   mode: 'streaming'
   /** Size of each delivered chunk, in seconds of audio. */
   chunkSeconds: number
+  /**
+   * Where the audio comes from (SMO-M49 card 5, PLAN §۱ "منبع صدا"):
+   * - `'mic'` (default) — `getUserMedia`, the in-person case.
+   * - `'tab'` — `getDisplayMedia` with audio, for an online meeting/class
+   *   played in another browser tab. Desktop Chrome/Edge only; call
+   *   `canCaptureTabAudio()` before offering it. The video track the
+   *   picker insists on is kept (stopping it ends the share in Chrome) but
+   *   never read — only the audio track reaches the worklet.
+   */
+  source?: 'mic' | 'tab'
   onChunk: (pcm: Uint8Array, meta: { sampleRate: number; durationMs: number }) => void
   onError?: (error: unknown) => void
+  /**
+   * Fired when the captured source disappears on its own — the user
+   * pressing Chrome's own "Stop sharing", or the mic being unplugged. The
+   * recorder is NOT torn down automatically (the caller may still want to
+   * flush a last chunk and call `live/stop` itself); it is the caller's cue
+   * to call `stop()`.
+   */
+  onSourceEnded?: () => void
 }
 
 export type UseMicRecorderOptions = ClipRecorderOptions | StreamingRecorderOptions
@@ -67,6 +85,21 @@ export function canUseMicRecorder(): boolean {
     navigator.mediaDevices?.getUserMedia != null &&
     typeof MediaRecorder !== 'undefined'
   )
+}
+
+/**
+ * `true` only where tab/system audio capture can actually work: a secure
+ * context with `getDisplayMedia`, and not a touch-primary device (iOS/
+ * Android Chrome expose `getDisplayMedia` but reject an `audio: true`
+ * request, so offering the option there would be a dead end). Used to
+ * decide whether to SHOW a "tab audio" source choice at all.
+ */
+export function canCaptureTabAudio(): boolean {
+  if (typeof window === 'undefined') return false
+  if (!window.isSecureContext) return false
+  if (typeof navigator.mediaDevices?.getDisplayMedia !== 'function') return false
+  const coarsePointer = window.matchMedia?.('(pointer: coarse)')?.matches ?? false
+  return !coarsePointer
 }
 
 function pickMime(candidates: string[]): string {
@@ -155,25 +188,6 @@ export function useMicRecorder(options: UseMicRecorderOptions): UseMicRecorderRe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const stop = useCallback(() => {
-    clearTimers()
-    if (mode === 'streaming') {
-      teardownStreaming()
-      stopTracks()
-      setState('idle')
-      setElapsedSeconds(0)
-      return
-    }
-    const recorder = recorderRef.current
-    if (recorder && recorder.state !== 'inactive') {
-      recorder.stop()
-    } else {
-      stopTracks()
-      setState('idle')
-      setElapsedSeconds(0)
-    }
-  }, [mode, clearTimers, stopTracks, teardownStreaming])
-
   const flushStreamingChunk = useCallback((sampleRate: number) => {
     const opts = optionsRef.current
     if (opts.mode !== 'streaming') return
@@ -195,6 +209,37 @@ export function useMicRecorder(options: UseMicRecorderOptions): UseMicRecorderRe
       opts.onError?.(error)
     }
   }, [])
+
+  // Minimum tail worth sending when the caller stops mid-window: below a
+  // second the transcriber has nothing useful to decode and the chunk only
+  // costs a round trip.
+  const MIN_TAIL_SECONDS = 1
+
+  const stop = useCallback(() => {
+    clearTimers()
+    if (mode === 'streaming') {
+      // Flush the partial window BEFORE teardown — otherwise the last up-to
+      // `chunkSeconds` of audio (the final sentence of a meeting, typically)
+      // would be dropped on the floor by `teardownStreaming`.
+      const sampleRate = audioContextRef.current?.sampleRate
+      if (sampleRate && pendingSampleCountRef.current >= sampleRate * MIN_TAIL_SECONDS) {
+        flushStreamingChunk(sampleRate)
+      }
+      teardownStreaming()
+      stopTracks()
+      setState('idle')
+      setElapsedSeconds(0)
+      return
+    }
+    const recorder = recorderRef.current
+    if (recorder && recorder.state !== 'inactive') {
+      recorder.stop()
+    } else {
+      stopTracks()
+      setState('idle')
+      setElapsedSeconds(0)
+    }
+  }, [mode, clearTimers, stopTracks, teardownStreaming, flushStreamingChunk])
 
   const startClip = useCallback(async () => {
     const opts = optionsRef.current
@@ -253,12 +298,34 @@ export function useMicRecorder(options: UseMicRecorderOptions): UseMicRecorderRe
 
     let stream: MediaStream
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (opts.source === 'tab') {
+        // Chrome requires `video` here — an audio-only getDisplayMedia call
+        // is rejected. The track is kept alive (stopping it ends the share)
+        // and simply never connected to anything.
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
+        if (stream.getAudioTracks().length === 0) {
+          stream.getTracks().forEach((t) => t.stop())
+          throw new DOMException('The selected tab/window was shared without audio.', 'NotFoundError')
+        }
+      } else {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      }
     } catch (error) {
       opts.onError?.(error)
       return
     }
     streamRef.current = stream
+
+    // The user can revoke the source from outside this UI (Chrome's own
+    // "Stop sharing" bar, unplugging the mic) — without this the loop would
+    // keep posting silence until someone noticed.
+    const audioTrack = stream.getAudioTracks()[0]
+    if (audioTrack) {
+      audioTrack.addEventListener('ended', () => {
+        const current = optionsRef.current
+        if (current.mode === 'streaming') current.onSourceEnded?.()
+      })
+    }
 
     try {
       const AudioContextCtor =
