@@ -151,6 +151,8 @@ model Workspace {
   tasks             Task[]
   templateOverrides WorkspaceTemplateOverride[]
   aiUsageLinks      WorkspaceAiTenantLink[]
+  // کارت ۴ — اتصال به سایت ERPNext (پایین‌تر در همین فایل، §۹-ب)
+  erpSiteLink       ErpSiteLink?
   accessLogs        AccessLog[]
   expenses          Expense[]
   chatConversations ChatConversation[]
@@ -194,6 +196,8 @@ model Membership {
   recordedExpenses Expense[]
   // کارت ۱۷ — انتساب ایستگاه/مسیر هوش مصنوعی (پایین‌تر در همین فایل، §۱۴)
   staffAiAccess    StaffAiAccess[]
+  // کارت ۴ — اتصال به User در ERPNext (پایین‌تر در همین فایل، §۹-ب)
+  erpUserLink      ErpUserLink?
 
   @@unique([userId, workspaceId])
   @@unique([workspaceId, staffCode])
@@ -1011,6 +1015,54 @@ model WorkspaceAiTenantLink {
   updatedAt   DateTime @updatedAt
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────────────────
+// ۹-ب) مدیریت پروژه (ERPNext) — کارت ۴، SMO-M41 §۴.۲
+//      نگاشت محیط کاری و عضویت به سایت/کاربر ERPNext که پروژه‌ها و تسک‌های
+//      پروژه در آن مدیریت می‌شوند. تفاوت آگاهانه با PLAN §۴.۲: provisionerKey
+//      (عمومی، رمز نشده) از provisionerSecretEnc (رمز) جدا شده — یکی برای
+//      شناسایی است، دیگری راز؛ و hostHeader برای چندسایتی پشت یک frontend در
+//      dev اضافه شده است.
+// ─────────────────────────────────────────────────────────
+
+/// اتصال یک محیط کاری به یک سایت ERPNext — یک محیط کاری حداکثر یک سایت دارد.
+model ErpSiteLink {
+  id String @id @default(cuid())
+  workspaceId String @unique
+  /// آدرس پایه‌ی سایت ERPNext (مثل http://192.168.1.9:8084)
+  baseUrl String
+  /// هدر Host اگر چند سایت پشت یک frontend اند (dev)
+  hostHeader String?
+  /// کلید API ی atlas-provisioner (عمومی، رمز نشده)
+  provisionerKey String
+  /// secret ی provisioner — رمزنگاری‌شده با lib/ai/crypto.ts، هرگز خام برنگردد
+  provisionerSecretEnc String
+  /// secret ی HMAC ی Webhook ها — رمزنگاری‌شده
+  webhookSecretEnc String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+/// اتصال یک عضویت به یک User در ERPNext — برای فراخوانی API به‌نام همان نفر،
+/// نه یک حساب سرویس مشترک.
+model ErpUserLink {
+  id String @id @default(cuid())
+  membershipId String @unique
+  /// نام User در ERPNext (ایمیل)
+  erpUser String
+  apiKey String
+  /// رمزنگاری‌شده — هرگز خام برنگردد
+  apiSecretEnc String
+  provisionedAt DateTime @default(now())
+  /// لغو با این ستون، نه حذف ردیف — قاعده‌ی خانه «isActive به‌جای soft-delete».
+  revokedAt DateTime?
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@index([erpUser])
 }
 
 // ─────────────────────────────────────────────────────────
