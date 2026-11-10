@@ -125,6 +125,18 @@
       "firstTurnHint": "سازمان/LEG-حقوقی-و-قرارداد/کارتابل.md و شرح-وظایف.md بخوان"
     },
     {
+      "code": "HRM",
+      "kind": "role",
+      "label": "مدیر منابع انسانی",
+      "station": "saeed",
+      "cwd": "/home/saeed/projects/aatilis_ops",
+      "model": "opus",
+      "effort": "medium",
+      "active": true,
+      "titleTemplate": "مدیر — منابع انسانی / {topic} (HRM-M{n})",
+      "firstTurnHint": "سازمان/HRM-منابع-انسانی/کارتابل.md و شرح-وظایف.md بخوان"
+    },
+    {
       "code": "MZB",
       "kind": "app",
       "label": "میزبان",
