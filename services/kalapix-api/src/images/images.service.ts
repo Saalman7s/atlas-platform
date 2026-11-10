@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { KalapixS3Service } from '../s3/s3.service';
 import { UndoLogService } from '../common/undo-log.service';
 import { toSkipTake } from '../common/pagination-query.dto';
-import { downloadImage, ALLOWED_IMAGE_EXTENSIONS } from '../common/download-image';
+import { downloadImage, fetchImage, ALLOWED_IMAGE_EXTENSIONS } from '../common/download-image';
 import { enqueueSyncForBarcode } from '../common/enqueue-sync';
 import { buildSyncOnVerifyJobs, parseSyncOnVerifySiteIds } from '../common/sync-on-verify';
 import { QueuesService } from '../queues/queues.service';
@@ -89,8 +89,12 @@ export class ImagesService {
    * helper (approving it as a candidate is a separate, existing flow).
    */
   async fetchUrlPreview(url: string): Promise<{ ok: boolean; error?: string; mime?: string; ext?: string; dataUrl?: string; size?: number }> {
-    const downloaded = await downloadImage(url);
-    if (!downloaded) return { ok: false, error: 'دریافت ناموفق' };
+    const result = await fetchImage(url);
+    if (!result.ok) {
+      this.logger.warn(`fetch-url failed: ${url.slice(0, 300)} — ${result.detail}`);
+      return { ok: false, error: result.reason };
+    }
+    const downloaded = result.image;
     const mime = EXT_TO_MIME[downloaded.extension] ?? 'image/jpeg';
     return {
       ok: true,
@@ -630,10 +634,12 @@ export class ImagesService {
       // `jpg` on the upload side, so it is not a separate member here
       // either) + SSRF guards. A response whose declared Content-Type
       // isn't a recognized image type is rejected, not coerced to jpg.
-      const downloaded = await downloadImage(url);
-      if (!downloaded) {
-        throw new BadRequestException('دریافت تصویر از URL ناموفق بود — URL را بررسی کنید یا از آپلود فایل استفاده کنید');
+      const result = await fetchImage(url);
+      if (!result.ok) {
+        this.logger.warn(`image url fetch failed: ${url.slice(0, 300)} — ${result.detail}`);
+        throw new BadRequestException(result.reason);
       }
+      const downloaded = result.image;
       buffer = downloaded.buffer;
       extension = downloaded.extension;
       mimetype = EXT_TO_MIME[extension] ?? 'image/jpeg';

@@ -84,7 +84,11 @@ async function fetchWithGuardedRedirects(startUrl: string): Promise<Response> {
     await assertPublicHost(parsed.hostname);
 
     const response = await fetch(currentUrl, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; KalaPix/3)' },
+      // Browser-like headers: many image CDNs answer 403 to bot UAs.
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
+        Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+      },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       redirect: 'manual',
     });
@@ -101,6 +105,18 @@ async function fetchWithGuardedRedirects(startUrl: string): Promise<Response> {
   throw new Error('Too many redirects');
 }
 
+/** Why a URL fetch failed — `reason` is shown to the operator (Persian),
+ * `detail` goes to the container log (KPX-M11: the old helper swallowed
+ * every error, so a failed «پیش‌نمایش» left nothing in the log). */
+export type FetchImageResult =
+  | { ok: true; image: DownloadedImage }
+  | { ok: false; reason: string; detail: string };
+
+/** Iran's national filter answers DNS for blocked hosts with 10.10.34.x. */
+function isIranFilterAddress(message: string): boolean {
+  return /10\.10\.34\./.test(message);
+}
+
 /** Downloads a remote image URL and returns its bytes — mirrors the Python
  * approve_candidates()/confirm_and_download() fetch behavior (size cap,
  * extension inference), but unlike the Python original: enforces
@@ -108,36 +124,64 @@ async function fetchWithGuardedRedirects(startUrl: string): Promise<Response> {
  * redirects) to prevent SSRF/local-file-disclosure, rejects oversized
  * content instead of silently truncating it, and validates the response's
  * real `Content-Type` header instead of trusting the URL's file extension.
- *
- * A URL whose extension is missing, wrong, or absent entirely (e.g. an API
- * endpoint that serves an image with no `.jpg` in the path) used to be
- * silently *coerced* to `jpg` and stored as one regardless of what bytes
- * actually came back — so an HTML error page or an SVG was fetched and
- * saved as a `.jpg` row. Now the extension is derived solely from
- * `Content-Type`; a response whose declared type is not a recognized
- * image type is rejected outright rather than renamed.
- *
- * Returns null on any failure (including an unrecognized/missing
- * Content-Type) so callers can skip that slot rather than throwing. */
-export async function downloadImage(url: string): Promise<DownloadedImage | null> {
+ * The extension is derived solely from `Content-Type`; a response whose
+ * declared type is not a recognized image type is rejected, not renamed. */
+export async function fetchImage(url: string): Promise<FetchImageResult> {
+  let response: Response;
   try {
-    const response = await fetchWithGuardedRedirects(url);
-    if (!response.ok) return null;
-
-    const contentType = (response.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
-    const extension = CONTENT_TYPE_TO_EXTENSION[contentType];
-    if (!extension) return null;
-
-    const contentLength = response.headers.get('content-length');
-    if (contentLength && Number(contentLength) > MAX_IMAGE_BYTES) return null;
-
-    const arrayBuffer = await response.arrayBuffer();
-    if (arrayBuffer.byteLength === 0 || arrayBuffer.byteLength > MAX_IMAGE_BYTES) return null;
-    const buffer = Buffer.from(arrayBuffer);
-
-    const sha256Hash = createHash('sha256').update(buffer).digest('hex');
-    return { buffer, extension, sha256Hash };
-  } catch {
-    return null;
+    response = await fetchWithGuardedRedirects(url);
+  } catch (err) {
+    const e = err as Error & { cause?: { code?: string; message?: string } };
+    const detail = `${e.name}: ${e.message}${e.cause ? ` (cause: ${e.cause.code ?? ''} ${e.cause.message ?? ''})` : ''}`;
+    if (e.name === 'TimeoutError' || e.name === 'AbortError') {
+      return { ok: false, reason: 'سایت تصویر در ۱۵ ثانیه پاسخ نداد — از «انتخاب فایل» یا کپی و Ctrl+V استفاده کنید', detail };
+    }
+    if (e.message.startsWith('Only http(s)')) {
+      return { ok: false, reason: 'آدرس باید با https:// شروع شود', detail };
+    }
+    if (e.message.startsWith('Refusing') || isIranFilterAddress(detail)) {
+      return { ok: false, reason: 'این سایت از سرور کالاپیکس در دسترس نیست (احتمالاً فیلتر) — عکس را کپی کنید و Ctrl+V بزنید', detail };
+    }
+    return { ok: false, reason: 'اتصال به سایت تصویر ممکن نشد — عکس را کپی کنید و Ctrl+V بزنید، یا فایل را انتخاب کنید', detail };
   }
+  if (!response.ok) {
+    return { ok: false, reason: `سایت تصویر خطای ${response.status} داد — عکس را کپی کنید و Ctrl+V بزنید`, detail: `HTTP ${response.status} ${response.url}` };
+  }
+
+  const contentType = (response.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+  const extension = CONTENT_TYPE_TO_EXTENSION[contentType];
+  if (!extension) {
+    return {
+      ok: false,
+      reason: contentType.startsWith('text/html')
+        ? 'این آدرس صفحه‌ی وب است، نه خود عکس — روی عکس راست‌کلیک کنید و «Copy image address» را بزنید'
+        : `نوع فایل (${contentType || 'نامشخص'}) عکس پشتیبانی‌شده نیست`,
+      detail: `content-type=${contentType}`,
+    };
+  }
+
+  const contentLength = response.headers.get('content-length');
+  if (contentLength && Number(contentLength) > MAX_IMAGE_BYTES) {
+    return { ok: false, reason: 'حجم عکس بیش از ۱۲ مگابایت است', detail: `content-length=${contentLength}` };
+  }
+
+  let arrayBuffer: ArrayBuffer;
+  try {
+    arrayBuffer = await response.arrayBuffer();
+  } catch (err) {
+    return { ok: false, reason: 'دریافت عکس نیمه‌کاره ماند — دوباره بزنید', detail: (err as Error).message };
+  }
+  if (arrayBuffer.byteLength === 0 || arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
+    return { ok: false, reason: 'عکس خالی یا بیش از ۱۲ مگابایت است', detail: `bytes=${arrayBuffer.byteLength}` };
+  }
+  const buffer = Buffer.from(arrayBuffer);
+  const sha256Hash = createHash('sha256').update(buffer).digest('hex');
+  return { ok: true, image: { buffer, extension, sha256Hash } };
+}
+
+/** Same as `fetchImage` but returns null on any failure, for callers that
+ * skip a slot rather than explain the failure. */
+export async function downloadImage(url: string): Promise<DownloadedImage | null> {
+  const result = await fetchImage(url);
+  return result.ok ? result.image : null;
 }
