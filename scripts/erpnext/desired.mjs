@@ -118,7 +118,7 @@ export function webhookDocs({ webhookUrl, webhookSecret }) {
       enable_security: 1,
       webhook_secret: webhookSecret || '',
       webhook_json:
-        '{\n "doctype": "{{ doc.doctype }}",\n "name": "{{ doc.name }}",\n "status": "{{ doc.status }}",\n "subject": "{{ doc.subject }}",\n "project": "{{ doc.project }}",\n "exp_end_date": "{{ doc.exp_end_date }}",\n "owner": "{{ doc.owner }}",\n "modified_by": "{{ doc.modified_by }}",\n "atlas_session_code": "{{ doc.atlas_session_code }}"\n}',
+        '{\n "doctype": "{{ doc.doctype }}",\n "name": "{{ doc.name }}",\n "status": "{{ doc.status }}",\n "subject": {{ doc.subject | tojson }},\n "project": "{{ doc.project }}",\n "exp_end_date": "{{ doc.exp_end_date }}",\n "owner": "{{ doc.owner }}",\n "modified_by": "{{ doc.modified_by }}",\n "atlas_session_code": "{{ doc.atlas_session_code }}"\n}',
     },
     {
       name: 'atlas-todo-after-insert',
@@ -145,7 +145,7 @@ export function webhookDocs({ webhookUrl, webhookSecret }) {
       enable_security: 1,
       webhook_secret: webhookSecret || '',
       webhook_json:
-        '{\n "doctype": "Project",\n "name": "{{ doc.name }}",\n "project_name": "{{ doc.project_name }}",\n "status": "{{ doc.status }}",\n "atlas_workspace_id": "{{ doc.atlas_workspace_id }}"\n}',
+        '{\n "doctype": "Project",\n "name": "{{ doc.name }}",\n "project_name": {{ doc.project_name | tojson }},\n "status": "{{ doc.status }}",\n "atlas_workspace_id": "{{ doc.atlas_workspace_id }}"\n}',
     },
   ];
 }
