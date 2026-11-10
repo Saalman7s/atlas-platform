@@ -1,7 +1,7 @@
 app: etebar
 owner role: impl-tester
 dev url/port: http://localhost:3002
-updated: ۱۴۰۵/۰۸/۲۰ (ETB-M20)
+updated: ۱۴۰۵/۰۸/۲۰ (ETB-M20 ری‌تست، sha 06091276)
 
 # دفترچهٔ تست مرورگری — etebar
 
@@ -34,6 +34,7 @@ updated: ۱۴۰۵/۰۸/۲۰ (ETB-M20)
 
 ## هشدار نادرست
 
+- ۱۴۰۵/۰۸/۲۰ (ETB-M20 ری‌تست): `setViewportSize` به ۳۹۰ بعد از لود روی ۱۲۸۰ باعث overflow افقی (scrollWidth≈۹۶۹) می‌شود چون ApexChart عرض اولیه را نگه می‌دارد — با `navigate` تازه در همان عرض، overflow نبود. برای تست ریسپانسیو باید هر breakpoint را با reload تازه چک کرد نه resize زنده.
 - (آرشیو شد — `BROWSER_NOTES-archive.md`)
 
 ## فایل‌های flows
@@ -43,7 +44,7 @@ updated: ۱۴۰۵/۰۸/۲۰ (ETB-M20)
 
 ## سابقه‌ی موج‌ها
 
-- ۱۴۰۵/۰۸/۲۰ موج ۲۰ (ETB-M20، sha 103d1db1، کارت رشد ترازنامه): FAILED — `/dashboard/overview` با ADMIN و SUPER_ADMIN هر دو ۵۰۰ می‌دهد (گیت exit 3 طبق محدودیت docker-proxy، تأیید دستی `git merge-base --is-ancestor` سبز). سناریوهای ۲–۴ به‌خاطر همین قابل اجرا نبودند.
+- ۱۴۰۵/۰۸/۲۰ موج ۲۰ (ETB-M20، sha 103d1db1 اول FAILED به‌خاطر ۵۰۰ روی `/dashboard/overview`؛ ری‌تست بعد از fix با sha 06091276 OK): کارت/نمودار (۱۲ bar، واحد میلیارد ریال)، درصدها ۱۷٪/۲۱٪/۳۴.۴٪ با آیکون trending-down و رنگ text-destructive (کاهشی، درست)، RTL، روشن ۱۲۸۰ و تاریک ۳۹۰ بی‌overflow/بی‌خطای console سبز؛ API بدون کوکی ۴۰۱، با فیکسچر پرسنل غیرادمین ۴۰۳.
 - ۱۴۰۵/۰۸/۲۰ موج ۲۱ کارت ۱ (ETB-M21، sha 9d293c42، بخش نامزدهای انتخابات لندینگ): هر سه مورد سبز در ۳۹۰ و ۱۲۸۰ — بخش بعد از hero، عنوان/مقدمه/۱۵ نام هیئت‌مدیره+۲ بازرس به ترتیب درست، شماره‌ها فارسی، بدون overflow افقی، بدون خطای console. لندینگ به تم تاریک/روشن وابسته نیست (کد `layout.tsx` صریح گفته)، تم تاریک تست نشد چون موضوعیت ندارد.
 - ۱۴۰۵/۰۸/۱۹ موج ۱۹ (ETB-M19، چک‌باکس border-muted-foreground): گیت ابزار بازهم exit 3 (همان محدودیت docker-proxy)، `git merge-base --is-ancestor 3b635ca8 HEAD` روی checkout مشترک OK. سناریو ۱ (step-1) سبز کامل. سناریو ۲ (buy dialog) نرسید — پرسنل تست پروفایل ناقص دارد (تصویر شناسنامه/کارت ملی الزامی، fixture موجود ندارد) و `/dashboard/my-shares` به `complete-profile` ریدایرکت شد که چک‌باکس ندارد؛ هیچ ShareOffering/Share در DB نبود. سناریو ۳ (جدول ادمین) نرسید — جدول‌های credits و expenses در dev خالی‌اند (۰ ردیف)، header checkbox اصلاً render نمی‌شود وقتی صفر ردیف است.
 
