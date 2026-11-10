@@ -1,17 +1,49 @@
 // Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/product-list/page.tsx
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Button, Container, KeenIcon } from '@atlas/ui'
 import { ProductFormSheet } from './components/product-form-sheet'
 import { ProductList } from './components/product-list'
 
+/**
+ * ق۳ فاز ۲۷ کارت ۲۶: «ایجاد کالا»ی سایدبار به /products?new=1 می‌رود و باید همین
+ * کشوی ایجادِ موجود را باز کند — فرم تازه‌ای ساخته نشد.
+ *
+ * پارامتر پس از باز شدن از URL پاک می‌شود، چون وگرنه کاربری که کشو را می‌بندد و باز
+ * همان آیتم منو را می‌زند هیچ تغییری در URL نمی‌دید و کشو دیگر باز نمی‌شد.
+ * بقیهٔ پارامترها (اگر روزی اضافه شوند) دست‌نخورده می‌مانند.
+ *
+ * `useSearchParams` در App Router به Suspense boundary نیاز دارد — همان الگوی
+ * app/(protected)/settlement/suppliers/page.tsx.
+ */
+function OpenCreateOnNewParam({ onOpen }: { onOpen: () => void }) {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return
+    onOpen()
+    const rest = new URLSearchParams(searchParams.toString())
+    rest.delete('new')
+    const query = rest.toString()
+    router.replace(query ? `/products?${query}` : '/products', { scroll: false })
+  }, [searchParams, router, onOpen])
+
+  return null
+}
+
 export default function ProductsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const openCreate = useCallback(() => setIsCreateOpen(true), [])
 
   return (
     <Container width="fluid" className="space-y-5 lg:space-y-9">
+      <Suspense fallback={null}>
+        <OpenCreateOnNewParam onOpen={openCreate} />
+      </Suspense>
       <div className="flex items-center flex-wrap gap-2.5 justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-bold text-foreground">کالاها</h1>
