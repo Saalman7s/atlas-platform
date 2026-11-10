@@ -36,6 +36,17 @@ export const sidebarMenu: MenuItem[] = [
   { title: 'کاربران', path: '/dashboard/users', icon: 'users' },
   // کارت ۳ ی pack ی demo
   { title: 'چارت سازمانی', path: '/dashboard/org-chart', icon: 'chart-line-up' },
+  // SMO-M42 pack ی مدیریت پروژه، کارت ۶ (تنها مالک این فایل در موج ج).
+  // `roles`: نقش «بیننده» (`VIEWER`) هیچ دسترسی PM ندارد — `requirePmContext`
+  // ردش می‌کند و کاربر ERPNext هم برایش ساخته نمی‌شود (کارت ۵) ⇒ لینکی که
+  // قطعاً پیام خطا می‌دهد را از اول نشان نمی‌دهیم. حساب مدیریت پلتفرم از گیت
+  // `roles` عبور می‌کند (sidebar-menu.tsx).
+  { title: 'پروژه‌ها', path: '/dashboard/projects', icon: 'notepad', roles: ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER'] },
+  // صفحه‌اش در کارت ۸ ساخته می‌شود؛ تا فرود آن این لینک ۴۰۴ می‌دهد.
+  { title: 'ساعت‌های من', path: '/dashboard/projects/timesheets', icon: 'calendar', roles: ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER'] },
+  // صفحه‌اش در کارت ۸ ساخته می‌شود؛ تا فرود آن این لینک ۴۰۴ می‌دهد.
+  // Next سگمنت ثابت را بر `[id]` اولویت می‌دهد، پس با `projects/[id]` نمی‌جنگد.
+  { title: 'داشبورد پروژه', path: '/dashboard/projects/overview', icon: 'chart-line', roles: ['OWNER', 'ADMIN', 'MANAGER'] },
   // کارت ۲۸ / تصمیم سعید ۱۴۰۵/۰۸/۱۴: «مدیریت دستگاه‌ها» از سایدبار به منوی
   // کاربر در هدر رفت (فقط برای کسانی که console دسترسی دارند).
   // آیتم زیر کامنت‌شده نگه می‌داریم تا path و requires فراموش نشود:
