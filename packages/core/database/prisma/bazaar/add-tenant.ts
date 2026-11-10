@@ -31,7 +31,7 @@
 import crypto from 'crypto'
 import bcrypt from 'bcryptjs'
 import { PrismaPg } from '@prisma/adapter-pg'
-import { PrismaClient, Role } from '@prisma/bazaar-client'
+import { PrismaClient, Role, type UnitDimension } from '@prisma/bazaar-client'
 
 const adapter = new PrismaPg({ connectionString: process.env.BAZAAR_DATABASE_URL })
 const db = new PrismaClient({ adapter })
@@ -52,6 +52,23 @@ const FEATURE_CAPITAL = process.env.TENANT_FEATURE_CAPITAL === '1'
 const CATEGORY = process.env.TENANT_CATEGORY || 'عمومی'
 const CATEGORY_PREFIX = process.env.TENANT_CATEGORY_PREFIX || 'عمومی'
 const SUPPLIER = process.env.TENANT_SUPPLIER || 'تأمین‌کنندهٔ عمومی'
+
+// فاز ۲۷ کارت ۰۳ (Q23=الف): نُه واحد سیستمی هر سازمان — مقادیر از
+// apps/bazaar/lib/units/catalog.ts (UNIT_CATALOG) کپی شده، نه import شده، چون این
+// اسکریپت در packages/core/database است و نباید به apps/bazaar وابسته شود (تنها
+// نقطهٔ دیگری که همین مقادیر دارد migration 20261110000200_unit_table است — هر سه جا
+// باید با هم عوض شوند اگر کاتالوگ روزی تغییر کرد). decimals به‌ازای بُعد: WEIGHT/VOLUME=۳، COUNT=۰.
+const SYSTEM_UNITS: Array<{ code: string; name: string; dimension: UnitDimension; factorToBase: number; decimals: number }> = [
+  { code: 'GRAM', name: 'گرم', dimension: 'WEIGHT', factorToBase: 1, decimals: 3 },
+  { code: 'KILOGRAM', name: 'کیلوگرم', dimension: 'WEIGHT', factorToBase: 1_000, decimals: 3 },
+  { code: 'TON', name: 'تن', dimension: 'WEIGHT', factorToBase: 1_000_000, decimals: 3 },
+  { code: 'ML', name: 'میلی‌لیتر', dimension: 'VOLUME', factorToBase: 1, decimals: 3 },
+  { code: 'CC', name: 'سی‌سی', dimension: 'VOLUME', factorToBase: 1, decimals: 3 },
+  { code: 'LITER', name: 'لیتر', dimension: 'VOLUME', factorToBase: 1_000, decimals: 3 },
+  { code: 'PIECE', name: 'عدد', dimension: 'COUNT', factorToBase: 1, decimals: 0 },
+  { code: 'PAIR', name: 'جفت', dimension: 'COUNT', factorToBase: 2, decimals: 0 },
+  { code: 'DOZEN', name: 'دوجین', dimension: 'COUNT', factorToBase: 12, decimals: 0 },
+]
 
 function generatePassword(length = 14): string {
   // بدون کاراکترهای شبیه‌به‌هم (I, l, 1, O, 0)
@@ -95,6 +112,22 @@ async function main() {
   if ((await db.supplier.count({ where: { organizationId: org.id } })) === 0) {
     await db.supplier.create({ data: { organizationId: org.id, name: SUPPLIER } })
     console.log(`   • تأمین‌کنندهٔ اولیه: ${SUPPLIER}`)
+  }
+
+  // فاز ۲۷ کارت ۰۳ (Q23=الف): همان گارد count()===0 بالا — واحدهای سیستمی فقط یک‌بار.
+  if ((await db.unit.count({ where: { organizationId: org.id } })) === 0) {
+    await db.unit.createMany({
+      data: SYSTEM_UNITS.map((u) => ({
+        organizationId: org.id,
+        code: u.code,
+        name: u.name,
+        dimension: u.dimension,
+        factorToBase: u.factorToBase,
+        decimals: u.decimals,
+        isSystem: true,
+      })),
+    })
+    console.log(`   • نُه واحد سیستمی (Q23=الف)`)
   }
 
   const existingUser = await db.user.findUnique({ where: { email: ADMIN_EMAIL } })
