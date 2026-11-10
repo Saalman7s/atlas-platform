@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { categoryApiSchema } from '../../(protected)/categories/lib/validation'
 import { getOrgFilter, jsonError, requireAdmin, requireOrgId, requireSession, slugify } from '@/lib/api-helpers'
+import { computeCategoryPath } from './path'
 
 export async function GET(_req: NextRequest) {
   const user = await requireSession()
@@ -75,21 +76,29 @@ export async function POST(req: NextRequest) {
   const slug = slugify(data.name)
 
   try {
-    const category = await db.category.create({
-      data: {
-        organizationId,
-        name: data.name,
-        slug,
-        parentId: data.parentId ?? null,
-        skuPrefix: data.skuPrefix,
-        numericCode: data.numericCode,
-        discountPercent: data.discountPercent,
-        // فاز ۱۷ بخش ج — override قاعدهٔ قیمت فروش. null یعنی «از سازمان ارث ببر».
-        pricingMarkupPercent: data.pricingMarkupPercent ?? null,
-        pricingThreshold: data.pricingThreshold ?? null,
-        pricingStepBelow: data.pricingStepBelow ?? null,
-        pricingStepAtOrAbove: data.pricingStepAtOrAbove ?? null,
-      },
+    // کارت ۲۷ — path/depth ماتریالیزه: id پیش از insert ساخته می‌شود، خوانش والد
+    // (اگر parentId دارد) و insert در یک تراکنش‌اند (docs این فایل: path.ts).
+    const category = await db.$transaction(async (tx) => {
+      const { id, path, depth } = await computeCategoryPath(tx, data.parentId ?? null)
+      return tx.category.create({
+        data: {
+          id,
+          path,
+          depth,
+          organizationId,
+          name: data.name,
+          slug,
+          parentId: data.parentId ?? null,
+          skuPrefix: data.skuPrefix,
+          numericCode: data.numericCode,
+          discountPercent: data.discountPercent,
+          // فاز ۱۷ بخش ج — override قاعدهٔ قیمت فروش. null یعنی «از سازمان ارث ببر».
+          pricingMarkupPercent: data.pricingMarkupPercent ?? null,
+          pricingThreshold: data.pricingThreshold ?? null,
+          pricingStepBelow: data.pricingStepBelow ?? null,
+          pricingStepAtOrAbove: data.pricingStepAtOrAbove ?? null,
+        },
+      })
     })
     return NextResponse.json({ success: true, data: category }, { status: 201 })
   } catch (error: any) {

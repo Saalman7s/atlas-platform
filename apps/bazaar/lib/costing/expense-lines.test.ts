@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
 import { applyMoneyExtension } from '@/lib/db'
+import { computeCategoryPath } from '@/app/api/categories/path'
 import { replaceExpenseLines, reallocatePurchaseInvoiceExpenseLines, type ExpenseLineInput } from './expense-lines'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL
@@ -31,7 +32,14 @@ describe('expense-lines — وزن سرشکن (فاز ۱۹ کارت ۱۰b، OQ-7
     organizationId = org.id
 
     const category = await db.category.create({
-      data: { organizationId, name: 'دستهٔ تست ۱۰b', slug: `phase19-c10b-cat-${Date.now()}`, skuPrefix: 'P19B', numericCode: 1020 },
+      data: {
+        ...(await computeCategoryPath(db, null)),
+        organizationId,
+        name: 'دستهٔ تست ۱۰b',
+        slug: `phase19-c10b-cat-${Date.now()}`,
+        skuPrefix: 'P19B',
+        numericCode: 1020,
+      },
     })
     categoryId = category.id
 

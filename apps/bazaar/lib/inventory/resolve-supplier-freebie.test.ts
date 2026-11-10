@@ -28,6 +28,7 @@ import {
   resolveSupplierFreebie,
 } from './resolve-supplier-freebie'
 import type { DiscrepancyRecordSnapshot, ResolutionContext, SupplierFreebiePayload } from './resolve-discrepancy'
+import { computeCategoryPath } from '@/app/api/categories/path'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL
 if (!DATABASE_URL) throw new Error('BAZAAR_DATABASE_URL لازم است — روی یک دیتابیس scratch اجرا کنید')
@@ -47,7 +48,14 @@ describe('resolveSupplierFreebie (فاز ۱۹ کارت ۱۰)', () => {
     organizationId = org.id
 
     const category = await db.category.create({
-      data: { organizationId, name: 'دستهٔ تست ۱۰', slug: `phase19-c10-cat-${Date.now()}`, skuPrefix: 'P19', numericCode: 1019 },
+      data: {
+        ...(await computeCategoryPath(db, null)),
+        organizationId,
+        name: 'دستهٔ تست ۱۰',
+        slug: `phase19-c10-cat-${Date.now()}`,
+        skuPrefix: 'P19',
+        numericCode: 1019,
+      },
     })
     categoryId = category.id
 

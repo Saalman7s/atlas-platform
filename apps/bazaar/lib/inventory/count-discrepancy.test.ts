@@ -12,6 +12,7 @@ import { applyMoneyExtension } from '@/lib/db'
 import { applyStockMove } from './apply-stock-move'
 import { computeAdjustment } from './compute-adjustment'
 import { openStockCountDiscrepancy, resolveCountAdjustmentUnitCost } from './count-discrepancy'
+import { computeCategoryPath } from '@/app/api/categories/path'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
 const db = applyMoneyExtension(new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) }))
@@ -48,7 +49,14 @@ describe('مسیر شمارش انبار — بهای حرکت و ردیف مغ�
     organizationId = org.id
 
     const category = await db.category.create({
-      data: { organizationId, name: 'دستهٔ تست', slug: `phase19-c06-cat-${Date.now()}`, skuPrefix: 'P19C06', numericCode: 997 },
+      data: {
+        ...(await computeCategoryPath(db, null)),
+        organizationId,
+        name: 'دستهٔ تست',
+        slug: `phase19-c06-cat-${Date.now()}`,
+        skuPrefix: 'P19C06',
+        numericCode: 997,
+      },
     })
     categoryId = category.id
 

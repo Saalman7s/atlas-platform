@@ -161,7 +161,7 @@ export async function POST(req: NextRequest) {
       productPrice: product.price,
       productDiscountPercent: product.discountPercent,
       categoryId: product.categoryId,
-      categoryDiscountPercent: product.category.discountPercent,
+      categoryDiscountPercent: product.category.discountPercent ?? 0, // card 27: until card 06's fold
       campaigns,
       now,
     })

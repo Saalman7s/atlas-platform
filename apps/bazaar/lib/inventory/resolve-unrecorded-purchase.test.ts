@@ -16,6 +16,7 @@ import {
   UnrecordedPurchaseSupplierNotFoundError,
 } from './resolve-unrecorded-purchase'
 import type { DiscrepancyRecordSnapshot, ResolutionContext, UnrecordedPurchasePayload } from './resolve-discrepancy'
+import { computeCategoryPath } from '@/app/api/categories/path'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
 const db = applyMoneyExtension(new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) }))
@@ -26,7 +27,14 @@ async function makeOrg(opts: { featureCapital: boolean; withPartner?: boolean })
     data: { name: `سازمان تست کارت ۱۱ ${tag}`, slug: `phase19-card11-${tag}`, featureCapital: opts.featureCapital },
   })
   const category = await db.category.create({
-    data: { organizationId: org.id, name: 'دستهٔ تست', slug: `p19-c11-cat-${tag}`, skuPrefix: 'P19', numericCode: 919 },
+    data: {
+      ...(await computeCategoryPath(db, null)),
+      organizationId: org.id,
+      name: 'دستهٔ تست',
+      slug: `p19-c11-cat-${tag}`,
+      skuPrefix: 'P19',
+      numericCode: 919,
+    },
   })
   const supplier = await db.supplier.create({ data: { organizationId: org.id, name: 'تأمین‌کنندهٔ تست' } })
   const user = await db.user.create({

@@ -13,6 +13,7 @@ import { assertDepreciationApprovable, closePeriod, DepreciationApprovalNotCover
 import { runPeriodPreflight, type PreflightFinding } from './collect-period-inputs'
 import { jalaliQuarterRange } from './jalali-quarter'
 import { ensureWastageExpenseCategory } from '@/lib/inventory/wastage-expense-category'
+import { computeCategoryPath } from '@/app/api/categories/path'
 
 const depreciationWarning: PreflightFinding = {
   code: 'DEPRECIATION_MONTHS_MISSING',
@@ -130,6 +131,7 @@ describe('runPeriodPreflight — OPEN_INVENTORY_DISCREPANCY (فاز ۱۹ کار�
 
     const category = await db.category.create({
       data: {
+        ...(await computeCategoryPath(db, null)),
         organizationId,
         name: 'دستهٔ تست کارت ۱۴',
         slug: `phase19-card14-cat-${Date.now()}`,

@@ -8,6 +8,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
 import { applyMoneyExtension } from '@/lib/db'
 import { applyStockMove } from './apply-stock-move'
+import { computeCategoryPath } from '@/app/api/categories/path'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
 const db = applyMoneyExtension(new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) }))
@@ -28,7 +29,14 @@ describe('applyStockMove — تلهٔ هم‌زمانی موجودی (بند ۳ 
     organizationId = org.id
 
     const category = await db.category.create({
-      data: { organizationId, name: 'دستهٔ تست', slug: `test-cat-${Date.now()}`, skuPrefix: 'TST', numericCode: 999 },
+      data: {
+        ...(await computeCategoryPath(db, null)),
+        organizationId,
+        name: 'دستهٔ تست',
+        slug: `test-cat-${Date.now()}`,
+        skuPrefix: 'TST',
+        numericCode: 999,
+      },
     })
     categoryId = category.id
 

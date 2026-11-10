@@ -18,6 +18,7 @@ import {
   resolveRecipeFix,
 } from './resolve-recipe-fix'
 import type { RecipeInaccuratePayload, ResolutionContext } from './resolve-discrepancy'
+import { computeCategoryPath } from '@/app/api/categories/path'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
 const db = applyMoneyExtension(new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) }))
@@ -122,7 +123,14 @@ describe('resolveRecipeFix (فاز ۱۹ کارت ۰۹ — پ۵ ب)', () => {
     organizationId = org.id
 
     const category = await db.category.create({
-      data: { organizationId, name: 'دستهٔ تست', slug: `phase19-c09-cat-${Date.now()}`, skuPrefix: 'P19C09', numericCode: 996 },
+      data: {
+        ...(await computeCategoryPath(db, null)),
+        organizationId,
+        name: 'دستهٔ تست',
+        slug: `phase19-c09-cat-${Date.now()}`,
+        skuPrefix: 'P19C09',
+        numericCode: 996,
+      },
     })
     categoryId = category.id
 
