@@ -15,6 +15,7 @@ import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { getCarrierId } from '@/lib/server/tenant'
 import { WaybillForm } from './_components/waybill-form'
+import { PendingDispatchList } from './_components/pending-dispatch-list'
 
 export default async function IssueWaybillPage() {
   const sessionUser = await currentUser(authOptions)
@@ -40,6 +41,22 @@ export default async function IssueWaybillPage() {
     orderBy: { name: 'asc' },
   })
 
+  // Card 22, flow gap step 1: own-branch REGISTERED waybills waiting for the «ارسال شد» action
+  // that moves them to IN_TRANSIT — the missing link between this page and card 9/21's
+  // distribution page, which only ever sees AWAITING_DISTRIBUTION.
+  const pendingDispatch = await db.waybill.findMany({
+    where: { carrierId, originBranchId: me.branchId, status: 'REGISTERED' },
+    orderBy: { issuedAt: 'asc' },
+    select: {
+      id: true,
+      number: true,
+      senderName: true,
+      cargoDescription: true,
+      pieces: true,
+      destBranch: { select: { name: true, city: { select: { name: true } } } },
+    },
+  })
+
   return (
     <>
       <Container>
@@ -50,6 +67,12 @@ export default async function IssueWaybillPage() {
           </ToolbarHeading>
         </Toolbar>
       </Container>
+      {pendingDispatch.length > 0 ? (
+        <Container>
+          <h3 className="text-base font-semibold text-mono mb-3">در انتظار ارسال</h3>
+          <PendingDispatchList waybills={pendingDispatch} />
+        </Container>
+      ) : null}
       <Container>
         <WaybillForm branches={branches} />
       </Container>

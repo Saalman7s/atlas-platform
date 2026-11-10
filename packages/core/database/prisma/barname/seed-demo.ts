@@ -115,6 +115,24 @@ const d = (iso: string, hour = 9, minute = 0) => {
   return new Date(iso.includes('T') ? `${iso}+03:30` : `${iso}T${hh}:${mm}:00+03:30`)
 }
 
+// Card 22, bug 4: `monthKey` must be Jalali (card 10's monthly report groups on it, and the app
+// side computes it that way — `apps/barname/app/api/waybills/route.ts`'s `monthKeyOf`), not
+// Gregorian `getFullYear()/getMonth()`, which is what produced `monthKey`s like `2026-11` here.
+// This file has no dependency on `@atlas/persian-date` (`packages/core/database/package.json`
+// carries no workspace deps besides Prisma — a seed script, unlike an app route, is not already
+// paying for the app's dependency graph), so the same Jalali year/month is inlined locally via
+// `Intl` with `-nu-latn` for plain ASCII digits — this is a database key, never displayed.
+function jalaliMonthKey(date: Date): string {
+  const parts = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn', {
+    year: 'numeric',
+    month: '2-digit',
+    timeZone: 'Asia/Tehran',
+  }).formatToParts(date)
+  const year = parts.find((p) => p.type === 'year')?.value ?? '1400'
+  const month = parts.find((p) => p.type === 'month')?.value ?? '01'
+  return `${year}-${month}`
+}
+
 function isoDateOnly(date: Date): string {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
@@ -367,7 +385,7 @@ async function main() {
     const amount = randomInt(demo.amountRangeRial.min, demo.amountRangeRial.max)
     const pieces = randomInt(demo.piecesRange.min, demo.piecesRange.max)
     const issuedAt = d(dateIso, hour, randomInt(0, 59))
-    const monthKey = `${issuedAt.getFullYear()}-${String(issuedAt.getMonth() + 1).padStart(2, '0')}`
+    const monthKey = jalaliMonthKey(issuedAt)
 
     const issuerPool = issuerIdsByCity.get(origin.name) ?? issuerIdsByCity.get(hqCity.name)!
     const issuedByUserId = pick(issuerPool)

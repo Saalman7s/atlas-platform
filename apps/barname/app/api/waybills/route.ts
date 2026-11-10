@@ -216,6 +216,18 @@ export async function POST(req: NextRequest) {
       body: `بارنامه شما با شماره ${result.waybill.number} ثبت شد.`,
       waybillId: result.waybill.id,
     })
+
+    // Card 22, bug 2: the receiver never got a message at all — only the sender did. Same
+    // devMode/`SmsMessage`-row behaviour as above, one more row per waybill, sent only on first
+    // creation (never on a `clientUuid` replay — `result.isNew` guards both).
+    const trackBaseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'http://localhost:3017'
+    await sendSms({
+      carrierId,
+      to: input.receiverPhone,
+      template: 'waybill_issued_receiver',
+      body: `بارنامه‌ای با شماره ${result.waybill.number} برای شما ارسال شد. پیگیری: ${trackBaseUrl}/track/${result.waybill.number}`,
+      waybillId: result.waybill.id,
+    })
   }
 
   return NextResponse.json({ success: true, data: result.waybill }, { status: result.isNew ? 201 : 200 })

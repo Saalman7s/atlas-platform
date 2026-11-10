@@ -11,13 +11,20 @@ type BranchForNumbering = { id: string; numberPrefix: string }
  * constraint rejects the loser's insert. That rejection must surface to the caller as an error —
  * this function never retries or picks a second number, which is exactly what would let a
  * collision silently renumber an already-committed waybill.
+ *
+ * Card 22, bug 6: the sequence is zero-padded to 6 digits (`-000005`), matching
+ * `packages/core/database/prisma/barname/seed-demo.ts`'s `nextWaybillNumber` — before this fix
+ * live-issued numbers looked like `021-1919` next to the seed's `034-000004` in the same list,
+ * with no documented reason here for the difference. Existing rows are not renumbered: the
+ * format only governs new numbers minted from this point on, and a live number is never reused
+ * or edited once a waybill exists (printed A5 slips, SMS already sent).
  */
 export async function nextWaybillNumber(
   tx: Prisma.TransactionClient,
   branch: BranchForNumbering,
 ): Promise<string> {
   const count = await tx.waybill.count({ where: { originBranchId: branch.id } })
-  return `${branch.numberPrefix}-${count + 1}`
+  return `${branch.numberPrefix}-${String(count + 1).padStart(6, '0')}`
 }
 
 /**
