@@ -1,0 +1,49 @@
+{
+  "flows": [
+    {
+      "name": "login-admin",
+      "steps": [
+        { "goto": "/login" },
+        { "fill": ["#phone", "09120001000"] },
+        { "fill": ["#password", "123456"] },
+        { "click": "button[type=submit]" },
+        { "expectUrl": "/dashboard" },
+        { "storageState": { "save": "state/admin.json" } },
+        { "expectNoConsoleErrors": true }
+      ]
+    },
+    {
+      "name": "login-hq-expert",
+      "steps": [
+        { "goto": "/login" },
+        { "fill": ["#phone", "09120001003"] },
+        { "fill": ["#password", "123456"] },
+        { "click": "button[type=submit]" },
+        { "expectUrl": "/dashboard" },
+        { "storageState": { "save": "state/hq-expert.json" } }
+      ]
+    },
+    {
+      "name": "login-issuer-tehran",
+      "steps": [
+        { "goto": "/login" },
+        { "fill": ["#phone", "09120001012"] },
+        { "fill": ["#password", "123456"] },
+        { "click": "button[type=submit]" },
+        { "expectUrl": "/dashboard" },
+        { "storageState": { "save": "state/issuer-tehran.json" } }
+      ]
+    },
+    {
+      "name": "login-city-agent-mashhad",
+      "steps": [
+        { "goto": "/login" },
+        { "fill": ["#phone", "09120001015"] },
+        { "fill": ["#password", "123456"] },
+        { "click": "button[type=submit]" },
+        { "expectUrl": "/dashboard" },
+        { "storageState": { "save": "state/city-agent-mashhad.json" } }
+      ]
+    }
+  ]
+}

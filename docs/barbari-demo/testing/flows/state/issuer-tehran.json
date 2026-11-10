@@ -1,0 +1,45 @@
+{
+  "cookies": [
+    {
+      "name": "next-auth.csrf-token",
+      "value": "bc0043b7944838d2e1a4f211474b2c5ec580f0513a7c337b4c11220c398bf27b%7C230616440515b1c28787f3aadd2eaa3798352a2ad4d7b8eba82da44c327ddc12",
+      "domain": "localhost",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "next-auth.callback-url",
+      "value": "http%3A%2F%2Flocalhost%3A3017%2Flogin",
+      "domain": "localhost",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "next-auth.session-token",
+      "value": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..k0zjI0Q9oyHVw4Th.8VzgqHBHxGq-8XR0Wzx-hSk11jkjOe7clnFbB1oIHB7tkldw5egnAUXIpKinG6er6zgoRPd7EYWZ5dBIuPRw4PI05q4qiND7700EJAy8plcGQ-ayw0KY9dfESkHoj97fphoWUGg7dZ1pIiRXmuwdrviZYX5nbWY71AcSfgoDfWP84ipcNgctq6Ru_rYKKX-KWB9PJBLmcZmy3rsUix0Om4UhpRsUaNw42xesRj-rnn6YtHJC8hLj5-rOXm5faKxG_ozSry-VjRelm7UkoQTtXoXLR3c9jSRroDXCdHEPY7j8PuEcHQXmbGcVjEHgoqJ40HI6FIqTuosVp5H0BltHpLP-i2X2jvOM1Lk4dYuL3th8SrSWk72m6zytGfKzVlvXHOX7NSztkBAi2hbNYDsX2EnhMo9_USF2z70K9S3xBlr2g4FB1eY-2mzjdP7eHh9p-aS-uEUUogG3E6eQSxNm8Uw1IbXTnnGQ3N1B17aO.Y00tEEB-T87QhtritojpiQ",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1796839263.421196,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": [
+    {
+      "origin": "http://localhost:3017",
+      "localStorage": [
+        {
+          "name": "nextauth.message",
+          "value": "{\"event\":\"session\",\"data\":{\"trigger\":\"getSession\"},\"timestamp\":1794247263}"
+        }
+      ]
+    }
+  ]
+}
