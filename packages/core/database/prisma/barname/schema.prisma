@@ -205,6 +205,10 @@ model Discrepancy {
   count        Int
   photoKeys    String[]
   reportedById String
+  // کارت ۲۵: nullable عمدی — ردیف‌های موجود و ردیف‌های seed-demo.ts کلید ندارند؛ Postgres
+  // چند NULL را در ایندکس یکتا می‌پذیرد، پس نه backfill لازم است نه seed-demo.ts دست می‌خورد.
+  // بازپخش بی‌تکرار صف آفلاین همین کلید را تصاحب می‌کند (app/api/discrepancies/route.ts).
+  clientUuid   String?         @unique
   createdAt    DateTime        @default(now())
 
   carrier    Carrier @relation(fields: [carrierId], references: [id])
