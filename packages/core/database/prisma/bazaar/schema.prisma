@@ -239,6 +239,20 @@ model Organization {
   // می‌کند. docs/bazaar/features/fixed-assets.md بخش ۷.
   featureFixedAssets Boolean @default(false)
 
+  // ─── ماژول ردیابی پارتی/سریال (فاز ۲۷ کارت ۰۴، Q35=الف) ──────────────────────
+  // عیناً الگوی featureFixedAssets/featureAccounting بالا: گیت ماژول = این فلگ، نه
+  // کد. پیش‌فرض عمداً false: سه نصب موجود امروز هیچ پارتی/سریالی ندارند و تا این فلگ
+  // را کسی روشن نکند، کل سطح ردیابی (کارت‌های ۱۸–۲۴) در صندوق و فهرست دیده نمی‌شود.
+  featureTracing Boolean @default(false)
+  // فاز ۲۷ کارت ۰۴ (Q30-ب): «سریال در فروش اجباری باشد؟» — فقط وقتی featureTracing
+  // روشن است خوانده می‌شود. پیش‌فرض true برای سه نصب و سازمان تازه (Q30-ب ۲-الف)؛
+  // چون featureTracing خاموش است این مقدار بی‌اثر می‌ماند، پس @default ساده کافی است
+  // و migration نیازی به UPDATE ندارد.
+  serialMandatoryAtSale Boolean @default(true)
+  // فاز ۲۷ کارت ۰۴ (Q31-ج=الف): تعداد روز هشدار نزدیک انقضا — فقط وقتی featureTracing
+  // روشن است خوانده می‌شود. پیش‌فرض ۳۰ روز.
+  expiryWarnDays Int @default(30)
+
   // نسخهٔ کدینگ پیش‌فرض که مولد گام ۲ ازش استفاده می‌کند — عمداً String نه enum
   // (تغییر وسط‌کار سعید، ۱۴۰۵/۰۷/۰۴): یک نسخهٔ چهارم واقعی («تدبیر») همین حالا رسیده و
   // نسخه‌های بعدی هم می‌آیند؛ enum یعنی هر نسخهٔ تازه یک migration بخواهد — همان تلهٔ
@@ -293,6 +307,13 @@ model Organization {
   defaultCategory   Category? @relation("DefaultCategory", fields: [defaultCategoryId], references: [id])
   defaultSupplierId String?
   defaultSupplier   Supplier? @relation("DefaultSupplier", fields: [defaultSupplierId], references: [id])
+
+  // فاز ۲۷ کارت ۰۴ (Q18=الف): گروه «افزودن سریع» هایپرمارکت — تنظیم سازمان، نه کد
+  // ثابت. NULL = «هنوز انتخاب نشده» ⟺ رفتار امروز بدون تغییر: کارت ۱۷ تا این مقدار
+  // تهی است همان lookup سخت‌کدشدهٔ slug='hypermarket' را fallback می‌کند. کارت ۱۷ هم
+  // تضمین می‌کند مقدار انتخابی حتماً یک گروه برگ باشد (Q1).
+  quickAddCategoryId String?
+  quickAddCategory   Category? @relation("QuickAddCategory", fields: [quickAddCategoryId], references: [id])
 
   cardReaderTerminals CardReaderTerminal[]
   // فاز ۲۷ کارت ۰۳ — جدول واحد به‌ازای سازمان (Q8=ب)
@@ -464,6 +485,8 @@ model Category {
   products       Product[]
   importBatches  ImportBatch[] // فاز ۴ بند ۲: دسته‌بندی انتخاب‌شده برای هر batch وارداتی
   defaultForOrganizations Organization[] @relation("DefaultCategory")
+  // فاز ۲۷ کارت ۰۴ (Q18=الف): سازمانی که این گروه را «افزودن سریع» هایپرمارکت خودش کرده
+  quickAddForOrganizations Organization[] @relation("QuickAddCategory")
 
   @@unique([organizationId, slug])
   @@unique([organizationId, skuPrefix])
@@ -483,6 +506,17 @@ model Brand {
   organizationId String
   name           String
   slug           String
+  // فاز ۲۷ کارت ۰۴ (Q8=ب): کد حسابداری/انسانی اختیاری — nullable چون هیچ برند
+  // موجودی امروز کد ندارد، @@unique پایین هم به همین دلیل روی NULL سخت نمی‌گیرد
+  code           String?
+  // فاز ۲۷ کارت ۰۴ (Q8=ب): فعال/غیرفعال — پیش‌فرض true یعنی همهٔ برندهای امروز
+  // دقیقاً مثل الان دیده می‌شوند
+  isActive       Boolean  @default(true)
+  // فاز ۲۷ کارت ۰۴ (Q8=ب): کلید تصویر لوگو در storage — رشتهٔ ساده، نه رفرنس؛
+  // کارت ۱۴ پشت آن (S3) را می‌سازد، این migration چیزی از آن نمی‌داند
+  logoKey        String?
+  // فاز ۲۷ کارت ۰۴ (Q8=ب): یک یادداشت آزاد روی برند
+  note           String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -490,6 +524,7 @@ model Brand {
   products       Product[]
 
   @@unique([organizationId, slug])
+  @@unique([organizationId, code])
   @@index([organizationId])
 }
 
@@ -556,6 +591,24 @@ model Unit {
   @@unique([organizationId, code])
   @@unique([organizationId, name])
   @@index([organizationId])
+}
+
+// فاز ۲۷ کارت ۰۴ (Q11=ب): نوع کالا — GOOD = کالای موجودی‌دار امروز (رفتار همهٔ
+// ردیف‌های موجود، بدون تغییر)، SERVICE = خدمت بدون موجودی و بدون بارکد. CHECK
+// دیتابیس دستی در migration.sql (Product_service_has_no_stock_check) این را حتی
+// برای یک UPDATE دستی تضمین می‌کند، نه فقط کد اپ.
+enum ItemType {
+  GOOD
+  SERVICE
+}
+
+// فاز ۲۷ کارت ۰۴ (Q28=الف): حالت ردیابی کالا — NONE امروز همهٔ کالاها، BATCH =
+// پارتی، SERIAL = پارتی با مقدار ۱ (یک جدول، کارت‌های ۱۸–۲۴). فقط وقتی
+// Organization.featureTracing روشن است خوانده می‌شود (Q35=الف).
+enum TracingMode {
+  NONE
+  BATCH
+  SERIAL
 }
 
 model Product {
@@ -625,6 +678,35 @@ model Product {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  // ─── فاز ۲۷ کارت ۰۴ — اطلاعات پایهٔ کالا ─────────────────────────────────────
+  // Q11=ب: کالا / خدمت. پیش‌فرض GOOD = رفتار امروز همهٔ ردیف‌ها بدون تغییر. خدمت نه
+  // موجودی دارد نه بارکد — 🔴 CHECK دیتابیس دستی (migration.sql,
+  // Product_service_has_no_stock_check) این را حتی برای یک UPDATE دستی تضمین می‌کند.
+  type           ItemType @default(GOOD)
+  // Q6=الف+ب: کد حسابداری/انسانی اختیاری، دستی قابل ورود. **sku نیست**: sku کد
+  // داخلیِ تولیدشدهٔ سامانه و دست‌نخورده می‌ماند (Q20=الف)؛ itemCode کدی است که یک
+  // کالای import‌شده از سامانهٔ قبلی همراه خودش می‌آورد یا حسابدار دستی می‌دهد.
+  itemCode       String?
+  // Q10=الف: نرخ مالیات/معافیت override روی کالا. NULL = «از گروه ارث ببر»؛ ۰ صریح
+  // یعنی «این کالا عمداً نرخش صفر است» — همان تلهٔ discountPercent بالا (کارت ۰۱،
+  // ../PACK.md §A3). ارث‌بری/محاسبهٔ نهایی کار کارت‌های بعدی است، این migration فقط ستون می‌سازد.
+  taxRatePercent Int?
+  isTaxExempt    Boolean?
+  // Q10-ب=الف: شناسهٔ کالای مؤدیان — فقط ذخیره، هیچ ارسالی به سامانهٔ مؤدیان در این فاز نیست.
+  moadianItemId  String?
+  // Q14=الف: کلید تصویر در storage — رشتهٔ ساده؛ کارت ۱۴ پشت آن (S3) را می‌سازد.
+  imageKey       String?
+  // Q15=الف: حداقل موجودی override روی کالا؛ NULL = پیش‌فرض ارثی از گروه.
+  minStockQty    Int?
+  // Q13=ج: یک یادداشت آزاد؛ مشخصهٔ تعریف‌پذیر فاز بعد است.
+  note           String?
+  // Q32=الف: مدت ماندگاری به روز — خروجی تولید انقضای پارتی تازه را از همین عدد
+  // می‌سازد (کارت‌های بعدی). NULL یعنی «نامعلوم»، نه صفر روز.
+  shelfLifeDays  Int?
+  // Q28=الف: حالت ردیابی این کالا. پیش‌فرض NONE = رفتار امروز همهٔ کالاهای موجود
+  // بدون تغییر، تا Organization.featureTracing روشن شود (Q35=الف).
+  tracingMode    TracingMode @default(NONE)
+
   barcodes       ProductBarcode[]
   invoiceItems   InvoiceItem[]
   importBatchItems ImportBatchItem[]
@@ -645,6 +727,9 @@ model Product {
   // وضعیت «در صف بارکدزنی» ذخیره نمی‌شود — مشتق است: noBarcode=false && بدون هیچ ردیف barcodes
   @@unique([organizationId, nameNormalized])
   @@unique([organizationId, sku])
+  // Q6=الف+ب: کد کالای دستی یکتا در بستر سازمان — تهی اجازه دارد تکرار شود (قاعدهٔ
+  // یکتایی NULL پستگرس)، چون هیچ کالای موجود امروز itemCode ندارد.
+  @@unique([organizationId, itemCode])
   @@index([organizationId])
   @@index([organizationId, name])
   @@index([categoryId])
