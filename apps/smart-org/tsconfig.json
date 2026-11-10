@@ -49,6 +49,12 @@
       ],
       "@atlas/s3": [
         "../../packages/core/s3/src/index.ts"
+      ],
+      "@atlas/voice/server": [
+        "../../packages/core/voice/src/server/index.ts"
+      ],
+      "@atlas/voice/client": [
+        "../../packages/core/voice/src/client/index.ts"
       ]
     }
   },

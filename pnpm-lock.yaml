@@ -2396,6 +2396,9 @@ importers:
       '@atlas/ui':
         specifier: workspace:*
         version: link:../../packages/core/ui
+      '@atlas/voice':
+        specifier: workspace:*
+        version: file:packages/core/voice(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(i18next@26.2.0(typescript@5.9.3))(react-date-object@2.1.9)(react-i18next@17.0.8(i18next@26.2.0(typescript@5.9.3))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3))(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))
       '@atlas/workspace':
         specifier: workspace:*
         version: link:../../packages/core/workspace
@@ -3242,6 +3245,28 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
+  packages/core/voice:
+    dependencies:
+      '@atlas/ui':
+        specifier: workspace:*
+        version: file:packages/core/ui(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(i18next@25.10.10(typescript@5.9.3))(react-date-object@2.1.9)(react-i18next@15.7.4(i18next@25.10.10(typescript@5.9.3))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3))(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))
+      react:
+        specifier: 19.2.4
+        version: 19.2.4
+    devDependencies:
+      '@types/node':
+        specifier: '*'
+        version: 25.8.0
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      tsx:
+        specifier: 4.21.0
+        version: 4.21.0
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
   packages/core/woocommerce:
     devDependencies:
       '@types/jest':
@@ -3737,6 +3762,9 @@ packages:
     peerDependencies:
       i18next: '>=23'
       react-i18next: '>=13'
+
+  '@atlas/voice@file:packages/core/voice':
+    resolution: {directory: packages/core/voice, type: directory}
 
   '@auth/core@0.40.0':
     resolution: {integrity: sha512-n53uJE0RH5SqZ7N1xZoMKekbHfQgjd0sAEyUbE+IYJnmuQkbvuZnXItCU7d+i7Fj8VGOgqvNO7Mw4YfBTlZeQw==}
@@ -12461,6 +12489,53 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
       - react-date-object
+      - react-multi-date-picker
+
+  '@atlas/ui@file:packages/core/ui(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(i18next@26.2.0(typescript@5.9.3))(react-date-object@2.1.9)(react-i18next@17.0.8(i18next@26.2.0(typescript@5.9.3))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3))(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))':
+    dependencies:
+      '@atlas/persian-date': file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+      '@radix-ui/react-context-menu': 2.2.16(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      '@radix-ui/react-dialog': 1.1.15(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      '@radix-ui/react-hover-card': 1.1.15(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      '@radix-ui/react-slot': 1.2.4(@types/react@19.2.14)(react@19.2.4)
+      '@tanstack/react-query': 5.90.21(react@19.2.4)
+      '@tanstack/react-table': 8.21.3(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      class-variance-authority: 0.7.1
+      clsx: 2.1.1
+      cmdk: 1.1.1(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      i18next: 26.2.0(typescript@5.9.3)
+      input-otp: 1.4.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      lucide-react: 0.563.0(react@19.2.4)
+      motion: 12.34.0(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      next-themes: 0.4.6(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      radix-ui: 1.4.3(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      react: 19.2.4
+      react-day-picker: 9.13.2(react@19.2.4)
+      react-dom: 19.2.4(react@19.2.4)
+      react-i18next: 17.0.8(i18next@26.2.0(typescript@5.9.3))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)
+      react-resizable-panels: 4.6.0(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      recharts: 2.15.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      sonner: 2.0.7(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      tailwind-merge: 3.4.0
+      vaul: 1.1.2(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+    transitivePeerDependencies:
+      - '@emotion/is-prop-valid'
+      - '@types/react'
+      - '@types/react-dom'
+      - react-date-object
+      - react-multi-date-picker
+
+  '@atlas/voice@file:packages/core/voice(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(i18next@26.2.0(typescript@5.9.3))(react-date-object@2.1.9)(react-i18next@17.0.8(i18next@26.2.0(typescript@5.9.3))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3))(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))':
+    dependencies:
+      '@atlas/ui': file:packages/core/ui(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(i18next@26.2.0(typescript@5.9.3))(react-date-object@2.1.9)(react-i18next@17.0.8(i18next@26.2.0(typescript@5.9.3))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3))(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))
+      react: 19.2.4
+    transitivePeerDependencies:
+      - '@emotion/is-prop-valid'
+      - '@types/react'
+      - '@types/react-dom'
+      - i18next
+      - react-date-object
+      - react-i18next
       - react-multi-date-picker
 
   '@auth/core@0.40.0(nodemailer@7.0.13)':
