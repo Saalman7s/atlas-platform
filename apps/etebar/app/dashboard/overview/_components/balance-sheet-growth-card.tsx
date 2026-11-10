@@ -375,9 +375,6 @@ function BalanceSheetGrowthCard({ data }: IBalanceSheetGrowthCardProps) {
               </tbody>
             </table>
           </div>
-          <p className="text-[10px] text-muted-foreground/60 leading-snug">
-            کاهش جمع دارایی ناشی از تسویه‌ی بدهی است — سلامت مالی از ترکیب ترازنامه سنجیده می‌شود، نه صرف اندازه.
-          </p>
         </div>
       </CardContent>
     </Card>
