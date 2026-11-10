@@ -17,8 +17,16 @@ export function OfflineIndicator() {
   const [counts, setCounts] = useState<QueueCounts>({ pending: 0, failed: 0 })
 
   useEffect(() => {
-    // Online/offline state
-    const handleOnline = () => setOnline(true)
+    // Online/offline state. Card 21 root cause: `sw.js`'s own `self.addEventListener('online', …)`
+    // is believed dead (`ServiceWorkerGlobalScope` does not dispatch that event per spec — only
+    // `Window` does), so nothing was actually auto-draining the queue on reconnect before this —
+    // only `activate` (next deploy) or the manual «ارسال الان» button ever did. `window`'s own
+    // `online` event is reliable, so this is now the real trigger for "پس از وصل‌شدن خودکار
+    // ارسال می‌شود" (the toast every queued submission promises, `lib/offline/submit.ts`).
+    const handleOnline = () => {
+      setOnline(true)
+      flushNow()
+    }
     const handleOffline = () => setOnline(false)
     setOnline(navigator.onLine)
     window.addEventListener('online', handleOnline)

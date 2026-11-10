@@ -31,6 +31,7 @@ import {
 } from '@atlas/ui'
 import type { DistributionWaybill } from './distribution-list'
 import { deliveryFormSchema, type DeliveryFormValues } from './delivery-schema'
+import { submitQueueable } from '@/lib/offline/submit'
 
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024
 
@@ -45,6 +46,10 @@ export function DeliverySheet({ open, waybill, onOpenChange }: DeliverySheetProp
   const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null)
   const [photo, setPhoto] = useState<File | null>(null)
   const [photoError, setPhotoError] = useState<string | null>(null)
+  // کارت ۲۱: `delivery-schema.ts` کارت ۲۲ این فیلد را «آماده برای صف آفلاین» اضافه کرده
+  // (اختیاری، کلید بی‌تکراری هنوز `Delivery.waybillId @unique` است، نه این) — یک مقدار تازه
+  // به ازای هر بارنامه/هر ثبت دوباره، مثل `waybill-form.tsx`.
+  const [clientUuid, setClientUuid] = useState(() => crypto.randomUUID())
 
   const {
     register,
@@ -68,25 +73,29 @@ export function DeliverySheet({ open, waybill, onOpenChange }: DeliverySheetProp
       setSignatureDataUrl(null)
       setPhoto(null)
       setPhotoError(null)
+      setClientUuid(crypto.randomUUID())
     }
   }, [waybill, reset])
 
   const submitDelivery = useMutation({
-    mutationFn: async (values: DeliveryFormValues) => {
+    mutationFn: (values: DeliveryFormValues) => {
       const body = new FormData()
       body.set('waybillId', values.waybillId)
+      body.set('clientUuid', clientUuid)
       body.set('receiverName', values.receiverName)
       if (values.receiverNationalCode) body.set('receiverNationalCode', values.receiverNationalCode)
       body.set('receiverPhone', values.receiverPhone)
       if (signatureDataUrl) body.set('signatureDataUrl', signatureDataUrl)
       if (photo) body.set('photo', photo)
 
-      const res = await fetch('/api/deliveries', { method: 'POST', body })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? 'ثبت تحویل ناموفق بود')
-      return json.data
+      return submitQueueable<{ id: string }>('/api/deliveries', { method: 'POST', body })
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
+      if (result.queued) {
+        toast.message('در صف ارسال — پس از وصل‌شدن خودکار ارسال می‌شود')
+        onOpenChange(false)
+        return
+      }
       toast.success('تحویل با موفقیت ثبت شد')
       onOpenChange(false)
       router.refresh()

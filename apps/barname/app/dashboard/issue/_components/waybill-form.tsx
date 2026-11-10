@@ -12,6 +12,8 @@ import { useRouter } from 'next/navigation'
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { waybillFormSchema, type WaybillFormInput, type WaybillFormValues } from './waybill-schema'
+import { submitQueueable } from '@/lib/offline/submit'
+import { nextProvisionalNumber } from '@/lib/offline/provisional-number'
 import {
   Input,
   Label,
@@ -42,16 +44,19 @@ interface WaybillFormProps {
 export function WaybillForm({ branches }: WaybillFormProps) {
   const router = useRouter()
 
-  // یک `clientUuid` در عمر این نمونه‌ی فرم — نه هر submit، نه هر کلید. تلاش دوباره‌ی یک
-  // ارسال ناموفق باید همین مقدار را دوباره بفرستد (کارت ۱۶: بی‌تکراری صف آفلاین روی همین
-  // کلید سوار است)، پس هرگز اینجا دوباره ساخته نمی‌شود — فقط وقتی کاربر به صفحه برمی‌گردد
-  // (remount) نمونه‌ی تازه و `clientUuid` تازه می‌گیرد.
-  const [clientUuid] = useState(() => crypto.randomUUID())
+  // یک `clientUuid` به ازای یک ثبت — نه هر کلید صفحه. تلاش دوباره‌ی همان ارسال (مثلاً صف
+  // آفلاین که دوباره تلاش می‌کند) باید همین مقدار را دوباره بفرستد (کارت ۱۶: بی‌تکراری صف
+  // آفلاین روی همین کلید سوار است). کارت ۲۱: فرم پس از یک ثبت موفق «در صف» دوباره استفاده
+  // می‌شود (کاربر همان‌جا بارنامه‌ی بعدی را می‌نویسد، نه remount) — پس هر بار که فرم با
+  // `reset()` برای ثبت تازه آزاد می‌شود، `clientUuid` هم عوض می‌شود؛ وگرنه ثبت دومِ واقعاً
+  // تازه به اشتباه replay همان اولی شمرده می‌شود (سرور هر دو را یک بارنامه می‌بیند).
+  const [clientUuid, setClientUuid] = useState(() => crypto.randomUUID())
 
   const {
     register,
     handleSubmit,
     control,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<WaybillFormInput, unknown, WaybillFormValues>({
     resolver: zodResolver(waybillFormSchema),
@@ -69,19 +74,26 @@ export function WaybillForm({ branches }: WaybillFormProps) {
   })
 
   const createWaybill = useMutation({
-    mutationFn: async (values: WaybillFormValues) => {
-      const res = await fetch('/api/waybills', {
+    mutationFn: (values: WaybillFormValues) =>
+      submitQueueable<{ id: string; number: string }>('/api/waybills', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...values, clientUuid }),
-      })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? 'ثبت بارنامه ناموفق بود')
-      return json.data as { id: string }
-    },
-    onSuccess: (data) => {
+      }),
+    onSuccess: (result) => {
+      if (result.queued) {
+        // کارت ۲۱: هنوز شماره‌ی سرور را ندارد — سرور همین `clientUuid` را روی ثبت واقعی
+        // می‌نشاند (`claimClientUuid`، بی‌تکرار)، نه این‌جا. فرم برای بارنامه‌ی بعدی آزاد
+        // می‌شود؛ `clientUuid` تازه تا ثبت بعدی replay این یکی شمرده نشود.
+        toast.message('در صف ارسال — پس از وصل‌شدن خودکار ارسال می‌شود', {
+          description: `شماره‌ی موقت: ${nextProvisionalNumber()}`,
+        })
+        reset()
+        setClientUuid(crypto.randomUUID())
+        return
+      }
       toast.success('بارنامه با موفقیت ثبت شد')
-      router.push(`/dashboard/issue/${data.id}/print`)
+      router.push(`/dashboard/issue/${result.data!.id}/print`)
     },
     onError: (error: Error) => {
       toast.error(error.message)

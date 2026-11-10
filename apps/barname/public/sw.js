@@ -1,4 +1,6 @@
 // Card 16 (BRB-M1, docs/barbari-demo/tasks/demo-1/cards/16.md) — offline queue service worker.
+// Card 21 added `/api/discrepancies` to QUEUED_ROUTES below — see ../lib/offline/constants.ts
+// for the idempotency caveat that route alone carries (no unique anchor, unlike the other two).
 // Idempotency anchors (packages/core/database/prisma/barname/schema.prisma):
 //   - Waybill.clientUuid String @unique   (line 146) — claimed by card 7's `claimClientUuid`
 //   - Delivery.waybillId String @unique   (line 181) — upserted by card 9, `update: {}`
@@ -15,7 +17,7 @@ const DB_NAME = 'barname-offline'
 const DB_VERSION = 1
 const STORE_QUEUE = 'queue'
 const STORE_FAILED = 'failed'
-const QUEUED_ROUTES = ['/api/waybills', '/api/deliveries']
+const QUEUED_ROUTES = ['/api/waybills', '/api/deliveries', '/api/discrepancies']
 const OFFLINE_REPLAY_HEADER = 'x-barname-offline'
 const OFFLINE_QUEUED_AT_HEADER = 'x-barname-queued-at'
 
@@ -174,6 +176,12 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim().then(() => drainQueue()))
 })
 
+// Card 21 root-cause note: `ServiceWorkerGlobalScope` does not actually dispatch `online`/
+// `offline` (those are `Window`-only per spec) — this listener is believed dead in every browser
+// this app targets, so it was never the thing draining the queue on reconnect. Kept harmless in
+// case a future engine does fire it; the real, verified trigger is the page's own `online`
+// event, wired in `app/dashboard/_components/offline/offline-indicator.tsx` to call `flushNow()`
+// (`message: 'FLUSH'` below), plus `activate` and the manual «ارسال الان» button.
 self.addEventListener('online', () => {
   drainQueue()
 })
