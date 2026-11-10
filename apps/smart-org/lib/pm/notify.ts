@@ -96,15 +96,17 @@ async function handleToDoInsert(payload: Record<string, unknown>): Promise<void>
 
   // Fetch the task subject from ERPNext using the provisioner client.
   let subject = taskName
+  let project: string | undefined
   try {
     const client = await getErpSite(workspaceId)
-    const task = await client.getDoc<{ subject?: string }>('Task', taskName)
-    subject = (task as { subject?: string }).subject ?? taskName
+    const task = await client.getDoc<{ subject?: string; project?: string }>('Task', taskName)
+    subject = task.subject ?? taskName
+    project = task.project || undefined
   } catch {
     // Non-fatal — fall back to task name.
   }
 
-  const link = `/dashboard/projects/tasks`
+  const link = taskLink(project)
   const message = `تسک «${subject}» به شما واگذار شد`
   await createNotification({
     userId,
@@ -115,6 +117,12 @@ async function handleToDoInsert(payload: Record<string, unknown>): Promise<void>
     link,
     priority: 'NORMAL',
   })
+}
+
+function taskLink(project: string | undefined): string {
+  return project && project !== 'None'
+    ? `/dashboard/projects/${encodeURIComponent(project)}/tasks`
+    : '/dashboard/projects'
 }
 
 /** Task/on_update → notify owner + modified_by for terminal statuses */
@@ -143,7 +151,7 @@ async function handleTaskUpdate(payload: Record<string, unknown>): Promise<void>
   if (!workspaceId) return
 
   const subject = (payload.subject as string | undefined) ?? taskName
-  const link = `/dashboard/projects/tasks`
+  const link = taskLink(payload.project as string | undefined)
   const statusLabel = status === 'Completed' ? 'تکمیل شد' : 'در انتظار بازبینی'
   const message = `تسک «${subject}» ${statusLabel}`
 

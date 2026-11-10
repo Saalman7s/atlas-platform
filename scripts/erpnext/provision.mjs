@@ -238,7 +238,11 @@ async function ensureWebhook(client, desired, dryRun, lines) {
   }
   // Strip identity key — name is the lookup key, not a mutable field.
   const { name, ...rest } = desired;
-  const changed = diffFields(existing, rest);
+  // webhook_secret is a Password field: Frappe returns it masked ("****…") on
+  // read, so comparing it would report a change on every run. It is written on
+  // create only; rotate it by deleting the Webhook doc and re-running.
+  const { webhook_secret: _secret, ...comparable } = rest;
+  const changed = diffFields(existing, comparable);
   if (Object.keys(changed).length === 0) {
     lines.push(`ok Webhook ${label}`);
     return 0;
