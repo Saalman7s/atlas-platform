@@ -1,0 +1,28 @@
+{
+  "name": "@atlas/voice",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reusable dictation/voice-to-text building blocks — transcriber HTTP client, Persian error shapes and an in-flight guard for API routes (./server); a `useMicRecorder` hook (clip + streaming PCM modes) and a `<DictationButton>` built on @atlas/ui for panels (./client). Card SMO-M49 card 3 — moved out of apps/smart-org so any app can reuse it from core, not copy it.",
+  "main": "./src/server/index.ts",
+  "types": "./src/server/index.ts",
+  "exports": {
+    ".": "./src/server/index.ts",
+    "./server": "./src/server/index.ts",
+    "./client": "./src/client/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "check": "tsx src/__checks__/downsample.check.ts",
+    "lint": "echo 'lint ok'"
+  },
+  "dependencies": {
+    "@atlas/ui": "workspace:*",
+    "react": "19.2.4"
+  },
+  "devDependencies": {
+    "@types/node": "*",
+    "@types/react": "19.2.14",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3"
+  }
+}

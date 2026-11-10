@@ -15,6 +15,7 @@
     "@atlas/s3": "workspace:*",
     "@atlas/sms": "workspace:*",
     "@atlas/ui": "workspace:*",
+    "@atlas/voice": "workspace:*",
     "@atlas/workspace": "workspace:*",
     "@prisma/adapter-pg": "*",
     "@prisma/client": "*",
