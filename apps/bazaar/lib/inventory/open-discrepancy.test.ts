@@ -11,6 +11,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
 import { applyMoneyExtension } from '@/lib/db'
 import { openProductionShortageDiscrepancy } from './open-discrepancy'
+import { computeCategoryPath } from '@/app/api/categories/path'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
 const db = applyMoneyExtension(new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) }))
@@ -27,7 +28,14 @@ describe('openProductionShortageDiscrepancy (فاز ۱۹ کارت ۰۲)', () => 
     organizationId = org.id
 
     const category = await db.category.create({
-      data: { organizationId, name: 'دستهٔ تست', slug: `phase19-cat-${Date.now()}`, skuPrefix: 'P19', numericCode: 998 },
+      data: {
+        ...(await computeCategoryPath(db, null)),
+        organizationId,
+        name: 'دستهٔ تست',
+        slug: `phase19-cat-${Date.now()}`,
+        skuPrefix: 'P19',
+        numericCode: 998,
+      },
     })
 
     const supplier = await db.supplier.create({ data: { organizationId, name: 'تأمین‌کنندهٔ تست فاز ۱۹' } })

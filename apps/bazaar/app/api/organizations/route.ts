@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db, Role } from '@/lib/db'
 import { jsonError, requireSession, requireSuperAdmin, slugify } from '@/lib/api-helpers'
+import { computeCategoryPath } from '../categories/path'
 
 const orgSelect = {
   id: true,
@@ -94,8 +95,11 @@ export async function POST(req: NextRequest) {
       select: orgSelect,
     })
 
+    // کارت ۲۷ — دستهٔ پیش‌فرض سازمان همیشه ریشه است؛ path/depth مثل path.ts
+    const defaultCategoryPath = await computeCategoryPath(tx, null)
     await tx.category.create({
       data: {
+        ...defaultCategoryPath,
         organizationId: org.id,
         name: data.categoryName,
         slug: 'general',

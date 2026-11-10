@@ -47,7 +47,20 @@ async function main() {
     orderBy: [{ organizationId: 'asc' }, { categoryId: 'asc' }, { skuSeq: 'asc' }],
   })
 
-  const planned = products
+  // کارت ۲۷: Category.skuPrefix با کارت ۰۱ nullable شد («گروه کددار نیست» ارث می‌برد —
+  // کارت ۰۲). این اسکریپت فقط یک‌باره روی دادهٔ امروز اجرا می‌شود و migration کارت ۰۱
+  // هیچ UPDATEای روی ردیف موجود نزده، پس امروز هر دسته‌ای skuPrefix دارد؛ این فیلتر فقط
+  // برای typecheck لازم است و صفر تغییر رفتار — دسته‌ای که واقعاً null دارد (ارث‌بر،
+  // تازه) را رد می‌کند تا buildSku پیشوند جوخوردهٔ نیای بالادست را حدس نزند.
+  const withPrefix = products.filter(
+    (p): p is typeof p & { category: { name: string; skuPrefix: string } } => p.category.skuPrefix !== null,
+  )
+  const skippedNoPrefix = products.length - withPrefix.length
+  if (skippedNoPrefix > 0) {
+    console.log(`⚠️  ${skippedNoPrefix} کالا در دسته‌های بدون پیشوند خودشان — این اسکریپت دست‌نخورده رد می‌کند`)
+  }
+
+  const planned = withPrefix
     .map((p) => ({ ...p, newSku: buildSku(p.category.skuPrefix, p.skuSeq) }))
     .filter((p) => p.newSku !== p.sku)
 
@@ -61,7 +74,7 @@ async function main() {
   // دسته، که نباید باشد ولی چک می‌کنیم؛ (۲) SKU جدید با SKUِ کالایی که قرار نیست
   // عوض شود برخورد کند.
   const untouched = new Set(
-    products.filter((p) => buildSku(p.category.skuPrefix, p.skuSeq) === p.sku).map((p) => `${p.organizationId}|${p.sku}`),
+    withPrefix.filter((p) => buildSku(p.category.skuPrefix, p.skuSeq) === p.sku).map((p) => `${p.organizationId}|${p.sku}`),
   )
   const seen = new Map<string, string>()
   const collisions: string[] = []

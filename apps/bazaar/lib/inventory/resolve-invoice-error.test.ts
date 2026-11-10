@@ -22,6 +22,7 @@ import {
   resolveInvoiceError,
 } from './resolve-invoice-error'
 import { ClosedPeriodError } from '@/lib/periods/closed-period-guard'
+import { computeCategoryPath } from '@/app/api/categories/path'
 import type { DiscrepancyRecordSnapshot, PurchaseInvoiceErrorPayload, ResolutionContext } from './resolve-discrepancy'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL
@@ -42,7 +43,14 @@ describe('correctPurchaseInvoiceLine / resolveInvoiceError (فاز ۱۹ کارت
     organizationId = org.id
 
     const category = await db.category.create({
-      data: { organizationId, name: 'دستهٔ تست ۱۲', slug: `phase19-c12-cat-${tag}`, skuPrefix: 'P19', numericCode: 1219 },
+      data: {
+        ...(await computeCategoryPath(db, null)),
+        organizationId,
+        name: 'دستهٔ تست ۱۲',
+        slug: `phase19-c12-cat-${tag}`,
+        skuPrefix: 'P19',
+        numericCode: 1219,
+      },
     })
     categoryId = category.id
 

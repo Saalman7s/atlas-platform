@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
       productPrice: item.price,
       productDiscountPercent: item.discountPercent,
       categoryId: item.categoryId,
-      categoryDiscountPercent: item.category.discountPercent,
+      categoryDiscountPercent: item.category.discountPercent ?? 0, // card 27: until card 06's fold
       campaigns,
     }).effectivePercent,
     /** «عمداً بدون بارکد» — با «بارکد دارد ولی هنوز ثبت نشده» فرق دارد */

@@ -27,6 +27,7 @@ import {
   type ResolveDiscrepancyInput,
 } from './resolve-discrepancy'
 import { WastageUnitCostUnknownError } from './resolve-wastage'
+import { computeCategoryPath } from '@/app/api/categories/path'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
 const db = applyMoneyExtension(new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) }))
@@ -87,7 +88,14 @@ describe('resolveDiscrepancy — سیم‌کشی چهار نوع نتیجهٔ م
     organizationId = org.id
 
     const category = await db.category.create({
-      data: { organizationId, name: 'دستهٔ تست ۱۱w', slug: `phase19-c11w-cat-${Date.now()}`, skuPrefix: 'P19CW', numericCode: 1120 },
+      data: {
+        ...(await computeCategoryPath(db, null)),
+        organizationId,
+        name: 'دستهٔ تست ۱۱w',
+        slug: `phase19-c11w-cat-${Date.now()}`,
+        skuPrefix: 'P19CW',
+        numericCode: 1120,
+      },
     })
     categoryId = category.id
 

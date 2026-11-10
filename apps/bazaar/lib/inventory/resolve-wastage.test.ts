@@ -18,6 +18,7 @@ import type { ResolutionContext, WastagePayload } from './resolve-discrepancy'
 import { collectPeriodInputs } from '@/lib/periods/collect-period-inputs'
 import { sumRial } from '@/lib/money/decimal'
 import { jalaliQuarterOf, jalaliQuarterRange } from '@/lib/periods/jalali-quarter'
+import { computeCategoryPath } from '@/app/api/categories/path'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL ?? 'postgresql://atlas:atlas@localhost:5432/bazaar_db'
 const db = applyMoneyExtension(new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) }))
@@ -58,7 +59,14 @@ describe('resolveWastage (فاز ۱۹ کارت ۰۸)', () => {
     organizationId = org.id
 
     const category = await db.category.create({
-      data: { organizationId, name: 'دستهٔ تست', slug: `phase19-c08-cat-${Date.now()}`, skuPrefix: 'P19C08', numericCode: 996 },
+      data: {
+        ...(await computeCategoryPath(db, null)),
+        organizationId,
+        name: 'دستهٔ تست',
+        slug: `phase19-c08-cat-${Date.now()}`,
+        skuPrefix: 'P19C08',
+        numericCode: 996,
+      },
     })
     categoryId = category.id
 
@@ -258,7 +266,14 @@ describe('resolveWastage (فاز ۱۹ کارت ۰۸)', () => {
 
     try {
       const category = await db.category.create({
-        data: { organizationId: orgId, name: 'دستهٔ تست', slug: `phase19-c08-period-cat-${Date.now()}`, skuPrefix: 'P19C08P', numericCode: 995 },
+        data: {
+          ...(await computeCategoryPath(db, null)),
+          organizationId: orgId,
+          name: 'دستهٔ تست',
+          slug: `phase19-c08-period-cat-${Date.now()}`,
+          skuPrefix: 'P19C08P',
+          numericCode: 995,
+        },
       })
       const user = await db.user.create({
         data: { organizationId: orgId, email: `phase19-c08-period-${Date.now()}@test.local`, password: 'x', name: 'کاربر تست', role: 'ADMIN' },
