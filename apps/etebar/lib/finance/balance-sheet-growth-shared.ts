@@ -51,3 +51,15 @@ export function pickDisplayUnit(values: number[]): { divisor: number; label: str
   if (max >= 1_000_000) return { divisor: 1_000_000, label: 'میلیون ریال' }
   return { divisor: 1, label: 'ریال' }
 }
+
+/** سهم حقوق مالکانه از جمع دارایی (٪)؛ اگر دارایی صفر باشد قابل محاسبه نیست. */
+export function equitySharePercent(equity: number, assets: number): number | null {
+  if (assets === 0) return null
+  return (equity / assets) * 100
+}
+
+/** نسبت بدهی به حقوق مالکانه؛ اگر حقوق مالکانه صفر باشد قابل محاسبه نیست. */
+export function debtToEquityRatio(liabilities: number, equity: number): number | null {
+  if (equity === 0) return null
+  return liabilities / equity
+}
