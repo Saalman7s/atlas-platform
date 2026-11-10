@@ -137,24 +137,16 @@ export function createQueueClient(config: ResolvedOfflineQueueConfig): QueueClie
    * `online` once a worker controls the page — treats it exactly like one the worker enqueued
    * itself.
    *
-   * String/Blob/ArrayBuffer bodies skip `request.clone().blob()` with a direct `new Blob([...])`
-   * call. `request.clone().blob()` can stall indefinitely in certain Chromium execution contexts
-   * (observed: TanStack Query `mutationFn` running from a React form submit while offline, with
-   * Turbopack dev bundler and a SW active — the body never resolves). For the common case of a
-   * JSON `fetch` body those types cover everything; exotic types (`FormData`, `ReadableStream`)
-   * still fall back to the original path which preserves multipart boundary headers. */
+   * Card 32 (BRB-M3) added a string/Blob/ArrayBuffer fast-path here on the theory that
+   * `request.clone().blob()` stalls in a TanStack Query `mutationFn`. Card 33 (BRB-M3) proved
+   * that wrong — root cause was `useMutation`'s default `networkMode: 'online'`, which pauses a
+   * mutation (never calls `mutationFn` at all) while `navigator.onLine` is false, so
+   * `enqueueRaw` was never reached from that call site either way. With `networkMode: 'always'`
+   * on the three queueable mutations (see `apps/barname`), `request.clone().blob()` resolves
+   * normally from a `mutationFn`. Fast-path reverted — one body-reading path for every caller. */
   async function enqueueRaw(url: string, init: RequestInit): Promise<void> {
     const request = new Request(url, init)
-    let bodyBlob: Blob
-    if (typeof init.body === 'string') {
-      bodyBlob = new Blob([init.body])
-    } else if (init.body instanceof Blob) {
-      bodyBlob = init.body
-    } else if (init.body instanceof ArrayBuffer || ArrayBuffer.isView(init.body)) {
-      bodyBlob = new Blob([init.body])
-    } else {
-      bodyBlob = await request.clone().blob()
-    }
+    const bodyBlob = await request.clone().blob()
     const headers: Record<string, string> = {}
     for (const [key, value] of request.headers.entries()) {
       // Same reason a service worker skips it: `fetch()` recomputes `content-length` from

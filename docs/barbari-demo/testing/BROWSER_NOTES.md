@@ -66,3 +66,17 @@ updated: ۱۴۰۵/۰۸/۲۰
 <!-- یک سطر به ازای هر موج: تاریخ، موج، ok/failed، sha -->
 - ۱۴۰۵/۰۸/۱۸ — BRB-M1 (کارت‌های ۱..۱۹، HEAD `1c4134e2`، گیت دستی چون ابزار exit 3 می‌دهد): ردیف‌های ۱، ۲، ۴، ۵ (بی شمارش دوباره‌ی گزارش ماهانه)، ۶، ۷، ۸ (بی دکمه‌های فعال‌سازی) ✅؛ ردیف ۳ ✅ با یک باگ (کد ملی اجباری کاذب)؛ ردیف ۹ (آفلاین) ❌ ناتمام (submit قفل می‌ماند)؛ ردیف ۵ یک باگ گروه‌بندی تاریخ (۲۰۲۶/۰۸ به‌جای ۱۴۰۵/۰۸ در اکثر شهرها)، ردیف ۸ یک باگ کنسول (`<script>` خام) + دو ۴۰۴ در تعرفه‌ها.
 - ۱۴۰۵/۰۸/۲۰ — موج ۶ (کارت‌های ۲۰..۳۱، HEAD `a8502f72`، گیت دستی): ردیف‌های ۱ (صدور→ارسال→رسید→تحویل بی کد ملی)، ۲ (پیامک گیرنده + `/track` عمومی)، ۳ (گزارش ماهانه جلالی)، ۴ (اعلان dispatch/import بی خطای کنسول) ✅؛ smoke جزئیات بارنامه/KPI/کسری (replay با clientUuid یکسان ⇒ یک ردیف) ✅؛ ردیف ۵ (آفلاین) مسدود به‌دلیل کمبود ابزار (نه `setOffline` در flow-check، نه MCP مرورگر در این سشن).
+
+## تله‌های کارت ۳۲ (BRB-M3 / آفلاین)
+
+**`enqueueRaw` در mutationFn قفل می‌ماند (Chromium + Turbopack + SW):** `request.clone().blob()` در بافت TanStack Query `mutationFn` هرگز settle نمی‌شود — همین call در `page.evaluate()` در ۱ms تمام می‌شود ولی از React قفل می‌ماند. راه‌حل: برای body از نوع string/Blob/ArrayBuffer مستقیم `new Blob([body])` بساز و از `blob()` رد شو (کارت ۳۲، `queue-client.ts` fast-path). اگر بعد از ری‌استارت dev server هنوز قفل بود، sw.js را بخوان — احتمال دارد `drainQueue` یک تراکنش readwrite IDB باز نگه‌می‌دارد در حین fetch، و آفلاین بودن صفحه‌ی قبلی آن را معلق گذاشته.
+
+## تله‌ی کارت ۳۳ (BRB-M3 / آفلاین) — علت واقعی
+
+ریشه‌ی واقعی بالا `request.clone().blob()` نبود — fast-path بی‌اثر بود و حتی با آن مشکل باقی می‌ماند.
+علت: `useMutation` با `networkMode` پیش‌فرض (`'online'`) وقتی `navigator.onLine===false` اصلاً
+`mutationFn` را صدا نمی‌زند (mutation برای همیشه `isPending` می‌ماند) — راه‌حل `networkMode: 'always'`
+روی سه mutation صف‌پذیر (`waybill-form.tsx`, `delivery-sheet.tsx`, `discrepancy-sheet.tsx`)؛
+fast-path کارت ۳۲ برگردانده شد (ثابت شد لازم نبود). همچنین: `/dashboard/logs` فقط
+SYSTEM_ADMIN/HQ_EXPERT و `/dashboard/issue` فقط ISSUER است — یک flow نمی‌تواند هر دو را با یک
+storageState تست کند، باید دو flow جدا باشد (`offline-queue.json`).

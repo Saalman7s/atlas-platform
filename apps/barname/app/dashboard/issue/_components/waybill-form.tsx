@@ -74,6 +74,12 @@ export function WaybillForm({ branches }: WaybillFormProps) {
   })
 
   const createWaybill = useMutation({
+    // Card 33 (BRB-M3) root cause: React Query's default `networkMode: 'online'` pauses this
+    // mutation — never calls `mutationFn` — while offline, so `submitQueueable`'s own offline
+    // branch (which is what the offline-queue row actually needs) never ran; the form just sat
+    // on "در حال ثبت…" forever. `'always'` lets `mutationFn` run immediately and leaves the
+    // real offline handling to `submitQueueable` (see packages/core/offline/src/submit.ts).
+    networkMode: 'always',
     mutationFn: (values: WaybillFormValues) =>
       submitQueueable<{ id: string; number: string }>('/api/waybills', {
         method: 'POST',

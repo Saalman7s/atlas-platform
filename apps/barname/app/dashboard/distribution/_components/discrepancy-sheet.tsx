@@ -74,6 +74,10 @@ export function DiscrepancySheet({ open, waybill, onOpenChange }: DiscrepancyShe
   }, [waybill, reset])
 
   const submitDiscrepancy = useMutation({
+    // Card 33 (BRB-M3): without `'always'`, React Query's default `networkMode: 'online'` pauses
+    // this mutation while offline and never calls `mutationFn` — `submitQueueable`'s own offline
+    // branch (packages/core/offline/src/submit.ts) is what has to run instead.
+    networkMode: 'always',
     mutationFn: (values: DiscrepancyFormValues) => {
       const body = new FormData()
       body.set('waybillId', values.waybillId)
