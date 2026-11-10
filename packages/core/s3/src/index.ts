@@ -201,3 +201,15 @@ export const BUCKETS = {
   LAWYER_PHOTOS: 'lawyer-photos',  // عکس پرسنلی رزومه‌ی وکلا (وکیل یار)
   LETTERHEADS: 'letterheads',      // سربرگ اختصاصی و مهر وکالت (وکیل یار، S1-J)
 } as const
+
+// Re-exported after `createS3Service` above so the circular import from `./upload-helpers`
+// (card 31, BRB-M3) resolves against a module object that already has `createS3Service` set,
+// rather than depending only on the lazy-getter semantics of `export ... from`.
+export {
+  putDataUrlObject,
+  putFileObject,
+  presignedGetUrl,
+  type PutDataUrlObjectOptions,
+  type PutFileObjectOptions,
+  type PresignedGetUrlOptions,
+} from './upload-helpers'
