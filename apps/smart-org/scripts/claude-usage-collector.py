@@ -161,7 +161,11 @@ def window(body: dict, key: str) -> dict | None:
         return None
     utilization = raw.get("utilization")
     resets_at = raw.get("resets_at")
-    if not isinstance(utilization, (int, float)) or not isinstance(resets_at, str):
+    # `resets_at` is null while no window is running (e.g. an idle account's
+    # 5-hour session: utilization 0, resets_at null) — still a valid sample.
+    if not isinstance(utilization, (int, float)):
+        return None
+    if resets_at is not None and not isinstance(resets_at, str):
         return None
     return {"utilization": utilization, "resets_at": resets_at}
 
@@ -177,6 +181,7 @@ def sample_account(name: str, config_dir: str, previous: dict | None) -> dict:
         "subscriptionType": (previous or {}).get("subscriptionType"),
         "ok": False,
         "error": None,
+        "errorKind": None,
         "fetchedAt": prev_fetched_at,
         "five_hour": prev_five_hour,
         "seven_day": prev_seven_day,
@@ -186,18 +191,21 @@ def sample_account(name: str, config_dir: str, previous: dict | None) -> dict:
         token, subscription_type, expires_at_ms = read_access_token(config_dir)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         row["error"] = f"credentials unreadable: {exc}"
+        row["errorKind"] = "login_expired"
         return row
 
     row["subscriptionType"] = subscription_type
 
     if expires_at_ms < int(time.time() * 1000):
         row["error"] = "access token expired (not refreshed by this collector — read-only)"
+        row["errorKind"] = "login_expired"
         return row
 
     try:
         body = fetch_usage(token)
     except urllib.error.HTTPError as exc:
         row["error"] = f"HTTP {exc.code}"
+        row["errorKind"] = "login_expired" if exc.code in (401, 403) else "http"
         return row
     except (urllib.error.URLError, TimeoutError) as exc:
         row["error"] = f"request failed: {exc}"
@@ -214,6 +222,7 @@ def sample_account(name: str, config_dir: str, previous: dict | None) -> dict:
 
     row["ok"] = True
     row["error"] = None
+    row["errorKind"] = None
     row["fetchedAt"] = now_iso()
     row["five_hour"] = five_hour
     row["seven_day"] = seven_day

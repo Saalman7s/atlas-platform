@@ -30,7 +30,7 @@ const STALE_AFTER_MS = 15 * 60 * 1000
 
 interface UsageWindow {
   utilization: number
-  resets_at: string
+  resets_at: string | null
 }
 
 interface AccountSample {
@@ -39,6 +39,7 @@ interface AccountSample {
   subscriptionType: string | null
   ok: boolean
   error: string | null
+  errorKind?: 'login_expired' | 'http' | null
   fetchedAt: string | null
   five_hour: UsageWindow | null
   seven_day: UsageWindow | null
