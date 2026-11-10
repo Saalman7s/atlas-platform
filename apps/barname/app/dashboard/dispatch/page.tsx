@@ -6,7 +6,7 @@ import { getServerSession } from 'next-auth'
 import { redirect } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
 import { FEATURES } from '@/config/features'
-import { Alert, AlertDescription, Button, KeenIcon, Skeleton, Container, Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
+import { Button, FeatureNotEnabledNotice, KeenIcon, Skeleton, Container, Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
 import { DispatchTable } from './_components/dispatch-table'
 import type { Role } from '@prisma/barname-client'
 
@@ -22,11 +22,11 @@ export default async function DispatchPage() {
     <>
       {/* پیوست ۱، بند ۲-۱: امکان ساخته‌شده ولی برای این تنانت فعال نشده — card 19 */}
       <Container>
-        <Alert variant="warning" className="mt-4">
-          <AlertDescription>
-            این امکان در پلن شما ساخته شده ولی برای شما فعال نشده است؛ فعال‌سازی بعدی بی‌هزینه است (پیوست ۱، بند ۲-۱).
-          </AlertDescription>
-        </Alert>
+        {/* متن prop است و در اپ می‌ماند: این صفحه سروری است و هر ترجمه‌ی سمت کلاینت
+            mismatch ی hydration می‌دهد (قانون ۱۳ + کارت ۲۹). */}
+        <FeatureNotEnabledNotice className="mt-4">
+          این امکان در پلن شما ساخته شده ولی برای شما فعال نشده است؛ فعال‌سازی بعدی بی‌هزینه است (پیوست ۱، بند ۲-۱).
+        </FeatureNotEnabledNotice>
       </Container>
       <Container>
         <Toolbar>
