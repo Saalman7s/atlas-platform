@@ -45,7 +45,12 @@ const PAGE_SIZE = 20
 type PendingFile = { blob: Blob; previewUrl: string; filename: string }
 
 /** State after a successful save: holds the created image id so we can verify it. */
-type SavedImage = { id: number; barcode: string; verified: boolean }
+type SavedImage = { id: number; barcode: string; verified: boolean; previewUrl: string | null }
+
+/** KPX-M11 — Google Images search for a product name or barcode. */
+function googleImagesUrl(q: string): string {
+  return `https://www.google.com/search?udm=2&q=${encodeURIComponent(q)}`
+}
 
 function ProductImageForm({
   product,
@@ -67,8 +72,10 @@ function ProductImageForm({
   // URL preview — fetches bytes via the existing fetch-url proxy so the
   // same image the operator sees is what gets uploaded.
   const urlFetchMutation = useMutation({
-    mutationFn: (url: string) =>
-      kalapixRequest<{ ok: boolean; error?: string; ext?: string; dataUrl?: string }>('images/fetch-url', {
+    mutationFn: (url: string): Promise<{ ok: boolean; error?: string; ext?: string; dataUrl?: string }> =>
+      url.startsWith('data:image/')
+        ? Promise.resolve({ ok: true, dataUrl: url, ext: `.${url.slice(11).split(/[;,]/)[0] || 'jpg'}` })
+        : kalapixRequest<{ ok: boolean; error?: string; ext?: string; dataUrl?: string }>('images/fetch-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url }),
@@ -101,10 +108,10 @@ function ProductImageForm({
     },
     onSuccess: (result) => {
       toast.success('تصویر با موفقیت ثبت شد — می‌توانید آن را تأیید کنید')
-      if (pending) URL.revokeObjectURL(pending.previewUrl)
+      // Keep the saved image visible next to the verify button (KPX-M11);
+      // its object URL is revoked once the card is done.
+      setSaved({ id: result.image.id, barcode: result.image.barcode, verified: result.image.verified, previewUrl: pending?.previewUrl ?? null })
       setPending(null)
-      // Show verify button instead of immediately removing from list
-      setSaved({ id: result.image.id, barcode: result.image.barcode, verified: result.image.verified })
     },
     onError: (error: Error) => toast.error(error.message),
   })
@@ -127,11 +134,16 @@ function ProductImageForm({
     },
     onSuccess: () => {
       toast.success('تصویر تأیید شد و برای ارسال به فروشگاه فرستاده شد — چند دقیقه بعد در سایت دیده می‌شود')
-      setSaved(null)
-      onDone()
+      finishCard()
     },
     onError: (error: Error) => toast.error(error.message),
   })
+
+  const finishCard = () => {
+    if (saved?.previewUrl) URL.revokeObjectURL(saved.previewUrl)
+    setSaved(null)
+    onDone()
+  }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -154,8 +166,28 @@ function ProductImageForm({
         {/* Product info */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-col gap-0.5">
-            <span className="font-medium text-foreground line-clamp-2">{product.name || '—'}</span>
-            <span className="font-mono text-xs text-muted-foreground">{product.barcode}</span>
+            {product.name ? (
+              <a
+                href={googleImagesUrl(product.name)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="جستجوی نام در تصاویر گوگل"
+                className="font-medium text-primary hover:underline line-clamp-2"
+              >
+                {product.name}
+              </a>
+            ) : (
+              <span className="font-medium text-foreground">—</span>
+            )}
+            <a
+              href={googleImagesUrl(product.barcode)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="جستجوی بارکد در تصاویر گوگل"
+              className="font-mono text-xs text-muted-foreground hover:text-primary hover:underline"
+            >
+              {product.barcode}
+            </a>
             {product.rawCategory && (
               <span className="text-xs text-muted-foreground">{product.rawCategory}</span>
             )}
@@ -223,10 +255,10 @@ function ProductImageForm({
           onPaste={handlePaste}
           tabIndex={0}
         >
-          {pending ? (
+          {pending || saved?.previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={pending.previewUrl}
+              src={pending?.previewUrl ?? saved?.previewUrl ?? ''}
               alt="پیش‌نمایش"
               className="max-h-48 max-w-full object-contain"
             />
@@ -284,7 +316,7 @@ function ProductImageForm({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => { setSaved(null); onDone() }}
+                onClick={finishCard}
               >
                 بعداً
               </Button>
