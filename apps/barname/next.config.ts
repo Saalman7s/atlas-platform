@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
  transpilePackages: [
    '@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config',
     '@atlas/ui', '@atlas/print', '@atlas/persian-date', '@atlas/persian-text', '@atlas/s3', '@atlas/sms',
-    '@atlas/excel-import', '@atlas/export', '@atlas/entitlements',
+    '@atlas/excel-import', '@atlas/export', '@atlas/entitlements', '@atlas/offline',
   ],
 }
 

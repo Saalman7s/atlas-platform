@@ -16,6 +16,7 @@
     "@atlas/entitlements": "workspace:*",
     "@atlas/excel-import": "workspace:*",
     "@atlas/export": "workspace:*",
+    "@atlas/offline": "workspace:*",
     "@atlas/persian-date": "workspace:*",
     "@atlas/persian-text": "workspace:*",
     "@atlas/print": "workspace:*",
