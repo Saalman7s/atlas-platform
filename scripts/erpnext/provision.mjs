@@ -225,29 +225,25 @@ async function ensureActivityType(client, activityType, dryRun, lines) {
 }
 
 async function ensureWebhook(client, desired, dryRun, lines) {
-  const label = desired.webhook_doctype;
-  const { data: matches } = await client.getList('Webhook', {
-    filters: [
-      ['webhook_doctype', '=', desired.webhook_doctype],
-      ['webhook_docevent', '=', desired.webhook_docevent],
-      ['request_url', '=', desired.request_url],
-    ],
-    fields: ['name'],
-  });
-  const existingRef = Array.isArray(matches) && matches.length > 0 ? matches[0] : null;
-  if (!existingRef) {
+  // `desired.name` is a fixed stable name like 'atlas-task-on-update'.
+  // Frappe raises "Please set the document name" on insert if name is
+  // absent; we locate by that fixed name, not by filter, so the lookup is
+  // deterministic even when multiple webhooks share the same doctype.
+  const label = desired.name ?? desired.webhook_doctype;
+  const { status, data: existing } = await client.getDoc('Webhook', label);
+  if (status === 404) {
     if (!dryRun) await client.createDoc('Webhook', desired);
     lines.push(`create Webhook ${label}`);
     return 1;
   }
-  const { data: full } = await client.getDoc('Webhook', existingRef.name);
-  const { webhook_doctype, webhook_docevent, request_url, ...rest } = desired;
-  const changed = diffFields(full, rest);
+  // Strip identity key — name is the lookup key, not a mutable field.
+  const { name, ...rest } = desired;
+  const changed = diffFields(existing, rest);
   if (Object.keys(changed).length === 0) {
     lines.push(`ok Webhook ${label}`);
     return 0;
   }
-  if (!dryRun) await client.updateDoc('Webhook', existingRef.name, changed);
+  if (!dryRun) await client.updateDoc('Webhook', label, changed);
   lines.push(`update Webhook ${label}`);
   return 1;
 }
@@ -284,8 +280,8 @@ export async function run(opts) {
       changes += await ensureWebhook(client, wh, dryRun, lines);
     }
   } else {
-    for (const doctype of ['Project', 'Task', 'Timesheet']) {
-      lines.push(`skip Webhook ${doctype}`);
+    for (const wh of webhookDocs({ webhookUrl: '', webhookSecret: '' })) {
+      lines.push(`skip Webhook ${wh.name}`);
     }
   }
   await checkRoles(client, lines);
