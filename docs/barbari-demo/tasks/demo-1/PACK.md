@@ -152,7 +152,7 @@ HANDOFF از همان جدول برمی‌دارد.
 | [۳۱](./cards/31.md) | helper ی آپلود/presign → `@atlas/s3` | impl-build | پکیج `dist`-محور با build دستی + کلید-محوربودن آپلود | ۹ | `packages/core/s3/src/{upload-helpers.ts,index.ts}` · `apps/barname/lib/server/upload.ts` · `apps/barname/app/dashboard/waybills/[id]/_lib/presign.ts` | ✅ | `a8502f72` |
 | [۳۲](./cards/32.md) | flow-check: گام‌های `offline` و `waitForText` + fast-path `enqueueRaw` | impl-build | ابزار ops + تله‌ی TanStack `mutationFn` / IDB | ۱۰ | `scripts/ops/flow-check.mjs` · `packages/core/offline/src/queue-client.ts` | ✅ | `e4addd25` |
 | [۳۳](./cards/33.md) | `networkMode:'always'` روی mutation های صف‌پذیر | impl-build | علت واقعی آفلاین: TanStack هرگز `mutationFn` نمی‌زند وقتی آفلاین است | ۱۱ | `apps/barname/app/dashboard/{issue/_components/waybill-form.tsx,distribution/_components/{delivery-sheet,discrepancy-sheet}.tsx}` · `packages/core/offline` | ✅ | `430ed48e` |
-| [۳۴](./cards/34.md) | DEMO_SCRIPT + به‌روزرسانی DECISIONS.md §ت۱۲ + PACK status | impl-worker | سند جلسه‌ی دمو + کامل‌کردن جدول core | ۱۲ | `docs/barbari-demo/DEMO_SCRIPT.md` · `docs/barbari-demo/tasks/demo-1/DECISIONS.md` · `docs/barbari-demo/tasks/demo-1/PACK.md` | ✅ | `—` |
+| [۳۴](./cards/34.md) | DEMO_SCRIPT + به‌روزرسانی DECISIONS.md §ت۱۲ + PACK status | impl-worker | سند جلسه‌ی دمو + کامل‌کردن جدول core | ۱۲ | `docs/barbari-demo/DEMO_SCRIPT.md` · `docs/barbari-demo/tasks/demo-1/DECISIONS.md` · `docs/barbari-demo/tasks/demo-1/PACK.md` | ✅ | `9d92d56c` |
 
 **ردیف‌های تحویل به CORE (کارت BRB نمی‌شوند):** ۱) `formatCurrency`/`formatRial`/`formatNumber`/
 `toPersianDigits` در `etebar`(۴ کپی)، `bazaar`، `smart-org`(۳)، `mizban`، `payroll`(۴)، `kalapix`،
