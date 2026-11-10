@@ -24,6 +24,18 @@
 ⚠️ `_elementor_data` در پاسخ عمومی `wp/v2/pages/22` نیست (فقط `footnotes`). این‌که با احراز
 در `meta` قابل نوشتن است یا نه، بعد از گرفتن application password سنجیده می‌شود (§۵).
 
+## ۱ب. سنجش با احراز (۱۴۰۵/۰۸/۲۰، application password ی `admin-masjed`، نقش administrator)
+
+- ابزار: `scripts/aatilis/wp-rest.mjs` — رمز با قالب `encv1:` (AES-256-GCM، هم‌ساز با `@atlas/crypto`) در
+  `~/.config/atlas/secrets/wp-organicjavaneh.ir.enc`؛ کلید `~/.config/atlas/secrets/wp-ext.key` (هر دو 600، بیرون git).
+- ✅ **`_elementor_data` در `wp/v2/pages/<id>?context=edit` و `wp/v2/elementor_library/<id>` جزو `meta` است**
+  (همراه `_elementor_edit_mode`، `_elementor_template_type`، `_elementor_page_settings`) ⇒ مسیر ۲ ی §۵ بی‌افزونه شدنی است.
+- محصولات: ۴۹۳ (۴۹۲ منتشر + ۱ پیش‌نویس)، ۱۷۴ با تصویر؛ برچسب ۱؛ ویژگی سراسری ۰. منو: یک منوی «هدر» (id 19، `menu-1`) با ۴ آیتم.
+- افزونه‌های فعال: Amadast Shipping، Elementor 4.4.0، Elementor Pro 4.3.3، PW WooCommerce Bulk Edit، Redis Object Cache،
+  ShopGaps Catalog Audit، WooCommerce 11.2.2، Woodmart Core (بی‌قالب Woodmart)، YITH Wishlist، زرین‌پال. غیرفعال: Meli Network Blocker.
+- بکاپ REST: `~/داده/organicjavaneh/backups/1405-08-20/` (دسته‌ها، محصولات با دسته/برچسب/ویژگی، ویژگی‌ها، برچسب‌ها،
+  صفحه‌ی 22 و قالب‌های 19/69 با `_elementor_data`، افزونه‌ها، تنظیمات، منو).
+
 ## ۲. درخت پیشنهادی دسته‌ها (اسلاگ لاتین)
 
 پیشنهاد: اسلاگ **لاتین** برای همه (URL کوتاه، بی‌percent-encoding، اشتراک‌گذاری تمیز)؛ نام و
