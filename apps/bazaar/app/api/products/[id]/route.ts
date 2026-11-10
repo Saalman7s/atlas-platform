@@ -1,8 +1,11 @@
 // Source: apps/etebar/app/api/expenses/[id]/route.ts (الگوی PATCH/DELETE با محدودهٔ organizationId)
+// فاز ۲۷ کارت ۱۲ — PATCH: فیلدهای اطلاعات پایه، کد دستی، قاعدهٔ برگ، نوع کالا/خدمت
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { normalizeBarcode, normalizePersianText } from '@atlas/persian-text'
-import { productApiSchema } from '../../../(protected)/products/lib/validation'
+import { extendedProductApiSchema } from '../extended-schema'
+import { assertLeafCategory } from '@/lib/categories/leaf.server'
+import { validateItemCode } from '@/lib/products/validate-item-code'
 import { jsonError, requireAdmin, requireOrgId, requireSession, requireStaff } from '@/lib/api-helpers'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -25,39 +28,97 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return jsonError('بدنهٔ درخواست نامعتبر است', 400)
   }
 
-  const parsed = productApiSchema.safeParse(body)
+  const parsed = extendedProductApiSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
   const data = parsed.data
 
-  const barcodes = Array.from(new Set(data.barcodes.map((b) => normalizeBarcode(b))))
-  const nameNormalized = normalizePersianText(data.name)
+  // 🔴 Q1=الف: قاعدهٔ برگ — کالا فقط روی گروه‌های برگ (پیش از هر نوشتن)
+  const leafError = await assertLeafCategory(organizationId, data.categoryId)
+  if (leafError) return jsonError(leafError, 422)
 
-  // پیش‌بررسی تکراری بودن نزد سایر محصولات همین سازمان (به‌جز خود این محصول)
-  const conflicting = await db.productBarcode.findMany({
-    where: { organizationId, barcode: { in: barcodes }, productId: { not: id } },
-    select: { barcode: true },
-  })
-  if (conflicting.length > 0) {
-    const list = conflicting.map((c) => c.barcode).join('، ')
-    return jsonError(`بارکد ${list} قبلاً برای این سازمان ثبت شده است`, 409)
+  // Q11=ب: خدمت بی‌بارکد و بی‌موجودی
+  const isService = data.type === 'SERVICE'
+  if (isService && data.tracingMode && data.tracingMode !== 'NONE') {
+    return jsonError('خدمت نمی‌تواند ردیابی داشته باشد؛ نوع ردیابی باید «بدون ردیابی» باشد', 422)
   }
 
+  // Q35=الف: tracingMode فقط وقتی featureTracing روشن است قابل تغییر است
+  if (data.tracingMode && data.tracingMode !== 'NONE') {
+    const org = await db.organization.findUnique({
+      where: { id: organizationId },
+      select: { featureTracing: true },
+    })
+    if (!org?.featureTracing) {
+      return jsonError('ردیابی موجودی برای این سازمان فعال نیست', 422)
+    }
+    // کارت ۱۸ هنوز تحویل داده نشده — باز کردن ردیابی از صفحهٔ پارتی‌ها انجام می‌شود،
+    // نه اینجا؛ این کد حفاظ یکپارچگی است تا کارت ۱۸ شیپ شود.
+    return jsonError('ردیابی این کالا از صفحهٔ پارتی‌ها روشن می‌شود', 409)
+  }
+
+  // Q6=ب: کد کالای دستی — پاک‌کردن (null) مجاز، تغییر باید منحصربه‌فرد باشد
+  const itemCodeResult = validateItemCode(data.itemCode)
+  if (!itemCodeResult.ok) return jsonError(itemCodeResult.error, 422)
+  const incomingItemCode = itemCodeResult.itemCode || null
+  if (incomingItemCode && incomingItemCode !== existing.itemCode) {
+    const dup = await db.product.findFirst({
+      where: { organizationId, itemCode: incomingItemCode, id: { not: id } },
+      select: { itemCode: true },
+    })
+    if (dup) {
+      return jsonError(`کد کالا «${incomingItemCode}» قبلاً ثبت شده است`, 409)
+    }
+  }
+
+  // Q38=الف: واحد اصلی — ثبت جدید (یا تغییر) باید به واحد فعال اشاره کند
+  // ویرایش: واحدی که از قبل روی کالا بوده می‌تواند غیرفعال شده باشد — مجاز، دست نزن.
+  // انتخاب واحد تازه: باید فعال باشد.
+  if (data.unitId && data.unitId !== existing.unitId) {
+    const unit = await db.unit.findFirst({ where: { id: data.unitId, organizationId, isActive: true } })
+    if (!unit) return jsonError('واحد اندازه‌گیری یافت نشد یا غیرفعال است', 422)
+  }
+
+  // Q38=الف: واحد فرعی — همان قاعدهٔ تغییر
+  if (data.secondaryUnitId && data.secondaryUnitId !== existing.secondaryUnitId) {
+    const secondaryUnit = await db.unit.findFirst({
+      where: { id: data.secondaryUnitId, organizationId, isActive: true },
+    })
+    if (!secondaryUnit) return jsonError('واحد فرعی یافت نشد یا غیرفعال است', 422)
+  }
+
+  // ۰۴ ۱۴۰۵/۰۸/۱۰ (کارت ۲۴): تأمین‌کننده روی کالا اختیاری شد
+  if (data.supplierId) {
+    const supplier = await db.supplier.findFirst({ where: { id: data.supplierId, organizationId } })
+    if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
+  }
+
+  // Q11=ب: خدمت — override مقادیر موجودی و بارکد
+  const effectiveBarcodes = isService
+    ? []
+    : Array.from(new Set(data.barcodes.map((b) => normalizeBarcode(b))))
+  const effectiveTrackInventory = isService ? false : data.trackInventory
+  const effectiveStockQty = isService ? null : data.trackInventory ? data.stockQty : null
+  const effectiveIsAvailable = effectiveTrackInventory ? true : data.isAvailable
+
+  // پیش‌بررسی تکراری بودن بارکد (فقط نزد سایر محصولات، نه خودِ این محصول)
+  if (effectiveBarcodes.length > 0) {
+    const conflicting = await db.productBarcode.findMany({
+      where: { organizationId, barcode: { in: effectiveBarcodes }, productId: { not: id } },
+      select: { barcode: true },
+    })
+    if (conflicting.length > 0) {
+      const list = conflicting.map((c) => c.barcode).join('، ')
+      return jsonError(`بارکد ${list} قبلاً برای این سازمان ثبت شده است`, 409)
+    }
+  }
+
+  const nameNormalized = normalizePersianText(data.name)
   const duplicateName = await db.product.findFirst({
     where: { organizationId, nameNormalized, isActive: true, id: { not: id } },
     select: { name: true },
   })
   if (duplicateName) {
     return jsonError(`کالایی با نام «${duplicateName.name}» قبلاً ثبت شده است`, 409)
-  }
-
-  const category = await db.category.findFirst({ where: { id: data.categoryId, organizationId } })
-  if (!category) return jsonError('دسته‌بندی یافت نشد', 422)
-  // ۰۴ ۱۴۰۵/۰۸/۱۰ (کارت ۲۴): فرم ویرایش دیگر supplierId نمی‌فرستد — نبودش یعنی «تأمین‌کنندهٔ
-  // فعلی دست نخورد»، نه «تأمین‌کننده را پاک کن». فقط وقتی مقدار فرستاده شده مرز سازمانی
-  // چک می‌شود و در data تغییر وارد می‌شود.
-  if (data.supplierId) {
-    const supplier = await db.supplier.findFirst({ where: { id: data.supplierId, organizationId } })
-    if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
   }
 
   try {
@@ -76,10 +137,27 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           brandName: data.brandName || null,
           unit: data.unit || null,
           unitCode: data.unitCode || null,
-          trackInventory: data.trackInventory,
-          stockQty: data.trackInventory ? data.stockQty : null,
-          isAvailable: data.trackInventory ? true : data.isAvailable,
-          barcodes: { create: barcodes.map((barcode) => ({ organizationId, barcode, kind: 'UNIT' as const })) },
+          trackInventory: effectiveTrackInventory,
+          stockQty: effectiveStockQty,
+          isAvailable: effectiveIsAvailable,
+          noBarcode: isService,
+          // ─── فیلدهای کارت ۱۲ ────────────────────────────────────────────────
+          type: data.type,
+          itemCode: incomingItemCode,
+          taxRatePercent: data.taxRatePercent ?? null,
+          isTaxExempt: data.isTaxExempt ?? null,
+          moadianItemId: data.moadianItemId || null,
+          imageKey: data.imageKey || null,
+          minStockQty: data.minStockQty ?? null,
+          note: data.note || null,
+          shelfLifeDays: data.shelfLifeDays ?? null,
+          tracingMode: data.tracingMode ?? 'NONE',
+          unitId: data.unitId ?? null,
+          secondaryUnitId: data.secondaryUnitId ?? null,
+          secondaryUnitFactor: data.secondaryUnitFactor ?? null,
+          ...(effectiveBarcodes.length > 0
+            ? { barcodes: { create: effectiveBarcodes.map((barcode) => ({ organizationId, barcode, kind: 'UNIT' as const })) } }
+            : {}),
         },
         include: {
           barcodes: true,
@@ -91,6 +169,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ success: true, data: product })
   } catch (error: any) {
     if (error.code === 'P2002') {
+      // @@unique([organizationId, itemCode])
+      if ((error.meta?.target as string[] | undefined)?.includes('itemCode')) {
+        return jsonError('کد کالا قبلاً برای این سازمان ثبت شده است', 409)
+      }
       return jsonError('یکی از بارکدها تکراری است و قبلاً برای این سازمان ثبت شده است', 409)
     }
     throw error
