@@ -103,6 +103,19 @@ ERPNext است. مصرف فعلی ~۱–۱٫۵G در سقف ۸G همان CT. پ�
 
 موج‌ها: **الف** ۲+۳+۴ موازی (پس از ۱) · **ب** ۵ · **ج** ۶+۷+۸ (سه مالک مسیر جدا) · **د** ۹ · **ه** ۱۰. هر موج ≥۲ کارت با `wave-runner`.
 
+## ۵.۱ یافته‌های زنده‌ی SMO-M42 (۱۴۰۵/۰۸/۲۰، روی `http://192.168.2.9:8085`) — بر §۲–۵ مقدم‌اند
+
+- dev URL پایه = `http://192.168.2.9:8085` (frontend دوم، بی Host)؛ IP ی CT 100 = `192.168.2.9`، CT 103 (smart-org) = `192.168.2.11`.
+- setup wizard سایت dev ناتمام بود ⇒ با REST تمام شد (Company `Aatilis Dev`، IRR، Asia/Tehran، سال مالی ۲۰۲۶-۰۳-۲۱).
+- v16: فقط `Projects User` روی `Task` مجوز دارد ⇒ PM ها هر دو نقش؛ provisioner هم `Projects User` گرفت.
+- **Employee ساخته نمی‌شود**؛ Timesheet بی employee ساخته می‌شود ولی submittable است ⇒ ثبت ساعت = insert + submit (رول‌آپ `actual_time`).
+- `Project.company` از Global Defaults پر می‌شود؛ `Task.completed_on` با `Completed` الزامی.
+- `public-profile/projects` ی React در vendor نیست ⇒ منبع `crm/companies` + `crm/company` (کارت ۶). کانبان ⇒ `@dnd-kit` با پین etebar.
+- Webhook: امضا `base64(HMAC-SHA256)` زنده تأیید شد؛ گیرنده `/api/public/erp-webhook` (proxy فقط `/api/public` را بی سشن رد می‌کند)؛
+  اعلان واگذاری از `ToDo/after_insert`؛ Webhook ی Timesheet در فاز ۱ نه؛ `revalidateTag` نه (صفحه‌ها `force-dynamic`).
+- باز: «مهلت نزدیک» زمان‌بندی‌شده است نه رویداد ⇒ کارت جدا (systemd) پس از فاز ۱.
+- prod (کارت ۱۱): `@atlas/erpnext` از `dist/` مصرف می‌شود ⇒ Dockerfile ی smart-org باید آن را build کند.
+
 ## ۶. ریسک‌ها
 
 | ریسک | احتمال/اثر | کاهش |
