@@ -6,6 +6,11 @@
 //   - Waybill.clientUuid String @unique   (line 146)
 //   - Delivery.waybillId String @unique   (line 181)
 // Replay header contract (`x-barname-offline` / `x-barname-queued-at`): see ./constants.ts.
+//
+// Card 21 added `enqueueRaw` — a page-side writer into the same `queue` store, for the one gap
+// `sw.js` cannot cover on its own: between page load and the worker's `clients.claim()` taking
+// control, a page `fetch()` goes straight to the network and the worker's `fetch` handler never
+// sees it. `./submit.ts` is the only caller. See `./submit.ts` for the paths that use it.
 
 import { DB_NAME, DB_VERSION, STORE_FAILED, STORE_QUEUE } from './constants'
 
@@ -119,6 +124,38 @@ export function subscribe(cb: (counts: QueueCounts) => void): () => void {
     window.removeEventListener('offline', tick)
     document.removeEventListener('visibilitychange', onVisibilityChange)
   }
+}
+
+/** Writes a submission directly into the `queue` store `sw.js` drains — same shape as the
+ * worker's own `enqueue()` (`{ url, method, headers, bodyBlob, createdAt }`), built off a real
+ * `Request` so JSON and `multipart/form-data` bodies both become a correct `Blob` the same way
+ * `sw.js`'s `request.clone().blob()` does (the browser fills in the multipart boundary on
+ * `Request`'s own `headers`, which is why this reads them back off `request`, not `init`).
+ * Whatever drains this entry later — `activate`, `message: FLUSH`, or a future `online` once a
+ * worker controls the page — treats it exactly like one `sw.js` enqueued itself. */
+export async function enqueueRaw(url: string, init: RequestInit): Promise<void> {
+  const request = new Request(url, init)
+  const bodyBlob = await request.clone().blob()
+  const headers: Record<string, string> = {}
+  for (const [key, value] of request.headers.entries()) {
+    // Same reason `sw.js` skips it: `fetch()` recomputes `content-length` from `bodyBlob` on
+    // replay, so storing the original risks a mismatched, forbidden-to-override header.
+    if (key.toLowerCase() === 'content-length') continue
+    headers[key] = value
+  }
+  const db = await openDb()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_QUEUE, 'readwrite')
+    tx.objectStore(STORE_QUEUE).add({
+      url: request.url,
+      method: request.method,
+      headers,
+      bodyBlob,
+      createdAt: Date.now(),
+    })
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
 }
 
 /** Asks the active service worker to drain the queue now. Fire-and-forget by design — `sw.js`

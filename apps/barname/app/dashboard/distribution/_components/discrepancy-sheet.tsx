@@ -34,6 +34,7 @@ import {
   type DiscrepancyFormInput,
   type DiscrepancyFormValues,
 } from './discrepancy-schema'
+import { submitQueueable } from '@/lib/offline/submit'
 
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024
 const MAX_PHOTOS = 6
@@ -69,20 +70,28 @@ export function DiscrepancySheet({ open, waybill, onOpenChange }: DiscrepancyShe
   }, [waybill, reset])
 
   const submitDiscrepancy = useMutation({
-    mutationFn: async (values: DiscrepancyFormValues) => {
+    mutationFn: (values: DiscrepancyFormValues) => {
       const body = new FormData()
       body.set('waybillId', values.waybillId)
       body.set('kind', values.kind)
       body.set('count', String(values.count))
       if (values.description) body.set('description', values.description)
       for (const file of photos) body.append('photos', file)
+      // کارت ۲۱: برخلاف بارنامه/تحویل، `clientUuid` به این بدنه اضافه نمی‌شود — روت این
+      // مسیر (`discrepancy-schema.ts`'s `DISCREPANCY_ALLOWED_KEYS`، مالک کارت ۲۰) هر کلید
+      // خارج از این فهرست را با ۴۰۰ رد می‌کند و `Discrepancy` هیچ ستون بی‌تکراری ندارد
+      // (`packages/core/database/prisma/barname/schema.prisma:199`) — افزودن آن مسیر
+      // schema را نیاز دارد که مسیر این کارت نیست (`lib/offline/constants.ts`’s header دارد
+      // جزئیات ریسک replay را).
 
-      const res = await fetch('/api/discrepancies', { method: 'POST', body })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? 'ثبت مغایرت ناموفق بود')
-      return json.data
+      return submitQueueable<{ id: string }>('/api/discrepancies', { method: 'POST', body })
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
+      if (result.queued) {
+        toast.message('در صف ارسال — پس از وصل‌شدن خودکار ارسال می‌شود')
+        onOpenChange(false)
+        return
+      }
       toast.success('مغایرت با موفقیت ثبت شد')
       onOpenChange(false)
       router.refresh()

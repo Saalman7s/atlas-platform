@@ -21,9 +21,17 @@ export const DB_VERSION = 1
 export const STORE_QUEUE = 'queue'
 export const STORE_FAILED = 'failed'
 
-/** The only two routes `sw.js` intercepts and queues on a network failure (card 16's scope —
- * discrepancies are not queued, see `../../app/api/discrepancies/route.ts`'s header comment). */
-export const QUEUED_ROUTES = ['/api/waybills', '/api/deliveries'] as const
+/** Routes `sw.js` intercepts and queues on a network failure. Card 16 scoped this to waybills +
+ * deliveries only, both backed by a DB-level unique idempotency anchor (see above); card 21
+ * (BRB-M1) adds discrepancies — no anchor exists for `Discrepancy` (no `clientUuid`, no unique
+ * `waybillId`, `packages/core/database/prisma/barname/schema.prisma:199`), so a replay after a
+ * response genuinely lost in transit (server wrote the row, client never saw the reply) could in
+ * theory double-report — the same residual risk every at-least-once queue has absent a key, just
+ * undefended here. The dominant real case (device had no signal at all when first submitted) is
+ * safe regardless: the request never reached the server, so replay is the only delivery.
+ * `app/api/discrepancies/route.ts`'s own header comment ("not queued, card 16's scope") is now
+ * stale — out of this card's paths to fix, flagged in its report instead. */
+export const QUEUED_ROUTES = ['/api/waybills', '/api/deliveries', '/api/discrepancies'] as const
 
 export const OFFLINE_REPLAY_HEADER = 'x-barname-offline'
 export const OFFLINE_QUEUED_AT_HEADER = 'x-barname-queued-at'
