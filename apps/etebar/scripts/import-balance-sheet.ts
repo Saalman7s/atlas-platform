@@ -23,7 +23,7 @@ import * as path from 'node:path'
 // 'xlsx' از پیش در workspace هست (وابستگی @atlas/excel-import، هوییست‌شده در
 // node_modules ریشه) — طبق کارت وابستگی npm تازه اضافه نشده، نه در package.json این اپ.
 import * as XLSX from 'xlsx'
-import { balanceSheetGrowthDatasetSchema, type BalanceSheetYearEntry } from '../lib/finance/balance-sheet-growth'
+import { balanceSheetGrowthDatasetSchema, type BalanceSheetYearEntry } from '../lib/finance/balance-sheet-growth-shared'
 
 interface FieldSpec {
   key: Exclude<keyof BalanceSheetYearEntry, 'year' | 'sourceCells' | 'sourceSheet'>
