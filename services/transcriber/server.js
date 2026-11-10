@@ -1165,6 +1165,14 @@ function handleHealth(req, res) {
           sessionId: liveSession.id,
           model: liveSession.model,
           threads: liveSession.threads,
+          // 🔴 Not asked for by the card, added for the measurement sweep
+          // (and for ops afterwards): without this, finding which process
+          // to sample RSS/CPU for means grepping `ps` for the script path,
+          // racy on a host that can have other python processes. /health
+          // already requires the same bearer auth as every other
+          // endpoint, so this does not widen what an unauthenticated
+          // caller on the box can see.
+          pid: liveSession.child.pid,
           startedAt: liveSession.startedAt,
           uptimeMs: Date.now() - liveSession.startedAt,
           lastActivityAt: liveSession.lastActivityAt,
