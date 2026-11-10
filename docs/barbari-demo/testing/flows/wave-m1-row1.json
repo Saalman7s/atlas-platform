@@ -1,0 +1,36 @@
+{
+  "flows": [
+    {
+      "name": "row1-lock-blocks-login-unlock-restores",
+      "steps": [
+        { "storageState": { "load": "state/admin.json" } },
+        { "goto": "/dashboard/admin/users" },
+        { "expectText": "مدیریت کاربران" },
+        { "fill": ["input[placeholder*=جستجو]", "09120001003"] },
+        { "click": "xpath=//tr[contains(., \"09120001003\")]//button[@role=\"switch\"]" },
+        { "expectText": "کاربر قفل شد" }
+      ]
+    },
+    {
+      "name": "row1-locked-login-blocked",
+      "steps": [
+        { "goto": "/login" },
+        { "fill": ["#phone", "09120001003"] },
+        { "fill": ["#password", "123456"] },
+        { "click": "button[type=submit]" },
+        { "expectText": "حساب کاربری شما قفل شده است" },
+        { "expectUrl": "/login" }
+      ]
+    },
+    {
+      "name": "row1-unlock",
+      "steps": [
+        { "storageState": { "load": "state/admin.json" } },
+        { "goto": "/dashboard/admin/users" },
+        { "fill": ["input[placeholder*=جستجو]", "09120001003"] },
+        { "click": "xpath=//tr[contains(., \"09120001003\")]//button[@role=\"switch\"]" },
+        { "expectText": "قفل کاربر برداشته شد" }
+      ]
+    }
+  ]
+}

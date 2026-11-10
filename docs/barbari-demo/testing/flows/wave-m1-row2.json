@@ -1,0 +1,37 @@
+{
+  "flows": [
+    {
+      "name": "row2-issue-waybill",
+      "steps": [
+        { "storageState": { "load": "state/issuer-tehran.json" } },
+        { "goto": "/dashboard/issue" },
+        { "expectText": "صدور بارنامه" },
+        { "click": "button[role=combobox] >> nth=0" },
+        { "click": "[role=option]:has-text(\"شعبه مشهد — مشهد\")" },
+        { "fill": ["#cargoDescription", "یک دستگاه یخچال"] },
+        { "fill": ["#pieces", "1"] },
+        { "fill": ["#amount", "500000"] },
+        { "fill": ["#senderName", "رضا تستی"] },
+        { "fill": ["#senderPhone", "09120009001"] },
+        { "fill": ["#receiverName", "مینا تستی"] },
+        { "fill": ["#receiverPhone", "09120009002"] },
+        { "click": "button[type=submit]" },
+        { "expectUrl": "/dashboard/issue/.+/print" },
+        { "expectText": "بارنامه حمل بار" },
+        { "expectText": "نمونه — بدون ارزش قانونی" },
+        { "expectNoConsoleErrors": true },
+        { "screenshot": "/home/saeed/.claude-zeynali/jobs/fcba0366/tmp/04-row2-print.png" }
+      ]
+    },
+    {
+      "name": "row2-sms-outbox",
+      "steps": [
+        { "storageState": { "load": "state/admin.json" } },
+        { "goto": "/dashboard/sms" },
+        { "expectText": "waybill_issued" },
+        { "expectText": "09120009001" },
+        { "expectNoConsoleErrors": true }
+      ]
+    }
+  ]
+}
