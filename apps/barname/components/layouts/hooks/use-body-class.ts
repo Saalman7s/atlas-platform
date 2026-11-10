@@ -1,21 +1,3 @@
-// Source: vendor/metronic/metronic-tailwind-react-demos/hooks/use-body-class.ts
-// (مسیر مصرف: apps/etebar/hooks/use-body-class.ts)
-'use client'
-
-import { useEffect } from 'react'
-
-export function useBodyClass(className: string) {
-  useEffect(() => {
-    const classList = className.split(/\s+/).filter(Boolean)
-
-    classList.forEach((cls) => {
-      document.body.classList.add(cls)
-    })
-
-    return () => {
-      classList.forEach((cls) => {
-        document.body.classList.remove(cls)
-      })
-    }
-  }, [className])
-}
+// Card 30 (BRB-M3) — moved to @atlas/ui; this file is now a thin re-export so existing
+// consumers (components/layouts/**) keep their import paths unchanged.
+export { useBodyClass } from '@atlas/ui'
