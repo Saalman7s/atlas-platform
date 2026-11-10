@@ -56,6 +56,7 @@ const BALANCE_TOLERANCE_RIAL = 2
 interface CliArgs {
   file: string
   out?: string
+  sqlOut?: string
   writeDb: boolean
   years: Record<string, string>
   unitYear?: string
@@ -67,6 +68,7 @@ function parseArgs(argv: string[]): CliArgs {
     const a = argv[i]
     if (a === '--file') args.file = argv[++i]
     else if (a === '--out') args.out = argv[++i]
+    else if (a === '--sql-out') args.sqlOut = argv[++i]
     else if (a === '--write-db') args.writeDb = true
     else if (a === '--unit-year') args.unitYear = argv[++i]
     else if (a === '--year') {
@@ -81,6 +83,57 @@ function parseArgs(argv: string[]): CliArgs {
   if (!args.file) throw new Error('--file لازم است')
   if (Object.keys(args.years).length === 0) throw new Error('حداقل یک --year=شیت لازم است')
   return args
+}
+
+/**
+ * فایل SQL می‌سازد که با `psql` روی prod اجرا می‌شود و ردیف SystemSetting را upsert می‌کند.
+ *
+ * - مقدار JSON با dollar-quoting ($body$…$body$) ایمن است — هیچ کاراکتری نیاز به escape ندارد.
+ * - id جدید با gen_random_uuid() ساخته می‌شود فقط در INSERT؛ UPDATE آن را دست نمی‌زند.
+ * - updatedAt در UPDATE به NOW() تنظیم می‌شود (Prisma در اپ همین کار را می‌کند).
+ * - تراکنش با COMMIT؛ قبل از اجرای واقعی می‌توان COMMIT را با ROLLBACK جایگزین کرد.
+ */
+function buildSqlContent(datasetJson: string): string {
+  const key = 'finance.balanceSheetGrowth'
+  const label = 'داده‌ی رشد ترازنامه (۳ سال)'
+  const group = 'finance'
+  const type = 'json'
+
+  // dollar-quoting: از $body$ به عنوان delimiter استفاده می‌کنیم — احتمال تداخل با JSON ندارد
+  return `-- SystemSetting upsert — کلید: ${key}
+-- ساخته‌شده توسط: apps/etebar/scripts/import-balance-sheet.ts --sql-out
+-- اجرا: psql -U atlas -d etebar_db < this-file.sql
+-- بکاپ پیش از اجرا: pg_dump -U atlas -d etebar_db -t "SystemSetting" > backup.sql
+
+BEGIN;
+
+INSERT INTO "SystemSetting" (id, key, value, label, "group", type, "updatedAt", "updatedBy")
+VALUES (
+  gen_random_uuid(),
+  '${key}',
+  $body$${datasetJson}$body$,
+  '${label}',
+  '${group}',
+  '${type}',
+  NOW(),
+  NULL
+)
+ON CONFLICT (key) DO UPDATE SET
+  value     = EXCLUDED.value,
+  label     = EXCLUDED.label,
+  "group"   = EXCLUDED.group,
+  type      = EXCLUDED.type,
+  "updatedAt" = NOW();
+
+COMMIT;
+`
+}
+
+function writeSqlFile(sqlOutPath: string, datasetJson: string): void {
+  const content = buildSqlContent(datasetJson)
+  fs.mkdirSync(path.dirname(sqlOutPath), { recursive: true })
+  fs.writeFileSync(sqlOutPath, content, 'utf-8')
+  console.log(`🗄️  SQL نوشته شد: ${sqlOutPath}`)
 }
 
 function getCellValue(sheet: XLSX.WorkSheet, addr: string): unknown {
@@ -215,6 +268,10 @@ async function main() {
     console.log(`📝 نوشته شد: ${args.out}`)
   } else {
     console.log(json)
+  }
+
+  if (args.sqlOut) {
+    writeSqlFile(args.sqlOut, JSON.stringify(dataset))
   }
 
   if (args.writeDb) {
