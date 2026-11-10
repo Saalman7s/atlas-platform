@@ -86,6 +86,7 @@ model User {
   chatConversations ChatConversation[]
   consoleDevices    ConsoleDevice[]
   consoleAuditLogs  ConsoleAuditLog[]
+  stationSchedules  StationSchedule[]
 }
 
 model PlatformAdmin {
@@ -150,9 +151,13 @@ model Workspace {
   tasks             Task[]
   templateOverrides WorkspaceTemplateOverride[]
   aiUsageLinks      WorkspaceAiTenantLink[]
+  // کارت ۴ — اتصال به سایت ERPNext (پایین‌تر در همین فایل، §۹-ب)
+  erpSiteLink       ErpSiteLink?
   accessLogs        AccessLog[]
   expenses          Expense[]
   chatConversations ChatConversation[]
+  // کارت ۲ — دستیار جلسات و کلاس (پایین‌تر در همین فایل، §۱۵)
+  meetings          Meeting[]
 
   @@index([partnerId])
   @@index([businessCategoryId])
@@ -193,6 +198,13 @@ model Membership {
   recordedExpenses Expense[]
   // کارت ۱۷ — انتساب ایستگاه/مسیر هوش مصنوعی (پایین‌تر در همین فایل، §۱۴)
   staffAiAccess    StaffAiAccess[]
+  // کارت ۴ — اتصال به User در ERPNext (پایین‌تر در همین فایل، §۹-ب)
+  erpUserLink      ErpUserLink?
+  // کارت ۲ — دستیار جلسات و کلاس (پایین‌تر در همین فایل، §۱۵)
+  createdMeetings      Meeting[]         @relation("MeetingCreator")
+  secretaryMeetings    Meeting[]         @relation("MeetingSecretary")
+  meetingAttendances   MeetingAttendee[]
+  assignedMeetingItems MeetingItem[]
 
   @@unique([userId, workspaceId])
   @@unique([workspaceId, staffCode])
@@ -389,6 +401,9 @@ model Document {
   basisForTransfers StewardshipTransfer[] @relation("TransferBasis")
   leadConverted     Lead[]
   expenses          Expense[]
+  // کارت ۲ — صورتجلسه = یک Document ی نوع MINUTES؛ حذف سند یعنی جلسه پیوندش را
+  // از دست می‌دهد نه این‌که جلسه حذف شود (سند هرگز حذف نمی‌شود، پس عملاً رخ نمی‌دهد).
+  meetingMinutesFor Meeting[]
 
   @@unique([createdByWorkspaceId, number])
   @@index([stewardWorkspaceId, status])
@@ -920,6 +935,31 @@ model ConsoleDevice {
   @@index([userId])
 }
 
+/// برنامه‌ی هفتگی جابه‌جایی ایستگاه کنسول این کاربر (کارت SMO-M37 m1، STATION_MOVE_PACK
+/// تصمیم ۲). هر ردیف یک روز هفته‌ی شمسی است؛ نبود ردیف برای یک روز = آن روز جابه‌جایی
+/// خودکار مجاز نیست (OWNER در دکمه‌ی دستی از این فهرست رد می‌شود، در auto-move نه).
+/// ویرایش فقط با OWNER محیط کاری.
+model StationSchedule {
+  id     String @id @default(cuid())
+  userId String
+  /// روز هفته‌ی شمسی، ۰=شنبه … ۶=جمعه، منطقه‌ی زمانی Asia/Tehran
+  weekday Int
+  /// کلیدهای ایستگاه محلی‌ِ همین نمونه، به ترتیب اولویت — `[]` یعنی آن روز جابه‌جایی نشود
+  stations String[]
+  autoMove Boolean @default(true)
+  /// کاربری که آخرین بار این ردیف را ویرایش کرد (OWNER) — بدون رابطه، مثل
+  /// `PlatformAdmin.grantedByUserId` بالا
+  updatedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // بی کاربر معنا ندارد — حذف User یعنی برنامه‌ی هفتگی‌اش هم بی‌فایده است
+  // (مثل ConsoleDevice بالا، همان توجیه).
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekday])
+}
+
 /// لاگ ممیزی کنسول — append-only، سه لایه (DESIGN.md §۳ T7): این جدول +
 /// REVOKE UPDATE/DELETE + trigger در migration + آینه‌ی journald.
 /// rowHash = sha256(prevHash + canonicalJson(سطر بی hash))‌; سطر اول prevHash="genesis".
@@ -985,6 +1025,54 @@ model WorkspaceAiTenantLink {
   updatedAt   DateTime @updatedAt
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────────────────
+// ۹-ب) مدیریت پروژه (ERPNext) — کارت ۴، SMO-M41 §۴.۲
+//      نگاشت محیط کاری و عضویت به سایت/کاربر ERPNext که پروژه‌ها و تسک‌های
+//      پروژه در آن مدیریت می‌شوند. تفاوت آگاهانه با PLAN §۴.۲: provisionerKey
+//      (عمومی، رمز نشده) از provisionerSecretEnc (رمز) جدا شده — یکی برای
+//      شناسایی است، دیگری راز؛ و hostHeader برای چندسایتی پشت یک frontend در
+//      dev اضافه شده است.
+// ─────────────────────────────────────────────────────────
+
+/// اتصال یک محیط کاری به یک سایت ERPNext — یک محیط کاری حداکثر یک سایت دارد.
+model ErpSiteLink {
+  id String @id @default(cuid())
+  workspaceId String @unique
+  /// آدرس پایه‌ی سایت ERPNext (مثل http://192.168.2.9:8085 برای dev)
+  baseUrl String
+  /// هدر Host اگر چند سایت پشت یک frontend اند (dev)
+  hostHeader String?
+  /// کلید API ی atlas-provisioner (عمومی، رمز نشده)
+  provisionerKey String
+  /// secret ی provisioner — رمزنگاری‌شده با lib/ai/crypto.ts، هرگز خام برنگردد
+  provisionerSecretEnc String
+  /// secret ی HMAC ی Webhook ها — رمزنگاری‌شده
+  webhookSecretEnc String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+/// اتصال یک عضویت به یک User در ERPNext — برای فراخوانی API به‌نام همان نفر،
+/// نه یک حساب سرویس مشترک.
+model ErpUserLink {
+  id String @id @default(cuid())
+  membershipId String @unique
+  /// نام User در ERPNext (ایمیل)
+  erpUser String
+  apiKey String
+  /// رمزنگاری‌شده — هرگز خام برنگردد
+  apiSecretEnc String
+  provisionedAt DateTime @default(now())
+  /// لغو با این ستون، نه حذف ردیف — قاعده‌ی خانه «isActive به‌جای soft-delete».
+  revokedAt DateTime?
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@index([erpUser])
 }
 
 // ─────────────────────────────────────────────────────────
@@ -1307,4 +1395,199 @@ model StaffAiAccess {
 
   @@unique([membershipId, station])
   @@index([membershipId, revokedAt])
+}
+
+// ─────────────────────────────────────────────────────────
+// ۱۵) دستیار جلسات و کلاس — SMO-M49 کارت ۲، §۲.۱ ی
+// docs/smart-org/tasks/meeting-assistant/PLAN.md
+// ─────────────────────────────────────────────────────────
+
+enum MeetingKind {
+  MEETING // جلسه‌ی معمولی
+  CLASS_TEACH // کلاس — من درس می‌دهم
+  CLASS_LEARN // کلاس — من درس می‌گیرم
+}
+
+enum MeetingAudioSource {
+  MIC // میکروفون، حضوری
+  TAB // صدای تب مرورگر — getDisplayMedia، جلسه/کلاس آنلاین
+  UPLOAD // بارگذاری فایل، فقط پس از جلسه
+}
+
+enum MeetingStatus {
+  LIVE // در حال ضبط/رونویسی زنده
+  UPLOADED // فایل بارگذاری شد، منتظر پاس دوم
+  TRANSCRIBING // پاس دوم (fa-large) در حال اجرا
+  EXTRACTING // استخراج خلاصه/مصوبه/تسک در حال اجرا
+  REVIEW // منتظر بازبینی و تأیید دبیر
+  APPROVED // تأیید شد — Task/MINUTES/اعلان ساخته شد
+  FAILED // پاس دوم یا استخراج شکست خورد
+}
+
+model Meeting {
+  id                    String             @id @default(cuid())
+  workspaceId           String
+  kind                  MeetingKind        @default(MEETING)
+  title                 String
+  /// برای جلسه «دستور جلسه»، برای کلاس «سرفصل». اختیاری — §۲.۳.
+  agenda                String?
+  audioSource           MeetingAudioSource @default(MIC)
+  startsAt              DateTime           @default(now())
+  endedAt               DateTime?
+  createdByMembershipId String
+  secretaryMembershipId String
+  /// نام/کد پروژه‌ی ERPNext که تسک‌های تأیید‌شده‌ی این جلسه به آن می‌روند (کارت ۹).
+  /// عمداً String نه FK — پروژه در ERPNext زندگی می‌کند نه در این schema.
+  erpProject            String?
+  /// §۵ حریم: محرمانه ⇒ رونویسی محلی (همیشه) و LLM فقط Ollama.
+  confidential          Boolean            @default(false)
+  /// تیک «حاضران از ضبط آگاه شدند» — الزامی پیش از شروع (§۵).
+  consentAt             DateTime
+  status                MeetingStatus      @default(LIVE)
+  /// پیشوند MinIO برای قطعه‌های Opus آرشیو: `smart-org-meetings/<id>/`.
+  audioPrefix           String
+  partCount             Int                @default(0)
+  durationSec           Int?
+  /// کلید MinIO ی خروجی پاس دوم (`transcript.json`).
+  transcriptKey         String?
+  summary               String?
+  minutesDocumentId     String?
+  /// کدام مسیر LLM برای این جلسه استفاده شد — `confidential` ⇒ همیشه OLLAMA.
+  llmRoute              AiRoute?
+  /// صوت ۳۰ روز نگه داشته می‌شود؛ پس از حذف این ستون پر می‌شود، متن می‌ماند (کارت ۱۰).
+  audioDeletedAt        DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  // حذف Workspace یعنی جلسه‌های آن هم حذف می‌شوند — جلسه بدون محیط کاری معنا ندارد.
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // حذف عضویت سازنده/دبیر محافظت می‌شود (Restrict) — مثل الگوی User/Membership در بالا؛
+  // مسیر معمول کار isActive=false است نه حذف.
+  createdBy Membership @relation("MeetingCreator", fields: [createdByMembershipId], references: [id], onDelete: Restrict)
+  secretary Membership @relation("MeetingSecretary", fields: [secretaryMembershipId], references: [id], onDelete: Restrict)
+  // صورتجلسه هرگز حذف نمی‌شود (DocumentStatus)، پس SetNull عملاً رخ نمی‌دهد ولی
+  // محافظ درست همین است — جلسه نباید با حذف سند بی‌معنا شود.
+  minutesDocument Document? @relation(fields: [minutesDocumentId], references: [id], onDelete: SetNull)
+
+  attendees    MeetingAttendee[]
+  liveSegments MeetingLiveSegment[]
+  suggestions  MeetingSuggestion[]
+  items        MeetingItem[]
+
+  @@index([workspaceId, startsAt])
+  @@index([createdByMembershipId])
+  @@index([secretaryMembershipId])
+  @@index([minutesDocumentId])
+}
+
+/// حاضران جلسه/کلاس — یا عضو شناخته‌شده (`membershipId`) یا فقط نام (مهمان بیرونی).
+model MeetingAttendee {
+  id           String  @id @default(cuid())
+  meetingId    String
+  membershipId String?
+  externalName String?
+
+  // حذف جلسه یعنی فهرست حاضرانش هم حذف می‌شود — حاضر بدون جلسه معنا ندارد.
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  // حذف Membership، ردیف حاضر را نمی‌شکند؛ فقط لینک عضو را پاک می‌کند (تاریخچه می‌ماند).
+  membership Membership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+
+  @@index([meetingId])
+  @@index([membershipId])
+}
+
+/// تکه‌های متن زنده — یکی به ازای هر پنجره‌ی رونویسی (§۲.۲).
+model MeetingLiveSegment {
+  id        String   @id @default(cuid())
+  meetingId String
+  /// شماره‌ی ترتیبی تکه — idempotent؛ تکه‌ی تکراری با همین seq دوباره نوشته نمی‌شود.
+  seq       Int
+  startMs   Int
+  endMs     Int
+  text      String
+  /// تکه‌ی جاافتاده — سرور برای جلوگیری از رشد تأخیر پرید (§۲.۲، عیب ۲ ی live.py).
+  gap       Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // حذف جلسه یعنی تکه‌های متن زنده‌اش هم حذف می‌شوند.
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingId, seq, startMs])
+  @@index([meetingId, seq])
+}
+
+enum MeetingSuggestionKind {
+  QUESTION // سؤال پیشنهادی
+  NOTE // نکته‌ی جاافتاده نسبت به دستور/سرفصل
+  TERM // واژه‌نامه — فقط کلاس
+  MY_NOTE // یادداشت خود کاربر (با دیکته)
+}
+
+enum MeetingSuggestionState {
+  SHOWN // نمایش داده شده، هنوز اقدامی نشده
+  USED // «پرسیدم» / استفاده شد
+  DISMISSED // رد شد
+}
+
+/// پیشنهادهای زنده (سؤال/نکته/واژه) + یادداشت‌های خود کاربر — §۲ نمایش زنده.
+model MeetingSuggestion {
+  id        String                 @id @default(cuid())
+  meetingId String
+  kind      MeetingSuggestionKind
+  text      String
+  /// برای TERM: معنی کوتاه واژه.
+  detail    String?
+  atMs      Int
+  state     MeetingSuggestionState @default(SHOWN)
+  createdAt DateTime               @default(now())
+
+  // حذف جلسه یعنی پیشنهادهایش هم حذف می‌شوند.
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId, state])
+  @@index([meetingId, atMs])
+}
+
+enum MeetingItemKind {
+  DECISION // مصوبه
+  TASK // تسک — عدد هدف + مهلت + مسئول + خروجی مشخص
+  QUESTION // پرسش بی‌پاسخ
+}
+
+enum MeetingItemState {
+  PROPOSED // پیشنهاد خام استخراج‌شده
+  EDITED // دبیر ویرایش کرد
+  REJECTED // رد شد — به ERPNext نمی‌رود
+  APPROVED // تأیید شد
+  PUSHED // به ERPNext/صورتجلسه فرستاده شد (کارت ۹)
+}
+
+/// مصوبه/تسک/پرسش استخراج‌شده از پاس دوم — هر ردیف با نقل‌قول و زمانش (ضد خیال‌بافی، §۲).
+model MeetingItem {
+  id                    String           @id @default(cuid())
+  meetingId             String
+  kind                  MeetingItemKind
+  text                  String
+  /// نقل‌قول دقیق از متن پاس دوم — اگر در متن یافت نشود، ردیف حذف می‌شود (فیلتر خیال‌بافی).
+  quote                 String
+  quoteTs               Int
+  assigneeMembershipId  String?
+  targetValue           String?
+  unit                  String?
+  dueDate               DateTime?
+  expectedOutput        String?
+  state                 MeetingItemState @default(PROPOSED)
+  /// نام Task ی ERPNext پس از `PUSHED` (کارت ۹، idempotent).
+  erpTaskName           String?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  // حذف جلسه یعنی ردیف‌های استخراج‌شده‌اش هم حذف می‌شوند.
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  // حذف Membership، انتساب مسئول را پاک می‌کند نه ردیف را — تاریخچه‌ی مصوبه می‌ماند.
+  assignee Membership? @relation(fields: [assigneeMembershipId], references: [id], onDelete: SetNull)
+
+  @@index([meetingId, kind])
+  @@index([meetingId, state])
+  @@index([assigneeMembershipId])
 }
