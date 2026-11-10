@@ -1168,6 +1168,9 @@ importers:
       '@atlas/print':
         specifier: workspace:*
         version: link:../../packages/core/print
+      '@atlas/s3':
+        specifier: workspace:*
+        version: link:../../packages/core/s3
       '@atlas/ui':
         specifier: workspace:*
         version: link:../../packages/core/ui
