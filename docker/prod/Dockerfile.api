@@ -103,6 +103,10 @@ RUN find packages services/${SERVICE_NAME} -name "*.tsbuildinfo" -delete && \
 # to re-check minimumReleaseAge — redundant right after the frozen install
 # above, and on a slow link it times out (ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION
 # on bullmq/libphonenumber-js, 1405/08/13 AIP-M3).
+# turbo's strict env mode drops these vars from each package's `pnpm run
+# build`, so turbo.json lists `pnpm_config_*`/`npm_config_*` in
+# globalPassThroughEnv — without it every package re-ran `pnpm install` in
+# parallel and flooded Nexus (UND_ERR_SOCKET, 1405/08/19 KPX-M12).
 RUN --mount=type=cache,id=corepack-cache,target=/root/.cache/node/corepack \
     npm_config_trust_lockfile=true pnpm_config_verify_deps_before_run=false \
     pnpm turbo run build --filter=@atlas/${SERVICE_NAME}...

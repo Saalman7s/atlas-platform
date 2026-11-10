@@ -1,6 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalPassThroughEnv": ["PRISMA_*", "CHECKPOINT_DISABLE"],
+  "globalPassThroughEnv": ["PRISMA_*", "CHECKPOINT_DISABLE", "pnpm_config_*", "npm_config_*"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
