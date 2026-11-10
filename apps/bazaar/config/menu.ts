@@ -70,7 +70,7 @@ export const sidebarMenu: MenuItem[] = [
     title: 'اطلاعات پایه',
     icon: 'data',
     children: [
-      { title: 'دسته‌بندی‌ها', path: '/categories', icon: 'row-horizontal', roles: ['ADMIN', 'SUPER_ADMIN'] },
+      { title: 'گروه‌های کالا', path: '/categories', icon: 'row-horizontal', roles: ['ADMIN', 'SUPER_ADMIN'] },
       { title: 'کالاها', path: '/products', icon: 'category', primary: true },
       // ق۳ فاز ۲۷: «یک کلیک تا فرم ایجاد» — این‌ها مسیر تازه‌ای نمی‌سازند، همان صفحهٔ
       // فهرست را با ?new=1 باز می‌کنند و کشوی ایجاد موجود همان صفحه بالا می‌آید.
@@ -106,9 +106,9 @@ export const sidebarMenu: MenuItem[] = [
     title: 'خرید و فروش',
     icon: 'handcart',
     children: [
-      { title: 'فروش', path: '/pos', icon: 'shop', primary: true },
+      { title: 'فروش (صندوق)', path: '/pos', icon: 'shop', primary: true },
       { title: 'شیفت‌ها', path: '/shifts', icon: 'time', primary: true },
-      { title: 'فاکتورها', path: '/invoices', icon: 'document', primary: true },
+      { title: 'فاکتورهای فروش', path: '/invoices', icon: 'document', primary: true },
       // ۱۴۰۵/۰۶/۱۴ به تصمیم سعید: ثبت مرجوعی برای اپراتور هم باز شد (roles حذف شد) — ولی
       // «ابطال فاکتور» داخل همین صفحه هنوز فقط‌مدیر است، سمت سرور (DELETE /api/invoices/[id])
       // و در خودِ صفحه (دکمه‌اش برای اپراتور مخفی است، نه فقط غیرفعال)
@@ -132,7 +132,7 @@ export const sidebarMenu: MenuItem[] = [
     icon: 'package',
     roles: ['ADMIN', 'SUPER_ADMIN'],
     children: [
-      { title: 'انبار', path: '/inventory', icon: 'archive', roles: ['ADMIN', 'SUPER_ADMIN'] },
+      { title: 'موجودی انبار', path: '/inventory', icon: 'archive', roles: ['ADMIN', 'SUPER_ADMIN'] },
       // فاز ۱۹ کارت ۱۵ (docs/bazaar/features/inventory-discrepancy.md §۵ پ۱۰ ب) — دفتر
       // مغایرت انبار: کسری تولید و اختلاف شمارش در یک فهرست، با ثبت نتیجهٔ بررسی.
       // 🔴 بی `feature` و بی `comingSoon`: این فاز هیچ پرچم سازمانی ندارد (برخلاف
