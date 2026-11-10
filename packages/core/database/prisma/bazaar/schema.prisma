@@ -179,6 +179,8 @@ model Organization {
   reportDefinitions  ReportDefinition[]
   // فاز ۱۹ — دفتر مغایرت انبار
   inventoryDiscrepancies InventoryDiscrepancy[]
+  // فاز ۲۷ کارت ۰۵ — پارتی/سریال
+  productBatches     ProductBatch[]
   // پیشوند SKU خودکار برای این سازمان — پیوست ۱: «قابل‌تنظیم به‌ازای هر سازمان»
   skuPrefix     String   @default("BZ-")
 
@@ -723,6 +725,8 @@ model Product {
   productionOutputs ProductionOrder[]  @relation("ProductionOutputProduct")
   // فاز ۱۹ — دفتر مغایرت انبار
   inventoryDiscrepancies InventoryDiscrepancy[]
+  // فاز ۲۷ کارت ۰۵ (Q12=ب/Q28=الف) — پارتی/سریال‌های این کالا
+  batches        ProductBatch[]
 
   // وضعیت «در صف بارکدزنی» ذخیره نمی‌شود — مشتق است: noBarcode=false && بدون هیچ ردیف barcodes
   @@unique([organizationId, nameNormalized])
@@ -1099,6 +1103,17 @@ model InvoiceItem {
   // فروش (OQ-5 تعیین می‌کند نمایشش چطور باشد)، بهایش هنوز از موجودی کم می‌شود. همان
   // تمایز ق۱۰: unitPrice=0 یک قیمت شناخته‌شده است، نه «قیمت نامعلوم».
   isFreebie        Boolean  @default(false)
+  // فاز ۲۷ کارت ۰۵ (Q12=ب): پارتی/سریالی که این ردیف از آن کم کرده — رابطهٔ واقعی،
+  // نه ارجاع سبک: یک پارتی که قلم فاکتوری به آن اشاره دارد قابل حذف نیست
+  // (onDelete: Restrict، docs/core/DATABASE_MIGRATIONS.md §قراردادهای FK).
+  batchId          String?
+  batch            ProductBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  // فاز ۲۷ کارت ۰۵ (Q31=الف): دلیل عبور از انقضا، فقط وقتی مدیر در لحظهٔ فروش یک پارتیِ
+  // منقضی را عمداً اجازه داده — عمداً بدون @relation، مثل ارجاع‌های سبک StockMove بالا،
+  // فقط لینک ممیزی. NULL در هر ردیف عادی (یعنی همهٔ ردیف‌های موجود، بدون تغییر رفتار).
+  // این کارت فقط ستون می‌سازد؛ کنترل دسترسی «کی اجازه دارد بنویسد» کارت ۲۰ است (Q41).
+  expiryOverrideReason String?
+  expiryOverrideById   String?
 
   invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   product         Product  @relation(fields: [productId], references: [id])
@@ -1108,6 +1123,8 @@ model InvoiceItem {
   @@index([invoiceId])
   @@index([productId])
   @@index([supplierId])
+  @@index([batchId])
+  @@index([expiryOverrideById])
 }
 
 model SalesReturn {
@@ -1153,6 +1170,11 @@ model SalesReturnItem {
   // تأمین‌کننده‌ای شمرده نمی‌شود — همان قاعدهٔ ۲۴b، این‌جا برای مرجوعی تکرار شده.
   supplierId       String?
   purchaseUnitCost Decimal @db.Decimal(20,0)
+  // فاز ۲۷ کارت ۰۵ (Q12=ب): پارتی/سریالی که برمی‌گردد — رابطهٔ واقعی، onDelete: Restrict
+  // (docs/core/DATABASE_MIGRATIONS.md §قراردادهای FK: پارتی فقط وقتی حذف‌پذیر است که
+  // هیچ ردیف سندی به آن ارجاع نداشته باشد).
+  batchId          String?
+  batch            ProductBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
   salesReturn      SalesReturn @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
   invoiceItem      InvoiceItem @relation(fields: [invoiceItemId], references: [id])
@@ -1161,6 +1183,7 @@ model SalesReturnItem {
 
   @@index([salesReturnId])
   @@index([invoiceItemId])
+  @@index([batchId])
 }
 
 // فاز ۷ (docs/bazaar/features/payments-and-shift.md): شیفت — چارچوب زمانی فروش یک اپراتور.
@@ -1245,12 +1268,63 @@ model StockMove {
   // فاز ۱۹: ردیف دفتر مغایرتی که این حرکت را ساخته، اگر نتیجهٔ بررسی یک حرکت ساخته باشد.
   // عمداً بدون @relation — همان الگوی بقیهٔ ارجاع‌های بالا، فقط لینک سند مبدأ در کاردکس.
   inventoryDiscrepancyId String?
+  // فاز ۲۷ کارت ۰۵ (Q12=ب): پارتی/سریالی که این حرکت از آن کم/به آن اضافه کرده —
+  // عمداً بدون @relation، همان الگوی بقیهٔ ارجاع‌های بالا (فقط لینک در کاردکس، نه
+  // رابطهٔ اجباری Prisma). تا کارت ۱۸ هیچ کدی این ستون را نمی‌نویسد/نمی‌خوانَد.
+  batchId        String?
   note           String?
   createdById    String
   createdAt      DateTime      @default(now())
 
   @@index([organizationId, productId, createdAt])
   @@index([invoiceId])
+  @@index([batchId])
+}
+
+// فاز ۲۷ کارت ۰۵ (docs/bazaar/features/base-data.md Q12=ب/Q28=الف/Q32=الف/Q33=الف/
+// Q34=الف/Q30-ب): جدول پارتی/سریال — یک بُعد مقدار-و-انقضا روی کالا، **نه بهای
+// تمام‌شده**. سریال یک پارتی با qty یک یا صفر است، نه مدل جدا (Q28=الف: «یک جدول»).
+// isUnknown دو کاربرد دارد: پارتی افتتاحیهٔ «نامعلوم (اولیه)» بدون انقضا که در FEFO
+// همیشه اول مصرف می‌شود (Q34=الف)، و ردیف «سریال نامعلوم» که صندوق‌دار بعداً می‌تواند
+// تکمیلش کند (Q30-ب) — کارت ۰۹ پرچم را برای ترتیب FEFO می‌خوانَد، کارت ۲۰ برای تکمیل.
+//
+// 🔴 این مدل عمداً **بدون ستون بها** است — Q33=الف صریح است: بهای تمام‌شده همچنان
+// میانگین موزون روی خودِ کالاست، پارتی فقط بُعد مقدار/انقضاست. یک unitCost این‌جا
+// بی‌صدا کارت ۱۸ را به‌سوی بهای در-سطح-پارتی می‌کشاند که فازی است که کسی نخواسته.
+//
+// برخلاف ارجاع‌های سبک StockMove بالا، این یک @relation واقعی به Product است چون
+// کوئری FEFO (کارت ۰۹) باید join بزند، نه فقط لینک نمایشی باشد.
+model ProductBatch {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  productId      String
+  product        Product      @relation(fields: [productId], references: [id])
+  batchNo        String       // برای سریال، خودِ شمارهٔ سریال
+  kind           TracingMode  // حالت کالا در لحظهٔ ساخت این پارتی — فقط BATCH یا SERIAL، هرگز NONE
+  producedAt     DateTime?
+  expiresAt      DateTime?
+  qty            Int          @default(0) // مقدار باقی‌مانده، به واحد پایهٔ کالا — سریال یک یا صفر
+  isUnknown      Boolean      @default(false)
+  note           String?
+  createdById    String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  // شش سند زیر ارجاع واقعی (@relation) به این پارتی دارند، با onDelete: Restrict —
+  // یک پارتی که هر کدام از این‌ها به آن ارجاع می‌دهد قابل حذف نیست (برخلاف StockMove
+  // که مثل بقیهٔ ارجاع‌های سبکش بدون @relation ماند). «پارتی فقط وقتی حذف‌پذیر است که
+  // هیچ ردیف سندی به آن ارجاع نداشته باشد» (docs/core/DATABASE_MIGRATIONS.md §قراردادهای FK).
+  invoiceItems          InvoiceItem[]
+  purchaseInvoiceItems  PurchaseInvoiceItem[]
+  salesReturnItems      SalesReturnItem[]
+  productionInputs      ProductionInput[]
+  productionOutputOf    ProductionOrder[]
+  inventoryDiscrepancies InventoryDiscrepancy[]
+
+  @@unique([organizationId, productId, batchNo])
+  @@index([organizationId])
+  @@index([organizationId, productId, expiresAt])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1337,12 +1411,17 @@ model PurchaseInvoiceItem {
   secondaryUnit       Unit?   @relation("PurchaseInvoiceItemSecondaryUnit", fields: [secondaryUnitId], references: [id])
   secondaryUnitFactor Int?
   secondaryQty        Int?
+  // فاز ۲۷ کارت ۰۵ (Q12=ب): پارتی/سریالی که این قلم خرید به موجودی اضافه کرده —
+  // رابطهٔ واقعی، onDelete: Restrict (docs/core/DATABASE_MIGRATIONS.md §قراردادهای FK).
+  batchId             String?
+  batch               ProductBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
   expenseAllocations ExpenseAllocation[]
 
   @@index([purchaseInvoiceId])
   @@index([productId])
   @@index([secondaryUnitId])
+  @@index([batchId])
 }
 
 // پرداخت **خروجی** — عمداً جدا از Payment که فقط سمت فروش است
@@ -1663,6 +1742,10 @@ model ProductionOrder {
   createdBy       User     @relation(fields: [createdById], references: [id])
   createdAt       DateTime @default(now())
   confirmedAt     DateTime?
+  // فاز ۲۷ کارت ۰۵ (Q12=ب): پارتی/سریال **خروجی** این سند تولید — رابطهٔ واقعی،
+  // onDelete: Restrict (docs/core/DATABASE_MIGRATIONS.md §قراردادهای FK).
+  batchId         String?
+  batch           ProductBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
   inputs             ProductionInput[]
   // ردیف‌های هزینهٔ نوشته‌شده روی خودِ این سند (اجرت، بسته‌بندی، ظرف، لیبل، …)
@@ -1672,6 +1755,7 @@ model ProductionOrder {
   @@index([organizationId, producedAt])
   @@index([outputProductId])
   @@index([recipeId])
+  @@index([batchId])
 }
 
 model ProductionInput {
@@ -1702,9 +1786,14 @@ model ProductionInput {
   // ⚠️ جریان **بررسی و دسته‌بندی علت** این‌جا نیست — آن فاز ۱۹ است (دفتر مغایرت،
   // docs/bazaar/ROADMAP.md). این‌جا فقط دادهٔ خام ثبت می‌شود.
   shortageQty          Int @default(0)
+  // فاز ۲۷ کارت ۰۵ (Q12=ب): پارتی/سریالی که این ورودی تولید از آن مصرف کرده —
+  // رابطهٔ واقعی، onDelete: Restrict (docs/core/DATABASE_MIGRATIONS.md §قراردادهای FK).
+  batchId              String?
+  batch                ProductBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
   @@index([productionOrderId])
   @@index([productId])
+  @@index([batchId])
 }
 
 enum StakeholderKind {
@@ -2698,6 +2787,10 @@ model InventoryDiscrepancy {
   createdById    String
   createdBy      User     @relation("InventoryDiscrepancyCreatedBy", fields: [createdById], references: [id])
   createdAt      DateTime @default(now())
+  // فاز ۲۷ کارت ۰۵ (Q12=ب): پارتی/سریالی که این ردیف مغایرت به آن اشاره دارد —
+  // رابطهٔ واقعی، onDelete: Restrict (docs/core/DATABASE_MIGRATIONS.md §قراردادهای FK).
+  batchId        String?
+  batch          ProductBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
   // یک ردیف دفتر به‌ازای هر ورودی تولید — کارت ۰۲ همین یکتایی را ایدمپوتنسیِ
   // تأیید دوبارهٔ همان سند تولید می‌کند (NULL چندتایی مجاز است، فقط برای کمبود شمارش).
@@ -2706,4 +2799,5 @@ model InventoryDiscrepancy {
   @@index([organizationId, status])
   @@index([organizationId, productId])
   @@index([productionInputId])
+  @@index([batchId])
 }
