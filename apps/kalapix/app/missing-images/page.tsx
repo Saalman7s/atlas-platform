@@ -139,6 +139,18 @@ function ProductImageForm({
     onError: (error: Error) => toast.error(error.message),
   })
 
+  // KPX-M12 — «پیدا نشد»: product goes to the end of the list (not removed),
+  // so it stops piling up on page 1 but the next operator can still try it.
+  const skipMutation = useMutation({
+    mutationFn: () =>
+      kalapixRequest<{ ok: boolean; imageSkipCount: number }>(`products/${product.id}/skip-image`, { method: 'POST' }),
+    onSuccess: () => {
+      toast.success(`«${product.name || product.barcode}» به ته فهرست رفت`)
+      onDone()
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
   const finishCard = () => {
     if (saved?.previewUrl) URL.revokeObjectURL(saved.previewUrl)
     setSaved(null)
@@ -192,40 +204,47 @@ function ProductImageForm({
               <span className="text-xs text-muted-foreground">{product.rawCategory}</span>
             )}
           </div>
-          <Badge variant="warning" className="shrink-0 text-[10px]">
-            بدون تصویر
-          </Badge>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <Badge variant="warning" className="text-[10px]">
+              بدون تصویر
+            </Badge>
+            {product.imageSkipCount > 0 && (
+              <Badge variant="secondary" className="text-[10px]">
+                {product.imageSkipCount.toLocaleString('fa-IR')} بار پیدا نشد
+              </Badge>
+            )}
+          </div>
         </div>
 
         {/* URL input + preview fetch */}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`url-${product.barcode}`}>آدرس تصویر (URL)</Label>
           <div className="flex gap-2">
-            <Input
-              id={`url-${product.barcode}`}
-              dir="ltr"
-              placeholder="https://…"
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && urlInput.trim()) {
-                  urlFetchMutation.mutate(urlInput.trim())
-                }
-              }}
-              className="flex-1 font-mono text-xs"
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!urlInput.trim() || urlFetchMutation.isPending}
-              onClick={() => urlFetchMutation.mutate(urlInput.trim())}
-            >
-              {urlFetchMutation.isPending ? (
-                <KeenIcon icon="spinner" className="animate-spin" />
-              ) : (
-                'پیش‌نمایش'
-              )}
-            </Button>
+              <Input
+                id={`url-${product.barcode}`}
+                dir="ltr"
+                placeholder="https://…"
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && urlInput.trim()) {
+                    urlFetchMutation.mutate(urlInput.trim())
+                  }
+                }}
+                className="flex-1 font-mono text-xs"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!urlInput.trim() || urlFetchMutation.isPending}
+                onClick={() => urlFetchMutation.mutate(urlInput.trim())}
+              >
+                {urlFetchMutation.isPending ? (
+                  <KeenIcon icon="spinner" className="animate-spin" />
+                ) : (
+                  'پیش‌نمایش'
+                )}
+              </Button>
           </div>
         </div>
 
@@ -269,7 +288,9 @@ function ProductImageForm({
 
         {/* Save button — hidden once the image has been saved */}
         {!saved && (
+          <div className="flex gap-2">
           <Button
+            className="flex-1"
             variant="primary"
             disabled={!pending || saveMutation.isPending}
             onClick={() => saveMutation.mutate()}
@@ -286,6 +307,15 @@ function ProductImageForm({
               </>
             )}
           </Button>
+          <Button
+            variant="outline"
+            disabled={skipMutation.isPending || saveMutation.isPending}
+            onClick={() => skipMutation.mutate()}
+            title="عکس این کالا پیدا نشد — به ته فهرست برود"
+          >
+            {skipMutation.isPending ? <KeenIcon icon="spinner" className="animate-spin" /> : 'پیدا نشد'}
+          </Button>
+          </div>
         )}
 
         {/* Verify button — shown after a successful save (KPX-M8-1 / ۱۴۰۵/۰۷/۳۰) */}
@@ -369,12 +399,11 @@ export default function MissingImagesPage() {
   const total = query.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
-  const handleProductDone = (barcode: string) => {
+  const handleProductDone = () => {
     // Invalidate to remove the product from the list on next fetch
     void queryClient.invalidateQueries({ queryKey: ['kalapix', 'missing-images'] })
     // Also invalidate the images list so the new image shows in the gallery
     void queryClient.invalidateQueries({ queryKey: ['kalapix', 'images'] })
-    toast.success(`بارکد ${barcode} از فهرست خارج شد`)
   }
 
   return (
@@ -448,7 +477,7 @@ export default function MissingImagesPage() {
             <ProductImageForm
               key={product.barcode}
               product={product}
-              onDone={() => handleProductDone(product.barcode)}
+              onDone={handleProductDone}
             />
           ))}
         </div>

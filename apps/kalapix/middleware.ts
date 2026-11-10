@@ -46,6 +46,7 @@ const PUBLIC_PATHS = [
  * | /api/kalapix/images                    | POST   | آپلود تصویر — هستهٔ کارت ۳۶            |
  * | /api/kalapix/images/fetch-url          | POST   | واکشی URL برای آماده‌سازی blob آپلود   |
  * | /api/kalapix/images/<id>/verify (regex)| POST   | تأیید تصویر خودآپلودشده — کارت KPX-M8-1 (۱۴۰۵/۰۷/۳۰) |
+ * | /api/kalapix/products/<id>/skip-image  | POST   | «پیدا نشد»: کالا به ته فهرست بی‌تصویر — KPX-M12 (۱۴۰۵/۰۸/۱۹) |
  *
  * مسیرهایی که **اینجا نیستند** برای OPERATOR بسته‌اند:
  * - /api/kalapix/images/:id/replace — جایگزینی تصویر موجود: فقط ADMIN
@@ -63,6 +64,8 @@ const OPERATOR_MUTATION_PATHS: ReadonlySet<string> = new Set([
  */
 const OPERATOR_MUTATION_PATTERNS: ReadonlyArray<RegExp> = [
   /^\/api\/kalapix\/images\/\d+\/verify$/,
+  // KPX-M12: «پیدا نشد» — فقط ترتیب فهرست بی‌تصویر را عوض می‌کند (imageSkippedAt).
+  /^\/api\/kalapix\/products\/\d+\/skip-image$/,
 ]
 
 const MUTATION_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])

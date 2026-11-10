@@ -127,6 +127,8 @@ export class ProductsService {
       rawCategory: string;
       rawBrand: string;
       description: string;
+      imageSkippedAt: Date | null;
+      imageSkipCount: number;
       createdAt: Date;
       updatedAt: Date;
     };
@@ -138,7 +140,7 @@ export class ProductsService {
         ...filterParams,
       ),
       this.prisma.$queryRawUnsafe<ProductRow[]>(
-        `SELECT p.id, p.barcode, p.name, p."nameNormalized", p."rawCategory", p."rawBrand", p.description, p."createdAt", p."updatedAt" ${baseSQL} ORDER BY p.id DESC LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+        `SELECT p.id, p.barcode, p.name, p."nameNormalized", p."rawCategory", p."rawBrand", p.description, p."imageSkippedAt", p."imageSkipCount", p."createdAt", p."updatedAt" ${baseSQL} ORDER BY p."imageSkippedAt" ASC NULLS FIRST, p.id DESC LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
         ...filterParams,
         take,
         skip,
@@ -151,6 +153,23 @@ export class ProductsService {
       page,
       limit,
     };
+  }
+
+  /**
+   * KPX-M12 — operator's «پیدا نشد» on /missing-images. The product is not
+   * removed: `listMissingImage` orders by `imageSkippedAt ASC NULLS FIRST`,
+   * so never-skipped products come first and skipped ones rotate to the end
+   * (oldest skip first), where the next operator can still try them.
+   */
+  async skipImage(id: number): Promise<{ ok: boolean; imageSkipCount: number }> {
+    const exists = await this.prisma.product.findUnique({ where: { id }, select: { id: true } });
+    if (!exists) throw new NotFoundException(`Product ${id} not found`);
+    const updated = await this.prisma.product.update({
+      where: { id },
+      data: { imageSkippedAt: new Date(), imageSkipCount: { increment: 1 } },
+      select: { imageSkipCount: true },
+    });
+    return { ok: true, imageSkipCount: updated.imageSkipCount };
   }
 
   async findByBarcode(barcode: string) {

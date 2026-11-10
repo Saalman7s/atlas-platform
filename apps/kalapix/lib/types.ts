@@ -294,6 +294,9 @@ export interface KalapixMissingImageProduct {
   rawCategory: string
   rawBrand: string
   description: string
+  /** KPX-M12 — last «پیدا نشد»; non-null rows sort to the end of the list. */
+  imageSkippedAt: string | null
+  imageSkipCount: number
   createdAt: string
   updatedAt: string
 }
