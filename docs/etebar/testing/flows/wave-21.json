@@ -1,0 +1,18 @@
+{
+  "flows": [
+    {
+      "name": "landing-election-candidates",
+      "steps": [
+        { "goto": "/" },
+        { "expectText": "اسامی نامزدهای هیئت‌مدیره و بازرسی" },
+        { "expectText": "الف) نامزدهای هیئت‌مدیره" },
+        { "expectText": "ب) نامزدهای بازرسی" },
+        { "expectText": "حجت طحان" },
+        { "expectText": "مجید دهقان‌زاده" },
+        { "expectText": "علی اعتصامی‌فر" },
+        { "expectText": "عباس قبول" },
+        { "expectNoConsoleErrors": true }
+      ]
+    }
+  ]
+}
