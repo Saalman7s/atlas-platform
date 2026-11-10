@@ -230,9 +230,14 @@ export default async function DashboardPage() {
               </ComingSoonCover>
             </div>
             <div className="lg:col-span-2">
-              <ComingSoonCover title="نمودار تراز مالی — ترازنامه">
-                <EarningsChart monthsData={monthsData} />
-              </ComingSoonCover>
+              {canSeeBalanceSheetGrowth ? (
+                // ETB-M20 — جای «نمودار تراز مالی — به‌زودی» برای مدیریت مالی تعاونی.
+                <BalanceSheetGrowthCard data={balanceSheetGrowth} />
+              ) : (
+                <ComingSoonCover title="نمودار تراز مالی — ترازنامه">
+                  <EarningsChart monthsData={monthsData} />
+                </ComingSoonCover>
+              )}
             </div>
           </div>
           <div className="grid lg:grid-cols-2 gap-5 lg:gap-7.5 items-stretch">
@@ -246,7 +251,6 @@ export default async function DashboardPage() {
           <ComingSoonCover active={creditLocked} title="آخرین اعتبارها">
             <Teams data={teamsData} />
           </ComingSoonCover>
-          {canSeeBalanceSheetGrowth && <BalanceSheetGrowthCard data={balanceSheetGrowth} />}
         </div>
       </Container>
     </Fragment>

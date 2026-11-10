@@ -100,7 +100,7 @@ function BalanceSheetGrowthCard({ data }: IBalanceSheetGrowthCardProps) {
       'var(--color-primary)',
       'var(--color-destructive)',
       'var(--color-success-accent, var(--color-green-500))',
-      'var(--color-info-accent, var(--color-blue-500))',
+      'var(--color-amber-500, #f59e0b)',
     ],
     tooltip: {
       y: {
