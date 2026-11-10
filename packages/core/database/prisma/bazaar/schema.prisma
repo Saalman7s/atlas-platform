@@ -381,15 +381,26 @@ model Category {
   parentId       String?
   // فاز ۴ بند ۳: پیشوند فارسی معنادار SKU per-دسته («تحریر»، «سالم») — از نام حدس زده
   // نمی‌شود، انتخاب انسانی و قابل‌ویرایش است. یکتا در سازمان.
-  skuPrefix      String
+  // فاز ۲۷ کارت ۰۱ (Q6=الف+ب): nullable — گروهی که «گروه کددار» نیست پیشوند خودش را
+  // ندارد؛ هنگام تولید SKU/بارکد کالا از نزدیک‌ترین نیای بالادست که این ستون را دارد
+  // resolve می‌شود (کارت ۰۲). یکتایی در سازمان دست‌نخورده می‌ماند — Postgres NULLها را
+  // در UNIQUE متمایز می‌بیند.
+  skuPrefix      String?
   // فاز ۴ بند ۳: کد عددی دو‌رقمی دسته برای پیشوند بارکد محلی EAN-13 (CC در «۲│CC│…│D»). یکتا در سازمان.
-  numericCode    Int
+  // فاز ۲۷ کارت ۰۱ (Q6=الف+ب): nullable — همان استدلال skuPrefix بالا.
+  numericCode    Int?
   // شمارندهٔ ۹رقمی بارکد محلی، per-دسته — با UPDATE اتمیک (col = col + 1) افزایش می‌یابد،
   // نه با MAX+۱، پس نیازی به pg_advisory_xact_lock ندارد (خودِ UPDATE قفل ردیف می‌گیرد)
   localBarcodeSeq Int     @default(0)
   // پیوست ۱ بند ۱-۲ (بازنویسی ۱۴۰۵/۰۶/۰۷): تخفیف فروشگاهی روی دسته می‌نشیند، نه روی طرح
   // شرکت پشتیبان — لوازم‌التحریر=۲۰، بقیه فعلاً ۰. مشتری آزاد هم همین تخفیف را می‌گیرد.
-  discountPercent Int     @default(0)
+  // فاز ۲۷ کارت ۰۱ 🔴: nullable شد تا «ارث‌بری» (Q2=الف) از «صفر صریح» قابل تفکیک بماند —
+  // دقیقاً الگوی pricingMarkupPercent پایین. migration **هیچ UPDATE روی این ستون نمی‌زند**:
+  // هر ردیف موجود همان مقدار امروزش را نگه می‌دارد، ۰ شامل. تبدیل ۰های امروز به NULL یعنی
+  // فرزندان گروه لوازم‌التحریر (۲۰٪) فردا صبح بی‌صدا ۲۰٪ تخفیف می‌گیرند — همان تغییر رفتار
+  // بی‌اعلان که این فاز نباید بسازد (`../PACK.md` §1). فقط ردیف‌های **تازه** از این پس
+  // می‌توانند NULL (=ارث‌بر) باشند.
+  discountPercent Int?
   // فاز ۱۷ بخش ج: override قاعدهٔ قیمت فروش به‌ازای دسته — دقیقاً الگوی discountPercent
   // بالا. ولی برخلاف آن **nullable** است، چون «تعریف‌نشده» باید از «صفر» قابل تفکیک
   // بماند: ضریب صفر یعنی قیمت فروش صفر، در حالی که null یعنی «از سازمان ارث ببر».
@@ -401,6 +412,38 @@ model Category {
   // تجهیزات» تولید/فرآوری نمی‌شوند و نباید در فهرست «ترکیب محصولات» بیایند. روی نام
   // دسته هاردکد نمی‌شود (per-organization و قابل تغییر است) — همین فلگ per-دسته است.
   isProducible   Boolean  @default(true)
+  // فاز ۲۷ کارت ۰۱ (Q17=الف+ج): حذف گروهِ دارای کالا/زیرگروه یا سابقهٔ فروش همیشه ممنوع؛
+  // «غیرفعال» جایگزین حذف است. پیش‌فرض true یعنی هیچ گروه موجودی با این migration
+  // غیرفعال نمی‌شود — صفر تغییر رفتار (Q7=الف).
+  isActive       Boolean  @default(true)
+  description    String?
+  // فاز ۲۷ کارت ۰۱ (Q10=الف): نرخ مالیات با ارث‌بری از نزدیک‌ترین نیای بالادست که مقدار
+  // دارد؛ nullable روی کالا هم override می‌شود. پیش‌فرض «تعریف‌نشده» است نه صفر، چون صفر
+  // هم یک نرخ معتبر است (دقیقاً همان دلیل pricingMarkupPercent بالا).
+  taxRatePercent Int?
+  // فاز ۲۷ کارت ۰۱ (Q10=الف): «معاف از مالیات» — null یعنی تعریف‌نشده (ارث‌بر)، نه false.
+  isTaxExempt    Boolean?
+  // فاز ۲۷ کارت ۰۱ (Q15=الف): حداقل موجودی پیش‌فرض ارثی برای کالاهای این گروه؛ هر کالا
+  // می‌تواند خودش override کند. null = ارث‌بر/بدون آستانه.
+  minStockQty    Int?
+  // فاز ۲۷ کارت ۰۱ (Q4=ب): حساب‌های حسابداری per-گروه، هرکدام ارث‌بر و روی کالا
+  // قابل‌تغییر (کارت‌های بعدی). چهار نقش مستقل روی همان مدل Account — هرکدام رابطهٔ
+  // نام‌دارِ خودش را می‌خواهد. RESTRICT تا حذف یک Account در حسابداری بی‌صدا دسته‌های
+  // کالا را بی‌حساب نکند.
+  salesAccountId     String?
+  cogsAccountId      String?
+  inventoryAccountId String?
+  vatAccountId       String?
+  salesAccount     Account? @relation("CategorySalesAccount", fields: [salesAccountId], references: [id], onDelete: Restrict)
+  cogsAccount      Account? @relation("CategoryCogsAccount", fields: [cogsAccountId], references: [id], onDelete: Restrict)
+  inventoryAccount Account? @relation("CategoryInventoryAccount", fields: [inventoryAccountId], references: [id], onDelete: Restrict)
+  vatAccount       Account? @relation("CategoryVatAccount", fields: [vatAccountId], references: [id], onDelete: Restrict)
+  // فاز ۲۷ کارت ۰۱ §۶ (SURVEY.md): مسیر درختی ماتریالیزه — زنجیرهٔ **id**های نیاکان،
+  // نه slug یا name (تغییرنام هرگز path را بازنویسی نمی‌کند)، با `/` در ابتدا و انتها
+  // (`/uuidA/uuidB/`). `parentId` همچنان منبع حقیقت می‌ماند؛ `path` فقط مشتق و برای
+  // کوئریِ نسل (startsWith) و حذف چرخه است. عمق = تعداد نیاکان، ریشه = ۰.
+  path  String
+  depth Int @default(0)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -416,6 +459,12 @@ model Category {
   @@unique([organizationId, numericCode])
   @@index([organizationId])
   @@index([parentId])
+  // فاز ۲۷ کارت ۰۱ (SURVEY.md §۶): کوئری نسل یک گروه — category.path.startsWith(xPath)
+  @@index([organizationId, path])
+  @@index([salesAccountId])
+  @@index([cogsAccountId])
+  @@index([inventoryAccountId])
+  @@index([vatAccountId])
 }
 
 model Brand {
@@ -2138,6 +2187,11 @@ model Account {
 
   subsidiaryBindings AccountSubsidiaryBinding[]
   journalLines       JournalLine[]
+  // فاز ۲۷ کارت ۰۱ (Q4=ب): چهار نقش مستقل که Category می‌تواند به همین مدل بگیرد
+  salesCategories     Category[] @relation("CategorySalesAccount")
+  cogsCategories      Category[] @relation("CategoryCogsAccount")
+  inventoryCategories Category[] @relation("CategoryInventoryAccount")
+  vatCategories       Category[] @relation("CategoryVatAccount")
 
   @@unique([organizationId, code])
   @@unique([organizationId, systemKey])
