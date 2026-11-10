@@ -891,6 +891,9 @@ importers:
       '@atlas/export':
         specifier: workspace:*
         version: link:../../packages/core/export
+      '@atlas/offline':
+        specifier: workspace:*
+        version: link:../../packages/core/offline
       '@atlas/persian-date':
         specifier: workspace:*
         version: link:../../packages/core/persian-date
@@ -3049,6 +3052,8 @@ importers:
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
+
+  packages/core/offline: {}
 
   packages/core/og:
     dependencies:
