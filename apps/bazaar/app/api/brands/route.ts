@@ -51,10 +51,27 @@ export async function POST(req: NextRequest) {
   })
   if (existing) return jsonError(`برند با نام «${data.name}» قبلاً برای این سازمان ثبت شده است`, 409)
 
+  // بررسی تکراری بودن code (اگر داده شده)
+  if (data.code) {
+    const existingCode = await db.brand.findFirst({
+      where: { organizationId, code: { equals: data.code, mode: 'insensitive' } },
+    })
+    if (existingCode) return jsonError(`برندی با کد «${data.code}» قبلاً برای این سازمان ثبت شده است`, 409)
+  }
+
   const slug = slugify(data.name)
 
   try {
-    const brand = await db.brand.create({ data: { organizationId, name: data.name, slug } })
+    const brand = await db.brand.create({
+      data: {
+        organizationId,
+        name: data.name,
+        slug,
+        code: data.code ?? null,
+        isActive: data.isActive ?? true,
+        note: data.note ?? null,
+      },
+    })
     return NextResponse.json({ success: true, data: brand }, { status: 201 })
   } catch (error: any) {
     if (error.code === 'P2002') {

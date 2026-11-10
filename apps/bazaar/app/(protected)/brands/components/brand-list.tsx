@@ -8,6 +8,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { toJalali } from '@atlas/persian-date'
+import { Badge } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Card, CardHeader, CardTable } from '@atlas/ui'
 import {
@@ -46,7 +47,9 @@ export function BrandList() {
   const items = useMemo(() => {
     if (!search.trim()) return allItems
     const q = search.trim().toLowerCase()
-    return allItems.filter((b) => b.name.toLowerCase().includes(q))
+    return allItems.filter(
+      (b) => b.name.toLowerCase().includes(q) || (b.code ?? '').toLowerCase().includes(q),
+    )
   }, [allItems, search])
 
   const columns = useMemo<ColumnDef<BrandRow>[]>(
@@ -55,9 +58,26 @@ export function BrandList() {
         accessorKey: 'name',
         id: 'name',
         header: ({ column }) => <DataGridColumnHeader title="نام برند" visibility column={column} />,
-        cell: ({ row }) => <span className="font-medium text-sm text-foreground">{row.original.name}</span>,
-        size: 320,
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-sm text-foreground">{row.original.name}</span>
+            {!row.original.isActive && (
+              <Badge variant="outline" className="text-xs text-muted-foreground">غیرفعال</Badge>
+            )}
+          </div>
+        ),
+        size: 240,
         meta: { headerTitle: 'نام برند', skeleton: <Skeleton className="h-5 w-40" /> },
+        enableSorting: false,
+      },
+      {
+        id: 'code',
+        header: ({ column }) => <DataGridColumnHeader title="کد" visibility column={column} />,
+        cell: ({ row }) => (
+          <span className="text-sm font-mono text-muted-foreground">{row.original.code ?? '—'}</span>
+        ),
+        size: 110,
+        meta: { headerTitle: 'کد', skeleton: <Skeleton className="h-4 w-16" /> },
         enableSorting: false,
       },
       {

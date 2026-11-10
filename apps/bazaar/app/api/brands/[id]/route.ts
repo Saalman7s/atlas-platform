@@ -34,10 +34,27 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   })
   if (conflicting) return jsonError(`برند با نام «${data.name}» قبلاً برای این سازمان ثبت شده است`, 409)
 
+  // بررسی تکراری بودن code (اگر داده شده و تغییر کرده)
+  if (data.code) {
+    const existingCode = await db.brand.findFirst({
+      where: { organizationId, code: { equals: data.code, mode: 'insensitive' }, id: { not: id } },
+    })
+    if (existingCode) return jsonError(`برندی با کد «${data.code}» قبلاً برای این سازمان ثبت شده است`, 409)
+  }
+
   const slug = slugify(data.name)
 
   try {
-    const brand = await db.brand.update({ where: { id }, data: { name: data.name, slug } })
+    const brand = await db.brand.update({
+      where: { id },
+      data: {
+        name: data.name,
+        slug,
+        code: data.code ?? null,
+        isActive: data.isActive ?? undefined,
+        note: data.note ?? null,
+      },
+    })
     return NextResponse.json({ success: true, data: brand })
   } catch (error: any) {
     if (error.code === 'P2002') {

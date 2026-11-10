@@ -75,7 +75,8 @@ export const sidebarMenu: MenuItem[] = [
       // ق۳ فاز ۲۷: «یک کلیک تا فرم ایجاد» — این‌ها مسیر تازه‌ای نمی‌سازند، همان صفحهٔ
       // فهرست را با ?new=1 باز می‌کنند و کشوی ایجاد موجود همان صفحه بالا می‌آید.
       { title: 'ایجاد کالا', path: '/products?new=1', icon: 'plus-squared' },
-      // TODO کارت ۱۵ فاز ۲۷ — «واحدهای اندازه‌گیری» (/units) جای همین ردیف می‌آید.
+      // کارت ۱۵ فاز ۲۷ — واحدهای اندازه‌گیری (Q23=الف، Q38=الف)
+      { title: 'واحدهای اندازه‌گیری', path: '/units', icon: 'ruler', roles: ['ADMIN', 'SUPER_ADMIN'] },
       { title: 'برندها', path: '/brands', icon: 'tag', roles: ['ADMIN', 'SUPER_ADMIN'] },
       { title: 'ترکیب کالاها', path: '/product-composition', icon: 'abstract-26', roles: ['ADMIN', 'SUPER_ADMIN'] },
       // پ۲ فاز ۲۷: «اشخاص» فعلاً فقط دو فهرست جداست (مشتریان + تأمین‌کنندگان)؛
