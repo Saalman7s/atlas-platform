@@ -48,6 +48,15 @@ export interface EffectiveDiscountInput {
   productPrice: number | null
   productDiscountPercent: number | null
   categoryId: string
+  /**
+   * فاز ۲۷ کارت ۰۶: از این پس «تخفیف دستهٔ خودِ کالا» نیست، بلکه عدد ازپیش‌ادغام‌شدهٔ
+   * زنجیره — کالا → نزدیک‌ترین نیای دسته که مقدار دارد → سازمان (صفر اگر هیچ‌کدام)،
+   * از `resolveInheritedCategorySettings` (`lib/pricing/resolve-pricing.server.ts`).
+   * این فایل خالص است و خودش زنجیره را نمی‌خواند؛ فقط همان قاعدهٔ «کالا `??` دسته»ی
+   * امروز را روی هرچه فراخوان بدهد اجرا می‌کند — پس بدون تغییر امضا یا کد، اولویت
+   * «محصول ?? دسته» بالا به‌صورت شفاف «محصول → زنجیره → سازمان» می‌شود، چون مقدار
+   * ورودی خودش دیگر از زنجیره می‌آید، نه از یک ردیف دسته.
+   */
   categoryDiscountPercent: number
   /** کمپین‌های همین سازمان — فیلترنشده؛ isActive/startsAt/endsAt این‌جا بررسی می‌شود */
   campaigns: CampaignForMatching[]
