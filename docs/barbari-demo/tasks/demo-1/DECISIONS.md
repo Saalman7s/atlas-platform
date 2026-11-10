@@ -134,3 +134,70 @@ signatureKey, cargoPhotoKey, collectedAmount, deliveredByUserId, deliveredAt) ·
 
 ---
 
+
+## ت۱۱ — داده‌ی دمو داخل کانتینر mount نمی‌شود؛ seed از **میزبان** اجرا می‌شود (موج ۶)
+
+دستور سعید: mount ی `./demos:/app/demos:ro` که کارت ۲۲ (`cdf4de39`) به سرویس `barname` اضافه کرد
+برمی‌گردد. تصمیم: **seed از میزبان با همان اسکریپت موجود `packages/core/database` و URL ی
+`localhost` اجرا می‌شود** — نه کپی داده به مسیر دیگر، نه mount تازه.
+
+- سنجیده: `packages/core/database/package.json:53` از قبل `db:seed:demo:barname` = `tsx
+  prisma/barname/seed-demo.ts` دارد و loader مسیر spec را از **ریشه‌ی مخزن** می‌سازد
+  (`seed-demo.ts:93-94`: `resolve(__dirname,'..','..','..','..','..')` + `DEMO_SPEC_DIR`). روی
+  میزبان این ریشه همان checkout است ⇒ `demos/barbari/` بی هیچ mount خوانده می‌شود.
+- سرویس `db` پورت را روی میزبان منتشر می‌کند (`docker-compose.dev.yml` بلوک `db`: `"5432:5432"`)
+  ⇒ `BARNAME_DATABASE_URL=postgresql://atlas:atlas@localhost:5432/barname_db` از میزبان کار می‌کند.
+  مقدار `.env.development.example` (`@db:5432`) مقدار **داخل کانتینر** است و عوض نمی‌شود؛
+  اجرای میزبان env را صریح جلوی دستور می‌دهد (`seed-demo.ts` خودش `dotenv` را import نمی‌کند).
+- الگوی موجود همین است: `db:seed:demo:smart-org` و `db:seed:demo:vakil-yar` هم از میزبان اجرا
+  می‌شوند و هیچ‌کدام mount ندارند (`grep demos docker-compose.dev.yml` پس از کارت ۲۴ ⟶ صفر).
+- ت۳ دست‌نخورده: داده همان `demos/barbari/**` declarative می‌ماند، loader همان بی‌نام‌مشتری؛ فقط
+  **جای اجرا** میزبان است. دموساز آینده هم روی میزبان/CI اجرا می‌شود، نه داخل کانتینر اپ.
+- چرا کانتینر نه: `atlas-barname-dev` فقط اپ Next را می‌چرخاند؛ ساخت داده وظیفه‌ی اپ نیست و
+  mount ی `demos` سطح mount ی سرویس را برای چیزی که در زمان اجرا هیچ‌وقت خوانده نمی‌شود بزرگ می‌کند.
+
+## ت۱۲ — فهرست «به core رفت / ماند / معادل core موجود» (مرجع HANDOFF)
+
+ک = کارت موج ۶. «ماند» یعنی تصمیمِ ماندن، نه کار انجام‌نشده.
+
+### به core می‌رود
+
+| از (`apps/barname/…`) | به | ک |
+|---|---|---|
+| `lib/utils.ts: formatCurrency` | `@atlas/persian-text` `src/format-number.ts: formatRial` | ۲۶ |
+| `app/dashboard/overview/_components/format-count.ts: formatCount, percentChange` | همان ماژول (`formatPersianNumber`, `percentChange`) | ۲۶ |
+| `…/overview/_lib/jalali-window.ts: toPersianDigits` | `@atlas/persian-text` `src/to-persian-digits.ts` (قرینه‌ی `toLatinDigits`) | ۲۶ |
+| `…/jalali-window.ts`: `tehranDayIso/Start/End`, `monthKeyOf`, `recentMonthKeys`, `previousMonthKey`, `formatMonthKey`, `monthKeyShortLabel`, `jalaliMonthStartIso` | `@atlas/persian-date` `src/jalali-window.ts` | ۲۶ |
+| `lib/offline/{constants,queue-client,submit}.ts` | پکیج تازه `@atlas/offline` (`packages/core/offline`) | ۲۷ |
+| `app/dashboard/waybills/[id]/_components/detail-list.tsx` | `@atlas/ui` `components/common/detail-list.tsx` | ۲۸ |
+| `…/_components/waybill-hero.tsx` (ساختار hero، نه برچسب‌های بارنامه) | `@atlas/ui` `components/common/detail-hero.tsx` | ۲۸ |
+| `…/overview/_components/{stats-grid,dashboard-kpi-cards}.tsx` (قالب tile + `href` + `sample`) | `@atlas/ui` `components/common/kpi-card.tsx` | ۲۹ |
+| بنر inline «ساخته ولی فعال نشده» در `dashboard/{dispatch,import}/page.tsx` | `@atlas/ui` `components/common/feature-not-enabled.tsx` | ۲۹ |
+| `app/dashboard/_components/offline/offline-indicator.tsx` | `@atlas/ui` `components/common/offline-indicator.tsx` (props-محور) | ۳۰ |
+| `components/layouts/hooks/{use-body-class,use-scroll-position}.ts` | `@atlas/ui` `hooks/` | ۳۰ |
+| `lib/server/upload.ts: putSignature, putPhoto` | `@atlas/s3` `src/upload-helpers.ts` (کلید برمی‌گرداند، نه URL) | ۳۱ |
+| `…/[id]/_lib/presign.ts`: ساخت URL موقت | `@atlas/s3` `presignedGetUrl` (پوشش `NextResponse` در اپ می‌ماند) | ۳۱ |
+| `lib/current-user.ts` | `@atlas/auth` `currentUser<TRole>` (generic؛ wrapper اپ سه‌خطی می‌شود) | ۲۳ |
+
+### معادل core موجود — اپ سوییچ می‌کند (انتقال نه)
+
+| اپ | معادل core | وضعیت |
+|---|---|---|
+| امضای روی صفحه | `SignaturePad` (`@atlas/ui`) | از کارت ۴ مصرف می‌شود ✓ |
+| `components/layouts/header/header-user-menu.tsx` | `HeaderUserMenu` (`@atlas/ui`) | از قبل wrap شده ✓ |
+| `components/layouts/dashboard-layout.tsx` | `useIsMobile` (`@atlas/ui`) | ✓ |
+| `…/overview/_components/top-cities.tsx` | `Card`/`CardTable`/`EmptyState` | ✓ می‌ماند |
+| `…/import/_components/file-upload-zone.tsx` | `FileUpload` + `useFileUpload` (`@atlas/ui`) | ک۲۹ می‌سنجد؛ اگر drag-drop/accept را نپوشاند می‌ماند + دلیل در `outcome:` |
+
+### می‌ماند (دلیل)
+
+| مورد | دلیل |
+|---|---|
+| `lib/server/{numbering,settlement,sms,activity-log}.ts` | منطق دامنه‌ی بارنامه + تایپ `@prisma/barname-client`؛ `logActivity` به ستون‌های `ActivityLog` ی همین اسکیما بسته است |
+| `lib/server/tenant.ts` (`scoped`, `getCarrierId`) | ۱۰ خط عمومی ولی کلید `carrierId` اپ است و یک مصرف‌کننده دارد؛ انتزاع generic tenant-key = ردیف CORE، نه این موج |
+| `lib/server/rbac.ts` (`can`, `BarnameAction`) | جدول نقش→اجازه‌ی §ت۹؛ `Permission`/`AtlasRole` ی core از قبل re-export شده |
+| `public/sw.js` | worker کلاسیک روی origin اپ است و پکیج workspace را `import` نمی‌کند؛ core-سازی یا emit در build می‌خواهد یا route handler — هیچ‌کدام بی اجرای زنده‌ی مرورگر سنجیدنی نیست (موج ۶ عمداً بی جریان زنده است) |
+| `components/layouts/**` (sidebar/header/footer/bottom-nav/dashboard-layout) + `styles/metronic/**` | الگوی خانه: ۶ اپ (`etebar`,`payroll`,`mizban`,`vakil-yar`,`smart-org`,`barname`) پوسته و CSS محلی عین هم دارند — یکپارچه‌سازی دامنه‌ی CORE است و ۶ اپ را دست می‌زند |
+| `layouts/hooks/{use-sidebar,use-menu,use-current-user}.ts` | `use-sidebar` به `zustand` (در `packages/core/ui/package.json` نیست)، `use-menu` به `@/config/menu`، `use-current-user` به `next-auth` بسته است |
+| `app/**` صفحه‌ها و `_lib/{waybill-*,report-*,monthly-report,settlement-report,overview-*,role-home,distribution-access}` و `_components` ی دامنه | منطق و برچسب‌های بارنامه |
+| `config/{features,menu,settings.config}.ts` · `i18n/**` · `providers/**` · `lib/{auth,db,utils→cn}.ts` · `middleware.ts` · `app/manifest.ts` · `public/{icons,fonts,media}` | اسکلت/برندینگ هر اپ؛ `cn` در هر ۸ اپ محلی است (الگوی خانه) |
