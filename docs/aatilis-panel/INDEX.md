@@ -49,6 +49,7 @@
 |------|-------|
 | [`WP_LOCALIZATION.md`](./plans/WP_LOCALIZATION.md) | پلن مهاجرت `/home/saeed/projects/wordpress` — بومی‌سازی هسته/افزونه + مخزن به‌روزرسانی ایران + لایسنس در مارکت‌پلیس |
 | [`AI_SITE_BUILDER.md`](./plans/AI_SITE_BUILDER.md) | پلن مهاجرت `/home/saeed/projects/wp-builder` — کتابخانه‌ی قالب، applier، و لایه‌ی AI در `packages/aatilis/ai-site` |
+| [`ORGANICJAVANEH_SITE.md`](./plans/ORGANICJAVANEH_SITE.md) | organicjavaneh.ir (بازارچه جوانه): سنجش سایت، درخت دسته‌ها، نگاشت، بکاپ، مسیر المنتور فقط با REST (AAT-M4) |
 
 > هر دو سند 🔴 «تصمیم لازم» دارند (برند مخزن، و لایسنس محصولات تجاری) که قبل از فازهای پایانی باید حل شوند.
 
