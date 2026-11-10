@@ -9,6 +9,7 @@
 //   wp-rest.mjs set-cred <site> <user>          # reads the application password from stdin
 //   wp-rest.mjs <site> GET  <path> [--all]      # --all follows X-WP-TotalPages (per_page must be in path)
 //   wp-rest.mjs <site> POST|PUT|DELETE <path> [json-file|-]
+//   wp-rest.mjs <site> upload <file> [alt-text]  # POST raw bytes to /wp/v2/media, then sets alt_text if given
 // <path> is relative to /wp-json, e.g. /wc/v3/products/categories?per_page=100
 // Output: JSON on stdout; HTTP status on stderr.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
@@ -72,6 +73,30 @@ async function call(site, method, path, body) {
   return { status: res.status, pages: Number(res.headers.get('x-wp-totalpages') || 1), data };
 }
 
+const MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+
+async function uploadMedia(site, file) {
+  const { url, user, pass } = loadCred(site);
+  const base = file.split('/').pop();
+  const ext = (base.split('.').pop() || '').toLowerCase();
+  const mime = MIME_BY_EXT[ext] || 'application/octet-stream';
+  const res = await fetch(`${url}/wp-json/wp/v2/media`, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Basic ' + Buffer.from(`${user}:${pass.replace(/\s+/g, '')}`).toString('base64'),
+      'Content-Type': mime,
+      'Content-Disposition': `attachment; filename="${base}"`,
+      Accept: 'application/json',
+    },
+    body: readFileSync(file),
+    signal: AbortSignal.timeout(120_000),
+  });
+  const text = await res.text();
+  let data;
+  try { data = JSON.parse(text); } catch { data = text; }
+  return { status: res.status, data };
+}
+
 const [, , a1, a2, a3, a4] = process.argv;
 if (a1 === 'set-cred') {
   const site = a2, user = a3;
@@ -83,6 +108,17 @@ if (a1 === 'set-cred') {
   writeFileSync(credFile(name), encrypt(JSON.stringify({ url, user, pass })), { mode: 0o600 });
   chmodSync(credFile(name), 0o600);
   console.error(`saved ${credFile(name)}`);
+} else if (a2 === 'upload') {
+  const site = a1, file = a3, altText = a4 || '';
+  if (!site || !file) throw new Error('usage: wp-rest.mjs <site> upload <file> [alt-text]');
+  const r = await uploadMedia(site, file);
+  if (r.status >= 400) { console.error(r.status); console.log(JSON.stringify(r.data)); process.exit(1); }
+  if (altText && r.data?.id) {
+    const upd = await call(site, 'PUT', `/wp/v2/media/${r.data.id}`, JSON.stringify({ alt_text: altText }));
+    if (upd.status < 400) r.data.alt_text = altText;
+  }
+  console.error(r.status);
+  console.log(JSON.stringify(r.data));
 } else {
   const site = a1, method = (a2 || 'GET').toUpperCase(), path = a3;
   if (!site || !path) throw new Error('usage: wp-rest.mjs <site> <METHOD> <path> [--all|json-file|-]');
