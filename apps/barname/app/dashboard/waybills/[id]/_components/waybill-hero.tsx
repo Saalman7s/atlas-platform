@@ -1,14 +1,15 @@
-// Source: vendor/metronic/metronic-tailwind-react-demos/app/(protected)/user-management/users/[id]/
-// components/user-hero.tsx + packages/core/ui/components/common/user-hero.tsx (the centred
-// name / badge-row / info-row hero of the Metronic detail page).
+// Source: `DetailHero` from `@atlas/ui` (`packages/core/ui/components/common/detail-hero.tsx`),
+// which now carries the Metronic centred-hero markup this file used to hold (card ۲۸, rule ۰).
 //
-// Why page-local and not `UserHero` from `@atlas/ui`: that component's data shape is a person
-// (avatar, `mailto:` links, `info[].email`) and its background hardcodes
-// `/media/images/2600x1200/bg-1.png`, which `apps/barname/public/media/**` does not carry (card ۱
-// narrowed `public/` to `{fonts,media/flags}`) — rendering it here would fire a 404 for the hero
-// image on every detail page. The Metronic structure is kept; the person-specific parts are
-// replaced by the waybill's identity. No `dir` and no hardcoded colour (rules ۶ و ۱۲).
-import { Badge, KeenIcon } from '@atlas/ui'
+// What is left here is only what is barname: the waybill number, its status / freight-mode labels
+// and variants, the origin→destination route badge and the money/pieces/date info row — all of it
+// typed against `@prisma/barname-client`, none of it allowed into core (rule ۱۳).
+//
+// No `backgroundImage` is passed on purpose: `apps/barname/public/media/**` does not carry
+// `bg-1.png` (card ۱ narrowed `public/` to `{fonts,media/flags}`), so the hero stays flat and the
+// detail page fires no ۴۰۴. The box (`bg-accent/40 border border-border rounded-xl`) is this
+// variant's, not core's. No `dir` and no hardcoded colour (rules ۶ و ۱۲).
+import { Badge, DetailHero, KeenIcon } from '@atlas/ui'
 import type { FreightMode, WaybillStatus } from '@prisma/barname-client'
 import { formatCurrency } from '@/lib/utils'
 import { freightModeLabels, waybillStatusLabels, waybillStatusVariants } from '../../_lib/waybill-labels'
@@ -49,37 +50,32 @@ export function WaybillHero({
   ]
 
   return (
-    <div className="bg-accent/40 border border-border rounded-xl mb-5">
-      <div className="flex flex-col items-center gap-2 lg:gap-3.5 py-4 lg:py-7">
+    <DetailHero
+      className="bg-accent/40 border border-border rounded-xl mb-5"
+      contentClassName="lg:py-7"
+      media={
         <div className="flex items-center justify-center size-14 rounded-full bg-card border border-border">
           <KeenIcon icon="document" className="text-2xl text-primary" />
         </div>
-        <div className="flex flex-col items-center gap-1.5">
-          <div className="text-lg leading-5 font-semibold text-mono font-mono">{number}</div>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Badge variant={waybillStatusVariants[status]}>{waybillStatusLabels[status]}</Badge>
-            <Badge variant="secondary" className="gap-1.5 px-2 py-0.5">
-              {/* جهت مسیر با آیکن، نه با کاراکتر فلش: در متن RTL جهت کاراکتر فلش به سلیقه‌ی
-                  فونت/bidi بستگی دارد و وارونه دیده می‌شود (قانون ۸). */}
-              <span className="text-xs">
-                {originCity} ({originBranch})
-              </span>
-              <KeenIcon icon="arrow-left" className="text-xs" />
-              <span className="text-xs">
-                {destCity} ({destBranch})
-              </span>
-            </Badge>
-          </div>
-        </div>
-        <div className="flex flex-wrap justify-center gap-1 lg:gap-4.5 text-sm">
-          {info.map((item) => (
-            <div className="flex gap-1.25 items-center" key={item.label}>
-              <KeenIcon icon={item.icon} className="text-base text-muted-foreground" />
-              <span className="text-secondary-foreground font-medium">{item.label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+      }
+      title={<span className="font-mono">{number}</span>}
+      badges={
+        <>
+          <Badge variant={waybillStatusVariants[status]}>{waybillStatusLabels[status]}</Badge>
+          <Badge variant="secondary" className="gap-1.5 px-2 py-0.5">
+            {/* جهت مسیر با آیکن، نه با کاراکتر فلش: در متن RTL جهت کاراکتر فلش به سلیقه‌ی
+                فونت/bidi بستگی دارد و وارونه دیده می‌شود (قانون ۸). */}
+            <span className="text-xs">
+              {originCity} ({originBranch})
+            </span>
+            <KeenIcon icon="arrow-left" className="text-xs" />
+            <span className="text-xs">
+              {destCity} ({destBranch})
+            </span>
+          </Badge>
+        </>
+      }
+      info={info}
+    />
   )
 }
