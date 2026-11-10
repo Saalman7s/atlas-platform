@@ -19,3 +19,10 @@
 
 - ۱۴۰۵/۰۸/۱۹: چک‌باکس shadcn با `border-muted-foreground` اصلاح شد — تأیید شد کنتراست واقعی اندازه‌گیری‌شده ۴.۸۳:۱ (روشن) و ۴.۱۲:۱ (تاریک) روی `[data-testid=signup-consent]`؛ عرض صفحه (۱۲۸۰/۳۹۰) اثری روی رنگ ندارد (انتظار می‌رفت).
 - ۱۴۰۵/۰۸/۱۹: نکته‌ی قبلی «submit بعد از تیک همچنان disabled می‌ماند» دیگر تکرار نشد — کد فعلی `step-1/page.tsx` منطق `!consent` درست در شرط disabled دارد؛ با پر کردن کد ملی/تاریخ تولد و تیک، `signup-submit` درست enable شد. احتمالاً در آن اجرا یکی از فیلدهای دیگر (تاریخ تولد) پر نشده بود.
+
+## سابقه‌ی موج‌ها — قدیمی (آرشیو از BROWSER_NOTES.md، ۱۴۰۵/۰۸/۲۰ موج ۲۰)
+
+- ۱۴۰۵/۰۸/۱۷ موج ۱۷ (ETB-M17): همه‌ی سناریو ۲–۷ دستی سبز (flow-check gate روی این app به‌خاطر docker-proxy همیشه exit 3 می‌دهد، تأیید دستی git ancestor جایگزین). کد ملی تست `1000000001`/موبایل `09120000031` در دیتابیس باقی ماند (APPROVED). SystemSetting دو کلید registration.* بعد از تست پاک شد (قبلاً هم خالی بود).
+- ۱۴۰۵/۰۸/۱۶ موج ۱۶ (ETB-M16): admin-not-gated=ok، identity-gate-personnel=FAILED (پرسنل تازه‌ثبت‌نام‌شده به complete-profile ریدایرکت نشد، به /dashboard/overview رفت)؛ سناریو ۴ (ارقام فارسی) دستی سبز؛ ۲/۳/۵ تست‌نشده (هزینه‌ی راه‌اندازی داده بیش از حد). gate ابزار exit 3 (محدودیت docker-proxy)، با تأیید دستی git رد شد.
+
+- ETB-M16: «قرمز» گیت کاذب بود — ثبت‌نام با KYC mock بلافاصله identityVerifiedAt را پر می‌کند. پیش از flow ی گیت: `UPDATE "Personnel" p SET "identityVerifiedAt"=NULL FROM "User" u WHERE u.id=p."userId" AND u.phone='09120000019';` روی dev ⇒ هر دو flow سبز.
