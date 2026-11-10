@@ -3,7 +3,7 @@
 //   pnpm --filter @atlas/erpnext build && pnpm --filter @atlas/erpnext smoke
 //
 // کلیدها از apps/smart-org/.env.local (اگر هست) یا env ی پوسته می‌آیند:
-//   ERPNEXT_DEV_BASE_URL, ERPNEXT_DEV_HOST (اختیاری), ERPNEXT_PROVISIONER_API_KEY, ERPNEXT_PROVISIONER_API_SECRET
+//   ERPNEXT_DEV_BASE_URL, ERPNEXT_DEV_HOST (اختیاری), ERPNEXT_PROVISIONER_KEY, ERPNEXT_PROVISIONER_SECRET (هم‌نام provision.mjs)
 //
 // نبود کلیدها خطا نیست — یعنی سایت dev ی ERPNext هنوز با کارت ۱ ی CORE بالا نیامده.
 
@@ -31,11 +31,11 @@ function loadEnvFile(path) {
 loadEnvFile(resolve(here, '../../../../apps/smart-org/.env.local'))
 
 const baseUrl = process.env.ERPNEXT_DEV_BASE_URL
-const apiKey = process.env.ERPNEXT_PROVISIONER_API_KEY
-const apiSecret = process.env.ERPNEXT_PROVISIONER_API_SECRET
+const apiKey = process.env.ERPNEXT_PROVISIONER_KEY
+const apiSecret = process.env.ERPNEXT_PROVISIONER_SECRET
 
 if (!baseUrl || !apiKey || !apiSecret) {
-  console.log('منتظر کارت ۱ — ERPNEXT_DEV_BASE_URL/ERPNEXT_PROVISIONER_API_KEY/ERPNEXT_PROVISIONER_API_SECRET تنظیم نشده‌اند.')
+  console.log('منتظر کارت ۱ — ERPNEXT_DEV_BASE_URL/ERPNEXT_PROVISIONER_KEY/ERPNEXT_PROVISIONER_SECRET تنظیم نشده‌اند.')
   process.exit(0)
 }
 

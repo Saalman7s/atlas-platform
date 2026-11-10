@@ -9,7 +9,7 @@
 ## زمینه (برای خواننده‌ی بی‌سابقه)
 
 - ERPNext `erpnext-full:v16` (ایمیج دست‌ساز سعید، **pull‌شدنی نیست** — هیچ `docker compose pull`/`build` روی آن) روی
-  CT 100 `svc`، `192.168.1.9:8084`، compose در `/srv/standby/personal/compose/docker-compose.erpnext.yml`، سایت `erp.aatilis.ir`.
+  CT 100 `svc`، `192.168.2.9:8084`، compose در `/srv/standby/personal/compose/docker-compose.erpnext.yml`، سایت `erp.aatilis.ir`.
   رانبوک: `aatilis_ops/اسناد/فنی/سرور دفتر/docs/02-services/svc-گیتیا-و-erpnext.md`.
 - smart-org (پنل سازمان هوشمند، dev روی 3019 در CT 103) قرار است Project/Task/Timesheet را **فقط از REST ی ERPNext** بخواند/بنویسد.
   هیچ اپ Frappe ی سفارشی نصب نمی‌شود؛ Custom Field ها بعداً با اسکریپت idempotent ی `scripts/erpnext/provision.mjs` (کارت ۲، SMO) ساخته
@@ -69,7 +69,7 @@ pct exec 100 -- $C bench --site erp-dev.aatilis.local list-apps
   **`8085`** با `FRAPPE_SITE_NAME_HEADER=erp-dev.aatilis.local` و همان backend/websocket بالا بیاور.
 
 در گزارش دقیق بنویس smart-org با کدام **URL پایه + Host** به dev برسد (یکی از این دو):
-`http://192.168.1.9:8084` + `Host: erp-dev.aatilis.local` — یا — `http://192.168.1.9:8085` بی Host.
+`http://192.168.2.9:8084` + `Host: erp-dev.aatilis.local` — یا — `http://192.168.2.9:8085` بی Host.
 
 ### ۴. کاربر `atlas-provisioner` (فقط روی dev)
 - User `atlas-provisioner@aatilis.local`، `user_type = System User`، نقش‌ها: `System Manager`, `Projects Manager`
@@ -103,7 +103,7 @@ curl -s -H "Authorization: token <key>:<secret>" [Host…] <base>/api/method/fra
 فایل `/home/saeed/projects/atlas-platform/apps/smart-org/.env.local` روی CT 103 (gitignored؛ اگر هست، **فقط این خط‌ها را اضافه/جایگزین کن**،
 بقیه دست نخورد؛ مالک `saeed`، `chmod 600`):
 ```
-ERPNEXT_DEV_BASE_URL=http://192.168.1.9:8084        # یا 8085
+ERPNEXT_DEV_BASE_URL=http://192.168.2.9:8085        # CORE-M71: frontend دوم
 ERPNEXT_DEV_HOST=erp-dev.aatilis.local              # اگر مسیر 8085 است، خالی
 ERPNEXT_PROVISIONER_KEY=<api_key>
 ERPNEXT_PROVISIONER_SECRET=<api_secret>
@@ -116,7 +116,7 @@ ERPNEXT_PROVISIONER_SECRET=<api_secret>
 3. `Custom Field` با `atlas_%` روی dev ⇒ ۱ ردیف؛ روی `erp.aatilis.ir` ⇒ ۰ ردیف (prod دست نخورده).
 4. `free -m` و `docker stats` پیش/پس؛ افزایش < ۴۰۰M.
 5. مسیر بکاپ bench و نام دو snapshot ی ZFS.
-6. `https://erp.aatilis.ir` (یا `192.168.1.9:8084` با Host prod) همچنان `200` روی `/api/method/ping`.
+6. `https://erp.aatilis.ir` (یا `192.168.2.9:8084` با Host prod) همچنان `200` روی `/api/method/ping`.
 
 ## گزارش به
 PMO (PMO-M37) ⇒ مدیر سازمان هوشمند (SMO-M41 یا جانشین). فقط: URL پایه + Host، پذیرش ۱–۶، تصمیم HRMS، و این‌که `.env.local` نوشته شد.

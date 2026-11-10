@@ -8,7 +8,7 @@
 ## ۰. یافته‌ای که برنامه را عوض کرد
 
 **ERPNext همین الان داریم و نصب تازه لازم نیست.** `erpnext-full:v16` (۹ کانتینر: db، redis-cache، redis-queue، backend، websocket،
-queue-short، queue-long، scheduler، frontend) روی **CT 100 `svc`** ی سرور دفتر (`192.168.1.9:8084`، سایت `erp.aatilis.ir`) بالاست،
+queue-short، queue-long، scheduler، frontend) روی **CT 100 `svc`** ی سرور دفتر (`192.168.2.9:8084`، سایت `erp.aatilis.ir`) بالاست،
 تست کاربردی شده (Customer ۳۱، Item ۴۸، Sales Order ۱۸، User ۱۱) و ماژول **Projects** (Project، Task، Timesheet، Activity Type) جزو خود
 ERPNext است. مصرف فعلی ~۱–۱٫۵G در سقف ۸G همان CT. پس بند ۳ ی دستور («۲–۴G تازه، کجا؟») عملاً به «هیچ رم تازه، روی همان نصب» تبدیل
 می‌شود. smart-org (dev روی 3019 و prod روی 3029) هر دو در **CT 103 همان میزبان**اند ⇒ تماس روی LAN، بی وابستگی به اینترنت (ت۱۲).
@@ -88,7 +88,7 @@ ERPNext است. مصرف فعلی ~۱–۱٫۵G در سقف ۸G همان CT. پ�
 | # | کارت | مالک مسیر | کارگر | عدد | مهلت | تست پذیرش |
 |---|---|---|---|---|---|---|
 | ۰ | 🟢 دروازه‌ی سعید: پرسش‌های §۷ | — | — | ۴ جواب | ۰۸/۲۰ | جواب‌ها در کارتابل PMO |
-| ۱ | سایت dev روی CT 100 + بکاپ/snapshot prod + کاربر `atlas-provisioner` | CORE (`aatilis_ops`) | CORE | ۱ سایت | ۰۸/۲۱ | `curl http://192.168.1.9:8084/api/method/ping -H 'Host: erp-dev.aatilis.local'` ⇒ `{"message":"pong"}`؛ `free -m` در CT 100 پیش/پس ثبت (< +۴۰۰M) |
+| ۱ | سایت dev روی CT 100 + بکاپ/snapshot prod + کاربر `atlas-provisioner` | CORE (`aatilis_ops`) | CORE | ۱ سایت | ۰۸/۲۱ | `curl http://192.168.2.9:8084/api/method/ping -H 'Host: erp-dev.aatilis.local'` ⇒ `{"message":"pong"}`؛ `free -m` در CT 100 پیش/پس ثبت (< +۴۰۰M) |
 | ۲ | `scripts/erpnext/provision.mjs` — Custom Field ها، Role، Activity Type، Webhook؛ idempotent، `--dry-run` | `scripts/erpnext/**` | impl-build | ۷ Custom Field، ۵ Activity Type، ۳ Webhook | ۰۸/۲۲ | دو اجرای پیاپی روی dev: دومی «0 changes»؛ `GET /api/resource/Custom Field?filters=[["fieldname","like","atlas_%"]]` ⇒ ۷ ردیف |
 | ۳ | پکیج `@atlas/erpnext` (کلاینت REST، خطاها، timeout ۸s، retry برای 502) + `*.spec.ts` | `packages/core/erpnext/**` | impl-build | ۵ متد | ۰۸/۲۳ | spec با سرور fake سبز؛ یک اسکریپت `getList('Project')` روی dev ⇒ آرایه |
 | ۴ | Prisma `ErpSiteLink`، `ErpUserLink` + migration | `packages/core/database/prisma/smart-org/**` | impl-build | ۲ جدول | ۰۸/۲۳ | `db:migrate:smart-org pm_erp_links` سبز؛ `db:generate:smart-org` و tsc سبز |
