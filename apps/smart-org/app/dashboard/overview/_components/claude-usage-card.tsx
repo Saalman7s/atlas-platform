@@ -23,7 +23,7 @@ import { toPersianDigits } from '@/app/dashboard/console/strings'
 
 interface UsageWindow {
   utilization: number
-  resets_at: string
+  resets_at: string | null
 }
 
 interface AccountUsage {
@@ -31,6 +31,7 @@ interface AccountUsage {
   subscriptionType: string | null
   ok: boolean
   error: string | null
+  errorKind?: 'login_expired' | 'http' | null
   fetchedAt: string | null
   five_hour: UsageWindow | null
   seven_day: UsageWindow | null
@@ -110,8 +111,14 @@ function Donut({ label, window }: { label: string; window: UsageWindow | null })
       </ProgressCircle>
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="text-[11px] text-muted-foreground">باقی: {formatPercent(remaining)}</p>
-      <p className="text-[11px] text-muted-foreground">{toJalaliDateTime(window.resets_at)}</p>
-      <p className="text-[11px] text-muted-foreground">{relativeFutureFa(window.resets_at)}</p>
+      {window.resets_at ? (
+        <>
+          <p className="text-[11px] text-muted-foreground">{toJalaliDateTime(window.resets_at)}</p>
+          <p className="text-[11px] text-muted-foreground">{relativeFutureFa(window.resets_at)}</p>
+        </>
+      ) : (
+        <p className="text-[11px] text-muted-foreground">پنجره‌ی فعالی نیست</p>
+      )}
     </div>
   )
 }
@@ -180,20 +187,30 @@ export function ClaudeUsageCard() {
                     <span dir="ltr" className="text-sm font-medium text-foreground">
                       {account.account}
                     </span>
-                    {account.stale && (
+                    {account.errorKind === 'login_expired' && !account.ok && (
+                      <Badge variant="destructive" className="text-[10px]">
+                        ورود منقضی
+                      </Badge>
+                    )}
+                    {account.stale && account.errorKind !== 'login_expired' && (
                       <Badge variant="warning" className="text-[10px]">
                         کهنه
                         {account.fetchedAt && ` — ${toJalaliDateTime(account.fetchedAt)}`}
                       </Badge>
                     )}
-                    {!account.stale && !account.ok && (
+                    {!account.stale && !account.ok && account.errorKind !== 'login_expired' && (
                       <Badge variant="destructive" className="text-[10px]">
                         خطا
                       </Badge>
                     )}
                   </div>
-                  {!account.ok && account.error && (
-                    <p className="mb-2 text-[11px] text-destructive">{account.error}</p>
+                  {!account.ok && account.errorKind === 'login_expired' ? (
+                    <p className="mb-2 text-[11px] text-destructive">
+                      ورود این حساب منقضی شده — روی سرور <span dir="ltr">claude auth login</span> را برای «{account.account}» اجرا کنید.
+                      {account.fetchedAt && ` آخرین نمونه‌ی سالم: ${toJalaliDateTime(account.fetchedAt)}`}
+                    </p>
+                  ) : (
+                    !account.ok && account.error && <p className="mb-2 text-[11px] text-destructive">{account.error}</p>
                   )}
                   <div className="flex items-center justify-around gap-2">
                     <Donut label="۵ ساعته" window={account.five_hour} />
