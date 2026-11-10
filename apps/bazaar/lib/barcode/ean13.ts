@@ -3,6 +3,7 @@
 // ASCII را رمزگذاری می‌کند. فرمت جدید: EAN-13 با پیشوند ۲ (GS1 «مصرف داخلی فروشگاه»)،
 // فقط عددی: 2 │ CC(کد عددی دسته، ۲رقم) │ SSSSSSSSS(شمارنده، ۹رقم) │ D(رقم کنترلی)
 import type { Tx } from '@/lib/db'
+import { resolveCodingAncestor } from '@/lib/products/resolve-coding-ancestor.server'
 
 export const LOCAL_BARCODE_GS1_PREFIX = '2'
 
@@ -44,12 +45,24 @@ export function buildLocalBarcode(categoryNumericCode: number, seq: number): str
  * باید داخل یک $transaction صدا زده شود. شمارنده با UPDATE اتمیک (col = col + 1) افزایش
  * می‌یابد — این نوع افزایش خودش با قفل ردیف پستگرس سریالایز می‌شود، برخلاف الگوی
  * MAX+۱ (تولید SKU/شمارهٔ فاکتور)، پس نیازی به pg_advisory_xact_lock جداگانه ندارد.
+ *
+ * فاز ۲۷ کارت ۰۷ (Q6=الف+ب) 🔴: `categoryId` ورودی همچنان دستهٔ خودِ کالاست (معمولاً
+ * برگ، Q1=الف) — ولی شمارنده دیگر روی ردیف خودش بالا نمی‌رود. `numericCode` کنار
+ * `localBarcodeSeq` می‌نشیند و هر دو روی **نیای کددار** زنده‌اند، نه برگ. اگر شمارندهٔ
+ * برگ را بالا می‌بردیم ولی CC را از نیای کددار می‌گرفتیم، دو برگِ خواهر که همان نیا را
+ * به ارث می‌برند می‌توانستند همان `2│CC│seq│D` را دوبار بسازند — بارکد تکراری، که از
+ * خطا هم بدتر است چون اسکنر بی‌صدا کالای غلط را پیدا می‌کند. پس اول نیای کددار
+ * resolve می‌شود، بعد UPDATE اتمیک روی **id همان نیا** می‌نشیند — `buildLocalBarcode`
+ * دست‌نخورده و خالص می‌ماند.
  */
 export async function generateLocalBarcode(tx: Tx, organizationId: string, categoryId: string): Promise<string> {
+  const { numericCode } = await resolveCodingAncestor(organizationId, categoryId)
+  if (!numericCode.ok) throw new Error(numericCode.error)
+
   const rows = await tx.$queryRaw<{ numericCode: number; localBarcodeSeq: number }[]>`
     UPDATE "Category"
     SET "localBarcodeSeq" = "localBarcodeSeq" + 1
-    WHERE "id" = ${categoryId} AND "organizationId" = ${organizationId}
+    WHERE "id" = ${numericCode.categoryId} AND "organizationId" = ${organizationId}
     RETURNING "numericCode", "localBarcodeSeq"
   `
   const category = rows[0]

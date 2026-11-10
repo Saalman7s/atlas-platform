@@ -55,4 +55,12 @@ describe('buildLocalBarcode', () => {
     expect(() => buildLocalBarcode(100, 1)).toThrow()
     expect(() => buildLocalBarcode(1, 1_000_000_000)).toThrow()
   })
+
+  // کارت ۲۷-۰۷ (Q20=الف): فرمت بارکد محلی ثابت می‌ماند — فقط منبع CC از نزدیک‌ترین
+  // نیای کددار می‌آید، نه خودِ فرمول. این تست با مقادیر هاردکد قفل می‌کند که تغییر
+  // «از کجا CC می‌آید» خروجی buildLocalBarcode را برای همان ورودی تغییر نداده است.
+  it('برای یک جفت (CC, seq) ثابت، خروجی دقیقاً همان است — فرمت منجمد (Q20)', () => {
+    expect(buildLocalBarcode(12, 7)).toBe('2120000000072')
+    expect(buildLocalBarcode(0, 1)).toBe('2000000000015')
+  })
 })
