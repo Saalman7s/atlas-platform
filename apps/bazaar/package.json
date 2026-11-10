@@ -23,6 +23,7 @@
     "@atlas/persian-date": "workspace:*",
     "@atlas/persian-text": "workspace:*",
     "@atlas/print": "workspace:*",
+    "@atlas/s3": "workspace:*",
     "@atlas/ui": "workspace:*",
     "@hookform/resolvers": "5.2.2",
     "@next-auth/prisma-adapter": "1.0.7",

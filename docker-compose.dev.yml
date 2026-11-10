@@ -661,6 +661,14 @@ services:
       NEXT_TELEMETRY_DISABLED: "1"
       # فاز ۱۴ (docs/bazaar/features/hypermarket-kalapix-lookup.md بند ۴): همان مقداری که بلوک kalapix دارد
       KALAPIX_API_BASE_URL: "http://kalapix-api:4020"
+      # فاز ۲۷ کارت ۱۴ (تصویر کالا) — دقیقاً این پنج نام، چون createS3Service() در
+      # packages/core/s3/src/index.ts با S3_* می‌خواند، نه MINIO_* (آن پیشوند مال
+      # payroll/kalapix است و بی‌صدا به localhost:9000 سقوط می‌کرد).
+      S3_ENDPOINT: "minio"
+      S3_PORT: "9000"
+      S3_USE_SSL: "false"
+      S3_ACCESS_KEY: "minioadmin"
+      S3_SECRET_KEY: "minioadmin"
       PRISMA_QUERY_ENGINE_LIBRARY: "/app/.prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node"
       PRISMA_SCHEMA_ENGINE_BINARY: "/app/.prisma-engines/schema-engine-debian-openssl-3.0.x"
       PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: "1"
@@ -684,6 +692,10 @@ services:
         condition: service_healthy
       kalapix-api:
         condition: service_started
+      # فاز ۲۷ کارت ۱۴ — minio صریح استارت نمی‌شود، همین depends_on آن را می‌کشد
+      # (AGENTS.md: بستهٔ بازار از این پس core,db,redis,minio,kalapix-api است).
+      minio:
+        condition: service_healthy
     networks:
       - atlas-dev-network
     extra_hosts:
