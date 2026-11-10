@@ -200,6 +200,7 @@ export const BUCKETS = {
   PAYROLL_SLIPS: 'payroll-assets', // فیش‌های حقوقی
   LAWYER_PHOTOS: 'lawyer-photos',  // عکس پرسنلی رزومه‌ی وکلا (وکیل یار)
   LETTERHEADS: 'letterheads',      // سربرگ اختصاصی و مهر وکالت (وکیل یار، S1-J)
+  PRODUCT_IMAGES: 'product-images', // تصویر کالا و لوگوی برند — بازار، فاز ۲۷
 } as const
 
 // Re-exported after `createS3Service` above so the circular import from `./upload-helpers`
