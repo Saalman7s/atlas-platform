@@ -42,3 +42,24 @@ const PERSIAN_MESSAGES: Record<MeetingApiErrorCode, string> = {
 export function meetingApiError(error: MeetingApiErrorCode, status: number, message?: string): MeetingApiError {
   return { error, status, message: message || PERSIAN_MESSAGES[error] }
 }
+
+const LIVE_ERROR_CODES: readonly MeetingApiErrorCode[] = [
+  'live_busy',
+  'model_unavailable',
+  'insufficient_memory',
+  'session_not_found',
+  'upstream_error',
+]
+
+/** `live-client.ts`'s `LiveTranscriberError` mirrors these five codes 1:1
+ * (its own doc comment) — this is the one place that trusts that mapping,
+ * so every `app/api/meetings/[id]/live/**` route goes through it instead of
+ * re-deriving the cast itself. An unrecognised code (the service answering
+ * with something this app has never seen) falls back to `upstream_error`
+ * rather than throwing a cast error out of a route handler. */
+export function meetingApiErrorFromLiveTranscriber(error: { code: string; status: number; message: string }): MeetingApiError {
+  const code = (LIVE_ERROR_CODES as readonly string[]).includes(error.code)
+    ? (error.code as MeetingApiErrorCode)
+    : 'upstream_error'
+  return meetingApiError(code, error.status, error.message)
+}

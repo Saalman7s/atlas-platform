@@ -20,3 +20,17 @@ export function transcriberToken(): string | null {
 export function isLiveTranscriptionConfigured(): boolean {
   return Boolean(transcriberUrl() && transcriberToken())
 }
+
+/** §۲.۲'s nominal chunk is ~320KB (10s, PCM16 mono 16kHz = 32KB/s). Default
+ * cap is generous (2 MiB ⇒ ~60s-worth) but — same trap `lib/voice/
+ * config.ts`'s `DEFAULT_MAX_BYTES` doc comment flags — MUST stay under Next
+ * 16's silent `proxyClientMaxBodySize` default (10,485,760 bytes): anything
+ * at or above that ceiling is truncated by the proxy before this route ever
+ * sees it, turning a clean 413 into a corrupt chunk. */
+const DEFAULT_LIVE_CHUNK_MAX_BYTES = 2 * 1024 * 1024
+
+export function liveChunkMaxBytes(): number {
+  const raw = Number(process.env.SMART_ORG_MEETINGS_LIVE_CHUNK_MAX_BYTES)
+  const value = Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_LIVE_CHUNK_MAX_BYTES
+  return Math.min(value, 10 * 1024 * 1024 - 1)
+}
