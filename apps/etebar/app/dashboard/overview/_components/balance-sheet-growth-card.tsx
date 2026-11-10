@@ -182,10 +182,13 @@ function BalanceSheetGrowthCard({ data }: IBalanceSheetGrowthCardProps) {
 
   // ─── Main chart ───────────────────────────────────────────────────────────
 
-  const categories = years.map((y) => toPersian(y.year))
-  const equityData = years.map((y) => Math.round((y.totalEquity / 1e9) * 10) / 10)
-  const liabData = years.map((y) => Math.round((y.totalLiabilities / 1e9) * 10) / 10)
-  const shareLineData = years.map((y) => {
+  // apexcharts محور x را همیشه چپ‌به‌راست می‌کشد؛ برای خوانش RTL (۱۴۰۲ راست ⇒ ۱۴۰۴ چپ،
+  // هم‌جهت با جدول زیر) فقط ترتیب نمایش برعکس می‌شود — داده همان است.
+  const chartYears = [...years].reverse()
+  const categories = chartYears.map((y) => toPersian(y.year))
+  const equityData = chartYears.map((y) => Math.round((y.totalEquity / 1e9) * 10) / 10)
+  const liabData = chartYears.map((y) => Math.round((y.totalLiabilities / 1e9) * 10) / 10)
+  const shareLineData = chartYears.map((y) => {
     const s = equitySharePercent(y.totalEquity, y.totalAssets)
     return s !== null ? Math.round(s * 10) / 10 : 0
   })
@@ -225,6 +228,7 @@ function BalanceSheetGrowthCard({ data }: IBalanceSheetGrowthCardProps) {
     },
     yaxis: [
       {
+        opposite: true,
         min: 0,
         title: {
           text: 'میلیارد ریال',
@@ -241,7 +245,6 @@ function BalanceSheetGrowthCard({ data }: IBalanceSheetGrowthCardProps) {
         min: 0,
       },
       {
-        opposite: true,
         min: 0,
         max: 100,
         title: {
@@ -312,7 +315,7 @@ function BalanceSheetGrowthCard({ data }: IBalanceSheetGrowthCardProps) {
         {/* نمودار اصلی: ستونی حقوق مالکانه/بدهی + خط سهم ٪ */}
         <div>
           <p className="text-xs text-muted-foreground mb-1 px-1">
-            حقوق مالکانه و بدهی (میلیارد ریال) + سهم حقوق مالکانه (٪ — محور راست)
+            حقوق مالکانه و بدهی (میلیارد ریال) + سهم حقوق مالکانه (٪ — محور چپ)
           </p>
           <ApexChart
             options={chartOptions}
