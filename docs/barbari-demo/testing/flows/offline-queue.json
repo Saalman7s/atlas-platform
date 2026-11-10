@@ -1,0 +1,31 @@
+{
+  "flows": [
+    {
+      "name": "barname-offline-queue",
+      "steps": [
+        { "storageState": { "load": "state/issuer-tehran.json" } },
+        { "goto": "http://localhost:3017/dashboard/issue" },
+        { "expectText": "مشخصات بار" },
+        { "click": "button[role=combobox]" },
+        { "click": "[role=option]:has-text(\"شعبه مشهد\")" },
+        { "fill": ["#cargoDescription", "بار آزمون ۳۲"] },
+        { "fill": ["#pieces", "2"] },
+        { "fill": ["#amount", "50000"] },
+        { "fill": ["#senderName", "OF32"] },
+        { "fill": ["#senderPhone", "09000000032"] },
+        { "fill": ["#receiverName", "گیرنده آفلاین"] },
+        { "fill": ["#receiverPhone", "09000000033"] },
+        { "offline": true },
+        { "waitForText": { "text": "آفلاین (قطع اتصال)", "timeout": 10000 } },
+        { "click": "button[type=submit]" },
+        { "waitForText": { "text": "در صف ارسال", "timeout": 15000 } },
+        { "offline": false },
+        { "waitForText": { "text": "تمام ثبت‌های صف", "timeout": 30000 } },
+        { "goto": "http://localhost:3017/dashboard/waybills" },
+        { "waitForText": { "text": "OF32", "timeout": 15000 } },
+        { "goto": "http://localhost:3017/dashboard/logs?offline=offline" },
+        { "waitForText": { "text": "آفلاین", "timeout": 15000 } }
+      ]
+    }
+  ]
+}

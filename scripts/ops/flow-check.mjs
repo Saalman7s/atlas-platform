@@ -294,6 +294,27 @@ async function runStep(page, step, ctx) {
       }
       return;
     }
+    case 'offline':
+      // Simulates network offline/online via Playwright's context-level emulation.
+      // Also updates `navigator.onLine` and fires the window `online`/`offline` events,
+      // so app code that reads `navigator.onLine` or listens to those events reacts correctly.
+      await page.context().setOffline(!!val);
+      return;
+    case 'waitForText': {
+      // Like `expectText` but accepts a per-step timeout override.
+      // Value is either a plain string (uses default STEP_TIMEOUT_MS) or
+      // an object { "text": "...", "timeout": <ms> } for flows that need a longer wait
+      // (e.g. a service-worker queue drain that fires a toast after a 3-second poll tick).
+      const text = typeof val === 'string' ? val : val.text;
+      const timeout = typeof val === 'object' && val.timeout ? val.timeout : STEP_TIMEOUT_MS;
+      if (!text) throw new Error('waitForText: "text" is required');
+      await page.waitForFunction(
+        (t) => !!document.body && document.body.innerText.includes(t),
+        text,
+        { timeout }
+      );
+      return;
+    }
     default:
       throw new Error(`unknown step type: ${type}`);
   }
