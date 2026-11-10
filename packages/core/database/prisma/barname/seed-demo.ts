@@ -5,9 +5,11 @@
 // city name, no person name, no cargo description, no volume number, no amount
 // (DECISIONS.md §ت۳, hard rule). That is what lets the future demo-studio read
 // the same demos/<slug>/ folder unchanged and later promote it to a real
-// tenant without touching this file. All non-comment lines below are kept in
-// English on purpose — this file's own acceptance test greps it for Persian
-// outside comments.
+// tenant without touching this file. All data/business-logic lines below are
+// kept in English on purpose — no customer string leaks into the generic
+// loader. The two guard clauses near the top are the sole exception: their
+// console.error messages are one-line Persian CLI guidance (card 24, §ت۱۱),
+// not demo data, and name no customer.
 //
 // Shape copied from packages/core/database/prisma/smart-org/seed-demo.ts: the
 // Tehran-offset d() helper, the NODE_ENV=production refusal, the
@@ -22,9 +24,12 @@
 // print the same summary counts because all "randomness" below comes from a
 // seeded PRNG, not Math.random().
 //
+// Runs on the host only — the atlas-barname-dev container has no demos/ mount
+// and does not need one (DECISIONS.md §ت۱۱).
+//
 // Run: pnpm --filter @atlas/database db:seed:demo:barname
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import bcrypt from 'bcryptjs'
@@ -37,6 +42,13 @@ import {
   DiscrepancyKind,
   type Prisma,
 } from '@prisma/barname-client'
+
+if (!process.env.BARNAME_DATABASE_URL) {
+  console.error(
+    'seed-demo: BARNAME_DATABASE_URL ست نیست؛ از میزبان اجرا کنید: BARNAME_DATABASE_URL=postgresql://atlas:atlas@localhost:5432/barname_db pnpm --filter @atlas/database db:seed:demo:barname',
+  )
+  process.exit(1)
+}
 
 const adapter = new PrismaPg({ connectionString: process.env.BARNAME_DATABASE_URL })
 const db = new PrismaClient({ adapter })
@@ -92,6 +104,12 @@ interface PoolsSpec {
 // the repo root.
 const repoRoot = resolve(__dirname, '..', '..', '..', '..', '..')
 const specDir = resolve(repoRoot, process.env.DEMO_SPEC_DIR ?? 'demos/barbari')
+if (!existsSync(specDir)) {
+  console.error(
+    `seed-demo: specDir در مسیر مطلق ${specDir} پیدا نشد. DEMO_SPEC_DIR می‌تواند یک مسیر مطلق باشد، نه فقط نسبت به ریشه‌ی مخزن.`,
+  )
+  process.exit(1)
+}
 
 function readJson<T>(relativePath: string): T {
   const fullPath = join(specDir, relativePath)
