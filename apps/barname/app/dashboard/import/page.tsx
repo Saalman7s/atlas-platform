@@ -10,7 +10,7 @@ import { Container } from '@atlas/ui'
 import { Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
-import { Alert, AlertDescription } from '@atlas/ui'
+import { Alert, AlertDescription, FeatureNotEnabledNotice } from '@atlas/ui'
 import { Label } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
@@ -196,11 +196,11 @@ export default function WaybillImportPage() {
     <Container>
       {/* پیوست ۱، بند ۲-۱: امکان ساخته‌شده ولی برای این تنانت فعال نشده — card 19 */}
       {featureBannerVisible && (
-        <Alert variant="warning" className="mt-4 mb-2">
-          <AlertDescription>
-            این امکان در پلن شما ساخته شده ولی برای شما فعال نشده است؛ فعال‌سازی بعدی بی‌هزینه است (پیوست ۱، بند ۲-۱).
-          </AlertDescription>
-        </Alert>
+        // متن prop است و در اپ می‌ماند — کارت ۲۹ (قانون ۱۳؛ دوقلوی سروری‌اش در
+        // `dashboard/dispatch/page.tsx` همین متن را می‌دهد).
+        <FeatureNotEnabledNotice className="mt-4 mb-2">
+          این امکان در پلن شما ساخته شده ولی برای شما فعال نشده است؛ فعال‌سازی بعدی بی‌هزینه است (پیوست ۱، بند ۲-۱).
+        </FeatureNotEnabledNotice>
       )}
       <Toolbar>
         <ToolbarHeading>

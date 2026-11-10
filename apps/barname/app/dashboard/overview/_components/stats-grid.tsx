@@ -1,20 +1,19 @@
 // Source: apps/etebar/app/dashboard/overview/_components/stats-grid.tsx
 // (itself: vendor/metronic/metronic-tailwind-react-demos/.../demo1/light-sidebar/components/channel-stats.tsx)
 //
-// تفاوت‌ها با مرجع، همه عمدی:
-//  ۱. `href` — the card asks every KPI tile to link to the page that proves its number, so the
-//     whole tile is wrapped in a `Link` (`asChild` is not available on `Card`, so the `Link` is
-//     the outer element and `Card` keeps its own markup untouched).
-//  ۲. `sample` — rule ۲: an element the demo data cannot support is kept, not deleted, and is
-//     marked with a «نمونه» badge. Such a tile renders «—» as its value: never a number computed
-//     at render time, which would change on every refresh and read as a broken page in a live
-//     demo.
-//  ۳. `formatNumber` from `@/lib/utils/format` does not exist in this app ⇒ `formatCount`
-//     (`./format-count`), and values arrive pre-formatted as strings anyway.
-//  ۴. `lucide-react` icons replaced by `KeenIcon` — this app's sidebar and toolbars are
-//     KeenIcon-based (`config/menu.ts`), and mixing two icon families on one page is visible.
-import Link from 'next/link'
-import { Badge, Card, CardContent, KeenIcon } from '@atlas/ui'
+// کارت ۲۹: قالب tile به `@atlas/ui` رفت (`KpiCard`/`KpiGrid`, `components/common/kpi-card.tsx`).
+// آن‌چه این‌جا ماند فقط نگاشت دامنه → prop است؛ هیچ markup ی باقی نمانده.
+// نام‌های صادرشده (`StatsGrid`, `StatsGridItem`) و معنای فیلدها عمداً دست‌نخورده‌اند، چون
+// `app/dashboard/overview/page.tsx` و `_components/index.ts` مصرف‌کننده‌ی همان‌ها هستند.
+//
+// تفاوت‌ها با مرجع، همه عمدی و حالا در کامنت فایل core مستند:
+//  ۱. `href` — هر tile به صفحه‌ای که عددش را اثبات می‌کند لینک می‌شود (کل کارت داخل `Link`).
+//  ۲. `sample` — رکن ۲: عنصری که داده‌ی واقعی ندارد می‌ماند، «—» می‌گیرد و برچسب «نمونه» می‌خورد؛
+//     هیچ عددی در زمان رندر ساخته نمی‌شود. برچسب فارسی از همین‌جا به prop ی `badge` می‌رود تا
+//     core بی‌متن بماند (قانون ۱۳).
+//  ۳. ارقام از پیش قالب‌بندی‌شده می‌رسند (`formatCount`/`formatCurrency`) — core عدد قالب نمی‌کند.
+//  ۴. `lucide-react` به `KeenIcon` تبدیل شده بود و همان‌طور به core رفت (الگوی این پلتفرم).
+import { Badge, KpiCard, KpiGrid } from '@atlas/ui'
 
 export interface StatsGridItem {
   title: string
@@ -31,44 +30,28 @@ export interface StatsGridItem {
   sample?: boolean
 }
 
-function Tile({ item }: { item: StatsGridItem }) {
-  return (
-    <Card className="h-full">
-      <CardContent className="p-0 flex flex-col justify-between gap-6 h-full">
-        <div className="flex items-start justify-between mt-5 px-5">
-          <div className={`size-12 rounded-xl flex items-center justify-center ${item.color}`}>
-            <KeenIcon icon={item.icon} className="text-xl" />
-          </div>
-          {item.sample ? (
-            <Badge variant="warning" appearance="light" size="sm">
-              نمونه
-            </Badge>
-          ) : null}
-        </div>
-        <div className="flex flex-col gap-1 pb-5 px-5">
-          <span className="text-3xl font-semibold text-mono">{item.value}</span>
-          <span className="text-sm font-normal text-muted-foreground">{item.title}</span>
-          {item.hint ? <span className="text-xs font-normal text-muted-foreground/70">{item.hint}</span> : null}
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
-
 export function StatsGrid({ items }: { items: StatsGridItem[] }) {
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-7.5 items-stretch">
-      {items.map((item) =>
-        item.href ? (
-          <Link key={item.title} href={item.href} className="block h-full">
-            <Tile item={item} />
-          </Link>
-        ) : (
-          <div key={item.title} className="h-full">
-            <Tile item={item} />
-          </div>
-        ),
-      )}
-    </div>
+    <KpiGrid columns={4}>
+      {items.map((item) => (
+        <KpiCard
+          key={item.title}
+          label={item.title}
+          value={item.value}
+          icon={item.icon}
+          iconClassName={item.color}
+          href={item.href}
+          hint={item.hint}
+          sample={item.sample}
+          badge={
+            item.sample ? (
+              <Badge variant="warning" appearance="light" size="sm">
+                نمونه
+              </Badge>
+            ) : undefined
+          }
+        />
+      ))}
+    </KpiGrid>
   )
 }
