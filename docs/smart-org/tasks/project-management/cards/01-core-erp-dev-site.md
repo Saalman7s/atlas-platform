@@ -58,6 +58,10 @@ pct exec 100 -- $C bench --site erp-dev.aatilis.local list-apps
 - چند داده‌ی تست (اختیاری ولی مفید): ۲ Customer، ۱ Project «پروژه‌ی آزمایشی».
 
 ### ۳. مسیریابی سایت dev — بی اثر روی prod
+> **افزوده‌ی ۱۴۰۵/۰۸/۲۰ (پس از کارت ۳):** `fetch` ی Node هدر `Host` را نمی‌فرستد، پس smart-org نمی‌تواند با Host سایت را انتخاب کند.
+> **راه ترجیحی: frontend دوم روی `8085`** (پایین، بند دوم) با `FRAPPE_SITE_NAME_HEADER=erp-dev.aatilis.local`، حتی اگر frontend فعلی `$host` باشد.
+> مسیر Host فقط برای `curl` دستی می‌ماند.
+
 اول ببین `frontend` چطور سایت را انتخاب می‌کند (`FRAPPE_SITE_NAME_HEADER` در compose/env):
 - اگر `$host` است ⇒ کافی است؛ تست با `-H 'Host: erp-dev.aatilis.local'`.
 - اگر ثابت روی `erp.aatilis.ir` است ⇒ **آن را عوض نکن** (درخواست‌های prod از proxy ی ابری ممکن است Host دیگری داشته باشند).
