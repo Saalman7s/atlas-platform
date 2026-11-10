@@ -1,9 +1,14 @@
 // Source: apps/etebar/app/api/credits/route.ts (الگوی GET صفحه‌بندی‌شده + POST تراکنشی)
+// فاز ۲۷ کارت ۱۲ — API کالا: فیلدهای اطلاعات پایه، کد دستی، قاعدهٔ برگ، نوع کالا/خدمت
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { normalizeBarcode, normalizePersianText } from '@atlas/persian-text'
 import { generateSku } from '@/lib/generate-sku'
-import { productApiSchema } from '../../(protected)/products/lib/validation'
+import { resolveCodingAncestor } from '@/lib/products/resolve-coding-ancestor.server'
+import { validateItemCode } from '@/lib/products/validate-item-code'
+import { assertLeafCategory } from '@/lib/categories/leaf.server'
+import { resolveInheritedCategorySettings } from '@/lib/pricing/resolve-pricing.server'
+import { extendedProductApiSchema } from './extended-schema'
 import { getOrgFilter, jsonError, requireOrgId, requireSession, requireStaff } from '@/lib/api-helpers'
 
 export async function GET(req: NextRequest) {
@@ -48,10 +53,30 @@ export async function GET(req: NextRequest) {
     db.product.count({ where }),
   ])
 
+  // تنظیمات ارثی به‌ازای هر دسته (card 06) — یک‌بار per دسته، نه per کالا
+  // برای رندر «ارثی» بدون درخواست دوم از کارت ۱۳، و حداقل موجودی مؤثر برای نشان هشدار
+  const uniqueCategoryIds = [...new Set(items.map((i) => i.categoryId))]
+  const inheritedEntries = await Promise.all(
+    uniqueCategoryIds.map(async (cid) => {
+      const settings = await resolveInheritedCategorySettings(organizationId, cid)
+      return [cid, settings] as const
+    }),
+  )
+  const inheritedMap = new Map(inheritedEntries)
+
+  const enrichedItems = items.map((item) => {
+    const inherited = inheritedMap.get(item.categoryId) ?? null
+    return {
+      ...item,
+      inherited,
+      effectiveMinStockQty: item.minStockQty ?? inherited?.minStockQty ?? null,
+    }
+  })
+
   return NextResponse.json({
     success: true,
     data: {
-      items,
+      items: enrichedItems,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     },
   })
@@ -74,23 +99,88 @@ export async function POST(req: NextRequest) {
     return jsonError('بدنهٔ درخواست نامعتبر است', 400)
   }
 
-  const parsed = productApiSchema.safeParse(body)
+  const parsed = extendedProductApiSchema.safeParse(body)
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'دادهٔ نامعتبر', 422)
   const data = parsed.data
 
-  const barcodes = Array.from(new Set(data.barcodes.map((b) => normalizeBarcode(b))))
-  const nameNormalized = normalizePersianText(data.name)
+  // 🔴 Q1=الف: قاعدهٔ برگ — کالا فقط روی گروه‌های برگ (پیش از هر نوشتن)
+  const leafError = await assertLeafCategory(organizationId, data.categoryId)
+  if (leafError) return jsonError(leafError, 422)
 
-  // پیش‌بررسی تکراری بودن — پیام دقیق‌تر از خطای P2002 خام می‌دهد
-  const existing = await db.productBarcode.findMany({
-    where: { organizationId, barcode: { in: barcodes } },
-    select: { barcode: true },
-  })
-  if (existing.length > 0) {
-    const list = existing.map((e) => e.barcode).join('، ')
-    return jsonError(`بارکد ${list} قبلاً برای این سازمان ثبت شده است`, 409)
+  // Q11=ب: خدمت بی‌بارکد و بی‌موجودی
+  const isService = data.type === 'SERVICE'
+  if (isService && data.tracingMode && data.tracingMode !== 'NONE') {
+    return jsonError('خدمت نمی‌تواند ردیابی داشته باشد؛ نوع ردیابی باید «بدون ردیابی» باشد', 422)
   }
 
+  // Q35=الف: tracingMode فقط وقتی featureTracing روشن است قابل تغییر است
+  if (data.tracingMode && data.tracingMode !== 'NONE') {
+    const org = await db.organization.findUnique({
+      where: { id: organizationId },
+      select: { featureTracing: true },
+    })
+    if (!org?.featureTracing) {
+      return jsonError('ردیابی موجودی برای این سازمان فعال نیست', 422)
+    }
+    // کارت ۱۸ هنوز تحویل داده نشده — باز کردن ردیابی از صفحهٔ پارتی‌ها انجام می‌شود،
+    // نه اینجا؛ این کد حفاظ یکپارچگی است تا کارت ۱۸ شیپ شود.
+    return jsonError('ردیابی این کالا از صفحهٔ پارتی‌ها روشن می‌شود', 409)
+  }
+
+  // Q6=ب: کد کالای دستی
+  const itemCodeResult = validateItemCode(data.itemCode)
+  if (!itemCodeResult.ok) return jsonError(itemCodeResult.error, 422)
+  if (itemCodeResult.itemCode) {
+    const existingCode = await db.product.findFirst({
+      where: { organizationId, itemCode: itemCodeResult.itemCode },
+      select: { itemCode: true },
+    })
+    if (existingCode) {
+      return jsonError(`کد کالا «${itemCodeResult.itemCode}» قبلاً ثبت شده است`, 409)
+    }
+  }
+
+  // ۰۴ ۱۴۰۵/۰۸/۱۰ (کارت ۲۴): تأمین‌کننده روی کالا اختیاری شد
+  if (data.supplierId) {
+    const supplier = await db.supplier.findFirst({ where: { id: data.supplierId, organizationId } })
+    if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
+  }
+
+  // Q38=الف: واحد اصلی — ثبت جدید باید به واحد فعال اشاره کند
+  if (data.unitId) {
+    const unit = await db.unit.findFirst({ where: { id: data.unitId, organizationId, isActive: true } })
+    if (!unit) return jsonError('واحد اندازه‌گیری یافت نشد یا غیرفعال است', 422)
+  }
+
+  // Q38=الف: واحد فرعی
+  if (data.secondaryUnitId) {
+    const secondaryUnit = await db.unit.findFirst({
+      where: { id: data.secondaryUnitId, organizationId, isActive: true },
+    })
+    if (!secondaryUnit) return jsonError('واحد فرعی یافت نشد یا غیرفعال است', 422)
+  }
+
+  // SERVICE overrides (قبل از بررسی تکراری بودن بارکد)
+  const effectiveBarcodes = isService
+    ? []
+    : Array.from(new Set(data.barcodes.map((b) => normalizeBarcode(b))))
+  const effectiveTrackInventory = isService ? false : data.trackInventory
+  const effectiveStockQty = isService ? null : data.trackInventory ? data.stockQty : null
+  const effectiveIsAvailable = effectiveTrackInventory ? true : data.isAvailable
+
+  // پیش‌بررسی تکراری بودن بارکد
+  if (effectiveBarcodes.length > 0) {
+    const existing = await db.productBarcode.findMany({
+      where: { organizationId, barcode: { in: effectiveBarcodes } },
+      select: { barcode: true },
+    })
+    if (existing.length > 0) {
+      const list = existing.map((e) => e.barcode).join('، ')
+      return jsonError(`بارکد ${list} قبلاً برای این سازمان ثبت شده است`, 409)
+    }
+  }
+
+  const nameNormalized = normalizePersianText(data.name)
   const duplicateName = await db.product.findFirst({
     where: { organizationId, nameNormalized, isActive: true },
     select: { name: true },
@@ -99,15 +189,9 @@ export async function POST(req: NextRequest) {
     return jsonError(`کالایی با نام «${duplicateName.name}» قبلاً ثبت شده است`, 409)
   }
 
-  const category = await db.category.findFirst({ where: { id: data.categoryId, organizationId } })
-  if (!category) return jsonError('دسته‌بندی یافت نشد', 422)
-  // ۰۴ ۱۴۰۵/۰۸/۱۰ (کارت ۲۴): تأمین‌کننده روی کالا اختیاری شد — فرم دیگر این فیلد را
-  // نمی‌فرستد، ولی اگر کلاینتی (import، hypermarket-quick-add و مشابه) یکی بفرستد،
-  // مرز سازمانی‌اش همچنان چک می‌شود؛ نبودش یعنی کالا بدون تأمین‌کننده ساخته می‌شود.
-  if (data.supplierId) {
-    const supplier = await db.supplier.findFirst({ where: { id: data.supplierId, organizationId } })
-    if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
-  }
+  // Q6=الف: SKU از نیای کددار می‌آید، نه دستهٔ خودِ کالا (قبل از تراکنش، تا 422 بدهیم نه 500)
+  const coding = await resolveCodingAncestor(organizationId, data.categoryId)
+  if (!coding.skuPrefix.ok) return jsonError(coding.skuPrefix.error, 422)
 
   try {
     const product = await db.$transaction(async (tx) => {
@@ -126,10 +210,27 @@ export async function POST(req: NextRequest) {
           brandName: data.brandName || null,
           unit: data.unit || null,
           unitCode: data.unitCode || null,
-          trackInventory: data.trackInventory,
-          stockQty: data.trackInventory ? data.stockQty : null,
-          isAvailable: data.trackInventory ? true : data.isAvailable,
-          barcodes: { create: barcodes.map((barcode) => ({ organizationId, barcode })) },
+          trackInventory: effectiveTrackInventory,
+          stockQty: effectiveStockQty,
+          isAvailable: effectiveIsAvailable,
+          noBarcode: isService,
+          // ─── فیلدهای کارت ۱۲ ────────────────────────────────────────────────
+          type: data.type,
+          itemCode: itemCodeResult.itemCode || null,
+          taxRatePercent: data.taxRatePercent ?? null,
+          isTaxExempt: data.isTaxExempt ?? null,
+          moadianItemId: data.moadianItemId || null,
+          imageKey: data.imageKey || null,
+          minStockQty: data.minStockQty ?? null,
+          note: data.note || null,
+          shelfLifeDays: data.shelfLifeDays ?? null,
+          tracingMode: data.tracingMode ?? 'NONE',
+          unitId: data.unitId ?? null,
+          secondaryUnitId: data.secondaryUnitId ?? null,
+          secondaryUnitFactor: data.secondaryUnitFactor ?? null,
+          ...(effectiveBarcodes.length > 0
+            ? { barcodes: { create: effectiveBarcodes.map((barcode) => ({ organizationId, barcode })) } }
+            : {}),
         },
         include: {
           barcodes: true,
@@ -141,6 +242,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, data: product }, { status: 201 })
   } catch (error: any) {
     if (error.code === 'P2002') {
+      // @@unique([organizationId, itemCode])
+      if ((error.meta?.target as string[] | undefined)?.includes('itemCode')) {
+        return jsonError('کد کالا قبلاً برای این سازمان ثبت شده است', 409)
+      }
       return jsonError('یکی از بارکدها تکراری است و قبلاً برای این سازمان ثبت شده است', 409)
     }
     throw error
