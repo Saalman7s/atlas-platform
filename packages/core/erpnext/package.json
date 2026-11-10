@@ -1,0 +1,20 @@
+{
+  "name": "@atlas/erpnext",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Generic server-only REST client for ERPNext/Frappe (no Project/Task knowledge)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "rm -rf dist tsconfig.tsbuildinfo && tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^25.6.2",
+    "typescript": "5.9.3",
+    "vitest": "^4.1.11"
+  }
+}
