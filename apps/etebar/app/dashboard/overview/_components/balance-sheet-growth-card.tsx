@@ -11,7 +11,7 @@ import {
   type BalanceSheetGrowthDataset,
   pickDisplayUnit,
   yoyGrowthPercent,
-} from '@/lib/finance/balance-sheet-growth'
+} from '@/lib/finance/balance-sheet-growth-shared'
 
 const ApexChart = dynamic(() => import('react-apexcharts'), { ssr: false })
 
