@@ -6,6 +6,7 @@ import type { Metadata } from 'next'
 import { getLandingContent } from '@/config/landing'
 import { LandingHeader } from './components/header'
 import { HeroSection } from './components/hero'
+import { ElectionCandidatesSection } from './components/election-candidates'
 import { SharesSection } from './components/shares'
 import { StepsSection } from './components/steps'
 import { AboutSection } from './components/about'
@@ -53,6 +54,8 @@ export default async function LandingPage() {
       <LandingHeader coop={content.coop} product={content.product} nav={content.nav} soonLabel={content.soonLabel} />
       <main className="w-full overflow-x-clip">
         <HeroSection hero={content.hero} draftLabel={content.draftLabel} soonLabel={content.soonLabel} />
+        {/* ETB-M21: بخش موقت نامزدهای انتخابات — پس از ۱۴۰۵/۰۸/۱۹ حذف شود */}
+        <ElectionCandidatesSection />
         {/* ترتیب = مسیر بازدیدکننده‌ای که از اطلاعیه‌ی خرید سهام آمده: شرایط → چطور → چه کسی هستیم → برنامه.
             بخش‌های ویژه‌ی تعاونی گاز برای استقرار دیگر null‌اند و نمی‌آیند (config/landing.ts). */}
         {content.shares && <SharesSection shares={content.shares} soonLabel={content.soonLabel} />}
