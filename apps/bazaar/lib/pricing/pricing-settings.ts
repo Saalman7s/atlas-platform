@@ -60,7 +60,18 @@ export interface PricingColumns {
 }
 
 /**
- * ادغام سه لایه: پیش‌فرض کد ← تنظیمات سازمان ← override دسته.
+ * ادغام چند لایه: پیش‌فرض کد ← تنظیمات سازمان ← زنجیرهٔ نیاکان دسته (نزدیک‌ترین برنده).
+ *
+ * فاز ۲۷ کارت ۰۶: امضا از «یک دسته» به «زنجیرهٔ نیاکان» رفت تا با درخت بی‌عمق‌محدودیت
+ * کار کند (SURVEY.md §۶ گزینهٔ B) — ولی `...layers` یک rest parameter است، پس صدازنیِ
+ * امروزِ تنها صدازنندهٔ این تابع، `resolveSellPricingSettings(organization, category)`،
+ * بدون تغییر کامپایل و اجرا می‌شود: `layers` فقط همان یک عضو را می‌گیرد و حلقهٔ پایین
+ * دقیقاً همان دو خط «اول category، بعد organization» امروز را بازتولید می‌کند — افزایشی،
+ * نه شکستن یک صدازنندهٔ موجود (`../PACK.md` §۴).
+ *
+ * ترتیب فراخوان‌ها «نزدیک‌ترین-اول» است (کارت‌های ۱۰/۱۲/۱۶ با `loadAncestorChain` که
+ * دقیقاً همین ترتیب را می‌دهد صدا می‌زنند)؛ خودِ تابع فقط اولین مقدار غیر-`null` در
+ * `layers` را می‌پذیرد، بدون آگاهی از این‌که آن ترتیب از کجا آمده.
  *
  * ⚠️ `null` و `0` عمداً یکی نیستند. روی `Category` هر چهار ستون nullable‌اند چون
  * «تعریف‌نشده» باید از «صفر» قابل تفکیک بماند: ضریب صفر یک تصمیم معتبر است (قیمت فروش
@@ -69,11 +80,13 @@ export interface PricingColumns {
  */
 export function resolveSellPricingSettings(
   organization?: Partial<PricingColumns> | null,
-  category?: Partial<PricingColumns> | null,
+  ...layers: (Partial<PricingColumns> | null | undefined)[]
 ): SellPricingSettings {
   const pick = (key: keyof PricingColumns, fallback: number): number => {
-    const fromCategory = category?.[key]
-    if (fromCategory != null) return fromCategory
+    for (const layer of layers) {
+      const fromLayer = layer?.[key]
+      if (fromLayer != null) return fromLayer
+    }
     const fromOrganization = organization?.[key]
     if (fromOrganization != null) return fromOrganization
     return fallback
@@ -85,6 +98,106 @@ export function resolveSellPricingSettings(
     stepBelow: pick('pricingStepBelow', DEFAULT_SELL_PRICING_SETTINGS.stepBelow),
     stepAtOrAbove: pick('pricingStepAtOrAbove', DEFAULT_SELL_PRICING_SETTINGS.stepAtOrAbove),
   }
+}
+
+/**
+ * ستون‌های دیگرِ ارث‌بر (فاز ۲۷ کارت ۰۶، `../PACK.md` §A3؛ Q2=الف، Q4=ب، Q10/Q15=الف) —
+ * همه روی `Category` و روی `Product` (مگر چهار حساب که فقط روی `Category` نشسته‌اند).
+ * برخلاف چهار ستون قیمت بالا، `Organization` ستون متناظری برای این‌ها **ندارد** — پس
+ * ادغام این‌جا فقط «زنجیرهٔ نیاکان، سپس پیش‌فرض کد» است، نه سه‌لایه.
+ */
+export interface InheritableCategoryColumns {
+  discountPercent: number | null
+  taxRatePercent: number | null
+  isTaxExempt: boolean | null
+  minStockQty: number | null
+  /** ستون `Category.isProducible` اصلاً nullable نیست (@default(true)) — توضیح کنار resolveInheritedIsProducible پایین. */
+  isProducible: boolean
+  salesAccountId: string | null
+  cogsAccountId: string | null
+  inventoryAccountId: string | null
+  vatAccountId: string | null
+}
+
+function pickFromChain<K extends keyof InheritableCategoryColumns>(
+  chain: (Partial<InheritableCategoryColumns> | null | undefined)[],
+  key: K,
+): InheritableCategoryColumns[K] | null {
+  for (const layer of chain) {
+    const value = layer?.[key]
+    if (value != null) return value
+  }
+  return null
+}
+
+/** تخفیف دسته با ارث‌بری (Q2=الف) — بدون هیچ نیای مقدار‌دار، پیش‌فرض «بدون تخفیف». */
+export function resolveInheritedDiscountPercent(
+  ...chain: (Partial<InheritableCategoryColumns> | null | undefined)[]
+): number {
+  return pickFromChain(chain, 'discountPercent') ?? 0
+}
+
+/** نرخ مالیات با ارث‌بری (Q10=الف) — پیش‌فرض «بدون نرخ تعریف‌شده» یعنی ۰. */
+export function resolveInheritedTaxRatePercent(
+  ...chain: (Partial<InheritableCategoryColumns> | null | undefined)[]
+): number {
+  return pickFromChain(chain, 'taxRatePercent') ?? 0
+}
+
+/** «معاف از مالیات» با ارث‌بری (Q10=الف) — پیش‌فرض false. */
+export function resolveInheritedIsTaxExempt(
+  ...chain: (Partial<InheritableCategoryColumns> | null | undefined)[]
+): boolean {
+  return pickFromChain(chain, 'isTaxExempt') ?? false
+}
+
+/**
+ * حداقل موجودی با ارث‌بری (Q15=الف) — پیش‌فرض `null` («بدون آستانه»)، نه ۰: صفر یک
+ * آستانهٔ واقعی است (دقیقاً همان تلهٔ discountPercent)، در حالی که نرسیدن هیچ نیایی به
+ * یک مقدار یعنی هیچ آستانه‌ای تعریف نشده، نه آستانهٔ صفر.
+ */
+export function resolveInheritedMinStockQty(
+  ...chain: (Partial<InheritableCategoryColumns> | null | undefined)[]
+): number | null {
+  return pickFromChain(chain, 'minStockQty')
+}
+
+/**
+ * 🔴 `Category.isProducible` برخلاف بقیهٔ ستون‌های این فایل nullable نیست —
+ * `Boolean @default(true)`، ساختهٔ کارت ۰۱ (قبل از این کارت، تغییرناپذیر از این‌جا).
+ * یعنی هیچ گرهٔ درخت هرگز «تعریف‌نشده» را نشان نمی‌دهد و چیزی برای بالارفتن از زنجیره
+ * نیست — نزدیک‌ترین گره (ایندکس ۰ زنجیره، همیشه خودِ دسته) همیشه مقدار صریح خودش را
+ * دارد. این resolver برای تقارن با بقیه و برای کارت‌های ۱۰/۱۲/۱۶ نگه داشته شده، ولی در
+ * عمل یک identity روی نزدیک‌ترین گره است، نه یک fold واقعی. اگر فردا این ستون
+ * nullable شود (مطابق پیشنهاد اصلی Q2)، این تابع بدون تغییر امضا به fold واقعی ارتقا
+ * می‌یابد — فقط schema باید عوض شود، نه صدازنی.
+ */
+export function resolveInheritedIsProducible(
+  ...chain: (Partial<InheritableCategoryColumns> | null | undefined)[]
+): boolean {
+  return chain[0]?.isProducible ?? true
+}
+
+/** چهار حساب حسابداریِ گروه با ارث‌بری (Q4=ب) — فقط روی `Category`، کالا override جدا ندارد. */
+export function resolveInheritedSalesAccountId(
+  ...chain: (Partial<InheritableCategoryColumns> | null | undefined)[]
+): string | null {
+  return pickFromChain(chain, 'salesAccountId')
+}
+export function resolveInheritedCogsAccountId(
+  ...chain: (Partial<InheritableCategoryColumns> | null | undefined)[]
+): string | null {
+  return pickFromChain(chain, 'cogsAccountId')
+}
+export function resolveInheritedInventoryAccountId(
+  ...chain: (Partial<InheritableCategoryColumns> | null | undefined)[]
+): string | null {
+  return pickFromChain(chain, 'inventoryAccountId')
+}
+export function resolveInheritedVatAccountId(
+  ...chain: (Partial<InheritableCategoryColumns> | null | undefined)[]
+): string | null {
+  return pickFromChain(chain, 'vatAccountId')
 }
 
 /**
