@@ -8,7 +8,7 @@
 model ErpSiteLink {
   id                String   @id @default(cuid())
   workspaceId       String   @unique
-  /// آدرس پایه‌ی سایت ERPNext (مثل http://192.168.1.9:8084)
+  /// آدرس پایه‌ی سایت ERPNext (مثل http://192.168.2.9:8084)
   baseUrl           String
   /// هدر Host اگر چند سایت پشت یک frontend اند (dev)
   hostHeader        String?

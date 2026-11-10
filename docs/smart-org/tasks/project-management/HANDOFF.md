@@ -15,7 +15,7 @@
 ## یافته‌ی مهم
 `fetch` ی Node هدر `Host` را نمی‌فرستد ⇒ انتخاب سایت با Host از smart-org کار نمی‌کند. کارت ۳ به‌جایش `X-Frappe-Site-Name` می‌فرستد که
 nginx ی frontend ی Frappe معمولاً بازنویسی‌اش می‌کند. پس کارت ۱ اصلاح شد: **frontend دوم روی `8085`** برای dev. اگر CORE راه Host را
-برگزید، یا (الف) از او 8085 بخواه، یا (ب) `extra_hosts: erp-dev.aatilis.local:192.168.1.9` در `docker-compose.dev.yml` سرویس smart-org و
+برگزید، یا (الف) از او 8085 بخواه، یا (ب) `extra_hosts: erp-dev.aatilis.local:192.168.2.9` در `docker-compose.dev.yml` سرویس smart-org و
 `ERPNEXT_DEV_BASE_URL=http://erp-dev.aatilis.local:8084`. `provision.mjs` هم هدر `Host` می‌گذارد — همان محدودیت؛ با 8085 بی‌اثر است.
 
 ## گام بعد (جانشین)
