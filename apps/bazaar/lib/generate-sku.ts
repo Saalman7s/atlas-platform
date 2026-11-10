@@ -7,7 +7,19 @@
 // ⚠️ برخلاف نسخهٔ قبلی، بیشینه دیگر با regexp از رشتهٔ sku پارس نمی‌شود — از ستون عددی
 // Product.skuSeq خوانده می‌شود. دلیل: بعد از عبور از ۹۹۹۹۹، padStart(5,'0') روی ۱۰۰۰۰۰
 // درست کار می‌کند ولی مرتب‌سازی متنی رشتهٔ SKU به‌هم می‌ریزد؛ ستون عددی این مشکل را ندارد.
+//
+// فاز ۲۷ کارت ۰۷ (Q6=الف+ب) 🔴 دو تغییر هم‌بسته، هر دو لازم‌اند یا هیچ‌کدام:
+//   ۱) پیشوند دیگر مال خودِ `categoryId` نیست — `skuPrefix`/`numericCode` nullable شدند
+//      (کارت ۰۱) و کالا از نزدیک‌ترین نیای **کددار** (`resolveCodingAncestor`) پیشوند
+//      می‌گیرد، نه از دستهٔ خودش (که معمولاً برگ است، Q1=الف).
+//   ۲) شمارندهٔ MAX("skuSeq") دیگر per-`categoryId` نیست، per-**زیردرخت نیای کددار**
+//      است (`Category.path LIKE ancestorPath || '%'`) — چون بعد از (۱) دو برگ خواهر
+//      همان پیشوند را به ارث می‌برند؛ دو شمارندهٔ مستقل که هر دو از ۱ شروع شوند دو بار
+//      «تحریر-00001» می‌سازند و اینسرت دومی روی `@@unique([organizationId, sku])`
+//      می‌شکند. به همین دلیل کلید قفل مشورتی هم روی id نیای کددار است، نه categoryId
+//      خودِ کالا — دو کالای زیر دو برگ خواهر باید پشت **یک** قفل صف بکشند.
 import type { Tx } from '@/lib/db'
+import { resolveCodingAncestor } from '@/lib/products/resolve-coding-ancestor.server'
 
 export interface GeneratedSku {
   sku: string
@@ -27,25 +39,32 @@ export async function generateSkuBatch(
 ): Promise<GeneratedSku[]> {
   if (count === 0) return []
 
-  // کلید قفل per-(سازمان، دسته) — دو دستهٔ مختلف همان سازمان پشت سر هم قفل نمی‌شوند
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId} || '-' || ${categoryId} || '-sku'))`
+  // پیمایش نیاکان و یافتن نزدیک‌ترین کددار — قبل از قفل، چون خودِ مقدارِ پیشوند
+  // (برخلاف شمارنده) هم‌زمانی‌حساس نیست؛ فقط برای تعیین *کلید قفل* لازم است.
+  const { skuPrefix } = await resolveCodingAncestor(organizationId, categoryId)
+  if (!skuPrefix.ok) throw new Error(skuPrefix.error)
+  const ancestorCategoryId = skuPrefix.categoryId
+  const ancestorPath = skuPrefix.path
 
-  const category = await tx.category.findUniqueOrThrow({
-    where: { id: categoryId },
-    select: { skuPrefix: true },
-  })
+  // کلید قفل per-(سازمان، نیای کددار) — نه per-دستهٔ خودِ کالا؛ دو برگ خواهر که
+  // همان نیای کددار را به ارث می‌برند باید پشت یک قفل صف بکشند (بالا، بند ۲).
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId} || '-' || ${ancestorCategoryId} || '-sku'))`
 
+  // بیشینهٔ شمارنده روی کل زیردرخت نیای کددار، نه فقط دستهٔ خودِ کالا — همان دلیل بالا.
   const rows = await tx.$queryRaw<{ max: number | null }[]>`
-    SELECT MAX("skuSeq") AS max
-    FROM "Product"
-    WHERE "organizationId" = ${organizationId} AND "categoryId" = ${categoryId}
+    SELECT MAX(p."skuSeq") AS max
+    FROM "Product" p
+    JOIN "Category" c ON c.id = p."categoryId"
+    WHERE p."organizationId" = ${organizationId}
+      AND c."organizationId" = ${organizationId}
+      AND c.path LIKE ${ancestorPath + '%'}
   `
   let next = rows[0]?.max ?? 0
 
   const result: GeneratedSku[] = []
   for (let i = 0; i < count; i++) {
     next += 1
-    result.push({ sku: `${category.skuPrefix}-${String(next).padStart(5, '0')}`, skuSeq: next })
+    result.push({ sku: `${skuPrefix.value}-${String(next).padStart(5, '0')}`, skuSeq: next })
   }
   return result
 }
