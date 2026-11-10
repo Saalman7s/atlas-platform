@@ -165,6 +165,9 @@ model Product {
   snappEntity      String   @default("")
   snappId          Int      @default(0)
   snappConfirmed   Boolean  @default(false)
+  /// KPX-M12 — «پیدا نشد» ی اپراتور در /missing-images: کالا به ته فهرست می‌رود (مرتب‌سازی NULLS FIRST)، حذف نمی‌شود.
+  imageSkippedAt   DateTime?
+  imageSkipCount   Int      @default(0)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
