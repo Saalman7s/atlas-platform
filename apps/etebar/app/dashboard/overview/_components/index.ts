@@ -6,3 +6,4 @@ export * from './team-meeting';
 export * from './teams';
 export * from './coming-soon-cover';
 export * from './share-summary-card';
+export * from './balance-sheet-growth-card';

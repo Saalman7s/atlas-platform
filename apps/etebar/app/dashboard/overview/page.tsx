@@ -10,6 +10,9 @@ import { getPersonnelDashboardData } from '@/lib/dashboard/get-personnel-dashboa
 import { db } from '@/lib/db'
 import { isCreditLocked } from '@/lib/credit-module'
 import { SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
+import { FINANCE_ADMIN_ROLES } from '@/lib/authz/roles'
+import { getBalanceSheetGrowth, type BalanceSheetGrowthDataset } from '@/lib/finance/balance-sheet-growth'
+import type { AtlasRole } from '@atlas/auth'
 import {
   ChannelStats,
   EarningsChart,
@@ -19,6 +22,7 @@ import {
   Teams,
   ComingSoonCover,
   ShareSummaryCard,
+  BalanceSheetGrowthCard,
   type IHighlightsRows,
   type IHighlightsItems,
 } from './_components'
@@ -53,6 +57,10 @@ export default async function DashboardPage() {
   // می‌شه؛ بقیه یک کاور با پیام «مخصوص سهامداران» می‌بینن. برای مدیر (دید
   // سازمانی) همیشه باز است.
   let identityProblems: IdentityProblem[] = []
+  // ETB-M20 card 1 — فقط مدیریت مالی تعاونی (SUPER_ADMIN/ADMIN)، نه پرسنل/سهام‌دار و نه
+  // OPERATOR/ORGANIZATION_ADMIN؛ کارت اصلاً رندر نمی‌شود، نه صرفاً پیام ۴۰۳.
+  const canSeeBalanceSheetGrowth = !personnelRecord && FINANCE_ADMIN_ROLES.includes(user.role as AtlasRole)
+  let balanceSheetGrowth: BalanceSheetGrowthDataset | null = null
 
   if (personnelRecord) {
     const personnelData = await getPersonnelDashboardData(personnelRecord)
@@ -161,6 +169,10 @@ export default async function DashboardPage() {
     shareQuantity = Number((await db.share.aggregate({ where, _sum: { quantity: true } }))._sum.quantity ?? 0)
     installmentsCount = data.kpis.installments.count
     remainingAmount = data.kpis.installments.remainingAmount
+
+    if (canSeeBalanceSheetGrowth) {
+      balanceSheetGrowth = await getBalanceSheetGrowth()
+    }
   }
 
   return (
@@ -234,6 +246,7 @@ export default async function DashboardPage() {
           <ComingSoonCover active={creditLocked} title="آخرین اعتبارها">
             <Teams data={teamsData} />
           </ComingSoonCover>
+          {canSeeBalanceSheetGrowth && <BalanceSheetGrowthCard data={balanceSheetGrowth} />}
         </div>
       </Container>
     </Fragment>
