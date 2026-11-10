@@ -160,24 +160,26 @@ signatureKey, cargoPhotoKey, collectedAmount, deliveredByUserId, deliveredAt) ·
 
 ک = کارت موج ۶. «ماند» یعنی تصمیمِ ماندن، نه کار انجام‌نشده.
 
-### به core می‌رود
+### به core رفت
 
-| از (`apps/barname/…`) | به | ک |
+| از (`apps/barname/…`) | به (پکیج · نمادها) | ک · commit |
 |---|---|---|
-| `lib/utils.ts: formatCurrency` | `@atlas/persian-text` `src/format-number.ts: formatRial` | ۲۶ |
-| `app/dashboard/overview/_components/format-count.ts: formatCount, percentChange` | همان ماژول (`formatPersianNumber`, `percentChange`) | ۲۶ |
-| `…/overview/_lib/jalali-window.ts: toPersianDigits` | `@atlas/persian-text` `src/to-persian-digits.ts` (قرینه‌ی `toLatinDigits`) | ۲۶ |
-| `…/jalali-window.ts`: `tehranDayIso/Start/End`, `monthKeyOf`, `recentMonthKeys`, `previousMonthKey`, `formatMonthKey`, `monthKeyShortLabel`, `jalaliMonthStartIso` | `@atlas/persian-date` `src/jalali-window.ts` | ۲۶ |
-| `lib/offline/{constants,queue-client,submit}.ts` | پکیج تازه `@atlas/offline` (`packages/core/offline`) | ۲۷ |
-| `app/dashboard/waybills/[id]/_components/detail-list.tsx` | `@atlas/ui` `components/common/detail-list.tsx` | ۲۸ |
-| `…/_components/waybill-hero.tsx` (ساختار hero، نه برچسب‌های بارنامه) | `@atlas/ui` `components/common/detail-hero.tsx` | ۲۸ |
-| `…/overview/_components/{stats-grid,dashboard-kpi-cards}.tsx` (قالب tile + `href` + `sample`) | `@atlas/ui` `components/common/kpi-card.tsx` | ۲۹ |
-| بنر inline «ساخته ولی فعال نشده» در `dashboard/{dispatch,import}/page.tsx` | `@atlas/ui` `components/common/feature-not-enabled.tsx` | ۲۹ |
-| `app/dashboard/_components/offline/offline-indicator.tsx` | `@atlas/ui` `components/common/offline-indicator.tsx` (props-محور) | ۳۰ |
-| `components/layouts/hooks/{use-body-class,use-scroll-position}.ts` | `@atlas/ui` `hooks/` | ۳۰ |
-| `lib/server/upload.ts: putSignature, putPhoto` | `@atlas/s3` `src/upload-helpers.ts` (کلید برمی‌گرداند، نه URL) | ۳۱ |
-| `…/[id]/_lib/presign.ts`: ساخت URL موقت | `@atlas/s3` `presignedGetUrl` (پوشش `NextResponse` در اپ می‌ماند) | ۳۱ |
-| `lib/current-user.ts` | `@atlas/auth` `currentUser<TRole>` (generic؛ wrapper اپ سه‌خطی می‌شود) | ۲۳ |
+| `lib/current-user.ts` | `@atlas/auth` · `currentUser<TRole>` (generic؛ wrapper اپ سه‌خطی می‌شود) | ۲۳ · `e34efad7` |
+| `lib/utils.ts: formatCurrency` | `@atlas/persian-text` · `formatRial` | ۲۶ · `e70d4021` |
+| `app/dashboard/overview/_components/format-count.ts: formatCount, percentChange` | `@atlas/persian-text` · `formatPersianNumber`, `percentChange` | ۲۶ · `e70d4021` |
+| `…/overview/_lib/jalali-window.ts: toPersianDigits` | `@atlas/persian-text` · `toPersianDigits` | ۲۶ · `e70d4021` |
+| `…/jalali-window.ts`: `tehranDayIso/Start/End`, `monthKeyOf`, `recentMonthKeys`, `previousMonthKey`, `formatMonthKey`, `monthKeyShortLabel`, `jalaliMonthStartIso` | `@atlas/persian-date` · `jalali-window.ts` | ۲۶ · `e70d4021` |
+| `lib/offline/{constants,queue-client,submit}.ts` | `@atlas/offline` (`packages/core/offline`) · `enqueueRaw`, `submitQueue` | ۲۷ · `e94e20ce` |
+| — (رفتار اپ) | `@atlas/offline` · درس کارت ۳۳: `networkMode:'always'` روی mutation های صف‌پذیر لازم است وگرنه TanStack Query وقتی `navigator.onLine===false` باشد `mutationFn` را اصلاً صدا نمی‌زند | ۳۳ · `430ed48e` |
+| `app/dashboard/waybills/[id]/_components/detail-list.tsx` | `@atlas/ui` · `DetailList` | ۲۸ · `43532a58` |
+| `…/_components/waybill-hero.tsx` (ساختار hero، نه برچسب‌های بارنامه) | `@atlas/ui` · `DetailHero` | ۲۸ · `43532a58` |
+| `…/overview/_components/{stats-grid,dashboard-kpi-cards}.tsx` (قالب tile + `href` + `sample`) | `@atlas/ui` · `KpiCard`, `KpiGrid` | ۲۹ · `2c1064ab` |
+| بنر inline «ساخته ولی فعال نشده» در `dashboard/{dispatch,import}/page.tsx` | `@atlas/ui` · `FeatureNotEnabledNotice` | ۲۹ · `2c1064ab` |
+| `app/dashboard/_components/offline/offline-indicator.tsx` | `@atlas/ui` · `OfflineIndicator` (props-محور) | ۳۰ · `3031c91e` |
+| `components/layouts/hooks/{use-body-class,use-scroll-position}.ts` | `@atlas/ui` · `useBodyClass`, `useScrollPosition` | ۳۰ · `3031c91e` |
+| `lib/server/upload.ts: putSignature, putPhoto` | `@atlas/s3` · `putDataUrlObject`, `putFileObject` | ۳۱ · `a8502f72` |
+| `…/[id]/_lib/presign.ts`: ساخت URL موقت | `@atlas/s3` · `presignedGetUrl` (پوشش `NextResponse` در اپ می‌ماند) | ۳۱ · `a8502f72` |
+| — (ابزار ops) | `scripts/ops/flow-check.mjs` · گام‌های `offline` و `waitForText` برای تست آفلاین در CI/flow | ۳۲ · `e4addd25` |
 
 ### معادل core موجود — اپ سوییچ می‌کند (انتقال نه)
 
