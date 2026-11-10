@@ -53,6 +53,8 @@ Each step is a single-key object. Step types:
 | `expectNoConsoleErrors` | `true` | fails if any `console.error`/page error fired so far |
 | `screenshot` | path (relative to the flows file) | **cap 2 per run**, `deviceScaleFactor: 0.5`, 3rd is refused |
 | `storageState` | `{"save": path}` or `{"load": path}` | `load` as **step 1** of a flow applies at context creation (login once per wave, reuse); `save` works anywhere |
+| `offline` | `true` or `false` | simulates network offline/online via `context.setOffline(bool)`; also updates `navigator.onLine` and fires the `online`/`offline` window events |
+| `waitForText` | substring or `{"text": "...", "timeout": ms}` | like `expectText` but accepts a per-step timeout; use the object form when a step needs longer than the default 15 s (e.g. waiting for a service-worker queue drain) |
 
 One browser launch for the whole run, one context per flow, 15s default
 step timeout. `--base-url` prefixes any `goto` value that isn't already

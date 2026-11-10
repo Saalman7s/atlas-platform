@@ -135,10 +135,26 @@ export function createQueueClient(config: ResolvedOfflineQueueConfig): QueueClie
    * boundary on `Request`'s own `headers`, which is why this reads them back off `request`, not
    * `init`). Whatever drains this entry later — `activate`, a `FLUSH` message, or a future
    * `online` once a worker controls the page — treats it exactly like one the worker enqueued
-   * itself. */
+   * itself.
+   *
+   * String/Blob/ArrayBuffer bodies skip `request.clone().blob()` with a direct `new Blob([...])`
+   * call. `request.clone().blob()` can stall indefinitely in certain Chromium execution contexts
+   * (observed: TanStack Query `mutationFn` running from a React form submit while offline, with
+   * Turbopack dev bundler and a SW active — the body never resolves). For the common case of a
+   * JSON `fetch` body those types cover everything; exotic types (`FormData`, `ReadableStream`)
+   * still fall back to the original path which preserves multipart boundary headers. */
   async function enqueueRaw(url: string, init: RequestInit): Promise<void> {
     const request = new Request(url, init)
-    const bodyBlob = await request.clone().blob()
+    let bodyBlob: Blob
+    if (typeof init.body === 'string') {
+      bodyBlob = new Blob([init.body])
+    } else if (init.body instanceof Blob) {
+      bodyBlob = init.body
+    } else if (init.body instanceof ArrayBuffer || ArrayBuffer.isView(init.body)) {
+      bodyBlob = new Blob([init.body])
+    } else {
+      bodyBlob = await request.clone().blob()
+    }
     const headers: Record<string, string> = {}
     for (const [key, value] of request.headers.entries()) {
       // Same reason a service worker skips it: `fetch()` recomputes `content-length` from
