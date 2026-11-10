@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { Prisma, UndoLog } from '@prisma/kalapix-client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -7,6 +7,9 @@ import { UndoLogService } from '../common/undo-log.service';
 import { toSkipTake } from '../common/pagination-query.dto';
 import { downloadImage, ALLOWED_IMAGE_EXTENSIONS } from '../common/download-image';
 import { enqueueSyncForBarcode } from '../common/enqueue-sync';
+import { buildSyncOnVerifyJobs, parseSyncOnVerifySiteIds } from '../common/sync-on-verify';
+import { QueuesService } from '../queues/queues.service';
+import { QUEUE_SYNC } from '../queues/queues.constants';
 import { ImagesQueryDto } from './dto/images-query.dto';
 import { UnverifiedImagesQueryDto } from './dto/unverified-query.dto';
 
@@ -75,7 +78,10 @@ export class ImagesService {
     private readonly prisma: PrismaService,
     private readonly s3: KalapixS3Service,
     private readonly undoLog: UndoLogService,
+    private readonly queues: QueuesService,
   ) {}
+
+  private readonly logger = new Logger(ImagesService.name);
 
   /**
    * Port of `_fetch_url_image` (`POST /api/images/fetch-url`) — downloads a
@@ -136,7 +142,7 @@ export class ImagesService {
   }
 
   /**
-   * Port of `_unverified_images` (dashboard/api.py) — google-sourced,
+   * Port of `_unverified_images` (dashboard/api.py) — google- or (KPX-M11) operator-sourced,
    * unverified, non-duplicate images whose barcode belongs to a
    * `skuSource='code'` site and has no verified snapp image yet. This is
    * the manual single-image QA queue, distinct from the bulk
@@ -158,7 +164,7 @@ export class ImagesService {
       this.prisma.$queryRaw<{ count: bigint }[]>`
         SELECT COUNT(*) AS count
         FROM images i
-        WHERE i.source = 'google' AND i.verified = false AND i."isDuplicate" = false
+        WHERE i.source IN ('google', 'operator') AND i.verified = false AND i."isDuplicate" = false
           AND EXISTS (
             SELECT 1 FROM store_products sp
             JOIN sites s ON sp."siteId" = s.id
@@ -176,7 +182,7 @@ export class ImagesService {
                p.name AS product_name
         FROM images i
         LEFT JOIN products p ON p.barcode = i.barcode
-        WHERE i.source = 'google' AND i.verified = false AND i."isDuplicate" = false
+        WHERE i.source IN ('google', 'operator') AND i.verified = false AND i."isDuplicate" = false
           AND EXISTS (
             SELECT 1 FROM store_products sp
             JOIN sites s ON sp."siteId" = s.id
@@ -263,7 +269,30 @@ export class ImagesService {
       await tx.image.update({ where: { id }, data: { verified: true } });
       await enqueueSyncForBarcode(tx, barcode);
     });
+    await this.syncOnVerify(barcode, id);
     return { ok: true, undoLogId };
+  }
+
+  /** KPX-M11 — see `common/sync-on-verify.ts`. Runs after the verify
+   * transaction committed; a queue failure is logged, never un-verifies
+   * (the sync_statuses row is already pending/outdated, so an ADMIN
+   * `sync-site` still picks it up). */
+  private async syncOnVerify(barcode: string, imageId: number): Promise<void> {
+    const allowed = parseSyncOnVerifySiteIds(process.env['KALAPIX_SYNC_ON_VERIFY_SITE_IDS']);
+    if (allowed.size === 0) return;
+    try {
+      const storeProducts = await this.prisma.storeProduct.findMany({
+        where: { barcode, siteId: { in: [...allowed] } },
+        select: { id: true, siteId: true },
+      });
+      const queue = this.queues.getQueue(QUEUE_SYNC);
+      for (const job of buildSyncOnVerifyJobs(storeProducts, allowed, imageId)) {
+        await queue.add(job.name, job.data, job.opts);
+        this.logger.log(`sync-on-verify queued ${job.opts.jobId} (barcode ${barcode})`);
+      }
+    } catch (err) {
+      this.logger.error(`sync-on-verify failed for barcode ${barcode} image ${imageId}: ${(err as Error).message}`);
+    }
   }
 
   /** Backs up the object at `oldStorageKey` before it gets overwritten by a

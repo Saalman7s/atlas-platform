@@ -126,7 +126,7 @@ function ProductImageForm({
       return payload
     },
     onSuccess: () => {
-      toast.success('تصویر تأیید شد و در صف انتقال به WooCommerce قرار گرفت')
+      toast.success('تصویر تأیید شد و برای ارسال به فروشگاه فرستاده شد — چند دقیقه بعد در سایت دیده می‌شود')
       setSaved(null)
       onDone()
     },
@@ -260,7 +260,7 @@ function ProductImageForm({
         {saved && (
           <div className="flex flex-col gap-2">
             <p className="text-xs text-muted-foreground">
-              تصویر ثبت شد. برای ارسال به WooCommerce آن را تأیید کنید.
+              تصویر ثبت شد. پس از تأیید، خودکار به فروشگاه فرستاده می‌شود.
             </p>
             <div className="flex gap-2">
               <Button
