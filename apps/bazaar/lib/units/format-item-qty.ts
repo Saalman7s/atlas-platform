@@ -5,13 +5,18 @@
 // خام + برچسب آزاد `Product.unit` («۵۱ بسته») — نه «۵۱ عدد»ی که `getUnit(null)` می‌دهد،
 // چون آن برچسب برای کالاهایی که واحد آزاد معنادار دارند («بسته»، «جلد») گمراه‌کننده است.
 import { formatQty } from './catalog'
+import type { UnitMap } from './types'
 
+// فاز ۲۷ کارت ۰۸ — `map` اختیاری و آخرین آرگومان است تا کارت‌های ۱۲/۱۳/۱۹/۲۰/۲۲/۲۳
+// هر کدام وقتی خودشان نقشهٔ سازمان را سر دستند آن را پاس بدهند؛ نبودش دقیقاً همین
+// رفتار امروز را می‌دهد. نبود `unitCode`/`unitId` هم‌چنان یعنی شاخهٔ دوم (برچسب آزاد).
 export function formatItemQty(
   qty: number,
-  unitCode: string | null | undefined,
+  unitRef: string | null | undefined,
   legacyUnit: string | null | undefined,
+  map?: UnitMap,
 ): string {
-  if (unitCode) return formatQty(qty, unitCode)
+  if (unitRef) return formatQty(qty, unitRef, map)
   const numberPart = qty.toLocaleString('fa-IR')
   return legacyUnit ? `${numberPart} ${legacyUnit}` : numberPart
 }
