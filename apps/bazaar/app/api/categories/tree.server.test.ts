@@ -5,12 +5,6 @@
 // ۳. POST confirmRelocateItems (Q21=ب): دقیقاً یک زیرگروه «— عمومی» ساخته می‌شود
 //    و کالاهای والد منتقل می‌شوند؛ بدون confirmRelocateItems ⟹ شمارش کالاهای والد > ۰.
 //
-// 🔴 BUG REPORT (کارت ۰۶ — lib/categories/move-subtree.server.ts):
-// `$executeRaw` template با دو پارامتر untyped در Postgres: `$1 || substring(col FROM $2)`
-// به‌جای رشتهٔ صحیح NULL برمی‌گرداند چون Postgres نوع $1 (unknown) را resolve نمی‌کند.
-// راه‌حل: `$1::text || substring(col FROM $2::int)` — کست صریح لازم است.
-// تا رفع این باگ، تست زیر مستقیم از `$executeRawUnsafe` با کست صریح استفاده می‌کند.
-//
 // بدون BAZAAR_DATABASE_URL: همهٔ تست‌ها skip می‌شوند — همان الگوی
 // lib/inventory/resolve-wastage.test.ts.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -18,6 +12,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
 import { applyMoneyExtension } from '@/lib/db'
 import { computeCategoryPath } from '@/app/api/categories/path'
+import { moveSubtree } from '@/lib/categories/move-subtree.server'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL
 
@@ -120,31 +115,9 @@ describe.skipIf(!DATABASE_URL)('گروه‌بندی DB-backed کارت ۱۰', ()
       newRootId = newRoot.id
     })
 
-    it('جابه‌جایی زیردرخت با SQL مستقیم (کست صریح — کارت ۰۶ باگ workaround)', async () => {
-      // این تست منطق جابه‌جایی را مستقیم آزمایش می‌کند چون moveSubtree.server.ts باگ دارد
-      // (کامنت بالا). وقتی آن فایل اصلاح شد، این تست باید به moveSubtree() تغییر کند.
-      const pa = await db.category.findUniqueOrThrow({ where: { id: parentAId } })
-      const nr = await db.category.findUniqueOrThrow({ where: { id: newRootId } })
-
-      const oldPath = pa.path
-      const newPath = `${nr.path}${parentAId}/`
-      const depthDelta = (nr.depth + 1) - pa.depth
-
-      await db.$transaction(async (tx) => {
-        await tx.category.update({ where: { id: parentAId }, data: { parentId: newRootId } })
-        // کست صریح ::text و ::int برای رفع باگ type inference در Postgres
-        await tx.$executeRawUnsafe(
-          `UPDATE "Category"
-           SET "path" = $1::text || substring("path"::text FROM $2::int),
-               "depth" = "depth" + $3::int
-           WHERE "organizationId" = $4 AND "path" LIKE $5`,
-          newPath,
-          oldPath.length + 1,
-          depthDelta,
-          organizationId,
-          `${oldPath}%`,
-        )
-      })
+    it('moveSubtree واقعی: جابه‌جایی موفق — خروجی null', async () => {
+      const error = await moveSubtree(organizationId, parentAId, newRootId)
+      expect(error).toBeNull()
 
       const paAfter = await db.category.findUniqueOrThrow({ where: { id: parentAId } })
       expect(paAfter.parentId).toBe(newRootId)

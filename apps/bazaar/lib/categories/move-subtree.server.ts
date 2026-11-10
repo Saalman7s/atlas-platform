@@ -59,11 +59,16 @@ export async function moveSubtree(
 
     // SURVEY.md §۶ بند ۴: جایگزینیِ پیشوند `oldPath` با `newPath` روی خودِ گره و کل
     // زیردرخت، به‌همراه جبران `depth` با همان Δ — یک UPDATE، نه بازسازیِ کامل.
+    //
+    // کست صریح `::text`/`::int` لازم است: Postgres نوع پارامترهای `$1`/`$2` را از
+    // روی literal تعیین می‌کند، نه از ستون مقصد؛ بدون کست، `substring(... FROM $2)`
+    // با نوع «unknown» resolve نمی‌شود و `path`/`depth` را NULL می‌کند (۲۳۵۰۲ —
+    // بازتولید شده در تست DB-backed کارت ۱۰ پیش از این اصلاح).
     await tx.$executeRaw`
       UPDATE "Category"
-      SET "path" = ${newPath} || substring("path" from ${oldPath.length + 1}),
-          "depth" = "depth" + ${depthDelta}
-      WHERE "organizationId" = ${organizationId} AND "path" LIKE ${`${oldPath}%`}
+      SET "path" = ${newPath}::text || substring("path" from ${oldPath.length + 1}::int),
+          "depth" = "depth" + ${depthDelta}::int
+      WHERE "organizationId" = ${organizationId}::text AND "path" LIKE ${`${oldPath}%`}::text
     `
 
     return null
