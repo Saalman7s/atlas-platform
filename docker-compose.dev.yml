@@ -120,11 +120,6 @@ services:
       - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
       - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
       - ./docker/.npmrc:/app/.npmrc:ro
-      # Card 22: `seed-demo.ts` reads DEMO_SPEC_DIR (default demos/barbari) relative to the repo
-      # root (`resolve(__dirname, '..','..','..','..','..')`) — without this mount the container
-      # has no `/app/demos` at all and the seed fails before touching the DB. Read-only: this
-      # service only reads demo content, never writes it.
-      - ./demos:/app/demos:ro
     ports:
       - '3017:3000'
     depends_on:
