@@ -112,6 +112,15 @@ enum TomanDisplayScope {
   WHOLE_APP
 }
 
+// فاز ۲۷ کارت ۰۳ (Q8=ب، Q25=الف): بُعد اندازه‌گیری هر واحد. LENGTH فعلاً بدون هیچ ردیف
+// سیستمی است (هیچ واحد طولی در اپ امروز وجود ندارد) — فقط برای واحدهای ساختهٔ فروشگاه.
+enum UnitDimension {
+  WEIGHT
+  VOLUME
+  COUNT
+  LENGTH
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -286,6 +295,8 @@ model Organization {
   defaultSupplier   Supplier? @relation("DefaultSupplier", fields: [defaultSupplierId], references: [id])
 
   cardReaderTerminals CardReaderTerminal[]
+  // فاز ۲۷ کارت ۰۳ — جدول واحد به‌ازای سازمان (Q8=ب)
+  units Unit[]
 }
 
 // فاز ۱۱: یک ردیف به‌ازای هر دستگاه کارتخوان. چند صندوق در یک فروشگاه یعنی چند ترمینال،
@@ -511,6 +522,42 @@ model PriceCampaign {
   @@index([organizationId, isActive, startsAt, endsAt])
 }
 
+// فاز ۲۷ کارت ۰۳ (docs/bazaar/features/base-data.md Q8=ب، Q23–Q27): جدول واحد
+// **به‌ازای سازمان** — بازگشایی عمدی تصمیم قبلی real-units.md §1 که واحد را «جهانی در
+// کد» می‌خواست؛ این تصمیم ۰۴ است (`../PACK.md` §A4، §۶)، در کد بحث نمی‌شود.
+//
+// نُه ردیف سیستمی (`isSystem = true`) از apps/bazaar/lib/units/catalog.ts
+// (`UNIT_CATALOG`) در هر سازمان seed می‌شوند؛ نام و ضریبشان قفل است (Q23=الف). فروشگاه
+// می‌تواند واحد تازه اضافه کند (`isSystem = false`) یا یک واحد سیستمی را غیرفعال کند
+// (Q38=الف) — غیرفعال از فهرست انتخاب حذف می‌شود، کالاهای موجود رویش دست‌نخورده می‌مانند.
+model Unit {
+  id             String        @id @default(uuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  code           String
+  name           String        // برچسب فارسی — همان چیزی که در فهرست انتخاب/نمایش می‌آید
+  dimension      UnitDimension
+  // چند «واحد پایه» (گرم / میلی‌لیتر / عدد / میلی‌متر) یک واحد از این در خودش دارد.
+  // Int عمداً — کل اپ مقدار را به واحد پایه و به‌صورت صحیح ذخیره می‌کند (کارت ۰۳ 🔴).
+  factorToBase   Int
+  // حداکثر رقم اعشار مجاز در ورودی نمایشی این واحد (Q26=ب) — عدد=۰، کیلوگرم/لیتر=۳.
+  decimals       Int
+  isSystem       Boolean       @default(false)
+  // Q38=الف: غیرفعال‌کردن فقط از فهرست انتخاب حذف می‌کند؛ کالاهای رویش دست‌نخورده می‌مانند.
+  isActive       Boolean       @default(true)
+  note           String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  productsPrimary          Product[]             @relation("ProductUnit")
+  productsSecondary        Product[]             @relation("ProductSecondaryUnit")
+  purchaseInvoiceItemsUnit PurchaseInvoiceItem[]  @relation("PurchaseInvoiceItemSecondaryUnit")
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
 model Product {
   id             String   @id @default(uuid())
   organizationId String
@@ -532,13 +579,25 @@ model Product {
   // InvoiceItem.purchaseUnitCost سر صندوق از همان می‌آید. این یکی حمل و بسته‌بندی و لیبل
   // را هم دیده و مبنای پیشنهاد قیمت فروش است.
   currentUnitCost Decimal? @db.Decimal(20,0)
+  // فاز ۲۷ کارت ۰۳ (Q24=الف): برچسب آزاد قدیمی — **برای ممیزی نگه داشته می‌شود**، هیچ
+  // کدی پس از کارت ۰۸ آن را نمی‌خوانَد. منبع واقعی واحد از این پس unitRef/unitId است.
   unit           String?  // واحد کالا: «عدد» / «بسته» / «جلد» / ... — برچسب آزاد، حذف نشد
-  // فیچر «واحد واقعی اندازه‌گیری» (docs/bazaar/features/real-units.md): ارجاع به
-  // apps/bazaar/lib/units/catalog.ts (کاتالوگ در کد است، نه جدول). `null` یعنی کالا هنوز
-  // دسته‌بندی نشده و رفتارش COUNT با ضریب ۱ است — دقیقاً مثل امروز، بدون هیچ تبدیلی.
-  // 🔴 هر ۲۱۰ محصول موجود عمداً با migration اضافه‌کنندهٔ این ستون `null` می‌مانند؛
-  // انتخاب واحد درست («کیلوگرم» برای شیره) کار انسان است، نه migration.
+  // فیچر «واحد واقعی اندازه‌گیری» (docs/bazaar/features/real-units.md) — ستون قدیمی،
+  // جدول per-سازمان (کارت ۰۳) جایش را گرفت. **نگه داشته می‌شود برای ممیزی**، هیچ کدی
+  // پس از کارت ۰۸ آن را نمی‌خوانَد.
   unitCode       String?
+  // فاز ۲۷ کارت ۰۳ (Q8=ب): واحد اصلی کالا — رابطه با Unit؛ `unitRef` نام گرفت نه `unit`
+  // چون آن نام را ستون متنی قدیمی بالا گرفته است. `null` یعنی هنوز مهاجرت/انتخاب نشده،
+  // رفتارش دقیقاً مثل امروز (COUNT، ضریب ۱) است.
+  unitId         String?
+  unitRef        Unit?    @relation("ProductUnit", fields: [unitId], references: [id])
+  // فاز ۲۷ کارت ۰۳ (Q9/Q27=الف): واحد دوم اختیاری (مثلاً «کارتن» برای خریدی که عددی
+  // می‌فروشد) + ضریبش **روی خود کالا** — Int و شمارندهٔ واحد پایهٔ همان بُعد (۱ کارتن
+  // = ۱۲ عدد یا = ۶۰۰۰ گرم)، نه نسبت اعشاری؛ ضریب روی کالا همیشه برنده است (نه ضریب
+  // عمومی جدول Unit، اگر «کارتن» بی‌ضریب ثابت تعریف شده باشد).
+  secondaryUnitId     String?
+  secondaryUnit       Unit? @relation("ProductSecondaryUnit", fields: [secondaryUnitId], references: [id])
+  secondaryUnitFactor Int?
   noBarcode      Boolean  @default(false) // عمداً بدون بارکد — از صف بارکدزنی خارج
   // پیوست ۱ بند ۱-۲ (کارت اضافه‌شده): تخفیف مخصوص همین کالا — null یعنی از دستهٔ خودش
   // ارث می‌برد. برای استثناهای موردی (تخلیهٔ انبار، پروموشن یک برند) بدون تغییر دسته.
@@ -592,6 +651,8 @@ model Product {
   @@index([brandId])
   @@index([organizationId, supplierId])
   @@index([organizationId, categoryId, skuSeq])
+  @@index([unitId])
+  @@index([secondaryUnitId])
 }
 
 // پیوست ۱-۱: کد حسابداری فروشنده فقط در بستر همان فروشنده یکتاست، نه سراسری —
@@ -1182,10 +1243,21 @@ model PurchaseInvoiceItem {
   // (valuation.ts:98)، نه uncostedProductCount را بالا ببرد.
   isFreebie         Boolean @default(false)
 
+  // فاز ۲۷ کارت ۰۳ (Q27=الف + افزودهٔ ۰۴): اسنپ‌شات واحد دوم و ضریبش **در لحظهٔ ثبت همین
+  // قلم** — نه رفرنس زنده به Product.secondaryUnit/secondaryUnitFactor. کارت ۱۹ اجازه
+  // می‌دهد کاربر ضریب را فقط برای همین فاکتور override کند یا دائمی روی کالا بزند؛ در هر
+  // دو حالت این ستون‌ها همان عددی می‌ماند که فاکتور با آن ثبت/قیمت‌گذاری شده — فاکتور
+  // گذشته هیچ‌وقت عوض نمی‌شود. `qty` بالا دست‌نخورده ماند: همیشه مقدار به واحد پایه.
+  secondaryUnitId     String?
+  secondaryUnit       Unit?   @relation("PurchaseInvoiceItemSecondaryUnit", fields: [secondaryUnitId], references: [id])
+  secondaryUnitFactor Int?
+  secondaryQty        Int?
+
   expenseAllocations ExpenseAllocation[]
 
   @@index([purchaseInvoiceId])
   @@index([productId])
+  @@index([secondaryUnitId])
 }
 
 // پرداخت **خروجی** — عمداً جدا از Payment که فقط سمت فروش است
