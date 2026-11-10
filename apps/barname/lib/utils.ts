@@ -1,4 +1,4 @@
-// Source: apps/etebar/lib/utils.ts
+// منبع در core؛ این فایل فقط برای حفظ مسیر ایمپورت مصرف‌کننده‌ها است.
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -6,6 +6,4 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('fa-IR').format(amount) + ' ریال';
-}
+export { formatRial as formatCurrency } from '@atlas/persian-text';
