@@ -276,6 +276,51 @@ async function main() {
     }
   }
 
+  // ── idle timer must not fire while a chunk is still decoding (bug fix) ─
+  // Measured on 103: one real fa-large chunk decoded for 32.7s. Before the
+  // fix, the idle timer was reset only when a chunk ARRIVED, so a decode
+  // slower than TRANSCRIBER_LIVE_IDLE_MS raced its own in-flight request —
+  // `closeLiveSession` tore the session down mid-decode and the caller got
+  // a misleading `worker_died`. IDLE_MS here (300) is well inside the fake
+  // worker's own CHUNK_DELAY (900ms), and CHUNK_TIMEOUT_MS (5000) is well
+  // above it, isolating this from the separate chunk-timeout mechanism.
+  {
+    const s = await startServer(14236, {
+      TRANSCRIBER_LIVE_IDLE_MS: '300',
+      TRANSCRIBER_LIVE_CHUNK_TIMEOUT_MS: '5000',
+      FAKE_LIVE_CHUNK_DELAY_S: '0.9',
+    });
+    try {
+      const created = await s.post('/live', JSON.stringify({ model: 'fake-model' }));
+      const sessionId = created.json?.sessionId;
+      const r = await s.post(`/live/${sessionId}/chunk?seq=0`, pcmChunk());
+      report(
+        'a chunk decoding for 900ms with a 300ms idle timeout still returns its real result (not worker_died)',
+        r.status === 200 && r.json?.segments?.[0]?.text === 'seq-0',
+        JSON.stringify(r),
+      );
+      const healthRightAfter = await s.get('/health');
+      report(
+        'the session survives a decode longer than the idle window',
+        healthRightAfter.json?.live?.sessionId === sessionId,
+        JSON.stringify(healthRightAfter),
+      );
+      // Idle resumes counting from chunk COMPLETION (processLiveChunk's
+      // `finally` calls resetLiveIdleTimer again) — so with no further
+      // chunks, the session must still idle-close after another
+      // TRANSCRIBER_LIVE_IDLE_MS.
+      await sleep(700);
+      const healthAfterIdle = await s.get('/health');
+      report(
+        'idle close still happens once the chunk is done and no new chunk arrives',
+        healthAfterIdle.json?.live === null,
+        JSON.stringify(healthAfterIdle),
+      );
+    } finally {
+      s.stop();
+    }
+  }
+
   // ── chunk timeout tears the session down ─────────────────────────────
   {
     const s = await startServer(14235, { TRANSCRIBER_LIVE_CHUNK_TIMEOUT_MS: '300', FAKE_LIVE_CHUNK_DELAY_S: '2' });

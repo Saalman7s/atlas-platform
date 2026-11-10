@@ -813,12 +813,35 @@ function sendChunkToWorker(session, seq, pcmBase64) {
 function resetLiveIdleTimer(session) {
   session.lastActivityAt = Date.now();
   if (session.idleTimer) clearTimeout(session.idleTimer);
-  session.idleTimer = setTimeout(() => {
-    console.log(`[transcriber] live session ${session.id} idle for ${TRANSCRIBER_LIVE_IDLE_MS}ms — closing`);
-    closeLiveSession(session, 'idle_timeout').catch((err) =>
-      console.error(`[transcriber] live session ${session.id} idle close failed: ${err.message}`)
-    );
-  }, TRANSCRIBER_LIVE_IDLE_MS);
+  session.idleTimer = setTimeout(() => checkLiveIdle(session), TRANSCRIBER_LIVE_IDLE_MS);
+}
+
+/** Fires when TRANSCRIBER_LIVE_IDLE_MS has elapsed since the timer was last
+ * reset. 🔴 BUG FIX (found measuring fa-large: one chunk decoded for 32.7s):
+ * the timer used to be reset only when a chunk request ARRIVED
+ * (`resetLiveIdleTimer` at the top of `processLiveChunk`), so a decode that
+ * ran longer than the idle window raced its own in-flight request —
+ * `closeLiveSession` would reject the pending chunk with `SESSION_CLOSED`
+ * and the caller saw a misleading `worker_died` for a worker that was
+ * simply still thinking. "Idle" must mean "no chunk has been in flight for
+ * this long", not "no chunk has ARRIVED for this long" — so this checks
+ * `session.chunkInFlight` and, if a decode is still running, defers: it
+ * does not close and does not reschedule itself, because
+ * `processLiveChunk`'s `finally` calls `resetLiveIdleTimer` again the
+ * moment that decode finishes (success or error), which both clears the
+ * deferred window and starts the next one. A worker that never answers at
+ * all is still caught by TRANSCRIBER_LIVE_CHUNK_TIMEOUT_MS, a separate
+ * mechanism — this guard only ever widens the idle window, never narrows
+ * the wedged-worker one. */
+function checkLiveIdle(session) {
+  if (session.chunkInFlight) {
+    console.log(`[transcriber] live session ${session.id} idle timer fired while a chunk is in flight — deferring close`);
+    return;
+  }
+  console.log(`[transcriber] live session ${session.id} idle for ${TRANSCRIBER_LIVE_IDLE_MS}ms — closing`);
+  closeLiveSession(session, 'idle_timeout').catch((err) =>
+    console.error(`[transcriber] live session ${session.id} idle close failed: ${err.message}`)
+  );
 }
 
 /** Graceful shutdown: tells the child to close, gives it 2s, SIGKILLs if
@@ -946,6 +969,7 @@ async function handleCreateLiveSession(req, res) {
       lastActivityAt: 0,
       idleTimer: null,
       pendingChunks: [],
+      chunkInFlight: false,
       lastAccountedSeq: -1,
       audioTimelineMs: 0,
       chunksProcessed: 0,
@@ -1066,18 +1090,39 @@ async function processLiveChunk(session, seq, pcm, res) {
     }
 
     let result;
+    // 🔴 BUG FIX: mark the decode as in-flight BEFORE awaiting it, and
+    // always clear it + reset the idle timer in `finally` — on every path
+    // out of this await, not just the success one — so `checkLiveIdle`
+    // never sees a stale `chunkInFlight=true` if the worker errors, and the
+    // idle window restarts from the moment this decode actually finished
+    // rather than from when it started (see `checkLiveIdle`'s own comment).
+    session.chunkInFlight = true;
     try {
-      result = await sendChunkToWorker(session, seq, pcm.toString('base64'));
-    } catch (err) {
-      if (err.code === 'CHUNK_TIMEOUT') {
-        closeLiveSession(session, 'chunk_timeout').catch((closeErr) =>
-          console.error(`[transcriber] live session ${session.id} close-after-timeout failed: ${closeErr.message}`)
-        );
-        sendJson(res, 504, { error: 'timeout', message: 'کارگر زندهٔ رونویسی به‌موقع پاسخ نداد.' });
-      } else {
-        sendJson(res, 500, { error: 'worker_died', message: 'کارگر رونویسی زنده غیرمنتظره بسته شد.' });
+      try {
+        result = await sendChunkToWorker(session, seq, pcm.toString('base64'));
+      } catch (err) {
+        if (err.code === 'CHUNK_TIMEOUT') {
+          closeLiveSession(session, 'chunk_timeout').catch((closeErr) =>
+            console.error(`[transcriber] live session ${session.id} close-after-timeout failed: ${closeErr.message}`)
+          );
+          sendJson(res, 504, { error: 'timeout', message: 'کارگر زندهٔ رونویسی به‌موقع پاسخ نداد.' });
+        } else if (err.code === 'SESSION_CLOSED') {
+          // Improvement over the card: this is not "the worker died" (it
+          // may be perfectly healthy) — the session was closed out from
+          // under this pending chunk by a concurrent DELETE or (before the
+          // fix above) an idle timeout. A distinct 404 tells the caller
+          // the session is simply gone, instead of the misleading 500
+          // `worker_died` the old single `else` branch gave every
+          // non-timeout rejection.
+          sendJson(res, 404, { error: 'session_not_found', message: 'نشست زندهٔ رونویسی پیش از پاسخ این تکه بسته شد.' });
+        } else {
+          sendJson(res, 500, { error: 'worker_died', message: 'کارگر رونویسی زنده غیرمنتظره بسته شد.' });
+        }
+        return;
       }
-      return;
+    } finally {
+      session.chunkInFlight = false;
+      if (!session.closed) resetLiveIdleTimer(session);
     }
 
     if (result.type === 'error') {
