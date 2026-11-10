@@ -117,3 +117,43 @@ commit prefix: `feat(barname):` مگر کارت چیز دیگری بگوید · 
 | ا۵ | `formatCurrency` در `etebar` دو جا تکرار شده و جایش core است | این فاز کپی app-local؛ ردیف تحویل به CORE (قاعده‌ی ۳ §۱) — نه در این pack |
 | ا۶ | `@atlas/entitlements` برای فلگ «ساخته ولی خاموش» کافی است یا نه | کارت ۶ اول می‌سنجد؛ اگر مدل پلنش جور نبود، `config/features.ts` ی ساده و یک خط دلیل در `outcome:` |
 | ا۷ | ورود fixture ی دمو (یک کاربر برای هر نقش) | در `demos/barbari/data/users.json` با رمز یکسان dev و مستند در `DEMO_SCRIPT.md`؛ هیچ داده‌ی واقعی کارفرما |
+
+---
+
+## ۶. موج ۶ — core-first (کارت ۲۳–۳۱، **پشت‌سرهم**، یک agent در هر لحظه)
+
+دستور سعید (۱۴۰۵-۰۸-۱۹، از PMO): (۱) mount ی `./demos` از سرویس `barname` برگردد و seed بی آن
+اجرا شود — تصمیم [`DECISIONS.md` §ت۱۱](./DECISIONS.md) · (۲) هر چیز قابل‌استفاده‌ی مجدد طبق
+`docs/core/AGENT_TEMPLATE.md` قانون ۰ و ۱۴ به core برود، اپ فقط مصرف‌کننده · (۳) با حفظ importها و
+tsc سبز. فهرست کامل «به core رفت / ماند / معادل core» در [`DECISIONS.md` §ت۱۲](./DECISIONS.md) —
+HANDOFF از همان جدول برمی‌دارد.
+
+🔴 **پایه‌ی سنجش پیش از موج ۶ (سنجیده، ۱۴۰۵-۰۸-۱۹):** `apps/barname` یک خطای tsc **دارد** —
+`packages/core/auth/lib/current-user.ts(10,10) TS2352` — و `apps/etebar` tsc **سبز** است. پس
+کارت ۲۳ اول اجرا می‌شود، وگرنه `test:` هیچ کارت دیگری قابل‌رسیدن نیست.
+
+**قاعده‌ی موج:** موازی‌سازی ندارد (`wave-runner` نه). هر کارت پس از تأیید کارت قبلی dispatch شود.
+`packages/core/ui/index.ts` بین کارت ۲۸، ۲۹ و ۳۰ **append-only مشترک** است (هر کارت فقط خط export
+خودش را اضافه می‌کند) — چون اجرا پشت‌سرهم است این تصادم ندارد؛ بقیه‌ی مالکیت‌ها انحصاری‌اند.
+`test:` همه‌ی کارت‌ها روی **میزبان**، بی جریان زنده‌ی مرورگر:
+`cd apps/barname && ../../node_modules/.bin/tsc --noEmit` ⟶ بی خروجی، **و** همان در `apps/etebar`
+(مصرف‌کننده‌ی `@atlas/ui`/`@atlas/auth`/`@atlas/s3`/`@atlas/persian-date` و پایه‌ی سبز).
+
+| # | عنوان | agent | چرا این agent | ترتیب | paths (انحصاری) | status | commit |
+|---|---|---|---|---|---|---|---|
+| [۲۳](./cards/23.md) | `currentUser` ی generic در `@atlas/auth` + رفع TS2352 | impl-feature | تغییر تایپ با generic و دو مصرف‌کننده‌ی core؛ chore نیست چون امضای پکیج مشترک عوض می‌شود | ۱ (مسدودکننده) | `packages/core/auth/lib/current-user.ts` · `apps/barname/lib/current-user.ts` | ⬜ | |
+| [۲۴](./cards/24.md) | بازگرداندن mount ی `demos` + اجرای seed از میزبان (ت۱۱) | impl-build | Compose + مسیر spec + اجرای واقعی seed روی DB | ۲ | `docker-compose.dev.yml` (فقط بلوک `barname`) · `packages/core/database/prisma/barname/seed-demo.ts` · `docs/barbari-demo/RUNBOOK.md` (تازه) | ⬜ | |
+| [۲۵](./cards/25.md) | `Discrepancy.clientUuid String? @unique` + replay بی‌تکرار | impl-build | migration با اسکریپت‌های `packages/core/database` + بی‌تکراری واقعی | ۳ | `packages/core/database/prisma/barname/{schema.prisma,migrations/**}` · `apps/barname/app/api/discrepancies/route.ts` · `apps/barname/app/dashboard/distribution/_components/{discrepancy-schema.ts,discrepancy-sheet.tsx}` | ⬜ | |
+| [۲۶](./cards/26.md) | فرمت ریال/عدد → `@atlas/persian-text` · پنجره‌ی شمسی → `@atlas/persian-date` | impl-feature | انتقال تابع با حفظ import؛ تله‌ی `dist` ی persian-text قضاوت لازم دارد | ۴ | `packages/core/persian-text/src/{format-number.ts,to-persian-digits.ts,index.ts}` · `packages/core/persian-date/src/{jalali-window.ts,index.ts}` · `apps/barname/lib/utils.ts` · `apps/barname/app/dashboard/overview/_components/format-count.ts` · `apps/barname/app/dashboard/overview/_lib/jalali-window.ts` | ⬜ | |
+| [۲۷](./cards/27.md) | پکیج تازه‌ی `@atlas/offline` (صف + submit) ← `lib/offline` | impl-build | پکیج تازه‌ی workspace + IndexedDB + `pnpm install`؛ اشتباهش گران برمی‌گردد | ۵ | `packages/core/offline/**` (تازه) · `apps/barname/lib/offline/**` · `apps/barname/package.json` · `apps/barname/next.config.ts` | ⬜ | |
+| [۲۸](./cards/28.md) | `DetailList` + `DetailHero` در `@atlas/ui` | impl-metronic | «کپی وفادار، تصمیم کوچک در هر خط» — تله‌ی فاز ۱۶ | ۶ | `packages/core/ui/components/common/{detail-list.tsx,detail-hero.tsx}` · `packages/core/ui/index.ts` (append) · `apps/barname/app/dashboard/waybills/[id]/_components/{detail-list.tsx,waybill-hero.tsx}` | ⬜ | |
+| [۲۹](./cards/29.md) | `KpiCard`/`KpiGrid` + `FeatureNotEnabledNotice` + سوییچ `FileUpload` | impl-metronic | tile ی مترونیک با `href`/`sample`؛ هر tile یک قضاوت «کدام بخش دامنه است» | ۷ | `packages/core/ui/components/common/{kpi-card.tsx,feature-not-enabled.tsx}` · `packages/core/ui/index.ts` (append) · `apps/barname/app/dashboard/overview/_components/{stats-grid.tsx,dashboard-kpi-cards.tsx}` · `apps/barname/app/dashboard/{dispatch,import}/page.tsx` · `apps/barname/app/dashboard/import/_components/file-upload-zone.tsx` | ⬜ | |
+| [۳۰](./cards/30.md) | `OfflineIndicator` + دو hook به `@atlas/ui` | impl-feature | کامپوننت props-محور + دو hook بی‌وابستگی؛ منطقش در ۲۷ است | ۸ (بعد از ۲۷) | `packages/core/ui/components/common/offline-indicator.tsx` · `packages/core/ui/hooks/{use-body-class.ts,use-scroll-position.ts}` · `packages/core/ui/index.ts` (append) · `apps/barname/app/dashboard/_components/offline/offline-indicator.tsx` · `apps/barname/app/dashboard/template.tsx` · `apps/barname/components/layouts/hooks/{use-body-class.ts,use-scroll-position.ts}` | ⬜ | |
+| [۳۱](./cards/31.md) | helper ی آپلود/presign → `@atlas/s3` | impl-build | پکیج `dist`-محور با build دستی + کلید-محوربودن آپلود | ۹ | `packages/core/s3/src/{upload-helpers.ts,index.ts}` · `apps/barname/lib/server/upload.ts` · `apps/barname/app/dashboard/waybills/[id]/_lib/presign.ts` | ⬜ | |
+
+**ردیف‌های تحویل به CORE (کارت BRB نمی‌شوند):** ۱) `formatCurrency`/`formatRial`/`formatNumber`/
+`toPersianDigits` در `etebar`(۴ کپی)، `bazaar`، `smart-org`(۳)، `mizban`، `payroll`(۴)، `kalapix`،
+`ai-print` ⇒ سوییچ به `@atlas/persian-text` در نوبت خود آن اپ‌ها (این موج هیچ اپ دیگری را دست
+نمی‌زند). ۲) `apps/*/styles/metronic/**` عیناً در ۶ اپ تکرار است. ۳) `apps/*/components/layouts/**`
+(پوسته‌ی داشبورد) در ۶ اپ محلی است. ۴) `UserHero` ی core پس از کارت ۲۸ می‌تواند روی `DetailHero`
+بازنویسی شود. ۵) `dev-ctl` (ا۱).
