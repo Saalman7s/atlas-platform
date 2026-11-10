@@ -489,6 +489,11 @@ model Category {
   defaultForOrganizations Organization[] @relation("DefaultCategory")
   // فاز ۲۷ کارت ۰۴ (Q18=الف): سازمانی که این گروه را «افزودن سریع» هایپرمارکت خودش کرده
   quickAddForOrganizations Organization[] @relation("QuickAddCategory")
+  // فاز ۲۷ کارت ۲۸ (Q40=ج/Q40-ب): اسنپ‌شات گروه روی قلم فروش/خرید/مرجوعی در لحظهٔ ثبت —
+  // دلیل اینکه این گروه حتی وقتی خالی و بی‌استفاده شد هم فقط isActive=false می‌شود، هرگز حذف.
+  invoiceItemsAtSale       InvoiceItem[]
+  purchaseItemsAtPurchase  PurchaseInvoiceItem[]
+  returnItemsAtSale        SalesReturnItem[]
 
   @@unique([organizationId, slug])
   @@unique([organizationId, skuPrefix])
@@ -1114,6 +1119,18 @@ model InvoiceItem {
   // این کارت فقط ستون می‌سازد؛ کنترل دسترسی «کی اجازه دارد بنویسد» کارت ۲۰ است (Q41).
   expiryOverrideReason String?
   expiryOverrideById   String?
+  // فاز ۲۷ کارت ۲۸ (Q40=ج + Q40-ب ۱الف): اسنپ‌شات گروه کالا در لحظهٔ فروش — بدون این،
+  // جابه‌جایی بعدیِ کالا بین گروه‌ها یا تغییر گروهِ خودِ کالا، «فروش به تفکیک گروه» را
+  // برای فاکتورهای گذشته هم عوض می‌کرد. بک‌فیل از Product.categoryId امروز (کارت ۲۸)؛
+  // از این پس هر نوشتار تازه (کارت ۲۹) باید صریحاً مقدار بدهد. nullable فقط تا کارت ۲۹:
+  // بین این کارت و آن، مسیرهای نوشتن فعلی هنوز بدون این ستون می‌نویسند — NOT NULL همین‌جا
+  // یعنی هر فروش جدید امروز خراب می‌شود؛ فازی بعدی می‌تواند تنگ‌ترش کند.
+  // onDelete: Restrict: همین ستون است که «حذف فیزیکی گروهِ دارای سابقهٔ فروش ممنوع»
+  // (Q40=ج) را از یک چک سطح‌اپ به یک قید دیتابیسی تبدیل می‌کند — docs/core/DATABASE_MIGRATIONS.md
+  // §قراردادهای FK. بدون categoryNameAtSale عمداً: Q40=ج تضمین می‌کند ردیف Category
+  // هنوز هست (فقط غیرفعال، هرگز حذف)، پس نام همیشه زنده از Category خوانده می‌شود.
+  categoryIdAtSale String?
+  categoryAtSale   Category? @relation(fields: [categoryIdAtSale], references: [id], onDelete: Restrict)
 
   invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   product         Product  @relation(fields: [productId], references: [id])
@@ -1125,6 +1142,7 @@ model InvoiceItem {
   @@index([supplierId])
   @@index([batchId])
   @@index([expiryOverrideById])
+  @@index([categoryIdAtSale])
 }
 
 model SalesReturn {
@@ -1175,6 +1193,15 @@ model SalesReturnItem {
   // هیچ ردیف سندی به آن ارجاع نداشته باشد).
   batchId          String?
   batch            ProductBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  // فاز ۲۷ کارت ۲۸ (Q40-ب ۲الف): اسنپ‌شات گروه کالا — کپیِ مستقیمِ همین ستون روی
+  // InvoiceItem والد، **نه** join از طریق invoiceItemId و **نه** محاسبه‌شده از گروه
+  // فعلیِ کالا. این مدل همین الگو را برای چهار ستون دیگر هم دارد (supplierId،
+  // purchaseUnitCost، discountAmount، batchId) — «فروش به تفکیک گروه» که مرجوعی‌ها
+  // را net می‌کند مستقیماً روی ردیف SalesReturnItem گروه می‌زند، بدون JOIN اضافه.
+  // همیشه برابرِ invoiceItem.categoryIdAtSale در لحظهٔ ثبت مرجوعی؛ هرگز از گروه امروز
+  // کالا بازمحاسبه نمی‌شود. onDelete: Restrict: همان استدلال InvoiceItem.categoryIdAtSale.
+  categoryIdAtSale String?
+  categoryAtSale   Category? @relation(fields: [categoryIdAtSale], references: [id], onDelete: Restrict)
 
   salesReturn      SalesReturn @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
   invoiceItem      InvoiceItem @relation(fields: [invoiceItemId], references: [id])
@@ -1184,6 +1211,7 @@ model SalesReturnItem {
   @@index([salesReturnId])
   @@index([invoiceItemId])
   @@index([batchId])
+  @@index([categoryIdAtSale])
 }
 
 // فاز ۷ (docs/bazaar/features/payments-and-shift.md): شیفت — چارچوب زمانی فروش یک اپراتور.
@@ -1415,6 +1443,13 @@ model PurchaseInvoiceItem {
   // رابطهٔ واقعی، onDelete: Restrict (docs/core/DATABASE_MIGRATIONS.md §قراردادهای FK).
   batchId             String?
   batch               ProductBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  // فاز ۲۷ کارت ۲۸ (Q40=ج + Q40-ب ۳ب): اسنپ‌شات گروه کالا در لحظهٔ خرید — همان استدلال
+  // InvoiceItem.categoryIdAtSale بالا، سمت خرید. بک‌فیل از Product.categoryId امروز
+  // (کارت ۲۸)؛ نوشتار صریح از کارت ۲۹. nullable تا کارت ۲۹ به همان دلیل.
+  // onDelete: Restrict: همان قید «حذف فیزیکی گروهِ دارای سابقه ممنوع» (Q40=ج)،
+  // این‌بار سمت تاریخچهٔ خرید.
+  categoryIdAtPurchase String?
+  categoryAtPurchase   Category? @relation(fields: [categoryIdAtPurchase], references: [id], onDelete: Restrict)
 
   expenseAllocations ExpenseAllocation[]
 
@@ -1422,6 +1457,7 @@ model PurchaseInvoiceItem {
   @@index([productId])
   @@index([secondaryUnitId])
   @@index([batchId])
+  @@index([categoryIdAtPurchase])
 }
 
 // پرداخت **خروجی** — عمداً جدا از Payment که فقط سمت فروش است
