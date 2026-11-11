@@ -12,6 +12,14 @@
 //     سایر بخش‌ها ⇒ `SidebarSectionMenu` که زیرمجموعه‌های آن بخش را از
 //     `config/menu.ts` می‌خواند (الگوی upstream `sidebar-secondary.tsx`).
 //     polling ی `SidebarChats` فقط وقتی روت `/dashboard/chat` باشد اجرا می‌شود.
+//  9) fixes-0821 کارت ۹ (۱۴۰۵/۰۸/۲۱): برچسب «به‌زودی» روی آیتم‌های disabled
+//     با الگوی upstream تطبیق داده شد. مرجع:
+//     vendor/metronic/metronic-tailwind-react-demos/app/components/layouts/
+//     demo4/components/sidebar-menu-default.tsx خطوط ۱۱۰–۱۱۳ و ۲۰۱–۲۰۴:
+//       <Badge variant="secondary" size="sm" className="ms-auto me-[-10px]">
+//         Soon
+//       </Badge>
+//     فقط متن «Soon» به «به‌زودی» تغییر کرده؛ variant، size و className عیناً upstream.
 //  2) Collapse (kept from before): the secondary column is not rendered and
 //     the layout narrows `--sidebar-width` to the icon column's 70px.
 //  3) The secondary column is a flex column (`min-h-0 grow`) instead of a
@@ -189,12 +197,12 @@ function SidebarSectionMenu() {
         {visible.map((child, i) => {
           if (child.disabled || !child.path) {
             return (
-              <div key={i} className={cn(ITEM_BASE, ITEM_DISABLED)}>
+              <div key={i} className={cn(ITEM_BASE, ITEM_DISABLED)} aria-disabled="true">
                 {child.icon && <KeenIcon icon={child.icon} className="text-base shrink-0" />}
                 <span className="grow">{child.title}</span>
-                {child.badge && (
-                  <Badge variant="secondary" className="ms-auto text-[10px] px-1 py-0">
-                    {child.badge}
+                {child.disabled && (
+                  <Badge variant="secondary" size="sm" className="ms-auto me-[-10px]">
+                    {child.badge ?? 'به‌زودی'}
                   </Badge>
                 )}
               </div>
