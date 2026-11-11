@@ -76,10 +76,25 @@ export function MeetingLive({ meeting, initialSegments, initialSuggestions }: Pr
 
   const handleStop = useCallback(async () => {
     await live.stop()
-    // وضعیت ردیف سمت سرور به `UPLOADED` رفته ⇒ صفحه (server component)
-    // دوباره خوانده می‌شود تا سرآیند همان را نشان دهد.
+    // `live.stop()` already drains the PCM queue and waits for the
+    // archive's own tail part (`use-live-recorder.ts`'s `stopArchive`)
+    // before returning, so every part this browser is ever going to send
+    // has either landed or been queued for retry by the time `finish` is
+    // called — starting the second pass against a still-growing archive
+    // would read a job that never sees the last part. A failure here is
+    // not fatal: the meeting just stays `UPLOADED` and a later poll/retry
+    // (card 8's review page, or this same button's own idempotent re-POST)
+    // can call `finish` again.
+    try {
+      await fetch(`/api/meetings/${meeting.id}/finish`, { method: 'POST' })
+    } catch {
+      // Network-level failure only — same "never block on this" rule the
+      // archive upload itself follows.
+    }
+    // وضعیت ردیف سمت سرور به `UPLOADED` (یا `TRANSCRIBING`) رفته ⇒ صفحه
+    // (server component) دوباره خوانده می‌شود تا سرآیند همان را نشان دهد.
     router.refresh()
-  }, [live, router])
+  }, [live, meeting.id, router])
 
   const lag = live.lagMs
   const tone = lag === null ? 'default' : lagTone(lag)
