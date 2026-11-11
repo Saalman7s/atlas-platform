@@ -1,5 +1,11 @@
 // Source: apps/mizban/config/menu.ts (الگو) — سه آیتم: داشبورد، گفتگو، کاربران؛
 // آیتم‌های «طرف‌حساب‌ها»/«اسناد»/«وظایف» در کارت‌های بعدی (۶/۷/۸) اضافه می‌شوند.
+//
+// fixes-0821 کارت ۲ (۱۴۰۵/۰۸/۲۱): سعید تصمیم ۰۸/۱۴ را برگرداند — ستون دوم سایدبار
+// دیگر «همه‌جا مدیرها» نیست؛ هر بخش زیرمجموعه‌های خودش را دارد. به همین خاطر:
+// - آیتم‌های «ساعت‌های من» و «داشبورد پروژه» از سطح بالا به `children` ی «پروژه‌ها» رفتند.
+// - «داشبورد» صاحب `children` شد (داشبورد کلی، داشبورد پروژه‌ها، دو آیتم «به‌زودی»).
+// ستون آیکون (`icon-nav.tsx`) فقط آیتم‌های سطح‌بالا (بدون `children`) را نشان می‌دهد.
 export interface MenuItem {
   title?: string
   path?: string
@@ -29,7 +35,21 @@ export interface MenuItem {
 
 export const sidebarMenu: MenuItem[] = [
   { heading: 'پیشخوان' },
-  { title: 'داشبورد', path: '/dashboard/overview', icon: 'home-2' },
+  // fixes-0821 کارت ۲: «داشبورد» حالا زیرمجموعه دارد — ستون دوم سایدبار آن‌ها را نشان می‌دهد.
+  {
+    title: 'داشبورد',
+    path: '/dashboard/overview',
+    icon: 'home-2',
+    children: [
+      // «داشبورد کلی» همان صفحه‌ی overview است که کارت ۲۲ ساخت.
+      { title: 'داشبورد کلی', path: '/dashboard/overview', icon: 'home-2' },
+      // داشبورد پروژه‌ها: فقط نقش‌هایی که به PM دسترسی دارند (همان گیت پروژه‌ها).
+      { title: 'داشبورد پروژه‌ها', path: '/dashboard/projects/overview', icon: 'chart-line', roles: ['OWNER', 'ADMIN', 'MANAGER'] },
+      // دو آیتم «به‌زودی» — صفحه‌شان هنوز ساخته نشده.
+      { title: 'داشبورد مالی', icon: 'dollar', disabled: true, badge: 'به‌زودی' },
+      { title: 'داشبورد منابع انسانی', icon: 'people', disabled: true, badge: 'به‌زودی' },
+    ],
+  },
   // کارت ۱۰ ی pack ی chat — تنها آیتم افزوده‌ی آن کارت.
   { title: 'گفتگو', path: '/dashboard/chat', icon: 'message-text-2' },
   // کارت ۲۳ (موازی) صفحه‌اش را می‌سازد؛ تا فرود آن، این لینک ۴۰۴ می‌دهد.
@@ -41,12 +61,21 @@ export const sidebarMenu: MenuItem[] = [
   // ردش می‌کند و کاربر ERPNext هم برایش ساخته نمی‌شود (کارت ۵) ⇒ لینکی که
   // قطعاً پیام خطا می‌دهد را از اول نشان نمی‌دهیم. حساب مدیریت پلتفرم از گیت
   // `roles` عبور می‌کند (sidebar-menu.tsx).
-  { title: 'پروژه‌ها', path: '/dashboard/projects', icon: 'notepad', roles: ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER'] },
-  // صفحه‌اش در کارت ۸ ساخته می‌شود؛ تا فرود آن این لینک ۴۰۴ می‌دهد.
-  { title: 'ساعت‌های من', path: '/dashboard/projects/timesheets', icon: 'calendar', roles: ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER'] },
-  // صفحه‌اش در کارت ۸ ساخته می‌شود؛ تا فرود آن این لینک ۴۰۴ می‌دهد.
-  // Next سگمنت ثابت را بر `[id]` اولویت می‌دهد، پس با `projects/[id]` نمی‌جنگد.
-  { title: 'داشبورد پروژه', path: '/dashboard/projects/overview', icon: 'chart-line', roles: ['OWNER', 'ADMIN', 'MANAGER'] },
+  // fixes-0821 کارت ۲: «ساعت‌های من» و «داشبورد پروژه» به `children` رفتند.
+  {
+    title: 'پروژه‌ها',
+    path: '/dashboard/projects',
+    icon: 'notepad',
+    roles: ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER'],
+    children: [
+      { title: 'پروژه‌ها', path: '/dashboard/projects', icon: 'notepad' },
+      // صفحه‌اش در کارت ۸ ساخته می‌شود؛ تا فرود آن این لینک ۴۰۴ می‌دهد.
+      { title: 'ساعت‌های من', path: '/dashboard/projects/timesheets', icon: 'calendar' },
+      // صفحه‌اش در کارت ۸ ساخته می‌شود؛ تا فرود آن این لینک ۴۰۴ می‌دهد.
+      // Next سگمنت ثابت را بر `[id]` اولویت می‌دهد، پس با `projects/[id]` نمی‌جنگد.
+      { title: 'داشبورد پروژه', path: '/dashboard/projects/overview', icon: 'chart-line', roles: ['OWNER', 'ADMIN', 'MANAGER'] },
+    ],
+  },
   // SMO-M49 کارت ۵ (ماژول سوم: دستیار جلسه و کلاس). نقش «بیننده» (`VIEWER`)
   // جلسه نمی‌سازد و حاضر جلسه هم نیست، پس لینکی که فهرست خالی می‌دهد را
   // نشان نمی‌دهیم — همان گیت `roles` ی ردیف «پروژه‌ها».

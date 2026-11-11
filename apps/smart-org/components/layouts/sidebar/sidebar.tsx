@@ -6,11 +6,12 @@
 // upstream's sidebar as-is, an icon column + a secondary column on `bg-muted`.
 //
 // Deliberate differences from upstream:
-//  1) The secondary column holds the smart managers (`SidebarChats`) on every
-//     route, not a per-section menu — Saeed's 08/14 decision (sessions are the
-//     centre of the app). Upstream also switches the secondary column by route
-//     (`pathname === '/' ? Dashboard : Default`); the section links upstream
-//     shows there live in the icon column here (`icon-nav.tsx`).
+//  1) fixes-0821 کارت ۲ (۱۴۰۵/۰۸/۲۱): سعید تصمیم ۰۸/۱۴ را برگرداند — ستون
+//     دوم دیگر «همه‌جا مدیرها» نیست؛ بر اساس route عوض می‌شود:
+//     `/dashboard/chat` ⇒ همان `SidebarChats` (مدیرهای هوشمند)؛
+//     سایر بخش‌ها ⇒ `SidebarSectionMenu` که زیرمجموعه‌های آن بخش را از
+//     `config/menu.ts` می‌خواند (الگوی upstream `sidebar-secondary.tsx`).
+//     polling ی `SidebarChats` فقط وقتی روت `/dashboard/chat` باشد اجرا می‌شود.
 //  2) Collapse (kept from before): the secondary column is not rendered and
 //     the layout narrows `--sidebar-width` to the icon column's 70px.
 //  3) The secondary column is a flex column (`min-h-0 grow`) instead of a
@@ -32,7 +33,16 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import {
+  Badge,
+  KeenIcon,
+} from '@atlas/ui'
+import { sidebarMenu, type MenuItem } from '@/config/menu'
 import { useSidebar } from '@/hooks/use-sidebar'
+import { useCurrentUser } from '@/hooks/use-current-user'
+import { cn } from '@/lib/utils'
 import { IconNav } from './icon-nav'
 import { SidebarChats } from './sidebar-chats'
 import { useSidebarPrefs } from './sidebar-prefs-store'
@@ -105,11 +115,144 @@ export function Sidebar() {
   )
 }
 
+// ─── Section menu helpers ────────────────────────────────────────────────────
+
+/** Item classes matching upstream `sidebar-menu-default.tsx` secondary column. */
+const ITEM_BASE = 'flex items-center gap-2 h-8 w-full rounded-md px-2 text-sm text-accent-foreground transition-colors'
+const ITEM_ACTIVE = 'bg-background text-primary font-medium'
+const ITEM_HOVER = 'hover:bg-background hover:text-primary'
+const ITEM_DISABLED = 'opacity-50 cursor-not-allowed'
+
+/** اتچ نقش: مشابه canSeeItem در sidebar-menu.tsx */
+function canSeeChild(
+  item: MenuItem,
+  user: { isPlatformAdmin?: boolean; role?: string } | null | undefined,
+): boolean {
+  if (item.roles?.length) {
+    if (user?.isPlatformAdmin) return true
+    return item.roles.includes(user?.role ?? '')
+  }
+  return true
+}
+
+/**
+ * بخش فعال سایدبار را از `sidebarMenu` پیدا می‌کند.
+ * آیتم‌هایی که `path` دارند و `pathname` با آن‌ها شروع می‌شود،
+ * طولانی‌ترین تطابق را برمی‌گرداند (دقیق‌ترین بخش).
+ */
+function findActiveSection(
+  pathname: string,
+  menu: MenuItem[],
+): MenuItem | null {
+  let best: MenuItem | null = null
+  let bestLen = 0
+  for (const item of menu) {
+    if (!item.path) continue
+    if (pathname === item.path || (item.path.length > 1 && pathname.startsWith(item.path + '/'))) {
+      if (item.path.length > bestLen) {
+        best = item
+        bestLen = item.path.length
+      }
+    }
+    // also exact match
+    if (pathname === item.path && item.path.length > bestLen) {
+      best = item
+      bestLen = item.path.length
+    }
+  }
+  return best
+}
+
+/**
+ * ستون ثانوی بخش‌محور — جایگزین «همه‌جا مدیرها» (تصمیم سعید ۱۴۰۵/۰۸/۲۱).
+ * برای هر بخش، آیتم‌هایی که `roles` داری فیلتر می‌شوند.
+ * بخش‌های بی زیرمجموعه (کاربران، چارت، جلسه‌ها): عنوان بخش + همان یک لینک نشان داده می‌شود.
+ */
+function SidebarSectionMenu() {
+  const pathname = usePathname()
+  const { user } = useCurrentUser()
+
+  const section = findActiveSection(pathname, sidebarMenu)
+  if (!section?.path) return null
+
+  const isCurrent = (itemPath: string) =>
+    pathname === itemPath || (itemPath.length > 1 && pathname.startsWith(itemPath + '/'))
+
+  if (section.children?.length) {
+    // بخش با زیرمجموعه: عنوان + فهرست فرزندان فیلترشده
+    const visible = section.children.filter((c) => canSeeChild(c, user))
+    return (
+      <div className="space-y-0.5">
+        <div className="uppercase text-xs font-medium text-muted-foreground/70 pt-2 pb-1 px-2">
+          {section.title}
+        </div>
+        {visible.map((child, i) => {
+          if (child.disabled || !child.path) {
+            return (
+              <div key={i} className={cn(ITEM_BASE, ITEM_DISABLED)}>
+                {child.icon && <KeenIcon icon={child.icon} className="text-base shrink-0" />}
+                <span className="grow">{child.title}</span>
+                {child.badge && (
+                  <Badge variant="secondary" className="ms-auto text-[10px] px-1 py-0">
+                    {child.badge}
+                  </Badge>
+                )}
+              </div>
+            )
+          }
+          const active = isCurrent(child.path)
+          return (
+            <Link
+              key={i}
+              href={child.path}
+              aria-current={active ? 'page' : undefined}
+              className={cn(ITEM_BASE, ITEM_HOVER, active && ITEM_ACTIVE)}
+            >
+              {child.icon && <KeenIcon icon={child.icon} className="text-base shrink-0" />}
+              <span className="grow">{child.title}</span>
+            </Link>
+          )
+        })}
+      </div>
+    )
+  }
+
+  // بخش بی زیرمجموعه: عنوان + همان یک لینک
+  const active = isCurrent(section.path)
+  return (
+    <div className="space-y-0.5">
+      <div className="uppercase text-xs font-medium text-muted-foreground/70 pt-2 pb-1 px-2">
+        {section.title}
+      </div>
+      <Link
+        href={section.path}
+        aria-current={active ? 'page' : undefined}
+        className={cn(ITEM_BASE, ITEM_HOVER, active && ITEM_ACTIVE)}
+      >
+        {section.icon && <KeenIcon icon={section.icon} className="text-base shrink-0" />}
+        <span className="grow">{section.title}</span>
+      </Link>
+    </div>
+  )
+}
+
 /** Upstream `SidebarSecondary` — also used by the mobile drawer in `header.tsx`. */
 export function SidebarSecondary() {
+  const pathname = usePathname()
+
+  // گفتگو: مدیرهای هوشمند (polling فقط اینجا فعال است)
+  if (pathname.startsWith('/dashboard/chat')) {
+    return (
+      <div className="flex min-h-0 min-w-0 grow flex-col ps-3.5 pe-1 my-5">
+        <SidebarChats forceShow />
+      </div>
+    )
+  }
+
+  // سایر بخش‌ها: منوی زیرمجموعه‌های بخش فعال
   return (
-    <div className="flex min-h-0 min-w-0 grow flex-col ps-3.5 pe-1 my-5">
-      <SidebarChats forceShow />
+    <div className="kt-scrollable-y-hover flex min-h-0 min-w-0 grow flex-col ps-3.5 pe-1 my-5">
+      <SidebarSectionMenu />
     </div>
   )
 }
