@@ -6,6 +6,10 @@
 > pack: [`PACK.md`](./PACK.md) · cards: [`cards/`](./cards/) · protocol:
 > [`../../../core/ops/IMPLEMENTATION_MANAGEMENT.md`](../../../core/ops/IMPLEMENTATION_MANAGEMENT.md)
 
+> **به‌روزرسانی KPX-M13 (۱۴۰۵/۰۸/۲۱):** خطای تکراری «آدرس تصویر» رفع و دیپلوی شد (CORE-M74). کامیت‌ها: `a2a88843` (حلقه‌ی restart ی api-dev)، `1211638a` و `fe2c52c3` (رفع)، `238d3dab` (یادداشت مرورگر و seed). علت این بود که `@IsUrl` در DTO آدرسی را که فاصله یا نویسه‌ی نامرئی داشت با ۴۰۰ ی انگلیسی رد می‌کرد. شرح کامل در `OPERATOR_GUIDE.md` بخش KPX-M13 آمده است.
+> 🔴 تله‌های تازه: (۱) کانتینرهای kalapix-dev در حالت `Dead` بودند و `dev-ctl up` با خطای «marked for removal» شکست خورد. راه حل `docker rm -f` و بعد `compose up -d kalapix-api kalapix` بود. (۲) پایگاه dev ی `kalapix_db` از ۰۸/۰۳ خالی است. برای تست، seed را از `docs/kalapix/testing/seed-missing-images.sql` بزنید. (۳) `@IsUrl` در DTO جلوی هر نرمال‌سازی‌ای را که در service باشد می‌گیرد. اصلاحی که فقط unit test دارد را با curl ی زنده بسنجید. impl-verify همین را گرفت.
+> کار باز KPX: پیشنهاد «فقط کالاهای `wpProductId>0`» در `/missing-images` (سعید ۰۸/۱۹ گفته «بله»، طبق کارتابل PMO) هنوز پیاده نشده است.
+
 ## Where the phase stands
 
 **Every card in the closeout phase is now closed.** `KPX-M6` closed the last three — ۳۹, ۳۸ and ۳۵ —
