@@ -14,7 +14,8 @@
 // a new policy invented for this card.
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { AiRoute, db, MeetingKind, MeetingSuggestionKind, type Meeting } from '@/lib/db'
+import { AiRoute, db, MeetingKind, MeetingSuggestionKind, WorkspaceRole, type Meeting } from '@/lib/db'
+import { requireRouteOneAccess } from '@/lib/ai/staff-access'
 import { getWorkspaceAiTenant } from '@/lib/ai/workspace-link'
 import { resolveChatRoute, sendChatMessage, type HubHeaders } from '@/lib/ai/hub-client'
 import { parseSseEvents } from '@/lib/ai/sse'
@@ -217,6 +218,12 @@ export async function callAssistLlm(args: {
   h: HubHeaders
   confidential: boolean
   prompt: string
+  /** The person the call is made for (the secretary). Route ۱
+   * (`CLAUDE_CODE_OWNER`) needs a real station id as `model` — the
+   * gateway rejects the generic `claude-code-cli` with
+   * `unknown Claude Code station` (smoke test 1405-08-20) — so it goes
+   * through the same `requireRouteOneAccess` gate the chat route uses. */
+  membership?: { id: string; role: WorkspaceRole }
 }): Promise<AssistLlmResult | null> {
   const resolved = await resolveChatRoute(args.h, args.confidential ? { requestedRoute: AiRoute.OLLAMA } : undefined)
   if (!resolved.ok) {
@@ -230,11 +237,21 @@ export async function callAssistLlm(args: {
     return null
   }
 
+  let model = resolved.value.model
+  if (resolved.value.route === AiRoute.CLAUDE_CODE_OWNER) {
+    const access = await requireRouteOneAccess(args.membership ?? {}, null)
+    if (!access.ok) {
+      console.error(`[meetings/live-assist] no route-1 access to station ${access.station} — skipping`)
+      return null
+    }
+    model = access.station
+  }
+
   const sent = await sendChatMessage(args.h, {
     idempotencyKey: randomUUID(),
     feature: 'smart-org.meetings.live-assist',
     messages: [{ role: 'user', content: args.prompt }],
-    model: resolved.value.model,
+    model,
     route: resolved.value.route,
     maxOutputTokens: 700,
     signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
@@ -298,7 +315,7 @@ export async function runLiveAssist(meeting: Meeting): Promise<void> {
     // responsible for it) stands in for one.
     const secretary = await db.membership.findUnique({
       where: { id: meeting.secretaryMembershipId },
-      select: { userId: true },
+      select: { id: true, userId: true, role: true },
     })
     if (!secretary) return
 
@@ -314,6 +331,7 @@ export async function runLiveAssist(meeting: Meeting): Promise<void> {
       h: { token: link.token, workspaceId: meeting.workspaceId, subjectRef: secretary.userId },
       confidential: meeting.confidential,
       prompt,
+      membership: { id: secretary.id, role: secretary.role },
     })
     if (!result) return
 
