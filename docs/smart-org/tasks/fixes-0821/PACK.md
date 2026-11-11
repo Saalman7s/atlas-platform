@@ -14,9 +14,10 @@ status: **فقط جدول مالکیت همین فایل.** Commit prefix: `fix(
 | [5](cards/5.md) | ورود با کد بله، پشتیبان پیامک | ⛔ لغو (سعید: سفیر نه، ربات + start) | impl-feature | 3 | `apps/smart-org/lib/console/auth/otp.ts`, `apps/smart-org/app/login/page.tsx`, `apps/smart-org/.env.example` | — |
 | [6](cards/6.md) | `@atlas/messenger`: ربات بله + حذف سفیر | ✅ | impl-build | 4 | `packages/core/messenger/**`, `packages/core/sms/src/**` | bb416a94 |
 | [7](cards/7.md) | Prisma: پیوند پیام‌رسان + کانال کد | ✅ | impl-build | 4 | `packages/core/database/prisma/smart-org/**` | 291cf1e0 (`20261111230717_messenger_login`) |
-| [8](cards/8.md) | (شکسته شد به 8a و 8b؛ سعید ۰۸/۲۲: فعلاً ربات شبک) | — | — | — | — |
-| [8a](cards/8a.md) | ورود با بله، بک‌اند (ربات مشترک) | 🔄 | impl-build | 5 | `apps/smart-org/lib/messenger/**`, `apps/smart-org/lib/console/auth/otp.ts`, `apps/smart-org/app/api/auth/{login/start,messenger}/**`, `apps/smart-org/app/api/console/unlock/send/route.ts`, `apps/smart-org/{package.json,.env.example}` | — |
-| [8b](cards/8b.md) | ورود با بله، UI | ⬜ | impl-feature | 6 | `apps/smart-org/app/login/**` | — |
+| [8](cards/8.md) | (شکسته شد به 8a، 8b و 10؛ سعید ۰۸/۲۲: سفیر ⇒ ربات بله ⇒ روبیکا ⇒ پیامک) | — | — | — | — |
+| [8a](cards/8a.md) | زنجیره‌ی کد: سفیر ⇒ ربات بله ⇒ روبیکا ⇒ پیامک | ⬜ | impl-build | 5 | `apps/smart-org/lib/messenger/**`, `apps/smart-org/lib/console/auth/otp.ts`, `apps/smart-org/app/api/auth/{login/start,messenger}/**`, `apps/smart-org/app/api/console/unlock/send/route.ts`, `apps/smart-org/{package.json,.env.example}`, `pnpm-lock.yaml` | — |
+| [8b](cards/8b.md) | ورود: کانال کد + اتصال اختیاری بله | ⬜ | impl-feature | 6 | `apps/smart-org/app/login/**` | — |
+| [10](cards/10.md) | `@atlas/sms`: برگرداندن سفیر | ⬜ | impl-build | 5 | `packages/core/sms/src/**` | — |
 | [9](cards/9.md) | «به‌زودی» با الگوی Metronic | ✅ | impl-feature | 4 | `apps/smart-org/components/layouts/sidebar/sidebar.tsx` | f3e013ac |
 
 ## قاعده‌های خانه — در هر پرامپت واگذاری تکرار شود
