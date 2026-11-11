@@ -15,7 +15,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { DictationButton } from '@atlas/voice/client'
 import { JalaliDatePicker } from '@atlas/persian-date'
+import { toast } from 'sonner'
 import {
   Alert,
   AlertDescription,
@@ -201,14 +203,23 @@ export function TaskSheet({ open, onOpenChange, projectId, task }: Props) {
 
             <div>
               <Label htmlFor="pm-task-output">خروجی مشخص</Label>
-              <Textarea
-                id="pm-task-output"
-                value={expectedOutput}
-                onChange={(e) => setExpectedOutput(e.target.value)}
-                placeholder="چه چیز قابل‌تحویلی در پایان این تسک وجود دارد؟"
-                rows={3}
-                className="mt-1.5"
-              />
+              <div className="mt-1.5 flex items-start gap-2">
+                <Textarea
+                  id="pm-task-output"
+                  value={expectedOutput}
+                  onChange={(e) => setExpectedOutput(e.target.value)}
+                  placeholder="چه چیز قابل‌تحویلی در پایان این تسک وجود دارد؟"
+                  rows={3}
+                  className="grow"
+                />
+                <DictationButton
+                  onText={(text) =>
+                    setExpectedOutput((prev) => (prev.trim() ? prev.trimEnd() + ' ' + text : text))
+                  }
+                  onError={(message) => toast.error(message)}
+                  transcribeUrl="/api/voice/transcribe"
+                />
+              </div>
             </div>
 
             {willBeDraft ? (
