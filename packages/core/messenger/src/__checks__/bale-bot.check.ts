@@ -135,8 +135,8 @@ async function main(): Promise<void> {
     )
     getUpdatesShouldFail = false
 
-    // --- factory: RUBIKA is rejected explicitly ----------------------------
-    assert.throws(() => createMessengerBot('RUBIKA'), /هنوز پشتیبانی نمی‌شود/)
+    // --- factory: RUBIKA without config is rejected (see rubika-bot.check.ts for the happy path) ---
+    assert.throws(() => createMessengerBot('RUBIKA'), /پیکربندی/)
 
     // --- factory: BALE delegates to createBaleBot --------------------------
     const viaFactory = createMessengerBot('BALE', { token: TOKEN, username: 'etebar_bot', baseUrl })
