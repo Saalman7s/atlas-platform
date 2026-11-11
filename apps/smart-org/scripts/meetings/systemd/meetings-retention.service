@@ -1,0 +1,19 @@
+[Unit]
+Description=Smart-Org meeting audio retention (30-day cleanup)
+After=network.target
+
+[Service]
+Type=oneshot
+# جای‌خالی: مسیر واقعی پر می‌شود هنگام نصب توسط CORE
+# EnvironmentFile=/etc/smart-org/retention.env
+WorkingDirectory=/srv/smart-org/apps/smart-org
+ExecStart=/usr/bin/node_modules/.bin/tsx scripts/meetings/retention.ts --apply
+# اجرا با کاربر سرویس smart-org (نصب توسط CORE)
+# User=svc-smart-org
+# Group=svc-smart-org
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=meetings-retention
+
+[Install]
+WantedBy=multi-user.target
