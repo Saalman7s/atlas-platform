@@ -9,6 +9,7 @@ status: **فقط جدول مالکیت همین فایل.** Commit prefix: `fix(
 |---|---|---|---|---|---|---|
 | [1](cards/1.md) | ترتیب پیام کاربر و پاسخ در چت | ⬜ | impl-build | 1 | `apps/smart-org/app/dashboard/chat/{queued-message.ts,components/session-chat.tsx,components/message-thread.tsx}`, `apps/smart-org/app/dashboard/chat/__checks__/**` | — |
 | [2](cards/2.md) | فرود روی داشبورد + ستون دوم بخش‌محور | ⬜ | impl-feature | 1 | `apps/smart-org/app/dashboard/page.tsx`, `apps/smart-org/components/layouts/sidebar/**`, `apps/smart-org/config/menu.ts` | — |
+| [3](cards/3.md) | ارسال خودکار کد ۶رقمی | ⬜ | impl-chore | 1 | `apps/smart-org/app/login/page.tsx` | — |
 
 ## قاعده‌های خانه — در هر پرامپت واگذاری تکرار شود
 
