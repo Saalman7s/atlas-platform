@@ -10,8 +10,12 @@ status: **فقط جدول مالکیت همین فایل.** Commit prefix: `fix(
 | [1](cards/1.md) | ترتیب پیام کاربر و پاسخ در چت | ✅ | impl-build | 1 | `apps/smart-org/app/dashboard/chat/{queued-message.ts,components/session-chat.tsx,components/message-thread.tsx}`, `apps/smart-org/app/dashboard/chat/__checks__/**` | d9ac283b |
 | [2](cards/2.md) | فرود روی داشبورد + ستون دوم بخش‌محور | ✅ | impl-feature | 1 | `apps/smart-org/app/dashboard/page.tsx`, `apps/smart-org/components/layouts/sidebar/**`, `apps/smart-org/config/menu.ts` | 2e0773a6 |
 | [3](cards/3.md) | ارسال خودکار کد ۶رقمی | ✅ | impl-chore | 1 | `apps/smart-org/app/login/page.tsx` | ed84155c |
-| [4](cards/4.md) | `@atlas/sms`: سفیر بله + زنجیره | ⬜ | impl-build | 2 | `packages/core/sms/src/**` | — |
-| [5](cards/5.md) | ورود با کد بله، پشتیبان پیامک | ⬜ | impl-feature | 3 | `apps/smart-org/lib/console/auth/otp.ts`, `apps/smart-org/app/login/page.tsx`, `apps/smart-org/.env.example` | — |
+| [4](cards/4.md) | `@atlas/sms`: سفیر بله + زنجیره | ✅ | impl-build | 2 | `packages/core/sms/src/**` | cfeec368 |
+| [5](cards/5.md) | ورود با کد بله، پشتیبان پیامک | ⛔ لغو (سعید: سفیر نه، ربات + start) | impl-feature | 3 | `apps/smart-org/lib/console/auth/otp.ts`, `apps/smart-org/app/login/page.tsx`, `apps/smart-org/.env.example` | — |
+| [6](cards/6.md) | `@atlas/messenger`: ربات بله + حذف سفیر | ⬜ | impl-build | 4 | `packages/core/messenger/**`, `packages/core/sms/src/**` | — |
+| [7](cards/7.md) | Prisma: پیوند پیام‌رسان + کانال کد | ⬜ | impl-build | 4 | `packages/core/database/prisma/smart-org/**` | — |
+| [8](cards/8.md) | ورود: اتصال بله با start و ارسال کد | ⬜ | impl-feature | 5 | `apps/smart-org/lib/console/auth/**`, `apps/smart-org/app/login/**`, `apps/smart-org/app/api/auth/messenger/**`, `apps/smart-org/.env.example` | — |
+| [9](cards/9.md) | «به‌زودی» با الگوی Metronic | ⬜ | impl-chore | 4 | `apps/smart-org/components/layouts/sidebar/sidebar.tsx` | — |
 
 ## قاعده‌های خانه — در هر پرامپت واگذاری تکرار شود
 
