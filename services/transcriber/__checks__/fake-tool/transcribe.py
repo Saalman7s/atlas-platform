@@ -21,9 +21,17 @@ communication channel into the child process:
              long enough to still be "in flight" when a second request
              arrives and queues behind it, short enough to finish before
              a short test TRANSCRIBER_TIMEOUT_MS fires (the queue case)
+  .wN     -> card 6's own addition (jobs.check.js): a part with a
+             DELIBERATELY DIFFERENT, self-consistent duration per index N
+             (`دقیقه = 3*(N+1)s`, one segment fully inside it) — proves
+             `jobs.js` offsets by each part's REAL decoded duration, not a
+             nominal 60s-per-part constant (which would pass even if the
+             offset math were simply wrong, since .wN's durations are
+             never 60s).
   (else)  -> success after a short delay: writes a fixed .srt + .md
 """
 import os
+import re
 import signal
 import sys
 import time
@@ -64,6 +72,37 @@ def main():
             slept += step
         if got_sigint["flag"]:
             sys.exit(130)
+        return 0
+
+    w_match = re.fullmatch(r"w(\d+)", ext)
+    if w_match:
+        time.sleep(0.1)
+        n = int(w_match.group(1))
+        dur_s = 3 * (n + 1)
+
+        def clock(t):
+            t = int(t)
+            h, m, s = t // 3600, t % 3600 // 60, t % 60
+            return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
+
+        out_dir.mkdir(parents=True, exist_ok=True)
+        seg_start_ms = 500
+        seg_end_ms = dur_s * 1000 - 500
+        base.with_suffix(".srt").write_text(
+            f"1\n00:00:{seg_start_ms // 1000:02d},{seg_start_ms % 1000:03d} --> "
+            f"00:00:{seg_end_ms // 1000:02d},{seg_end_ms % 1000:03d}\nقطعهٔ شمارهٔ {n}\n\n",
+            encoding="utf-8",
+        )
+        base.with_suffix(".md").write_text(
+            "---\n"
+            f"مدل: {model}\n"
+            "زبان: fa\n"
+            f"مدت: {clock(dur_s)}\n"
+            "زمان-پردازش-ثانیه: 0\n"
+            "---\n\n"
+            "# fake\n",
+            encoding="utf-8",
+        )
         return 0
 
     if ext == "medium":

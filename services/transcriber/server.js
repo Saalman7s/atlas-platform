@@ -44,6 +44,8 @@ const crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
 
 const { loadEnvironmentVariables } = require('./env-loader');
+const { readS3ConfigFromEnv } = require('./s3-client');
+const { createJobsManager } = require('./jobs');
 
 loadEnvironmentVariables();
 
@@ -190,6 +192,52 @@ const TRANSCRIBER_LIVE_CHUNK_TIMEOUT_MS = Number(process.env.TRANSCRIBER_LIVE_CH
 // PCM s16le mono 16 kHz" — changing this number alone would silently
 // mis-decode every chunk, so it is not read from the environment.
 const LIVE_SAMPLE_RATE = 16000;
+
+// ──────────────────────────────────────────────────── batch jobs, config
+// Card 6 (SMO-M49, docs/smart-org/tasks/meeting-assistant/PLAN.md §4) —
+// `POST/GET /jobs`: the second (`fa-large`) pass over a meeting's archived
+// Opus parts. See jobs.js for the state machine; these are just its knobs,
+// same spirit as the live-session knobs above. Deliberately NOT read or
+// validated at startup (unlike TRANSCRIBER_TOKEN etc.) — every existing
+// check (run.js, host-memavail.check.js, live.check.js) spawns this server
+// with no TRANSCRIBER_S3_*/TRANSCRIBER_JOBS_* env at all, and the card's
+// own pass criterion is that those stay green untouched. `createJobsManager`
+// below reads `getS3Config()` lazily, per job, and fails that ONE job with
+// `jobs_not_configured` rather than refusing to start the whole service.
+const TRANSCRIBER_JOBS_DEFAULT_MODEL = process.env.TRANSCRIBER_JOBS_DEFAULT_MODEL || 'fa-large';
+// Same rationale as TRANSCRIBER_LIVE_MIN_AVAILABLE_MB (README "Live
+// sessions": fa-large peak RSS measured ~3030 MB) — a SEPARATE constant on
+// purpose, not a reuse of that one, since a batch job's own peak could in
+// principle diverge from the resident-session number if the CLI's
+// transient memory profile ever differs; re-measure both independently
+// before trusting either on a different machine.
+const TRANSCRIBER_JOBS_MIN_AVAILABLE_MB = Number(process.env.TRANSCRIBER_JOBS_MIN_AVAILABLE_MB) || 3700;
+// Card: "retry, give up after 6h" — wall time spent in waiting_live or
+// waiting_memory (combined, not reset by flipping between the two — see
+// jobs.js's `markWaiting`).
+const TRANSCRIBER_JOBS_MAX_WAIT_MS = Number(process.env.TRANSCRIBER_JOBS_MAX_WAIT_MS) || 6 * 60 * 60 * 1000;
+// How often the queue re-checks live/memory gates and dispatches the next
+// FIFO job. 5s is frequent enough that "a second job while the first
+// runs ⇒ queued" is visible almost immediately, cheap enough (one
+// /proc/meminfo read + a liveSession null-check) to not matter on a
+// shared host.
+const TRANSCRIBER_JOBS_POLL_MS = Number(process.env.TRANSCRIBER_JOBS_POLL_MS) || 5_000;
+// `.runtime/` is already gitignored (see `.runtime/.gitignore`) and is
+// where this service keeps every other piece of local, restart-surviving
+// state.
+const TRANSCRIBER_JOBS_STATE_FILE = process.env.TRANSCRIBER_JOBS_STATE_FILE || path.join(__dirname, '.runtime', 'jobs-state.json');
+
+// `ionice` wrapping (card: "ionice -c3 if available") — probed once,
+// synchronously, same spirit as the model-dir probe below: a host without
+// the binary (e.g. a minimal container) must not fail every batch job,
+// just skip the io-priority step for all of them.
+let ioniceAvailable = false;
+try {
+  const probe = spawnSync('ionice', ['-c3', '-n', '0', 'true'], { timeout: 3000 });
+  ioniceAvailable = !probe.error && probe.status === 0;
+} catch {
+  ioniceAvailable = false;
+}
 
 // ───────────────────────────────────── model availability probe (startup)
 
@@ -395,6 +443,68 @@ function durationFieldToMs(value) {
   let seconds = 0;
   for (const p of parts) seconds = seconds * 60 + p;
   return seconds * 1000;
+}
+
+// ───────────────────────────────────────────────────────────── batch jobs
+// Card 6 — `POST/GET /jobs`. `isLiveOpen` reads the module-level
+// `liveSession` by closure even though that `let` is declared further
+// below in this file: by the time any request handler (or the queue's own
+// poll tick) actually CALLS this function, the whole module has already
+// finished its top-to-bottom execution, so there is no temporal-dead-zone
+// hazard — only a textual one.
+const jobsManager = createJobsManager({
+  pythonPath: TRANSCRIBER_PYTHON,
+  toolDir: TRANSCRIBER_TOOL_DIR,
+  transcribePy: TRANSCRIBE_PY,
+  ioniceAvailable,
+  allowedModels,
+  defaultModel: TRANSCRIBER_JOBS_DEFAULT_MODEL,
+  isLiveOpen: () => liveSession !== null,
+  memAvailableMb,
+  minAvailableMb: TRANSCRIBER_JOBS_MIN_AVAILABLE_MB,
+  maxWaitMs: TRANSCRIBER_JOBS_MAX_WAIT_MS,
+  pollMs: TRANSCRIBER_JOBS_POLL_MS,
+  stateFilePath: TRANSCRIBER_JOBS_STATE_FILE,
+  getS3Config: readS3ConfigFromEnv,
+  parseSrt,
+  parseMdFrontMatter,
+  durationFieldToMs,
+});
+
+/** `POST /jobs` `{bucket, prefix, model?}` ⇒ `202 {jobId}`. */
+async function handleCreateJob(req, res) {
+  let body;
+  try {
+    body = await readJsonBody(req, 8192);
+  } catch (err) {
+    sendJson(res, err.code === 'TOO_LARGE' ? 413 : 400, {
+      error: err.code === 'TOO_LARGE' ? 'payload_too_large' : 'bad_request',
+      message: err.code === 'TOO_LARGE' ? 'بدنهٔ درخواست بیش از حد مجاز است.' : 'بدنهٔ درخواست JSON معتبر نیست.',
+    });
+    return;
+  }
+  const result = jobsManager.createJob({ bucket: body && body.bucket, prefix: body && body.prefix, model: body && body.model });
+  if (!result.ok) {
+    const status = result.error === 'model_unavailable' ? 503 : 400;
+    sendJson(res, status, { error: result.error, message: result.message });
+    return;
+  }
+  sendJson(res, 202, { jobId: result.job.id });
+}
+
+/** `GET /jobs/:id` ⇒ `{state, progress?, outputKeys?, error?}`. */
+function handleGetJob(req, res, jobId) {
+  req.resume();
+  const job = jobsManager.getJob(jobId);
+  if (!job) {
+    sendJson(res, 404, { error: 'job_not_found', message: 'این کار پیدا نشد.' });
+    return;
+  }
+  const body = { state: job.state };
+  if (job.progress) body.progress = job.progress;
+  if (job.outputKeys) body.outputKeys = job.outputKeys;
+  if (job.error) body.error = job.error;
+  sendJson(res, 200, body);
 }
 
 // ───────────────────────────────────────────────────────── one job's life
@@ -1301,6 +1411,33 @@ const server = http.createServer((req, res) => {
       console.error(`[transcriber] unexpected DELETE /live/:id error: ${err.stack || err.message}`);
       sendJson(res, 500, { error: 'internal_error', message: 'خطای داخلی سرویس رونویسی.' });
     });
+    return;
+  }
+
+  // ── batch jobs (card 6) ──────────────────────────────────────────────
+  if (req.method === 'POST' && url.pathname === '/jobs') {
+    if (!isAuthorized(req)) {
+      res.writeHead(401);
+      res.end();
+      req.resume();
+      return;
+    }
+    handleCreateJob(req, res).catch((err) => {
+      console.error(`[transcriber] unexpected POST /jobs error: ${err.stack || err.message}`);
+      sendJson(res, 500, { error: 'internal_error', message: 'خطای داخلی سرویس رونویسی.' });
+    });
+    return;
+  }
+
+  const jobIdMatch = url.pathname.match(/^\/jobs\/([^/]+)$/);
+  if (req.method === 'GET' && jobIdMatch) {
+    if (!isAuthorized(req)) {
+      res.writeHead(401);
+      res.end();
+      req.resume();
+      return;
+    }
+    handleGetJob(req, res, decodeURIComponent(jobIdMatch[1]));
     return;
   }
 
