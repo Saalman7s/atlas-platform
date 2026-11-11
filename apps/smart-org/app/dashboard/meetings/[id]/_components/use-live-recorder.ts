@@ -40,25 +40,18 @@ const DRAIN_TIMEOUT_MS = 20_000
 
 // ──────────────────────────────────────────────── archive (card 6, §۲/۲.۲)
 //
-// A SECOND, independent recording of the same source: `MediaRecorder`
-// Opus webm, restarted every `ARCHIVE_PART_SECONDS` so each part is its
-// own complete, independently-decodable container (a `timeslice` to
+// A second `MediaRecorder` over the SAME stream as `useMicRecorder` —
+// §۲'s "دو جریان از یک میکروفون". `useMicRecorder` now exposes an
+// `onStream` callback (card 6d) so this hook receives the already-granted
+// `MediaStream` and never calls `getUserMedia`/`getDisplayMedia` on its
+// own. The archive is `MediaRecorder` Opus webm, restarted every
+// `ARCHIVE_PART_SECONDS` so each part is its own complete,
+// independently-decodable container (a `timeslice` to
 // `MediaRecorder.start()` would NOT give that — every chunk after the
 // first lacks its own header, exactly the trap §۲'s own table calls out).
 // This archive is for the second (`fa-large`) pass and for a human
 // listening back later, never for the live column — a dropped/late part
 // here must never slow or block that loop.
-//
-// 🔴 Deviation from §۲'s literal "two streams from one microphone": that
-// implies ONE `getUserMedia`/`getDisplayMedia` call feeding both this
-// archive and `@atlas/voice/client`'s own `useMicRecorder` AudioWorklet.
-// That package (not owned by this card) does not expose its internal
-// `MediaStream`, so this hook opens its OWN, independent capture instead.
-// Cost: a second permission grant the very first time (browsers remember
-// it after), and two live mic/tab tracks instead of one shared track —
-// acceptable here, not worth a cross-card change to a shared package for
-// this card alone. A future card can lift `useMicRecorder` to return its
-// stream and collapse this back to one capture.
 const ARCHIVE_PART_SECONDS = 60
 const ARCHIVE_MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm']
 const ARCHIVE_DB_NAME = 'smart-org-meeting-archive'
@@ -239,9 +232,10 @@ export function useLiveRecorder({
   const recordingRef = useRef(false)
   const mountedRef = useRef(true)
 
-  // archive (card 6a): a second, independent capture — see the header
-  // comment above `ARCHIVE_PART_SECONDS` for why it is not the same
-  // `MediaStream` as `useMicRecorder`'s.
+  // archive (card 6d): one `MediaStream` shared with `useMicRecorder` —
+  // received via `onStream` and stored here until `startArchive` picks it
+  // up. `useMicRecorder` owns the tracks; we never stop them.
+  const liveStreamRef = useRef<MediaStream | null>(null)
   const archiveMimeRef = useRef<string | undefined>(undefined)
   const archiveStreamRef = useRef<MediaStream | null>(null)
   const archiveRecorderRef = useRef<MediaRecorder | null>(null)
@@ -257,6 +251,12 @@ export function useLiveRecorder({
   const wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator
 
   const clearError = useCallback(() => setError(null), [])
+
+  // Receives the stream from `useMicRecorder` as soon as it is acquired,
+  // before the AudioWorklet is created (card 6d / §۲ "یک میکروفون").
+  const onStream = useCallback((stream: MediaStream) => {
+    liveStreamRef.current = stream
+  }, [])
 
   const applySegments = useCallback((incoming: SegmentRow[]) => {
     setSegments((prev) => mergeSegments(prev, incoming))
@@ -472,37 +472,24 @@ export function useLiveRecorder({
     archiveRecorderRef.current = createArchiveRecorder(index)
   }, [createArchiveRecorder])
 
-  /** Fire-and-forget from `start()` on purpose: a second permission grant
-   * (own capture, see the header comment) must never delay the live loop
-   * coming up. `pickArchiveMime() === undefined` (no `MediaRecorder`, or
-   * neither candidate mime supported) ⇒ archive stays off, silently — the
-   * live loop never knows this ran. */
-  const startArchive = useCallback(async (): Promise<void> => {
+  /** Called synchronously from `start()` after `recorder.start()` resolves,
+   * at which point `liveStreamRef.current` is already populated by the
+   * `onStream` callback (card 6d). `pickArchiveMime() === undefined` (no
+   * `MediaRecorder`, or neither candidate mime supported) ⇒ archive stays
+   * off, silently — the live loop never knows this ran. We never call
+   * `getUserMedia`/`getDisplayMedia` here; `useMicRecorder` owns the
+   * stream and its tracks. */
+  const startArchive = useCallback((): void => {
     const mime = pickArchiveMime()
     archiveMimeRef.current = mime
     if (mime === undefined) return
 
-    let stream: MediaStream
-    try {
-      if (meeting.audioSource === 'TAB') {
-        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
-        if (stream.getAudioTracks().length === 0) {
-          stream.getTracks().forEach((t) => t.stop())
-          throw new Error('tab shared without audio')
-        }
-      } else {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      }
-    } catch {
-      // Denied, or tab shared without audio — archive off, live loop (its
-      // own, already-granted capture) is completely unaffected.
-      archiveMimeRef.current = undefined
-      return
-    }
+    const stream = liveStreamRef.current
+    if (!stream) return // stream not ready — should not happen after recorder.start() resolves
+
     if (!recordingRef.current) {
-      // `stop()` already ran by the time this (fire-and-forget) async
-      // function got its stream — do not start recording into it.
-      stream.getTracks().forEach((t) => t.stop())
+      // `stop()` already ran before this was called — do not start the
+      // archive loop into a stream that is about to be torn down.
       return
     }
 
@@ -513,7 +500,7 @@ export function useLiveRecorder({
     archiveRestartTimerRef.current = setInterval(rotateArchive, ARCHIVE_PART_SECONDS * 1000)
     archiveDrainTimerRef.current = setInterval(() => void drainArchiveQueue(), ARCHIVE_DRAIN_MS)
     void refreshArchivePendingCount()
-  }, [meeting.audioSource, createArchiveRecorder, rotateArchive, drainArchiveQueue, refreshArchivePendingCount])
+  }, [createArchiveRecorder, rotateArchive, drainArchiveQueue, refreshArchivePendingCount])
 
   /** Mirror image of `startArchive()`, called from `stop()`. Stops the
    * restart/drain timers, stops the LAST archive `MediaRecorder` instance
@@ -539,7 +526,9 @@ export function useLiveRecorder({
         recorder.stop()
       })
     }
-    archiveStreamRef.current?.getTracks().forEach((t) => t.stop())
+    // Do NOT stop the stream's tracks — they are owned by `useMicRecorder`
+    // (card 6d). Just release the ref so the next recording session starts
+    // fresh.
     archiveStreamRef.current = null
     await archiveSendPromiseRef.current
     void refreshArchivePendingCount()
@@ -563,6 +552,7 @@ export function useLiveRecorder({
     chunkSeconds: CHUNK_SECONDS,
     source: meeting.audioSource === 'TAB' ? 'tab' : 'mic',
     onChunk: handleChunk,
+    onStream,
     onError: (err) => {
       const denied =
         err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')
@@ -651,8 +641,9 @@ export function useLiveRecorder({
       const archiveRecorder = archiveRecorderRef.current
       archiveRecorderRef.current = null
       if (archiveRecorder && archiveRecorder.state !== 'inactive') archiveRecorder.stop()
-      archiveStreamRef.current?.getTracks().forEach((t) => t.stop())
+      // Do NOT stop archiveStream tracks — owned by useMicRecorder (card 6d).
       archiveStreamRef.current = null
+      liveStreamRef.current = null
     }
   }, [releaseWakeLock])
 
@@ -687,9 +678,9 @@ export function useLiveRecorder({
     void poll()
     if (pollTimerRef.current) clearInterval(pollTimerRef.current)
     pollTimerRef.current = setInterval(() => void poll(), POLL_MS)
-    // 🔴 Fire-and-forget: the archive's own (second) permission grant must
-    // never delay the live loop above, which is already up by this point.
-    void startArchive()
+    // Synchronous: `recorder.start()` has already resolved and populated
+    // `liveStreamRef` via `onStream` — no second permission prompt (card 6d).
+    startArchive()
   }, [meeting.id, recorder, acquireWakeLock, poll, startArchive])
 
   const stop = useCallback(async () => {
