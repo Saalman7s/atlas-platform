@@ -1,13 +1,40 @@
 {
   "flows": [
     {
-      "name": "login-owner",
+      "name": "pm-wave-smo42-card10",
       "steps": [
-        { "goto": "/login" },
-        { "fill": ["input[name=mobile]", "09120000001"] },
-        { "fill": ["input[name=password]", "atlas1234"] },
-        { "click": "text=ادامه" },
-        { "waitForText": { "text": "پیامکی", "timeout": 15000 } }
+        { "storageState": { "load": "state/pm-owner.json" } },
+        { "goto": "/dashboard/projects" },
+        { "waitForText": { "text": "پروژه‌ی تازه", "timeout": 15000 } },
+        { "click": "button:has-text(\"پروژه‌ی تازه\")" },
+        { "fill": ["#pm-project-name", "تست مرورگری PM-M42-10 (flow-check)"] },
+        { "click": "[role=dialog] button:has-text(\"ساخت پروژه\")" },
+        { "waitForText": { "text": "تست مرورگری PM-M42-10 (flow-check)", "timeout": 15000 } },
+        { "goto": "/dashboard/projects" },
+        { "click": "a:has-text(\"تست مرورگری PM-M42-10 (flow-check)\")" },
+        { "waitForText": { "text": "فهرست پروژه‌ها", "timeout": 15000 } },
+        { "click": "text=تسک‌ها" },
+        { "waitForText": { "text": "تسک تازه", "timeout": 15000 } },
+        { "click": "button:has-text(\"تسک تازه\")" },
+        { "fill": ["#pm-task-subject", "تسک آزمون با مهلت (flow-check)"] },
+        { "fill": ["#pm-task-target", "3"] },
+        { "fill": ["#pm-task-output", "سه گزارش تحویل‌شده"] },
+        { "click": "text=انتخاب مهلت" },
+        { "click": "[aria-label*=\"آبان ۲۵\"]" },
+        { "click": "[role=dialog] button:has-text(\"ساخت تسک\")" },
+        { "waitForText": { "text": "تسک ساخته شد", "timeout": 15000 } },
+        { "click": "button:has-text(\"تسک تازه\")" },
+        { "fill": ["#pm-task-subject", "تسک پیش‌نویس بی مهلت (flow-check)"] },
+        { "click": "[role=dialog] button:has-text(\"ساخت تسک\")" },
+        { "waitForText": { "text": "پیش‌نویس", "timeout": 15000 } },
+        { "click": "tr:has-text(\"تسک آزمون با مهلت (flow-check)\") button[data-slot=dropdown-menu-trigger]" },
+        { "click": "text=واگذاری" },
+        { "click": "[role=dialog] button[role=combobox]" },
+        { "click": "[role=option]:has-text(\"سعید\")" },
+        { "click": "[data-slot=dialog-footer] button:has-text(\"واگذاری\")" },
+        { "waitForText": { "text": "تسک واگذار شد", "timeout": 15000 } },
+        { "goto": "/dashboard/projects/overview" },
+        { "waitForText": { "text": "تسک‌های باز", "timeout": 15000 } }
       ]
     }
   ]
