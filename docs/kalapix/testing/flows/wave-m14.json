@@ -1,0 +1,69 @@
+{
+  "flows": [
+    {
+      "name": "login-admin",
+      "steps": [
+        { "goto": "http://localhost:3011/login" },
+        { "fill": ["#email", "saeed.redman@live.com"] },
+        { "fill": ["#password", "admin123kalapix"] },
+        { "click": "button:has-text(\"ورود\")" },
+        { "expectUrl": "/dashboard$" },
+        { "storageState": { "save": "state/admin.json" } }
+      ]
+    },
+    {
+      "name": "missing-images-no-wc-product-hidden",
+      "steps": [
+        { "storageState": { "load": "state/admin.json" } },
+        { "goto": "http://localhost:3011/missing-images" },
+        { "fill": ["input[placeholder=\"جستجو در نام یا بارکد…\"]", "6260000000044"] },
+        { "expectText": "کالای بدون تصویر یافت نشد" }
+      ]
+    },
+    {
+      "name": "missing-images-count-matches-cards",
+      "steps": [
+        { "storageState": { "load": "state/admin.json" } },
+        { "goto": "http://localhost:3011/missing-images" },
+        { "expectText": "۳ کالا" },
+        { "expectText": "kpx-tester product 1" },
+        { "expectText": "kpx-tester product 2" },
+        { "expectText": "kpx-tester product 3" }
+      ]
+    },
+    {
+      "name": "missing-images-skip-regression",
+      "steps": [
+        { "storageState": { "load": "state/admin.json" } },
+        { "goto": "http://localhost:3011/missing-images" },
+        { "click": "button:has-text(\"پیدا نشد\") >> nth=0" },
+        { "expectText": "به ته فهرست رفت" }
+      ]
+    },
+    {
+      "name": "missing-images-red-messages",
+      "steps": [
+        { "storageState": { "load": "state/admin.json" } },
+        { "goto": "http://localhost:3011/missing-images" },
+        { "fill": ["input[placeholder=\"https://…\"] >> nth=1", "blob:https://example.com/abc"] },
+        { "click": "button:has-text(\"پیش‌نمایش\") >> nth=1" },
+        { "expectText": "blob:" },
+        { "fill": ["input[placeholder=\"https://…\"] >> nth=1", "https://example.com/"] },
+        { "click": "button:has-text(\"پیش‌نمایش\") >> nth=1" },
+        { "expectText": "اتصال" }
+      ]
+    },
+    {
+      "name": "missing-images-save-url-leading-trailing-space",
+      "steps": [
+        { "storageState": { "load": "state/admin.json" } },
+        { "goto": "http://localhost:3011/missing-images" },
+        { "fill": ["input[placeholder=\"https://…\"] >> nth=0", "  https://placehold.co/300x200.jpg  "] },
+        { "click": "button:has-text(\"پیش‌نمایش\") >> nth=0" },
+        { "click": "button:has-text(\"ثبت تصویر\") >> nth=0" },
+        { "expectText": "تصویر با موفقیت ثبت شد" },
+        { "expectText": "تأیید" }
+      ]
+    }
+  ]
+}

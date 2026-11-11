@@ -22,6 +22,7 @@ updated: ۱۴۰۵/۰۸/۲۰
 
 ## داده‌ی seed
 
+- ۱۴۰۵/۰۸/۲۱: بعد از KPX-M13 یک image روی یکی از بارکدهای seed (۶۲۶۰۰۰۰۰۰۰۳۳) باقی مانده بود و «۳ کالا» را به «۲ کالا» می‌شکست — پاکش با `DELETE FROM images WHERE barcode=...` قبل از هر wave جدید لازم است، نه فقط re-apply کردن SQL seed (که idempotent است و image را لمس نمی‌کند).
 - ۱۴۰۵/۰۸/۲۰: seed حداقلی برای /missing-images با psql روی `atlas-postgres-dev`/`kalapix_db` (یک site `o2-market.ir` + ۳ محصول با بارکد `626000000001{1,2,3}` + `store_products`/`sync_statuses(status='synced')`) — SQL کامل در `docs/kalapix/testing/seed-missing-images.sql`، idempotent با `ON CONFLICT DO NOTHING` روی `sites.name` / `products(barcode,tenantId)` / `store_products(siteId,sku)`.
 - ۱۴۰۵/۰۸/۲۱: این dev (پورت ۳۰۱۱) کاملاً خالی است: `/sites` «هنوز فروشگاهی اضافه نشده»، `/products` ۰ ردیف، `/missing-images` «کالای بدون تصویر یافت نشد» برای o2-market.ir. `ACCEPTANCE_TESTS.md` از ۴۵۴۸ ردیف `sync_statuses` می‌گوید یعنی این دیتابیس reset شده و دوباره seed/sync نشده — رفع آن کار impl-tester نیست.
 
@@ -37,10 +38,12 @@ updated: ۱۴۰۵/۰۸/۲۰
 
 ## فایل‌های flows
 
+- `docs/kalapix/testing/flows/wave-m14.json` — لاگین ADMIN + فیلتر جستجوی بارکد wpProductId=0 (باید «یافت نشد» بدهد) + «۳ کالا» و سه نام محصول (list+count) + «پیدا نشد» + پیام‌های قرمز blob/example.com + ذخیره‌ی URL با فاصله‌ی ابتدا/انتها (KPX-M14)، همه ok.
 - `docs/kalapix/testing/flows/wave-m13.json` — لاگین ADMIN + ذخیره‌ی URL موفق روی کارت اول + پیام‌های قرمز blob/example.com روی کارت دوم + «پیدا نشد» روی کارت اول (بعد از seed) (KPX-M13)، همه ok.
 
 ## سابقه‌ی موج‌ها
 
 <!-- یک سطر به ازای هر موج: تاریخ، موج، ok/failed، sha -->
+- ۱۴۰۵/۰۸/۲۱ — KPX-M14 (366f3ccd) — گیت دستی (`merge-base --is-ancestor`) ok، همه‌ی ۶ فلوی wave-m14.json ok: بارکد wpProductId=0 مخفی، شمارش «۳ کالا» با فهرست، «پیدا نشد»، پیام‌های قرمز، ثبت URL با فاصله — بدون نوشتن روی ووکامرس.
 - ۱۴۰۵/۰۸/۲۰ — KPX-M13 (a2a88843,1211638a,fe2c52c3) — گیت دستی ok، همه‌ی ۴ فلوی wave-m13.json ok (بعد از seed دستی)، ماتریس API ۷ حالت هم ok (جزئیات در گزارش impl-tester).
 - ۱۴۰۵/۰۸/۲۱ — KPX-M13 (a2a88843,1211638a) — گیت دستی ok، login-admin ok، دو فلوی محصول‌محور FAILED به‌دلیل نبود داده (نه باگ کارت).
