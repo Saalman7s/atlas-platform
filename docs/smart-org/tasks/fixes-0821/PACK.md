@@ -1,0 +1,19 @@
+# smart-org / fixes-0821 — سه رفع پس از استقرار prod (`SMO-M53`)
+
+spec: درخواست سعید ۱۴۰۵/۰۸/۲۱ (در گفتگوی SMO-M53): ۱) کد ورود از راه ربات شبک در بله به‌جای پیامک؛ ۲) ترتیب پیام‌های چت روی prod؛ ۳) فرود پس از ورود روی داشبورد و ستون دوم سایدبار مخصوص هر بخش. ترتیب: prod ی فعلی ⇒ این کارت‌ها ⇒ prod دوباره (هر دو استقرار کار CORE از راه PMO).
+status: **فقط جدول مالکیت همین فایل.** Commit prefix: `fix(smart-org):` / `feat(smart-org):`.
+
+## جدول مالکیت
+
+| # | کارت | وضع | agent | موج | paths | commit |
+|---|---|---|---|---|---|---|
+| [1](cards/1.md) | ترتیب پیام کاربر و پاسخ در چت | ⬜ | impl-build | 1 | `apps/smart-org/app/dashboard/chat/{queued-message.ts,components/session-chat.tsx,components/message-thread.tsx}`, `apps/smart-org/app/dashboard/chat/__checks__/**` | — |
+| [2](cards/2.md) | فرود روی داشبورد + ستون دوم بخش‌محور | ⬜ | impl-feature | 1 | `apps/smart-org/app/dashboard/page.tsx`, `apps/smart-org/components/layouts/sidebar/**`, `apps/smart-org/config/menu.ts` | — |
+
+## قاعده‌های خانه — در هر پرامپت واگذاری تکرار شود
+
+1. checkout مشترک روی `main`: فقط `git add <مسیر خودت>`، `git status` پیش از کامیت، `git commit -- <paths>`؛ push/برنچ/worktree نه.
+2. **`ledger.sh` نزن** (نه claim، نه add-session) — دفتر مال مدیر است.
+3. ۳۰۱۹، ۳۰۲۹ (prod)، ۴۰۳۶ و `svc-*` زنده‌اند: هیچ restart/kill/`pkill`؛ `next dev` بالا نیاور.
+4. کارت پنل = پیاده‌سازی + tsc (`cd apps/smart-org && ../../node_modules/.bin/tsc --noEmit -p .`)؛ سعید روی 3019 می‌سنجد.
+5. نزدیک ~۷۰ فراخوانی ابزار ⇒ گزارش نیمه‌کاره.
