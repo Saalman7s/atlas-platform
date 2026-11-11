@@ -239,6 +239,21 @@ export function useLiveRecorder({
   const recordingRef = useRef(false)
   const mountedRef = useRef(true)
 
+  // archive (card 6a): a second, independent capture — see the header
+  // comment above `ARCHIVE_PART_SECONDS` for why it is not the same
+  // `MediaStream` as `useMicRecorder`'s.
+  const archiveMimeRef = useRef<string | undefined>(undefined)
+  const archiveStreamRef = useRef<MediaStream | null>(null)
+  const archiveRecorderRef = useRef<MediaRecorder | null>(null)
+  const archiveNextIndexRef = useRef(0)
+  const archiveRestartTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const archiveDrainTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  /** Set synchronously inside each part's `onstop` (below) to the in-flight
+   * `sendArchivePart` promise — `stopArchive()` awaits exactly this one so
+   * the LAST part is either uploaded or queued before it returns, which is
+   * what lets `stop()` guarantee "flush before `finish`". */
+  const archiveSendPromiseRef = useRef<Promise<void>>(Promise.resolve())
+
   const wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator
 
   const clearError = useCallback(() => setError(null), [])
@@ -355,6 +370,192 @@ export function useLiveRecorder({
     [pump, markLocalGap],
   )
 
+  // ------------------------------------------------------------- archive
+
+  const refreshArchivePendingCount = useCallback(async () => {
+    const parts = await listArchiveParts(meeting.id)
+    if (mountedRef.current) setArchivePendingParts(parts.length)
+  }, [meeting.id])
+
+  /** One archive part: presign ⇒ `PUT`. Never throws and never touches
+   * `error`/the live loop — a failure here only queues the bytes for the
+   * drain loop and bumps the (non-blocking) counter, exactly the §۲.۲ rule
+   * this card calls out twice. */
+  const sendArchivePart = useCallback(
+    async (index: number, blob: Blob): Promise<void> => {
+      if (blob.size === 0) return
+      try {
+        const presignRes = await fetch(`/api/meetings/${meeting.id}/parts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ index }),
+        })
+        if (!presignRes.ok) throw new Error('archive presign failed')
+        const { url } = (await presignRes.json()) as { key?: string; url?: string }
+        if (!url) throw new Error('archive presign: no url')
+        const putRes = await fetch(url, { method: 'PUT', body: blob })
+        if (!putRes.ok) throw new Error('archive PUT failed')
+      } catch {
+        await queueArchivePart(meeting.id, index, blob)
+        void refreshArchivePendingCount()
+      }
+    },
+    [meeting.id, refreshArchivePendingCount],
+  )
+
+  /** Steady background heartbeat for whatever is stuck in IndexedDB — same
+   * presign+PUT as `sendArchivePart`, but for parts that already failed
+   * once. A part still rejected (stale retry past a closed meeting, see
+   * `parts/route.ts`'s own `ACCEPTED_STATUSES`) just stays queued for the
+   * next tick; it is never dropped silently. */
+  const drainArchiveQueue = useCallback(async (): Promise<void> => {
+    const parts = await listArchiveParts(meeting.id)
+    for (const part of parts) {
+      try {
+        const presignRes = await fetch(`/api/meetings/${meeting.id}/parts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ index: part.index }),
+        })
+        if (!presignRes.ok) continue
+        const { url } = (await presignRes.json()) as { key?: string; url?: string }
+        if (!url) continue
+        const putRes = await fetch(url, { method: 'PUT', body: part.blob })
+        if (!putRes.ok) continue
+        await removeArchivePart(part.id)
+      } catch {
+        // Stays queued, retried on the next `ARCHIVE_DRAIN_MS` tick / `online`.
+      }
+    }
+    void refreshArchivePendingCount()
+  }, [meeting.id, refreshArchivePendingCount])
+
+  /** One `MediaRecorder` instance over the archive's own stream, covering
+   * exactly one `ARCHIVE_PART_SECONDS` window. No `timeslice` is passed to
+   * `start()`, so `ondataavailable` fires exactly once, on `stop()`, with
+   * the whole part as a single self-contained container. */
+  const createArchiveRecorder = useCallback(
+    (index: number): MediaRecorder | null => {
+      const stream = archiveStreamRef.current
+      const mime = archiveMimeRef.current
+      if (!stream || mime === undefined) return null
+      let recorder: MediaRecorder
+      try {
+        recorder = new MediaRecorder(stream, { mimeType: mime })
+      } catch {
+        return null
+      }
+      const chunks: BlobPart[] = []
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.push(e.data)
+      }
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: mime })
+        archiveSendPromiseRef.current = sendArchivePart(index, blob)
+      }
+      recorder.start()
+      return recorder
+    },
+    [sendArchivePart],
+  )
+
+  /** `ARCHIVE_PART_SECONDS` tick: stop the current instance and start the
+   * next one immediately — NOT after awaiting the old one's `onstop`, or
+   * the stream would sit unrecorded for a network round trip every
+   * minute. Two independent `MediaRecorder`s over the same stream can
+   * overlap for the instant this takes; the browser does not mind. */
+  const rotateArchive = useCallback(() => {
+    const old = archiveRecorderRef.current
+    if (old && old.state !== 'inactive') old.stop()
+    const index = archiveNextIndexRef.current
+    archiveNextIndexRef.current += 1
+    archiveRecorderRef.current = createArchiveRecorder(index)
+  }, [createArchiveRecorder])
+
+  /** Fire-and-forget from `start()` on purpose: a second permission grant
+   * (own capture, see the header comment) must never delay the live loop
+   * coming up. `pickArchiveMime() === undefined` (no `MediaRecorder`, or
+   * neither candidate mime supported) ⇒ archive stays off, silently — the
+   * live loop never knows this ran. */
+  const startArchive = useCallback(async (): Promise<void> => {
+    const mime = pickArchiveMime()
+    archiveMimeRef.current = mime
+    if (mime === undefined) return
+
+    let stream: MediaStream
+    try {
+      if (meeting.audioSource === 'TAB') {
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
+        if (stream.getAudioTracks().length === 0) {
+          stream.getTracks().forEach((t) => t.stop())
+          throw new Error('tab shared without audio')
+        }
+      } else {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      }
+    } catch {
+      // Denied, or tab shared without audio — archive off, live loop (its
+      // own, already-granted capture) is completely unaffected.
+      archiveMimeRef.current = undefined
+      return
+    }
+    if (!recordingRef.current) {
+      // `stop()` already ran by the time this (fire-and-forget) async
+      // function got its stream — do not start recording into it.
+      stream.getTracks().forEach((t) => t.stop())
+      return
+    }
+
+    archiveStreamRef.current = stream
+    archiveNextIndexRef.current = 0
+    archiveRecorderRef.current = createArchiveRecorder(0)
+    archiveNextIndexRef.current = 1
+    archiveRestartTimerRef.current = setInterval(rotateArchive, ARCHIVE_PART_SECONDS * 1000)
+    archiveDrainTimerRef.current = setInterval(() => void drainArchiveQueue(), ARCHIVE_DRAIN_MS)
+    void refreshArchivePendingCount()
+  }, [meeting.audioSource, createArchiveRecorder, rotateArchive, drainArchiveQueue, refreshArchivePendingCount])
+
+  /** Mirror image of `startArchive()`, called from `stop()`. Stops the
+   * restart/drain timers, stops the LAST archive `MediaRecorder` instance
+   * and awaits its own `onstop` (which dispatches the final
+   * `sendArchivePart`), only THEN stops the archive stream's tracks — once,
+   * never per rotation — and finally awaits that last `sendArchivePart`
+   * itself, so the caller (`stop()`) only returns once the tail part has
+   * either landed or been queued. */
+  const stopArchive = useCallback(async (): Promise<void> => {
+    if (archiveRestartTimerRef.current) {
+      clearInterval(archiveRestartTimerRef.current)
+      archiveRestartTimerRef.current = null
+    }
+    if (archiveDrainTimerRef.current) {
+      clearInterval(archiveDrainTimerRef.current)
+      archiveDrainTimerRef.current = null
+    }
+    const recorder = archiveRecorderRef.current
+    archiveRecorderRef.current = null
+    if (recorder && recorder.state !== 'inactive') {
+      await new Promise<void>((resolve) => {
+        recorder.addEventListener('stop', () => resolve(), { once: true })
+        recorder.stop()
+      })
+    }
+    archiveStreamRef.current?.getTracks().forEach((t) => t.stop())
+    archiveStreamRef.current = null
+    await archiveSendPromiseRef.current
+    void refreshArchivePendingCount()
+  }, [refreshArchivePendingCount])
+
+  // §۲.۲ "هنگام online صف را خالی کن" — independent of the steady
+  // `ARCHIVE_DRAIN_MS` heartbeat, for the common case of a part queued
+  // while the browser was briefly offline.
+  useEffect(() => {
+    function onOnline() {
+      void drainArchiveQueue()
+    }
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [drainArchiveQueue])
+
   // -------------------------------------------------------------- recorder
 
   const recorder = useMicRecorder({
@@ -440,6 +641,18 @@ export function useLiveRecorder({
       if (pollTimerRef.current) clearInterval(pollTimerRef.current)
       pollTimerRef.current = null
       releaseWakeLock()
+      // Archive: same "timers + recorder, cleared" rule as the live loop
+      // above — best-effort only, no await (an unmount has no one left to
+      // report a late flush to).
+      if (archiveRestartTimerRef.current) clearInterval(archiveRestartTimerRef.current)
+      archiveRestartTimerRef.current = null
+      if (archiveDrainTimerRef.current) clearInterval(archiveDrainTimerRef.current)
+      archiveDrainTimerRef.current = null
+      const archiveRecorder = archiveRecorderRef.current
+      archiveRecorderRef.current = null
+      if (archiveRecorder && archiveRecorder.state !== 'inactive') archiveRecorder.stop()
+      archiveStreamRef.current?.getTracks().forEach((t) => t.stop())
+      archiveStreamRef.current = null
     }
   }, [releaseWakeLock])
 
@@ -474,7 +687,10 @@ export function useLiveRecorder({
     void poll()
     if (pollTimerRef.current) clearInterval(pollTimerRef.current)
     pollTimerRef.current = setInterval(() => void poll(), POLL_MS)
-  }, [meeting.id, recorder, acquireWakeLock, poll])
+    // 🔴 Fire-and-forget: the archive's own (second) permission grant must
+    // never delay the live loop above, which is already up by this point.
+    void startArchive()
+  }, [meeting.id, recorder, acquireWakeLock, poll, startArchive])
 
   const stop = useCallback(async () => {
     if (stoppingRef.current) return
@@ -489,12 +705,19 @@ export function useLiveRecorder({
       pollTimerRef.current = null
       releaseWakeLock()
 
+      // Archive: stop the last part, flush/queue it — run concurrently
+      // with the PCM drain below (independent uplinks), but awaited
+      // (`await archiveFlush`) before this function returns, so the tail
+      // part has landed-or-queued before the caller's `finish` POST.
+      const archiveFlush = stopArchive()
+
       // Drain before `live/stop`: the meeting leaves `LIVE` there, and a
       // chunk arriving after that would get a 409 and lose real audio.
       const deadline = Date.now() + DRAIN_TIMEOUT_MS
       while ((queueRef.current.length > 0 || pumpingRef.current) && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 200))
       }
+      await archiveFlush
 
       try {
         const res = await fetch(`/api/meetings/${meeting.id}/live/stop`, { method: 'POST' })
@@ -507,7 +730,7 @@ export function useLiveRecorder({
     } finally {
       stoppingRef.current = false
     }
-  }, [meeting.id, recorder, releaseWakeLock, poll])
+  }, [meeting.id, recorder, releaseWakeLock, poll, stopArchive])
 
   // ------------------------------------------------------- side-card writes
 
