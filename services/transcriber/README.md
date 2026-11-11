@@ -126,6 +126,62 @@ card).
   card's own instruction: "if fa-turbo cannot run under today's memory
   either, that is the finding."
 
+## Live sessions (SMO-M49 card 1 — meeting/class assistant, `docs/smart-org/tasks/meeting-assistant/PLAN.md` §2.2)
+
+One resident Python child (`worker/live_worker.py`) per live session loads the model **once** and decodes ~10 s PCM chunks as they
+arrive (a spawn per chunk would reload 2–3 GB every 10 s). Protocol to the child: JSON lines on stdin/stdout, PCM as base64
+(see the worker's docstring). At most **one** live session at a time.
+
+| endpoint | body | answer |
+|---|---|---|
+| `POST /live` | JSON `{model?, threads?}` | `200 {sessionId, model}` · `409 live_busy` · `503 insufficient_memory` / `model_unavailable` |
+| `POST /live/:id/chunk?seq=N` | raw PCM s16le mono 16 kHz (10 s ≈ 320 KB) | `200 {segments:[{startMs,endMs,text}], processingMs, lagMs, gap}` — times absolute from session start; duplicate `seq` is idempotent; a skipped `seq` sets `gap` · `404 session_not_found` · `500 worker_died` |
+| `DELETE /live/:id` | — | `204` |
+| `GET /health` | — | includes the live session (id, model, worker pid, last activity) |
+
+Decode is bounded: window = new chunk + 2 s overlap, capped at 12 s; `condition_on_previous_text=False`, no initial prompt,
+`no_repeat_ngram_size=3`, `repetition_penalty=1.1`, `max_new_tokens` from the window length, temperature ladder `[0.0, 0.2]`, and a
+post-filter dropping `compression_ratio > 2.4` / n-grams repeated ≥ 3×. (Before the bound one `fa-large` chunk looped for 32.7 s.)
+The session closes after `TRANSCRIBER_LIVE_IDLE_MS` without a chunk (never mid-decode); a chunk over `TRANSCRIBER_LIVE_CHUNK_TIMEOUT_MS`
+tears the session down. Child: nice 5, `oom_score_adj=1000`.
+
+| env | default | meaning |
+|---|---|---|
+| `TRANSCRIBER_LIVE_DEFAULT_MODEL` | `fa-large` | measured below |
+| `TRANSCRIBER_LIVE_THREADS` | `4` | measured below |
+| `TRANSCRIBER_LIVE_MIN_AVAILABLE_MB` | `3700` | fa-large peak 3030 MB + ~700 MB margin; gate is checked once, before loading |
+| `TRANSCRIBER_LIVE_IDLE_MS` | `60000` | |
+| `TRANSCRIBER_LIVE_CHUNK_MS` | `10000` | nominal chunk length (gap/lag sizing) |
+| `TRANSCRIBER_LIVE_CHUNK_TIMEOUT_MS` | `20000` | |
+| `TRANSCRIBER_LIVE_READY_TIMEOUT_MS` | `60000` | model load deadline |
+
+### Measured (dev LXC 103, 1405-08-20 ~02:50–03:05, scratch instance on port 4037, `MemAvailable` ≥ 3 GB before each run)
+
+Input: `~/.cache/transcriber-fixtures/fa-meeting-5min.wav` — 345 s of **concatenated FLEURS Persian read speech** (clean, single
+speaker per clip — *not* a noisy meeting; the real-meeting/class test is pending). 35 chunks of 10 s, driver `__checks__/live-feed.mjs`.
+
+| model | threads | load | peak RSS (VmHWM) | per-chunk median | p90 | max | gaps / lag |
+|---|---|---|---|---|---|---|---|
+| fa-turbo | 4 | 2.5 s | 2020 MB | 3.6 s | 7.0 s | 10.4 s | 0 / 0 |
+| fa-turbo | 6 | 2.3 s | 2025 MB | 3.3 s | 6.3 s | 9.3 s | 0 / 0 |
+| fa-turbo | 8 | 2.2 s | 2022 MB | 4.1 s | 8.0 s | 11.5 s | 0 / 0 |
+| **fa-large** | **4** | 2.2 s | 3029 MB | **5.0 s** | **5.5 s** | 10.0 s | 0 / 0 |
+| fa-large | 6 | 2.0 s | 3029 MB | 5.1 s | 6.0 s | 10.1 s | 0 / 0 |
+| fa-large | 8 | 2.1 s | 3030 MB | 5.7 s | 6.7 s | 13.6 s | 0 / 0 |
+
+- More threads did **not** help (shared host; 8 is worse) ⇒ default 4.
+- `fa-large` median 5.0 s ≤ 7 s rule ⇒ live default, and it is the better model on noisy audio (aatilis_ops transcribe README).
+  Its p90 is tighter than fa-turbo's.
+- No repetition loops in the 35 chunks after the decode bound. Known flaw: the 2 s overlap sometimes repeats a few words across a
+  chunk boundary (e.g. chunks 11/12 «او به خاطر تعهد…»); the panel should de-duplicate on display until the worker trims it.
+
+### Deploy (CORE — `/opt/transcriber` is root-owned and runs as `svc-transcriber`)
+
+Copy `server.js`, `env-loader.js`, `package.json` to `/opt/transcriber/app/` and **`worker/live_worker.py` to `/opt/transcriber/app/worker/`**;
+optionally add `TRANSCRIBER_LIVE_*` lines to `/etc/atlas/smart-org-transcriber.env` (defaults above are fine); `systemctl restart
+smart-org-transcriber`. The live worker reads models via the same `AATILIS_WHISPER_DIR`/`PYTHONPATH` the unit already uses. Watch
+host memory: one live session holds ~3 GB for the whole meeting.
+
 ## Start/stop
 
 ```bash
@@ -147,6 +203,12 @@ node services/transcriber/__checks__/run.js
 
 # Host-memory guard (fresh small → 503, fresh large → 200, stale → CT-only 200):
 node services/transcriber/__checks__/host-memavail.check.js
+
+# Live sessions (fake worker, no model):
+node services/transcriber/__checks__/live.check.js
+
+# Real measurement against a running instance:
+node services/transcriber/__checks__/live-feed.mjs --wav <16k mono wav> --model fa-large --threads 4 --base-url http://127.0.0.1:4037
 ```
 
 `run.js` starts a scratch instance against a fake tool dir
