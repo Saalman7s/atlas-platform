@@ -175,12 +175,58 @@ speaker per clip — *not* a noisy meeting; the real-meeting/class test is pendi
 - No repetition loops in the 35 chunks after the decode bound. Known flaw: the 2 s overlap sometimes repeats a few words across a
   chunk boundary (e.g. chunks 11/12 «او به خاطر تعهد…»); the panel should de-duplicate on display until the worker trims it.
 
+## `/jobs` — پاس دوم (SMO-M53 card 6/6b — batch second pass over a meeting's archived Opus parts, `jobs.js`/`s3-client.js`)
+
+One job at a time, FIFO by `createdAt`. A job downloads every audio object under its own `bucket`/`prefix` from S3/MinIO
+(`part-NNNN.*` keys sorted numerically, or a single uploaded file when there are no `part-*` keys), runs the unchanged
+`transcribe.py` CLI on each one in order — same spawn shape as `/transcribe`'s own `runJob` (nice 10, `ionice -c3` when the
+binary exists, `oom_score_adj=1000`) — and offsets each part's segment timestamps by the REAL cumulative duration of the
+parts before it (each part's own `مدت` front-matter field, never a nominal 60 s constant). Writes `transcript.json` /
+`transcript.md` / `transcript.srt` back under the same prefix.
+
+| endpoint | body | answer |
+|---|---|---|
+| `POST /jobs` | JSON `{bucket, prefix, model?}` | `202 {jobId}` · `400 bad_request` (missing bucket/prefix) · `503 model_unavailable` |
+| `GET /jobs/:id` | — | `200 {state, progress?, outputKeys?, error?}` · `404 job_not_found` |
+
+Both require the same `Authorization: Bearer $TRANSCRIBER_TOKEN` as every other endpoint; `401` otherwise.
+
+States: `queued` → (`waiting_live` | `waiting_memory`)\* → `running` → `done` | `failed`. `waiting_live` while a live session
+(`POST /live`) is open; `waiting_memory` while `memAvailableMb() < TRANSCRIBER_JOBS_MIN_AVAILABLE_MB`; either gate gives up
+(`failed`, wall time, not reset by flipping between the two gates) after `TRANSCRIBER_JOBS_MAX_WAIT_MS`. Only one job runs at
+a time — every other `queued`/waiting job is strictly FIFO behind it.
+
+Job state is persisted to `TRANSCRIBER_JOBS_STATE_FILE` on every change, so a restart reports a job `failed` with
+`error: "service_restarted"` instead of silently forgetting it — this service has no way to resume a job whose temp files and
+in-flight python child died with the old process.
+
+| env | default | meaning |
+|---|---|---|
+| `TRANSCRIBER_JOBS_DEFAULT_MODEL` | `fa-large` | used when a request omits `model` |
+| `TRANSCRIBER_JOBS_MIN_AVAILABLE_MB` | `3700` | same rationale as `TRANSCRIBER_LIVE_MIN_AVAILABLE_MB` — re-measure before trusting on a different machine |
+| `TRANSCRIBER_JOBS_MAX_WAIT_MS` | `21600000` (6h) | wall time a job may spend in `waiting_live`/`waiting_memory` combined before it gives up |
+| `TRANSCRIBER_JOBS_POLL_MS` | `5000` | how often the queue re-checks gates and dispatches the next FIFO job |
+| `TRANSCRIBER_JOBS_STATE_FILE` | `.runtime/jobs-state.json` | restart-surviving job snapshot |
+| `TRANSCRIBER_S3_ENDPOINT` | — (required for `/jobs`) | host only, no scheme/port |
+| `TRANSCRIBER_S3_PORT` | `9000` | |
+| `TRANSCRIBER_S3_USE_SSL` | `false` | |
+| `TRANSCRIBER_S3_ACCESS_KEY` | — (required for `/jobs`) | |
+| `TRANSCRIBER_S3_SECRET_KEY` | — (required for `/jobs`) | |
+| `TRANSCRIBER_S3_REGION` | `us-east-1` | MinIO ignores region correctness but SigV4 still needs *a* value on both sides |
+
+`TRANSCRIBER_S3_*` is read lazily, per job, not at startup — a deployment with no S3 env at all still starts and serves
+`/transcribe`/`/live` normally; a `/jobs` request on it fails that one job with `error: "jobs_not_configured"` rather than
+refusing to boot.
+
 ### Deploy (CORE — `/opt/transcriber` is root-owned and runs as `svc-transcriber`)
 
-Copy `server.js`, `env-loader.js`, `package.json` to `/opt/transcriber/app/` and **`worker/live_worker.py` to `/opt/transcriber/app/worker/`**;
-optionally add `TRANSCRIBER_LIVE_*` lines to `/etc/atlas/smart-org-transcriber.env` (defaults above are fine); `systemctl restart
-smart-org-transcriber`. The live worker reads models via the same `AATILIS_WHISPER_DIR`/`PYTHONPATH` the unit already uses. Watch
-host memory: one live session holds ~3 GB for the whole meeting.
+Copy `server.js`, `env-loader.js`, `package.json`, **`jobs.js`, `s3-client.js`** to `/opt/transcriber/app/` and
+**`worker/live_worker.py` to `/opt/transcriber/app/worker/`**; add `TRANSCRIBER_LIVE_*` and, for `/jobs`, the
+`TRANSCRIBER_JOBS_*`/`TRANSCRIBER_S3_*` keys above to `/etc/atlas/smart-org-transcriber.env` (the defaults are fine except
+`TRANSCRIBER_S3_*`, which has no default and must be set for `/jobs` to work at all); `systemctl restart
+smart-org-transcriber`. The live worker reads models via the same `AATILIS_WHISPER_DIR`/`PYTHONPATH` the unit already uses.
+Watch host memory: one live session holds ~3 GB for the whole meeting. After restarting, check the unit actually came back
+up: `curl -sf http://127.0.0.1:4036/health` (loopback only — run it ON the host/CT, not remotely).
 
 ## Start/stop
 
@@ -206,6 +252,10 @@ node services/transcriber/__checks__/host-memavail.check.js
 
 # Live sessions (fake worker, no model):
 node services/transcriber/__checks__/live.check.js
+
+# /jobs batch queue (fake S3, fake tool — auth, happy path with real
+# per-part durations, FIFO queued, waiting_live):
+node services/transcriber/__checks__/jobs.check.js
 
 # Real measurement against a running instance:
 node services/transcriber/__checks__/live-feed.mjs --wav <16k mono wav> --model fa-large --threads 4 --base-url http://127.0.0.1:4037
