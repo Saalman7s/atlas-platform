@@ -158,7 +158,11 @@ if (!fs.existsSync(TRANSCRIBER_LIVE_WORKER_PATH)) {
 // model resident for the whole meeting, not just one spawn — see
 // README.md "Live sessions" for the measured peak RSS this default is
 // derived from (re-measure before trusting it on a different machine).
-const TRANSCRIBER_LIVE_MIN_AVAILABLE_MB = Number(process.env.TRANSCRIBER_LIVE_MIN_AVAILABLE_MB) || 2560;
+const TRANSCRIBER_LIVE_MIN_AVAILABLE_MB = Number(process.env.TRANSCRIBER_LIVE_MIN_AVAILABLE_MB) || 3700;
+// Measured 1405-08-20: fa-large holds a 10 s chunk at median 5.0 s / p90 5.5 s
+// with 4 threads on this LXC (fa-turbo 3.6 s / 7.0 s) — fa-large is the live
+// default because it is the better model on noisy meeting audio.
+const TRANSCRIBER_LIVE_DEFAULT_MODEL = process.env.TRANSCRIBER_LIVE_DEFAULT_MODEL || 'fa-large';
 // Card: "idle close after TRANSCRIBER_LIVE_IDLE_MS (default 60000) kills
 // the child" — reset on every chunk, not just at session start.
 const TRANSCRIBER_LIVE_IDLE_MS = Number(process.env.TRANSCRIBER_LIVE_IDLE_MS) || 60_000;
@@ -908,7 +912,7 @@ async function handleCreateLiveSession(req, res) {
     }
 
     const requestedModel = body && typeof body.model === 'string' ? body.model.trim() : '';
-    const model = requestedModel || TRANSCRIBER_DEFAULT_MODEL;
+    const model = requestedModel || TRANSCRIBER_LIVE_DEFAULT_MODEL;
     if (!allowedModels.has(model)) {
       sendJson(res, 503, { error: 'model_unavailable', message: `مدل «${model}» آماده نیست.` });
       return;
