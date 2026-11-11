@@ -8,37 +8,17 @@
 //     text) and return `{ segments, isLiveOnly: true }`. The transcript tab
 //     shows a warning banner in this case.
 //
-// Same S3 / bucket setup as `app/api/meetings/[id]/audio/route.ts`.
 // Same access guard (`getMeetingAccess`) as all other meeting routes (§5
 // PLAN.md — 404 not 403).
 import { NextResponse } from 'next/server'
-import { Readable } from 'stream'
-import { S3Service } from '@atlas/s3'
 import { db } from '@/lib/db'
 import { currentUser } from '@/lib/current-user'
 import { meetingApiError } from '@/lib/meetings/errors'
 import { getMeetingAccess } from '@/lib/meetings/access'
+import { MEETINGS_BUCKET, readObjectText } from '@/lib/meetings/storage'
 import type { TranscriptApiResponse, TranscriptSegmentRow } from '@/app/dashboard/meetings/[id]/_review-types'
 
 export const dynamic = 'force-dynamic'
-
-const MEETINGS_BUCKET = process.env.SMART_ORG_MEETINGS_BUCKET || 'smart-org-meetings'
-
-let cachedS3: S3Service | null = null
-function s3(): S3Service {
-  if (cachedS3) return cachedS3
-  const ep = process.env.SMART_ORG_S3_ENDPOINT
-  if (!ep) throw new Error('SMART_ORG_S3_ENDPOINT تنظیم نشده است.')
-  cachedS3 = new S3Service({
-    endPoint: ep,
-    port: process.env.SMART_ORG_S3_PORT ? Number(process.env.SMART_ORG_S3_PORT) : undefined,
-    useSSL: process.env.SMART_ORG_S3_USE_SSL === 'true',
-    accessKey: process.env.SMART_ORG_S3_ACCESS_KEY ?? '',
-    secretKey: process.env.SMART_ORG_S3_SECRET_KEY ?? '',
-    region: process.env.SMART_ORG_S3_REGION,
-  })
-  return cachedS3
-}
 
 /** Same `normalizeTranscriptKey` logic as `lib/meetings/pipeline.ts` — strips
  * a leading bucket-name segment if someone accidentally stored the key with
@@ -47,14 +27,6 @@ function normalizeKey(raw: string): string {
   const bucket = MEETINGS_BUCKET
   if (raw.startsWith(`${bucket}/`)) return raw.slice(bucket.length + 1)
   return raw
-}
-
-async function streamToBuffer(stream: Readable): Promise<Buffer> {
-  const chunks: Buffer[] = []
-  for await (const chunk of stream) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array))
-  }
-  return Buffer.concat(chunks)
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -73,9 +45,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (meeting.transcriptKey) {
     try {
       const key = normalizeKey(meeting.transcriptKey)
-      const stream = await s3().download(MEETINGS_BUCKET, key)
-      const buf = await streamToBuffer(stream)
-      const json = JSON.parse(buf.toString('utf8')) as unknown
+      const text = await readObjectText(key)
+      const json = JSON.parse(text) as unknown
 
       // Tolerant parse — same shape as pipeline.ts uses
       if (

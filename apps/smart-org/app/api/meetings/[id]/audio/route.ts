@@ -10,47 +10,16 @@
 // play through the part. Short deliberately: audio is confidential and a
 // leaked URL should expire quickly. 15-minute browser sessions are covered
 // because the client re-fetches a fresh URL for each part just before playing.
-//
-// Same S3 setup (3-line local copy) as `lib/meetings/storage.ts`'s own
-// header explains: "a few duplicated lines is cheaper than a cross-card
-// dependency". Same bucket env-var convention.
 import { NextRequest, NextResponse } from 'next/server'
-import { S3Service } from '@atlas/s3'
 import { currentUser } from '@/lib/current-user'
 import { meetingApiError } from '@/lib/meetings/errors'
 import { getMeetingAccess } from '@/lib/meetings/access'
+import { MEETINGS_BUCKET, s3, partKey } from '@/lib/meetings/storage'
 
 export const dynamic = 'force-dynamic'
 
-const MEETINGS_BUCKET = process.env.SMART_ORG_MEETINGS_BUCKET || 'smart-org-meetings'
 /** Short-lived: enough to start playing; client re-fetches for each part. */
 const PRESIGN_EXPIRY_SECONDS = 5 * 60
-
-function pad4(n: number): string {
-  return String(n).padStart(4, '0')
-}
-
-/** `<meetingId>/part-NNNN.webm` — matches the shape `lib/meetings/storage.ts`
- * `partKey()` builds and the transcriber's `PART_KEY_RE` expects. */
-function partKey(meetingId: string, index: number): string {
-  return `${meetingId}/part-${pad4(index)}.webm`
-}
-
-let cachedS3: S3Service | null = null
-function s3(): S3Service {
-  if (cachedS3) return cachedS3
-  const ep = process.env.SMART_ORG_S3_ENDPOINT
-  if (!ep) throw new Error('SMART_ORG_S3_ENDPOINT تنظیم نشده است.')
-  cachedS3 = new S3Service({
-    endPoint: ep,
-    port: process.env.SMART_ORG_S3_PORT ? Number(process.env.SMART_ORG_S3_PORT) : undefined,
-    useSSL: process.env.SMART_ORG_S3_USE_SSL === 'true',
-    accessKey: process.env.SMART_ORG_S3_ACCESS_KEY ?? '',
-    secretKey: process.env.SMART_ORG_S3_SECRET_KEY ?? '',
-    region: process.env.SMART_ORG_S3_REGION,
-  })
-  return cachedS3
-}
 
 /** Maximum part index accepted. 60s × 10000 = ~167 hours — far beyond any
  * real meeting but bounded to prevent key-minting abuse. */

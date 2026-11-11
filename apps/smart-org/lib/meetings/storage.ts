@@ -46,7 +46,7 @@ function requireEnv(name: string): string {
 }
 
 let cachedS3: S3Service | null = null
-function s3(): S3Service {
+export function s3(): S3Service {
   if (cachedS3) return cachedS3
   cachedS3 = new S3Service({
     endPoint: requireEnv('SMART_ORG_S3_ENDPOINT'),
@@ -59,7 +59,7 @@ function s3(): S3Service {
   return cachedS3
 }
 
-function pad4(n: number): string {
+export function pad4(n: number): string {
   return String(n).padStart(4, '0')
 }
 
@@ -130,4 +130,31 @@ export async function presignWholeUpload(meetingId: string, ext: string): Promis
     expirySeconds: PART_PRESIGN_EXPIRY_SECONDS,
   })
   return { key, url }
+}
+
+/** Presigned GET URL for downloading one archive part. Used by the playback
+ * route to serve short-lived URLs to the browser for direct audio streaming. */
+export async function presignPartDownload(
+  meetingId: string,
+  index: number,
+  expirySeconds: number,
+): Promise<string> {
+  const key = partKey(meetingId, index)
+  return await s3().getPresignedUrl({
+    bucket: MEETINGS_BUCKET,
+    fileName: key,
+    expirySeconds,
+  })
+}
+
+/** Download and decode a stored object as UTF-8 text. Used by the transcript
+ * route to fetch transcript.json from MinIO. */
+export async function readObjectText(key: string): Promise<string> {
+  const stream = await s3().download(MEETINGS_BUCKET, key)
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array))
+  }
+  const buf = Buffer.concat(chunks)
+  return buf.toString('utf8')
 }

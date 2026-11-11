@@ -22,7 +22,7 @@
  */
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient, MeetingStatus } from '@prisma/smart-org-client'
-import { S3Service } from '@atlas/s3'
+import { MEETINGS_BUCKET as MEETINGS_BUCKET_DEFAULT, s3 } from '../../lib/meetings/storage'
 
 // ── CLI args ────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)
@@ -50,7 +50,7 @@ function requireEnv(name: string): string {
   return v
 }
 
-const MEETINGS_BUCKET = process.env.SMART_ORG_MEETINGS_BUCKET || 'smart-org-meetings'
+const MEETINGS_BUCKET = MEETINGS_BUCKET_DEFAULT
 
 const RETENTION_DAYS = parseInt(
   process.env.SMART_ORG_MEETINGS_AUDIO_RETENTION_DAYS || '30',
@@ -64,21 +64,6 @@ if (isNaN(RETENTION_DAYS) || RETENTION_DAYS < 1) {
 // ── Prisma client ───────────────────────────────────────────────────────────
 const adapter = new PrismaPg({ connectionString: dbUrl })
 const db = new PrismaClient({ adapter })
-
-// ── S3 client ───────────────────────────────────────────────────────────────
-let cachedS3: S3Service | null = null
-function s3(): S3Service {
-  if (cachedS3) return cachedS3
-  cachedS3 = new S3Service({
-    endPoint: requireEnv('SMART_ORG_S3_ENDPOINT'),
-    port: process.env.SMART_ORG_S3_PORT ? Number(process.env.SMART_ORG_S3_PORT) : undefined,
-    useSSL: process.env.SMART_ORG_S3_USE_SSL === 'true',
-    accessKey: requireEnv('SMART_ORG_S3_ACCESS_KEY'),
-    secretKey: requireEnv('SMART_ORG_S3_SECRET_KEY'),
-    region: process.env.SMART_ORG_S3_REGION,
-  })
-  return cachedS3
-}
 
 // ── Constants ───────────────────────────────────────────────────────────────
 /** Statuses that mean audio is still actively in use — skip these meetings. */
