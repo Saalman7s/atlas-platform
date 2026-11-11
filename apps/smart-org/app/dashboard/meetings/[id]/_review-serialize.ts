@@ -1,9 +1,12 @@
-// Serialisers for the review page — card 8a only. Mirroring `../_serialize.ts`
+// Serialisers for the review page — card 8a + 8b. Mirroring `../_serialize.ts`
 // pattern: Prisma types in, plain `_review-types.ts` DTOs out. Only imported
 // by the server component `page.tsx` and the API routes, never by a
 // `'use client'` file, so `import type` from `@/lib/db` is fine here.
-import type { Meeting, MeetingAttendee, MeetingItem } from '@/lib/db'
-import type { AttendeeRow, MeetingItemRow, ReviewMeetingDetail } from './_review-types'
+//
+// Card 8b additions: `audioDeletedAt`, `transcriptKey`, `partCount` in
+// `toReviewMeetingDetail`; `toVocabTermRow` for TERM suggestions.
+import type { Meeting, MeetingAttendee, MeetingItem, MeetingSuggestion } from '@/lib/db'
+import type { AttendeeRow, MeetingItemRow, ReviewMeetingDetail, VocabTermRow } from './_review-types'
 
 /** Prisma's `Meeting & { attendees: (MeetingAttendee & { membership: … | null })[] }` */
 export type MeetingWithResolvedAttendees = Meeting & {
@@ -68,5 +71,19 @@ export function toReviewMeetingDetail(meeting: MeetingWithResolvedAttendees): Re
     summary: meeting.summary,
     llmRoute: meeting.llmRoute ?? null,
     attendees: meeting.attendees.map(toAttendeeRow),
+    // Card 8b additions
+    audioDeletedAt: meeting.audioDeletedAt ? meeting.audioDeletedAt.toISOString() : null,
+    transcriptKey: meeting.transcriptKey ?? null,
+    partCount: meeting.partCount ?? 0,
+  }
+}
+
+/** Serialises a `MeetingSuggestion` with kind TERM for the notes tab. */
+export function toVocabTermRow(s: MeetingSuggestion): VocabTermRow {
+  return {
+    id: s.id,
+    term: s.text,
+    detail: s.detail,
+    atMs: s.atMs,
   }
 }
