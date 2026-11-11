@@ -107,6 +107,7 @@ export class ProductsService {
         ${storeJoinSQL}
         JOIN sync_statuses ss ON ss."storeProductId" = sp.id
         WHERE sp.barcode = p.barcode
+          AND sp."wpProductId" > 0
           AND ss.status <> 'not_in_wc'
           ${storeDomainClause}
       )
