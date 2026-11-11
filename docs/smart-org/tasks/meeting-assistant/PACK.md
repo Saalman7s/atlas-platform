@@ -11,7 +11,7 @@ Commit prefix: `feat(smart-org):` مگر کارت چیز دیگری بگوید. 
 |---|---|---|---|---|---|---|
 | [6a](cards/6a.md) | سیم‌کشی آرشیو MediaRecorder | ✅ | impl-build | 1 | `apps/smart-org/app/dashboard/meetings/[id]/_components/use-live-recorder.ts` | 1a321283 |
 | [6b](cards/6b.md) | چک `/jobs` + README + env | ✅ | impl-build | 1 | `services/transcriber/__checks__/jobs.check.js`, `services/transcriber/README.md`, `apps/smart-org/.env.example` | cc9a3e1f |
-| [6c](cards/6c.md) | اجرای واقعی `/jobs` روی ۴۰۳۷ | ⬜ | impl-build | 2 | `services/transcriber/README.md` (فقط بخش سنجش) | — |
+| [6c](cards/6c.md) | اجرای واقعی `/jobs` روی ۴۰۳۷ | ✅ | impl-build | 2 | `services/transcriber/README.md` (فقط بخش سنجش) | c57e0839 |
 | [6d](cards/6d.md) | آرشیو روی همان stream + پیام «پایان» | ✅ | impl-feature | 2 | `packages/core/voice/src/client/use-mic-recorder.ts`, `apps/smart-org/app/dashboard/meetings/[id]/_components/{use-live-recorder.ts,meeting-live.tsx}` | 4bfb3f08 |
 | [8a](cards/8a.md) | بازبینی: خلاصه + مصوبه/تسک | ✅ | impl-feature | 1 | `apps/smart-org/app/dashboard/meetings/[id]/page.tsx`, `apps/smart-org/app/dashboard/meetings/[id]/_components/review-*.tsx`, `apps/smart-org/app/api/meetings/[id]/items/**` | fb846f3c |
 | [8b](cards/8b.md) | بازبینی: متن با پخش + جزوه | ✅ | impl-feature | 2 | `apps/smart-org/app/dashboard/meetings/[id]/_components/review-{transcript,notes}*.tsx`, `apps/smart-org/app/api/meetings/[id]/audio/**` | 54313361 |
