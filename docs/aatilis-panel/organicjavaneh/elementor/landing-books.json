@@ -1,0 +1,535 @@
+[
+ {
+  "id": "d911270",
+  "elType": "container",
+  "settings": {
+   "content_width": "full"
+  },
+  "elements": [
+   {
+    "id": "7502cb4",
+    "elType": "widget",
+    "settings": {
+     "badge_text": "مطالعه، رشد و لذت فرهنگی",
+     "title_line_1": "کتاب و محصولات فرهنگی",
+     "title_line_2": "در بازارچه جوانه",
+     "description": "مطالعه، رشد و لذت فرهنگی",
+     "btn_1_text": "مشاهده همه محصولات",
+     "btn_2_text": "بازگشت به فروشگاه",
+     "feature_1": "ضمانت اصالت",
+     "feature_2": "ارسال سریع",
+     "feature_3": "پشتیبانی پاسخگو",
+     "hero_image": {
+      "url": "https://organicjavaneh.ir/wp-content/uploads/2026/11/کتاب-و-محصولات-فرهنگی-برای-همه-1.png",
+      "id": 1209,
+      "size": "",
+      "alt": "",
+      "source": "library"
+     }
+    },
+    "elements": [],
+    "widgetType": "javaneh_hero"
+   },
+   {
+    "id": "33d9c7f",
+    "elType": "container",
+    "settings": {
+     "padding": {
+      "unit": "px",
+      "top": "16",
+      "right": "20",
+      "bottom": "24",
+      "left": "20",
+      "isLinked": false
+     }
+    },
+    "elements": [
+     {
+      "id": "71b2d52",
+      "elType": "widget",
+      "settings": {
+       "text": "مشاهده همه‌ی محصولات ←",
+       "link": {
+        "url": "/product-category/books-culture/",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "lg",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     }
+    ],
+    "isInner": true
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "8c3d89e",
+  "elType": "container",
+  "settings": {
+   "content_width": "full"
+  },
+  "elements": [
+   {
+    "id": "0383ac4",
+    "elType": "widget",
+    "settings": {
+     "categories_list": [
+      {
+       "cat_name": "کتاب کودک و نوجوان",
+       "cat_icon": {
+        "value": "fas fa-child",
+        "library": "fa-solid"
+       },
+       "_id": "def735b",
+       "color_start": "#9d7349",
+       "color_end": "#6e4f30",
+       "cat_link": {
+        "url": "/product-category/books-culture/kids-teen-books/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "کتاب مذهبی",
+       "cat_icon": {
+        "value": "fas fa-mosque",
+        "library": "fa-solid"
+       },
+       "_id": "bf0d9c7",
+       "color_start": "#b5895c",
+       "color_end": "#8a6038",
+       "cat_link": {
+        "url": "/product-category/books-culture/religious-books/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "روان‌شناسی",
+       "cat_icon": {
+        "value": "fas fa-brain",
+        "library": "fa-solid"
+       },
+       "_id": "7e6f140",
+       "color_start": "#7a5736",
+       "color_end": "#52381f",
+       "cat_link": {
+        "url": "/product-category/books-culture/psychology-books/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "کتاب آموزشی",
+       "cat_icon": {
+        "value": "fas fa-graduation-cap",
+        "library": "fa-solid"
+       },
+       "_id": "4aa4a42",
+       "color_start": "#c49a6c",
+       "color_end": "#9a714a",
+       "cat_link": {
+        "url": "/product-category/books-culture/educational-books/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "داستان و رمان",
+       "cat_icon": {
+        "value": "fas fa-book-open",
+        "library": "fa-solid"
+       },
+       "_id": "3ec5112",
+       "color_start": "#9d7349",
+       "color_end": "#6e4f30",
+       "cat_link": {
+        "url": "/product-category/books-culture/fiction/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "تاریخی و اجتماعی",
+       "cat_icon": {
+        "value": "fas fa-landmark",
+        "library": "fa-solid"
+       },
+       "_id": "150c4fc",
+       "color_start": "#b5895c",
+       "color_end": "#8a6038",
+       "cat_link": {
+        "url": "/product-category/books-culture/history-society-books/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "محصولات فرهنگی",
+       "cat_icon": {
+        "value": "fas fa-theater-masks",
+        "library": "fa-solid"
+       },
+       "_id": "ee65215",
+       "color_start": "#7a5736",
+       "color_end": "#52381f",
+       "cat_link": {
+        "url": "/product-category/books-culture/cultural-products/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "هدایا و اقلام فرهنگی",
+       "cat_icon": {
+        "value": "fas fa-gift",
+        "library": "fa-solid"
+       },
+       "_id": "23ba639",
+       "color_start": "#c49a6c",
+       "color_end": "#9a714a",
+       "cat_link": {
+        "url": "/product-category/books-culture/cultural-gifts/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      }
+     ],
+     "heading_title": "زیرشاخه‌های کتاب و محصولات فرهنگی",
+     "heading_desc": "مطالعه، رشد و لذت فرهنگی",
+     "view_all_text": "مشاهده همه",
+     "view_all_btn_text": "مشاهده همه محصولات",
+     "modal_title": "زیرشاخه‌های کتاب و محصولات فرهنگی",
+     "modal_desc": "مطالعه، رشد و لذت فرهنگی"
+    },
+    "elements": [],
+    "widgetType": "javaneh_categories"
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "8c074ed",
+  "elType": "container",
+  "settings": {
+   "content_width": "full",
+   "padding": {
+    "unit": "px",
+    "top": "40",
+    "right": "20",
+    "bottom": "40",
+    "left": "20",
+    "isLinked": false
+   },
+   "background_background": "classic",
+   "background_color": "#eaf5e1"
+  },
+  "elements": [
+   {
+    "id": "4ca9716",
+    "elType": "widget",
+    "settings": {
+     "title": "بر اساس سن",
+     "header_size": "h2",
+     "align": "center",
+     "title_color": "#20331f",
+     "typography_typography": "custom",
+     "typography_font_size": {
+      "unit": "px",
+      "size": 28
+     },
+     "typography_font_weight": "700"
+    },
+    "elements": [],
+    "widgetType": "heading"
+   },
+   {
+    "id": "5ae4c18",
+    "elType": "container",
+    "settings": {
+     "flex_direction": "row",
+     "flex_wrap": "wrap",
+     "justify_content": "center",
+     "gap": {
+      "column": "12",
+      "row": "12",
+      "unit": "px",
+      "size": 12,
+      "isLinked": true
+     }
+    },
+    "elements": [
+     {
+      "id": "f3396e6",
+      "elType": "widget",
+      "settings": {
+       "text": "زیر ۳ سال",
+       "link": {
+        "url": "/shop/?filter_age-group=under-3",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "d32592d",
+      "elType": "widget",
+      "settings": {
+       "text": "۳ تا ۶ سال",
+       "link": {
+        "url": "/shop/?filter_age-group=3-6",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "fa6b56a",
+      "elType": "widget",
+      "settings": {
+       "text": "۷ تا ۱۰ سال",
+       "link": {
+        "url": "/shop/?filter_age-group=7-10",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "874cea9",
+      "elType": "widget",
+      "settings": {
+       "text": "بیش از ۱۰ سال",
+       "link": {
+        "url": "/shop/?filter_age-group=over-10",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "b71cdf2",
+      "elType": "widget",
+      "settings": {
+       "text": "بزرگسال",
+       "link": {
+        "url": "/shop/?filter_age-group=adult",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     }
+    ],
+    "isInner": true
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "d24a381",
+  "elType": "container",
+  "settings": {
+   "content_width": "full",
+   "padding": {
+    "unit": "px",
+    "top": "50",
+    "right": "20",
+    "bottom": "50",
+    "left": "20",
+    "isLinked": false
+   }
+  },
+  "elements": [
+   {
+    "id": "e957c6a",
+    "elType": "widget",
+    "settings": {
+     "title": "به‌زودی",
+     "header_size": "h2",
+     "align": "center",
+     "title_color": "#20331f",
+     "typography_typography": "custom",
+     "typography_font_size": {
+      "unit": "px",
+      "size": 30
+     },
+     "typography_font_weight": "700"
+    },
+    "elements": [],
+    "widgetType": "heading"
+   },
+   {
+    "id": "7d2ee01",
+    "elType": "widget",
+    "settings": {
+     "editor": "<p>محصولات این بخش در حال آماده‌سازی است — در همین حین از محصولات ارگانیک ما دیدن کنید.</p>",
+     "align": "center",
+     "text_color": "#20331f"
+    },
+    "elements": [],
+    "widgetType": "text-editor"
+   },
+   {
+    "id": "8ac85c8",
+    "elType": "container",
+    "settings": {},
+    "elements": [
+     {
+      "id": "0b97c20",
+      "elType": "widget",
+      "settings": {
+       "text": "مشاهده محصولات ارگانیک ←",
+       "link": {
+        "url": "/organic/",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "md",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     }
+    ],
+    "isInner": true
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "29b498f",
+  "elType": "container",
+  "settings": {
+   "content_width": "full"
+  },
+  "elements": [
+   {
+    "id": "f6b89a4",
+    "elType": "widget",
+    "settings": {
+     "badge_text": "مسئولیت اجتماعی",
+     "heading_text": "هر خرید شما،\nیک آجر برای ساختن آینده",
+     "description_text": "بخش عمده سود خرید شما صرف هزینه تحصیل و رشد کودکان مسجد امام حسن مجبتی میشود",
+     "charity_image": {
+      "url": "https://organicjavaneh.ir/wp-content/uploads/2026/02/ارگانیک-جوانه.webp",
+      "id": 45,
+      "size": "",
+      "alt": "",
+      "source": "library"
+     },
+     "stat_1_num": "۱۵۰+",
+     "stat_1_txt": "کودک تحت پوشش",
+     "stat_2_num": "۱۲",
+     "stat_2_txt": "پروژه فعال",
+     "stat_3_num": "۵",
+     "stat_3_txt": "سال فعالیت"
+    },
+    "elements": [],
+    "widgetType": "charity_section"
+   }
+  ],
+  "isInner": false
+ }
+]

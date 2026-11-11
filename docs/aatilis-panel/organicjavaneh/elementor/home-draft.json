@@ -1,0 +1,259 @@
+[
+ {
+  "id": "b845e39",
+  "elType": "container",
+  "settings": {
+   "content_width": "full",
+   "margin": {
+    "unit": "px",
+    "top": "0",
+    "right": "0",
+    "bottom": "0",
+    "left": "0",
+    "isLinked": false
+   },
+   "padding": {
+    "unit": "px",
+    "top": "0",
+    "right": "0",
+    "bottom": "0",
+    "left": "0",
+    "isLinked": true
+   },
+   "margin_mobile": {
+    "unit": "px",
+    "top": "-60",
+    "right": "0",
+    "bottom": "0",
+    "left": "0",
+    "isLinked": false
+   }
+  },
+  "elements": [
+   {
+    "id": "bb924f2",
+    "elType": "widget",
+    "settings": {
+     "badge_text": "تمام سود این فروشگاه، وقف رشد و تحصیل کودکان است.",
+     "title_line_1": "زندگی سالم،",
+     "title_line_2": "آینده روشن کودکان",
+     "description": "در «ارگانیک جوانه»، شما فقط یک محصول نمی‌خرید. بخش عمده سود خرید شما مستقیماً صرف هزینه‌های تحصیل رایگان، باشگاه ورزشی و توسعه فردی کودکان در مجتمع مسجد امام حسین (ع) و بنیاد رشد می‌شود. با هر خرید، یک آینده ساخته می‌شود.",
+     "btn_1_text": "خرید و حمایت",
+     "btn_2_text": "درباره بنیاد رشد",
+     "feature_1": "ضمانت اصالت",
+     "feature_2": "ارسال سریع",
+     "feature_3": "سیب سلامت",
+     "card_1_title": "کمک جمع‌آوری شده",
+     "card_1_val": "۵۴,۰۰۰,۰۰۰+",
+     "card_2_title": "حامیان جوانه",
+     "card_2_val": "۱,۲۵۰ نفر",
+     "_margin": {
+      "unit": "px",
+      "top": "-160",
+      "right": "0",
+      "bottom": "0",
+      "left": "0",
+      "isLinked": false
+     },
+     "_padding": {
+      "unit": "px",
+      "top": "0",
+      "right": "0",
+      "bottom": "0",
+      "left": "0",
+      "isLinked": true
+     },
+     "custom_css": ".jvn-content {\n    padding-top: 200px ! Important;\n}\n#jvn-wrapper-bb924f2 .jvn-btn-group {\n    display: flex !important;\n    flex-direction: row!important;\n    gap: 1rem !important;\n    padding-top: 1rem !important;\n}",
+     "hero_image": {
+      "url": "https://organicjavaneh.ir/wp-content/uploads/2026/02/ارگانیک-جوانه.webp",
+      "id": 45,
+      "size": "",
+      "alt": "",
+      "source": "library"
+     },
+     "title_typo_typography": "custom"
+    },
+    "elements": [],
+    "widgetType": "javaneh_hero"
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "45470b0",
+  "elType": "container",
+  "settings": [],
+  "elements": [
+   {
+    "id": "7581897",
+    "elType": "widget",
+    "settings": {
+     "categories_list": [
+      {
+       "cat_name": "خوراکی‌های ارگانیک و محلی",
+       "cat_icon": {
+        "value": "fas fa-leaf",
+        "library": "fa-solid"
+       },
+       "_id": "a432b73",
+       "color_start": "#86a35e",
+       "color_end": "#5c7a3b",
+       "cat_link": {
+        "url": "/organic/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "میوه و محصولات تازه",
+       "cat_icon": {
+        "value": "fas fa-apple-whole",
+        "library": "fa-solid"
+       },
+       "_id": "e0bc994",
+       "color_start": "#f0a85e",
+       "color_end": "#d97b1f",
+       "cat_link": {
+        "url": "/fresh/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "لوازم‌تحریر و نوشت‌افزار",
+       "cat_icon": {
+        "value": "fas fa-pencil",
+        "library": "fa-solid"
+       },
+       "_id": "95f8b2e",
+       "color_start": "#5c86b0",
+       "color_end": "#375877",
+       "cat_link": {
+        "url": "/stationery-shop/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "کتاب و محصولات فرهنگی",
+       "cat_icon": {
+        "value": "fas fa-book",
+        "library": "fa-solid"
+       },
+       "_id": "59cb6ed",
+       "color_start": "#9d7349",
+       "color_end": "#6e4f30",
+       "cat_link": {
+        "url": "/books/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "بازی‌های فکری و سرگرمی",
+       "cat_icon": {
+        "value": "fas fa-puzzle-piece",
+        "library": "fa-solid"
+       },
+       "_id": "578ac1c",
+       "color_start": "#8b74ac",
+       "color_end": "#5e4b7c",
+       "cat_link": {
+        "url": "/games/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      }
+     ],
+     "heading_title": "دنیاهای جوانه",
+     "heading_desc": "پنج دنیای رنگی بازارچه جوانه — از خوراکی ارگانیک تا بازی و سرگرمی",
+     "view_all_text": "مشاهده همه",
+     "view_all_btn_text": "همه دسته‌بندی‌ها",
+     "modal_title": "دسته‌بندی محصولات",
+     "modal_desc": "از بین تمام دسته‌بندی‌ها انتخاب کنید"
+    },
+    "elements": [],
+    "widgetType": "javaneh_categories"
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "79d08d2",
+  "elType": "container",
+  "settings": [],
+  "elements": [
+   {
+    "id": "6cb6715",
+    "elType": "widget",
+    "settings": {
+     "title": "فروش ویژه",
+     "subtitle": "برترین محصولات از دیدگاه مشتریان",
+     "btn_text": "مشاهده همه",
+     "query_type": "on_sale",
+     "slides_mobile": 1.3
+    },
+    "elements": [],
+    "widgetType": "javane_exact_product_slider"
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "c08c2a6",
+  "elType": "container",
+  "settings": [],
+  "elements": [
+   {
+    "id": "290fe51",
+    "elType": "widget",
+    "settings": {
+     "badge_text": "مسئولیت اجتماعی",
+     "heading_text": "هر خرید شما،\nیک آجر برای ساختن آینده",
+     "description_text": "بخش عمده سود خرید شما صرف هزینه تحصیل و رشد کودکان مسجد امام حسن مجبتی میشود",
+     "charity_image": {
+      "url": "https://organicjavaneh.ir/wp-content/uploads/2026/02/ارگانیک-جوانه.webp",
+      "id": 45,
+      "size": "",
+      "alt": "",
+      "source": "library"
+     },
+     "stat_1_num": "۱۵۰+",
+     "stat_1_txt": "کودک تحت پوشش",
+     "stat_2_num": "۱۲",
+     "stat_2_txt": "پروژه فعال",
+     "stat_3_num": "۵",
+     "stat_3_txt": "سال فعالیت"
+    },
+    "elements": [],
+    "widgetType": "charity_section"
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "a9b2155",
+  "elType": "container",
+  "settings": [],
+  "elements": [
+   {
+    "id": "3b04406",
+    "elType": "widget",
+    "settings": {
+     "title": "جدید ترین محصولات",
+     "subtitle": "قابلیت ارسال سریع",
+     "btn_text": "مشاهده همه",
+     "slides_mobile": 1.3
+    },
+    "elements": [],
+    "widgetType": "javane_exact_product_slider"
+   }
+  ],
+  "isInner": false
+ }
+]

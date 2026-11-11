@@ -180,3 +180,59 @@ child فعلی‌اند)؛ تنظیمات قالب و Header Builder وودما�
   «بسته‌های پیشنهادی» در منو.
 - 🔴 تأیید جدول §۳ و تغییر اسلاگ‌های فارسی موجود.
 - 🔴 application password + PDF/لیست/تصاویر محصولات.
+
+## ۶هـ. لندینگ‌ها و انتشار (کارت AAT-M4/۳، بریف اصلاحی سعید از راه PMO، ۱۴۰۵/۰۸/۲۱)
+
+> این بخش کارت §۶ج (page 1205، ویجت‌های بومی Elementor) را **منسوخ** می‌کند — سعید مستقیماً
+> دستور داد ویجت‌های سفارشی قالب (`javaneh_*`) برای هماهنگی بصری با هوم‌پیج زنده استفاده شوند،
+> نه ویجت‌های بومی Elementor.
+
+**۱۲۰۵ بازنشسته شد:** `DELETE /wp/v2/pages/1205` (بدون `force` ⇒ trash، نه حذف قطعی).
+`scripts/aatilis/organicjavaneh-home.py` و خروجی‌اش `docs/.../elementor/home.json` از مخزن حذف شدند
+(همین کامیت). ماژول مشترک `scripts/aatilis/organicjavaneh_elementor.py` ماند و پایه‌ی دو اسکریپت زیر شد.
+
+**۵ صفحه‌ی لندینگ — منتشرشده (`scripts/aatilis/organicjavaneh-landing.py --apply`، idempotent،
+ژورنال `~/داده/organicjavaneh/journal/landing-pages.json`):**
+
+| اسلاگ | id | URL | دسته‌ی محصول |
+|---|---|---|---|
+| organic | 1238 | https://organicjavaneh.ir/organic/ | `organic-local-food` (۴۹۲ محصول) |
+| fresh | 1239 | https://organicjavaneh.ir/fresh/ | `fresh-produce` (۰ محصول ⇒ بلوک «به‌زودی») |
+| stationery-shop | 1240 | https://organicjavaneh.ir/stationery-shop/ | `stationery` (۰ ⇒ «به‌زودی») |
+| books | 1241 | https://organicjavaneh.ir/books/ | `books-culture` (۰ ⇒ «به‌زودی») |
+| games | 1242 | https://organicjavaneh.ir/games/ | `games-hobbies` (۰ ⇒ «به‌زودی») |
+
+هر صفحه: `template=elementor_header_footer` (هدر/فوتر زنده‌ی سایت را نگه می‌دارد)، ویجت‌های بومی قالب
+`javaneh_hero` (با `hero_image` = بنر همان دنیا: 1211/1207/1208/1209/1210) + یک دکمه‌ی CTA واقعی زیر آن
+(چون دکمه‌های داخلی `javaneh_hero` در این سایت به `#` لینک می‌دهند — کنترل لینک در تنظیمات دیده نشد)،
+`javaneh_categories` برای کارت‌های زیرشاخه (همان شکل ریپیتر `categories_list` که از `_elementor_data` ی
+صفحه‌ی ۲۲ خوانده شد)، یک بخش فیلتر ویژه (مانده از کارت اصلی — `pa_food-feature`/`pa_use-case`/
+`pa_age-group`/`pa_players`، اسلاگ‌هایش از `wc/v3/products/attributes/<id>/terms` تأیید شد)، بخش محصولات،
+و `charity_section` با همان تنظیمات صفحه‌ی ۲۲ (کپی عین، نه بازسازی).
+محصولات: چون شکل فیلتر دسته‌ی ویجت سفارشی `javane_exact_product_slider` بدون دسترسی هاست/سورس تأیید
+نشد (صفحه‌ی ۲۲ فقط `query_type=on_sale`/پیش‌فرض را دارد)، برای organic شورت‌کد ووکامرسی
+`[products category="organic-local-food" limit="8" columns="4"]` استفاده شد — سنجیده‌شده، ۸ محصول واقعی
+دسته نمایش می‌دهد. سنجش: هر ۵ ⇒ 200 + متن کلیدی؛ CSS المنتور هر ۵ (`post-<id>.css`) ⇒ 200.
+
+**پیش‌نویس صفحه‌ی اصلی — کپی دقیق ۲۲ با یک ویجت عوض‌شده
+(`scripts/aatilis/organicjavaneh-home-draft.py --apply`، idempotent، ژورنال
+`~/داده/organicjavaneh/journal/home-draft.json`):**
+
+- page **1243** (draft، `status=draft`، منتشر **نشده**). عنوان «صفحه اصلی — نسخه دسته‌بندی جدید (پیش‌نویس)».
+- `_elementor_data`، `_elementor_page_settings`، `_elementor_edit_mode`، `_elementor_template_type` و
+  `template` عیناً از صفحه‌ی ۲۲ کپی شدند؛ فقط عنصر `[1][0]` (ویجت `javaneh_categories`) عوض شد:
+  `categories_list` = ۵ دنیای رنگی (ارگانیک/میوه/لوازم‌تحریر/کتاب/بازی) با گرادیان‌های سبز زیتونی،
+  نارنجی، آبی، قهوه‌ای، بنفش و آیکون‌های `fa-leaf`/`fa-apple-whole`/`fa-pencil`/`fa-book`/`fa-puzzle-piece`؛
+  `cat_link.url` به ۵ لندینگ بالا؛ `heading_title` ⇒ «دنیاهای جوانه». عناصر `[0]` (هیرو)، `[2]`/`[4]`
+  (اسلایدر محصول)، `[3]` (charity) **بایت‌به‌بایت** با ۲۲ یکسان ماندند (سنجیده‌شده با مقایسه‌ی مستقیم).
+- سنجیده شد: `wp/v2/settings` هنوز `page_on_front=22`؛ `https://organicjavaneh.ir/` هنوز ۲۰۰ با محتوای فعلی.
+  پیش‌نمایش `https://organicjavaneh.ir/?page_id=1243&preview=true` بدون ورود به پیشخوان ۴۰۴ می‌دهد
+  (طبیعی برای draft؛ از `wp-admin/post.php?post=1243&action=elementor` با ورود دیده می‌شود).
+- **جایگزینی (با تأیید سعید):** `POST /wp/v2/pages/1243 {"status":"publish"}` سپس
+  `POST /wp/v2/settings {"page_on_front":1243}`.
+- **برگشت:** `POST /wp/v2/settings {"page_on_front":22}` (صفحه‌ی ۲۲ هرگز دست نخورد، همیشه زنده مانده).
+
+**بکاپ این مرحله:** `~/داده/organicjavaneh/backups/20261111-1620/` (settings، page 22 و 1205 با
+`context=edit`، menu-items منوی ۱۹) — پیش از حذف 1205 و ساخت لندینگ‌ها.
+
+**کارهایی که در این کارت عمداً انجام نشد (دستور صریح سعید):** منو (۱۹) و تنظیمات ووکامرس دست نخوردند.
