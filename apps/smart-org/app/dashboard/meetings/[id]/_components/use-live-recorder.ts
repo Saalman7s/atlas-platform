@@ -38,6 +38,116 @@ const MAX_PENDING = 2
 const RETRY_DELAY_MS = 1_200
 const DRAIN_TIMEOUT_MS = 20_000
 
+// ──────────────────────────────────────────────── archive (card 6, §۲/۲.۲)
+//
+// A SECOND, independent recording of the same source: `MediaRecorder`
+// Opus webm, restarted every `ARCHIVE_PART_SECONDS` so each part is its
+// own complete, independently-decodable container (a `timeslice` to
+// `MediaRecorder.start()` would NOT give that — every chunk after the
+// first lacks its own header, exactly the trap §۲'s own table calls out).
+// This archive is for the second (`fa-large`) pass and for a human
+// listening back later, never for the live column — a dropped/late part
+// here must never slow or block that loop.
+//
+// 🔴 Deviation from §۲'s literal "two streams from one microphone": that
+// implies ONE `getUserMedia`/`getDisplayMedia` call feeding both this
+// archive and `@atlas/voice/client`'s own `useMicRecorder` AudioWorklet.
+// That package (not owned by this card) does not expose its internal
+// `MediaStream`, so this hook opens its OWN, independent capture instead.
+// Cost: a second permission grant the very first time (browsers remember
+// it after), and two live mic/tab tracks instead of one shared track —
+// acceptable here, not worth a cross-card change to a shared package for
+// this card alone. A future card can lift `useMicRecorder` to return its
+// stream and collapse this back to one capture.
+const ARCHIVE_PART_SECONDS = 60
+const ARCHIVE_MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm']
+const ARCHIVE_DB_NAME = 'smart-org-meeting-archive'
+const ARCHIVE_DB_VERSION = 1
+const ARCHIVE_STORE = 'pending-parts'
+/** How often the drain loop retries whatever is still stuck in IndexedDB
+ * while recording is active. Independent of `RETRY_DELAY_MS` (that one is
+ * the live-chunk path's single immediate retry) — this one is a steady
+ * background heartbeat for a queue that can hold entries for a long time. */
+const ARCHIVE_DRAIN_MS = 15_000
+
+interface ArchivePartEntry {
+  id?: number
+  meetingId: string
+  index: number
+  blob: Blob
+}
+
+function archiveDbSupported(): boolean {
+  return typeof indexedDB !== 'undefined'
+}
+
+function openArchiveDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(ARCHIVE_DB_NAME, ARCHIVE_DB_VERSION)
+    request.onupgradeneeded = () => {
+      const db = request.result
+      if (!db.objectStoreNames.contains(ARCHIVE_STORE)) {
+        db.createObjectStore(ARCHIVE_STORE, { keyPath: 'id', autoIncrement: true })
+      }
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+async function queueArchivePart(meetingId: string, index: number, blob: Blob): Promise<void> {
+  if (!archiveDbSupported()) return
+  try {
+    const db = await openArchiveDb()
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(ARCHIVE_STORE, 'readwrite')
+      tx.objectStore(ARCHIVE_STORE).add({ meetingId, index, blob } satisfies ArchivePartEntry)
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+  } catch {
+    // No IndexedDB, quota exceeded, or a mid-upgrade transient failure —
+    // this one part is lost. Best-effort, as documented above; the next
+    // part 60s later is unaffected.
+  }
+}
+
+async function listArchiveParts(meetingId: string): Promise<ArchivePartEntry[]> {
+  if (!archiveDbSupported()) return []
+  try {
+    const db = await openArchiveDb()
+    return await new Promise<ArchivePartEntry[]>((resolve, reject) => {
+      const tx = db.transaction(ARCHIVE_STORE, 'readonly')
+      const request = tx.objectStore(ARCHIVE_STORE).getAll()
+      request.onsuccess = () => resolve((request.result as ArchivePartEntry[]).filter((e) => e.meetingId === meetingId))
+      request.onerror = () => reject(request.error)
+    })
+  } catch {
+    return []
+  }
+}
+
+async function removeArchivePart(id: number | undefined): Promise<void> {
+  if (!archiveDbSupported() || id === undefined) return
+  try {
+    const db = await openArchiveDb()
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(ARCHIVE_STORE, 'readwrite')
+      tx.objectStore(ARCHIVE_STORE).delete(id)
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+  } catch {
+    // Worst case this id is retried once more and the server just gets
+    // the same part's bytes again (`PUT` to the same key is idempotent).
+  }
+}
+
+function pickArchiveMime(): string | undefined {
+  if (typeof MediaRecorder === 'undefined') return undefined
+  return ARCHIVE_MIME_CANDIDATES.find((m) => MediaRecorder.isTypeSupported(m))
+}
+
 export type LivePhase = 'idle' | 'starting' | 'recording' | 'stopping' | 'ended'
 
 interface PendingChunk {
@@ -64,6 +174,11 @@ export interface UseLiveRecorderResult {
   wakeLockSupported: boolean
   wakeLockActive: boolean
   pendingChunks: number
+  /** Archive parts that failed their first upload and are waiting in
+   * IndexedDB for the drain loop — a small, non-blocking signal only
+   * (§۲.۲'s own rule: a failure here must never stop the live loop or
+   * show as a hard error). Not yet wired into any view in this card. */
+  archivePendingParts: number
   start: () => Promise<void>
   stop: () => Promise<void>
   /** Latest known position in the recording, for `atMs` on a new note. */
@@ -105,6 +220,7 @@ export function useLiveRecorder({
   const [error, setError] = useState<string | null>(null)
   const [wakeLockActive, setWakeLockActive] = useState(false)
   const [pendingChunks, setPendingChunks] = useState(0)
+  const [archivePendingParts, setArchivePendingParts] = useState(0)
 
   // ids present at first paint — everything else arrived live and gets the
   // typing effect (§۲ «متن برایم تایپ شود»).
@@ -463,6 +579,7 @@ export function useLiveRecorder({
     wakeLockSupported,
     wakeLockActive,
     pendingChunks,
+    archivePendingParts,
     start,
     stop,
     currentMs,
