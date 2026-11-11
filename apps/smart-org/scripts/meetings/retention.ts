@@ -131,11 +131,18 @@ async function main(): Promise<void> {
   let hadError = false
 
   for (const meeting of meetings) {
-    const prefix = meeting.audioPrefix
+    // audioPrefix is `smart-org-meetings/<id>/` — the bucket name is embedded as a
+    // path segment (see lib/meetings/meetings.ts). Strip it so we get the key
+    // prefix within the bucket: `<id>/`.
+    const bucketPrefix = MEETINGS_BUCKET + '/'
+    const keyPrefix = meeting.audioPrefix.startsWith(bucketPrefix)
+      ? meeting.audioPrefix.slice(bucketPrefix.length)
+      : meeting.audioPrefix
+
     // list all objects under prefix
     let allKeys: string[]
     try {
-      allKeys = await s3().listFiles(MEETINGS_BUCKET, prefix)
+      allKeys = await s3().listFiles(MEETINGS_BUCKET, keyPrefix)
     } catch (err) {
       console.error(`[retention] خطا در listFiles جلسه ${meeting.id}: ${err}`)
       hadError = true
