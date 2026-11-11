@@ -6,8 +6,12 @@ export interface SMSConfig {
   lineNumber?: string
   templateId?: string
   devMode?: boolean
+  /** Bale Safir OAuth client id (bale-safir provider only). */
+  clientId?: string
+  /** Bale Safir OAuth client secret (bale-safir provider only). */
+  clientSecret?: string
   /** Which provider this config targets. Defaults to 'sms-ir' when omitted, for backward compatibility. */
-  provider?: 'sms-ir' | 'melipayamak' | 'kavenegar' | 'custom'
+  provider?: 'sms-ir' | 'melipayamak' | 'kavenegar' | 'custom' | 'bale-safir'
 }
 
 export interface SMSResponse {
