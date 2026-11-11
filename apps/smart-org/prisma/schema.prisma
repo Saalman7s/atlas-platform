@@ -79,14 +79,17 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  memberships       Membership[]
-  platformAdmin     PlatformAdmin?
-  notifications     Notification[]
-  accessLogs        AccessLog[]
-  chatConversations ChatConversation[]
-  consoleDevices    ConsoleDevice[]
-  consoleAuditLogs  ConsoleAuditLog[]
-  stationSchedules  StationSchedule[]
+  memberships         Membership[]
+  platformAdmin       PlatformAdmin?
+  notifications       Notification[]
+  accessLogs          AccessLog[]
+  chatConversations   ChatConversation[]
+  consoleDevices      ConsoleDevice[]
+  consoleAuditLogs    ConsoleAuditLog[]
+  stationSchedules    StationSchedule[]
+  // کارت ۷ fixes-0821 — پیوند پیام‌رسان (کد ورود بله/روبیکا به‌جای پیامک)
+  messengerLinks      MessengerLink[]
+  messengerLinkTokens MessengerLinkToken[]
 }
 
 model PlatformAdmin {
@@ -131,6 +134,9 @@ model Workspace {
   // ت۲۲ — نصبی که این محیط کاری روی آن اجرا می‌شود. SAAS معمولاً NULL می‌ماند؛
   // ON_PREMISE همیشه پر است، چون نصب on-prem «همیشه متصل، لایسنس‌دار و شناسایی‌شده» است.
   installationId      String?
+  // کارت ۷ fixes-0821 — کد ورود این محیط کاری از کدام کانال می‌رود؛ تصمیم سعید:
+  // «خودمان بله» → اینجا در migration مقدار aatilis به BALE ست می‌شود.
+  loginCodeChannel    LoginCodeChannel @default(SMS)
   isActive            Boolean        @default(true)
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
@@ -1590,4 +1596,63 @@ model MeetingItem {
   @@index([meetingId, kind])
   @@index([meetingId, state])
   @@index([assigneeMembershipId])
+}
+
+// ─────────────────────────────────────────────────────────
+// کارت ۷ fixes-0821 (SMO-M53) — پیوند پیام‌رسان کاربر + کانال کد ورود هر محیط کاری
+// درخواست سعید: کد ورود از راه ربات شبک در بله به‌جای پیامک.
+// ─────────────────────────────────────────────────────────
+
+enum MessengerPlatform {
+  BALE
+  RUBIKA
+}
+
+enum LoginCodeChannel {
+  SMS
+  BALE
+  RUBIKA
+}
+
+/// اتصال کاربر به حساب پیام‌رسانش (بله/روبیکا) — برای ارسال کد ورود و اعلان‌ها.
+/// یک کاربر در هر پلتفرم حداکثر یک پیوند دارد؛ یک chat فقط به یک کاربر وصل می‌شود.
+model MessengerLink {
+  id         String            @id @default(cuid())
+  userId     String
+  platform   MessengerPlatform
+  chatId     String
+  linkedAt   DateTime          @default(now())
+  lastUsedAt DateTime?
+
+  // حذف User یعنی پیوندهای پیام‌رسانش هم حذف می‌شوند — بدون کاربر معنا ندارند.
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platform])
+  @@unique([platform, chatId])
+}
+
+/// توکن یک‌بارمصرف برای پیوند حساب پیام‌رسان (لینک/دستور start در بات).
+/// payload همان چیزی است که در لینک start قرار می‌گیرد؛ پس از مصرف usedAt ست می‌شود.
+model MessengerLinkToken {
+  id        String            @id @default(cuid())
+  userId    String
+  platform  MessengerPlatform
+  payload   String            @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime          @default(now())
+
+  // حذف User یعنی توکن‌های پیوندش هم حذف می‌شوند.
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  // بهبود روی کارت: پاک‌سازی دوره‌ای توکن‌های منقضی بدون این ایندکس روی جدول رشدیابنده full scan می‌شود.
+  @@index([expiresAt])
+}
+
+/// آخرین update_id خوانده‌شده‌ی هر پلتفرم پیام‌رسان — polling idempotent (بدون پیام تکراری/جاافتاده).
+model MessengerCursor {
+  platform  MessengerPlatform @id
+  offset    BigInt
+  updatedAt DateTime          @updatedAt
 }
