@@ -409,6 +409,7 @@ services:
         cd /app/packages/core/database && \
         /app/node_modules/.bin/prisma generate --config=prisma.config.kalapix.ts && \
         cd /app && \
+        npm_config_trust_lockfile=true pnpm_config_verify_deps_before_run=false \
         /app/node_modules/.bin/turbo run build --filter=@atlas/kalapix-api && \
         cd /app/packages/core/database && \
         /app/node_modules/.bin/prisma db push --config=prisma.config.kalapix.ts && \
