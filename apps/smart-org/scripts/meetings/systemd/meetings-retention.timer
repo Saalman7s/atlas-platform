@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily timer for Smart-Org meeting audio retention
+
+[Timer]
+# روزانه ۰۳:۳۰ — کم‌ترین بار روی سرور
+OnCalendar=*-*-* 03:30:00
+# اگر سرور در زمان اجرا خاموش بود، اولین فرصت بعدی اجرا می‌کند
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
