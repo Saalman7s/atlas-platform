@@ -70,16 +70,27 @@ function ProductImageForm({
   }
 
   // URL preview — fetches bytes via the existing fetch-url proxy so the
-  // same image the operator sees is what gets uploaded.
+  // same image the operator sees is what gets uploaded. `blob:` URLs are
+  // caught here, before any request: they only resolve inside the browser
+  // tab that created them, so the kalapix-api server can never fetch one —
+  // sending it anyway would just surface a confusing generic server error.
   const urlFetchMutation = useMutation({
-    mutationFn: (url: string): Promise<{ ok: boolean; error?: string; ext?: string; dataUrl?: string }> =>
-      url.startsWith('data:image/')
-        ? Promise.resolve({ ok: true, dataUrl: url, ext: `.${url.slice(11).split(/[;,]/)[0] || 'jpg'}` })
-        : kalapixRequest<{ ok: boolean; error?: string; ext?: string; dataUrl?: string }>('images/fetch-url', {
+    mutationFn: (url: string): Promise<{ ok: boolean; error?: string; ext?: string; dataUrl?: string }> => {
+      if (url.startsWith('data:image/')) {
+        return Promise.resolve({ ok: true, dataUrl: url, ext: `.${url.slice(11).split(/[;,]/)[0] || 'jpg'}` })
+      }
+      if (url.startsWith('blob:')) {
+        return Promise.resolve({
+          ok: false,
+          error: 'آدرس blob: فقط در مرورگر خودتان معتبر است — روی عکس راست‌کلیک کنید و «Copy image» را بزنید، یا فایل را با «انتخاب فایل» بار کنید',
+        })
+      }
+      return kalapixRequest<{ ok: boolean; error?: string; ext?: string; dataUrl?: string }>('images/fetch-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url }),
-      }),
+      })
+    },
     onSuccess: async (result) => {
       if (!result.ok || !result.dataUrl) {
         toast.error(result.error ?? 'دریافت تصویر از URL ناموفق بود')
