@@ -19,12 +19,61 @@ import type { TickStatus } from './delivery-tick'
  * Pinned ticks:   'sending' | 'sent' | 'queued'
  * Unpinned ticks: 'delivered' | 'error'  (placed in their real time position)
  *
+ * `confirmedByTranscript` — fixes SMO-M53 fixes card 1 (prod bug: a sent
+ * bubble stuck to the bottom forever, with the reply rendered above it). The
+ * evidence-poll that sets `msg.tick` runs once, right after send, and times
+ * out into 'sent'/'queued' when the delivery evidence check doesn't resolve
+ * in time; nothing ever re-polls it back to 'delivered'. But the transcript
+ * poll (separate mechanism) can independently confirm the same text arrived —
+ * when it has, the bubble must unpin even though the raw tick never changed.
+ *
  * Usage: filter `sentMessages` into `pinned` and `main` arrays before
  * rendering. Render `pinned` items after the last item in the main list
  * (and before the Status indicator block at the bottom).
  */
-export function pinQueuedMessage(msg: { tick: TickStatus }): boolean {
+export function pinQueuedMessage(msg: { tick: TickStatus }, confirmedByTranscript = false): boolean {
+  if (confirmedByTranscript) return false
   return msg.tick === 'sending' || msg.tick === 'sent' || msg.tick === 'queued'
+}
+
+/**
+ * The tick to actually *display* for a sent bubble: once the transcript has
+ * independently confirmed the message's text (see `pinQueuedMessage` above),
+ * it is 'delivered' regardless of what the one-shot evidence poll left in
+ * `msg.tick`.
+ */
+export function effectiveTick(tick: TickStatus, confirmedByTranscript: boolean): TickStatus {
+  return confirmedByTranscript ? 'delivered' : tick
+}
+
+/**
+ * The timestamp to sort a sent bubble by. `localAt` is the browser's
+ * `Date.now()` at send time (optimistic, before any server round-trip);
+ * `confirmedAt` is the server-stamped `at` of the transcript's own echo of
+ * this message, once seen. Preferring the server time once available fixes
+ * the SMO-M53 fixes card 1 clock-skew case: a browser clock running ahead of
+ * the server stamps the bubble with a timestamp later than it really was,
+ * which can sort an earlier-at reply above it. The server is authoritative
+ * once it has spoken.
+ */
+export function sentMessageSortAt(localAt: string, confirmedAt: string | undefined): string {
+  return confirmedAt ?? localAt
+}
+
+/**
+ * Stable chat-timeline comparator. Sorts ascending by ISO timestamp string;
+ * when two items carry the identical timestamp — including the "simultaneous"
+ * case a clock-skewed or coarsely-rounded reply can produce — the user's own
+ * message always sorts before a non-user item, so a reply can never render
+ * above the message it is replying to.
+ */
+export function compareChatOrder(
+  a: { at: string; isUser: boolean },
+  b: { at: string; isUser: boolean },
+): number {
+  if (a.at !== b.at) return a.at < b.at ? -1 : 1
+  if (a.isUser === b.isUser) return 0
+  return a.isUser ? -1 : 1
 }
 
 // ─── Send mode store ─────────────────────────────────────────────────────────

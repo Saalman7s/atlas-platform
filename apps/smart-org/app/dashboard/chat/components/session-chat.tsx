@@ -45,7 +45,14 @@ import { FileAttachments, formatFileSize } from './file-attachments'
 import { chatStrings, questionAnswerErrorFor } from '../strings'
 import { statusPlaceholder } from '../status-placeholder'
 import { outcomeToTickStatus, type TickStatus } from '../delivery-tick'
-import { pinQueuedMessage, getCurrentSendMode, queuedMessageStrings } from '../queued-message'
+import {
+  pinQueuedMessage,
+  effectiveTick,
+  sentMessageSortAt,
+  compareChatOrder,
+  getCurrentSendMode,
+  queuedMessageStrings,
+} from '../queued-message'
 import { activityStatus, type ActivityStatus } from '../activity-status'
 import { renderableLine, bubbleBodyText, secondaryDetail } from '../timeline-line'
 import { textDir, splitParagraphs } from '../text-dir'
@@ -456,6 +463,23 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
     sessionActive && isMobile,
   )
 
+  // SMO-M34/C, extended by SMO-M53 fixes card 1: text → server `at` for every
+  // user-type turn seen in the transcript. Used to (a) upgrade 'sent'/'queued'
+  // ticks to 'delivered' and unpin the bubble at render time — avoids a
+  // setState-in-effect while keeping the upgrade reactive to transcript polls
+  // — and (b) re-sort that bubble by the server's own timestamp instead of
+  // the browser's optimistic one (see `mergedItems` below).
+  const transcriptConfirmedAt = useMemo(() => {
+    // Value is `undefined` when the transcript confirmed the text but did not
+    // carry a usable `at` (older source) — `.has()` still answers (a), while
+    // (b) correctly falls back to the bubble's own optimistic `at` via `??`.
+    const m = new Map<string, string | undefined>()
+    for (const msg of transcriptMessages) {
+      if (msg.type === 'user' && msg.text && !m.has(msg.text)) m.set(msg.text, msg.at)
+    }
+    return m
+  }, [transcriptMessages])
+
   // Merge timeline lines, transcript messages, and sent messages into a
   // single time-sorted list.  Dedupe: a sent bubble whose text already
   // appears verbatim in a timeline line is dropped.  Transcript messages
@@ -530,7 +554,13 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       result.push({ kind: 'event', ev })
     }
 
-    // Sort ascending by ISO timestamp (string comparison is correct for ISO-8601).
+    function isUserItem(item: MergedItem): boolean {
+      return item.kind === 'sent' || (item.kind === 'transcript' && item.msg.type === 'user')
+    }
+
+    // Sort ascending by ISO timestamp (string comparison is correct for ISO-8601);
+    // ties are broken by compareChatOrder so a user message never renders
+    // after a reply stamped with the identical timestamp.
     result.sort((a, b) => {
       let ta: string
       let tb: string
@@ -541,18 +571,18 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
         if (a.msg.at) ta = a.msg.at
         else ta = a.msg.timestamp.length >= 16 ? a.msg.timestamp + ':00.000Z' : a.msg.timestamp
       } else if (a.kind === 'event') ta = a.ev.at
-      else ta = a.msg.at
+      else ta = sentMessageSortAt(a.msg.at, transcriptConfirmedAt.get(a.msg.text))
       if (b.kind === 'line') tb = b.line.at
       else if (b.kind === 'transcript') {
         if (b.msg.at) tb = b.msg.at
         else tb = b.msg.timestamp.length >= 16 ? b.msg.timestamp + ':00.000Z' : b.msg.timestamp
       } else if (b.kind === 'event') tb = b.ev.at
-      else tb = b.msg.at
-      return ta < tb ? -1 : ta > tb ? 1 : 0
+      else tb = sentMessageSortAt(b.msg.at, transcriptConfirmedAt.get(b.msg.text))
+      return compareChatOrder({ at: ta, isUser: isUserItem(a) }, { at: tb, isUser: isUserItem(b) })
     })
 
     return result
-  }, [lines, sentMessages, transcriptMessages, transcriptEvents])
+  }, [lines, sentMessages, transcriptMessages, transcriptEvents, transcriptConfirmedAt])
 
   // Filter out state-only heartbeat lines (working/blocked/done with no text).
   // These are session-console state transitions, not user-facing messages.
@@ -563,18 +593,6 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
       (item) => !(item.kind === 'line' && isStatusOnlyLine(item.line)),
     )
   }, [mergedItems])
-
-  // SMO-M34/C: Set of message texts that appear as user-type turns in the
-  // transcript. Used to upgrade 'sent'/'queued' ticks to 'delivered' at
-  // render time — avoids a setState-in-effect while keeping the upgrade
-  // reactive to transcript polls.
-  const transcriptConfirmedTexts = useMemo(() => {
-    const s = new Set<string>()
-    for (const m of transcriptMessages) {
-      if (m.type === 'user' && m.text) s.add(m.text)
-    }
-    return s
-  }, [transcriptMessages])
 
   // Derive whether the session is currently producing working-state heartbeats.
   // Used for the elapsed-time calculation only (keeps `workingRunStartedAt` logic clean).
@@ -1492,8 +1510,12 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
           {displayItems.map((item) => {
             if (item.kind === 'sent') {
               const { msg } = item
-              // SMO-M35/B: skip pinned bubbles — they are rendered after the list.
-              if (pinQueuedMessage(msg)) return null
+              // SMO-M35/B, fixed by SMO-M53 fixes card 1: skip pinned bubbles —
+              // they are rendered after the list — but a transcript-confirmed
+              // message is never pinned, even if its own tick poll never
+              // settled to 'delivered'.
+              const confirmed = transcriptConfirmedAt.has(msg.text)
+              if (pinQueuedMessage(msg, confirmed)) return null
               return (
                 <ChatMessageFrame
                   key={msg.id}
@@ -1502,7 +1524,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                     <>
                       {formatMessageTimeFa(msg.at)}
                       {/* SMO-M34/C: transcript confirmation upgrades tick to 'delivered' */}
-                      <DeliveryTick tick={transcriptConfirmedTexts.has(msg.text) ? 'delivered' : msg.tick} />
+                      <DeliveryTick tick={effectiveTick(msg.tick, confirmed)} />
                     </>
                   }
                 >
@@ -1667,9 +1689,11 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                The bubble shape follows the same markup as the sent bubbles
                above — only the toolbar row is added (Metronic chat-message.tsx
                pattern: `flex items-center gap-1 mt-3 pt-3 border-t`). */}
-          {sentMessages.filter(pinQueuedMessage).map((msg) => {
-            const effectiveTick = transcriptConfirmedTexts.has(msg.text) ? 'delivered' : msg.tick
-            const canInterrupt = (effectiveTick === 'sent' || effectiveTick === 'queued') && row?.state === 'working'
+          {sentMessages
+            .filter((msg) => pinQueuedMessage(msg, transcriptConfirmedAt.has(msg.text)))
+            .map((msg) => {
+            const tick = effectiveTick(msg.tick, transcriptConfirmedAt.has(msg.text))
+            const canInterrupt = (tick === 'sent' || tick === 'queued') && row?.state === 'working'
             const isBusy = interruptBusy === msg.id
             const errText = interruptError[msg.id]
             return (
@@ -1679,7 +1703,7 @@ export function SessionChat({ row, onBack, onSessionMutated }: SessionChatProps)
                 meta={
                   <>
                     {formatMessageTimeFa(msg.at)}
-                    <DeliveryTick tick={effectiveTick} />
+                    <DeliveryTick tick={tick} />
                   </>
                 }
                 actions={
