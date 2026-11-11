@@ -1,0 +1,14 @@
+{
+  "flows": [
+    {
+      "name": "login-owner",
+      "steps": [
+        { "goto": "/login" },
+        { "fill": ["input[name=mobile]", "09120000001"] },
+        { "fill": ["input[name=password]", "atlas1234"] },
+        { "click": "text=ادامه" },
+        { "waitForText": { "text": "پیامکی", "timeout": 15000 } }
+      ]
+    }
+  ]
+}
