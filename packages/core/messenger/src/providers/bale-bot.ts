@@ -11,7 +11,7 @@
 // see `redactToken`. This module itself never calls console/logger at all.
 
 import type { MessengerBot, MessengerStartEvent } from '../types'
-import { isValidPayload } from '../payload'
+import { isValidPayload, START_COMMAND } from '../payload'
 
 const DEFAULT_BASE_URL = 'https://tapi.bale.ai'
 const REQUEST_TIMEOUT_MS = 10_000
@@ -42,9 +42,6 @@ interface BaleMessage {
 interface BaleUpdate {
   message?: BaleMessage
 }
-
-/** Matches `/start payload` and `/start@botname payload` (Telegram-style deep links). */
-const START_COMMAND = /^\/start(?:@\S+)?\s+(\S+)$/
 
 function redactToken(message: string, token: string): string {
   return token ? message.split(token).join('[توکن]') : message

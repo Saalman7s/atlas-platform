@@ -11,6 +11,14 @@ export function isValidPayload(payload: string): boolean {
 }
 
 /**
+ * Matches `/start payload` and `/start@botname payload` (Telegram-style deep
+ * links, which Bale copies). Shared so every provider that recognises this
+ * command form stays in sync — Rubika's own deep link arrives differently
+ * (see `providers/rubika-bot.ts`), but still accepts a user typing this.
+ */
+export const START_COMMAND = /^\/start(?:@\S+)?\s+(\S+)$/
+
+/**
  * A fresh random deep-link payload, safe to embed in a `https://ble.ir/<bot>?start=<payload>`
  * URL as-is (base64url: only `[A-Za-z0-9_-]`, no padding).
  *
