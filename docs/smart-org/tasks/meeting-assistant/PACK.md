@@ -15,7 +15,7 @@ Commit prefix: `feat(smart-org):` مگر کارت چیز دیگری بگوید. 
 | [6d](cards/6d.md) | آرشیو روی همان stream + پیام «پایان» | ✅ | impl-feature | 2 | `packages/core/voice/src/client/use-mic-recorder.ts`, `apps/smart-org/app/dashboard/meetings/[id]/_components/{use-live-recorder.ts,meeting-live.tsx}` | 4bfb3f08 |
 | [8a](cards/8a.md) | بازبینی: خلاصه + مصوبه/تسک | ✅ | impl-feature | 1 | `apps/smart-org/app/dashboard/meetings/[id]/page.tsx`, `apps/smart-org/app/dashboard/meetings/[id]/_components/review-*.tsx`, `apps/smart-org/app/api/meetings/[id]/items/**` | fb846f3c |
 | [8b](cards/8b.md) | بازبینی: متن با پخش + جزوه | ✅ | impl-feature | 2 | `apps/smart-org/app/dashboard/meetings/[id]/_components/review-{transcript,notes}*.tsx`, `apps/smart-org/app/api/meetings/[id]/audio/**` | 54313361 |
-| [8c](cards/8c.md) | یک کلاینت S3 برای جلسه‌ها | ⬜ | impl-chore | 3 | `apps/smart-org/lib/meetings/storage.ts`, `apps/smart-org/app/api/meetings/[id]/audio/**`, `apps/smart-org/scripts/meetings/retention.ts` | — |
+| [8c](cards/8c.md) | یک کلاینت S3 برای جلسه‌ها | ✅ | impl-chore | 3 | `apps/smart-org/lib/meetings/storage.ts`, `apps/smart-org/app/api/meetings/[id]/audio/**`, `apps/smart-org/scripts/meetings/retention.ts` | dbea7042 |
 | [10a](cards/10a.md) | نگه‌داری صوت ۳۰ روز | ✅ | impl-feature | 1 | `apps/smart-org/scripts/meetings/retention.ts`, `apps/smart-org/scripts/meetings/systemd/meetings-retention.{service,timer}` | 38956471, 684473fd |
 | [10b](cards/10b.md) | دیکته روی شرح تسک | ✅ | impl-feature | 1 | `apps/smart-org/app/dashboard/projects/[id]/tasks/_components/task-sheet.tsx` | d8ce76a7 |
 
