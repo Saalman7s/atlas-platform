@@ -3,22 +3,30 @@
 > ۱۴۰۵/۰۸/۲۰ · برنامه: `PLAN.md` (تأیید سعید ۰۸/۲۰، هر ۴ پرسش «بله»: فاز ۱ فقط داخلی آتیلیس؛ dev = سایت دوم روی CT 100،
 > prod = `erp.aatilis.ir`؛ ساعت فاز ۱ دستی، فاز ۲ از دفتر نوبت‌ها؛ کارتابل PMO فقط با کد نوبت پیوند، تصمیم پس از دو هفته).
 
-## وضعیت
+## وضعیت (SMO-M42، ۱۴۰۵/۰۸/۲۰)
 
 | # | کارت | وضعیت | کامیت |
 |---|---|---|---|
-| ۱ | سایت dev ی CT 100 (`cards/01-core-erp-dev-site.md`) | ⏳ نزد **CORE-M71 `0c29109f`** (حساب zeynali) از راه PMO-M37. گزارش CORE (URL پایه، پذیرش ۱–۶) را PMO می‌رساند | 5b7d92d4، aea0f732 |
-| ۲ | `scripts/erpnext/provision.mjs` + `desired.mjs` + selftest | ✅ selftest ۱۵⇒۰ changes، نگهبان prod خروج ۲؛ **زنده منتظر کارت ۱** | c583bf23 |
-| ۳ | `@atlas/erpnext` (`packages/core/erpnext`) | ✅ tsc، build، vitest ۹/۹؛ smoke **منتظر کارت ۱** | da4708d2 |
-| ۴ | Prisma `ErpSiteLink`/`ErpUserLink` | ✅ migration `20261110204731_pm_erp_links` اعمال‌شده روی dev، generate و tsc سبز | 6c3bdad2 |
+| ۱ | سایت dev ی CT 100 | ✅ CORE-M71: `http://192.168.2.9:8085`، setup wizard را SMO-M42 با REST تمام کرد (Company `Aatilis Dev`) | — |
+| ۲ | provision.mjs | ✅ زنده: ۱۲ ⇒ ۰ changes، ۷ فیلد `atlas_`؛ ۳ Webhook نصب به 3019، idempotent | c583bf23، fed7b495، f5223594 |
+| ۳ | `@atlas/erpnext` | ✅ smoke زنده ⇒ آرایه | da4708d2، 4a22e7ba |
+| ۴ | Prisma | ✅ | 6c3bdad2 |
+| ۵ | تأمین کاربر | ✅ ۶ عضو تأمین؛ کلید 200 ⇒ لغو 401 ⇒ دوباره 200؛ ErpSiteLink ی آتیلیس ساخته | ec90da57 |
+| ۶ | پروژه‌ها + لایه‌ی `lib/pm` | ✅ tsc | e13eeef5 |
+| ۷ | تسک/Sheet/کانبان/واگذاری | ✅ tsc + اسکریپت زنده ۱۰/۱۰ | 0ed3ab45، a8acb67a |
+| ۸ | Timesheet + overview | ✅ insert+submit ⇒ actual_time | 6fb9a22c |
+| ۹ | Webhook ⇒ Notification | ✅ امضای غلط 401؛ واگذاری ⇒ اعلان ۴۰۳ms، لینک `/dashboard/projects/<id>/tasks` | fed7b495، f5223594 |
+| ۱۰ | تست مرورگر | ✅ روی **3019** (همگام CORE-M73، `37f3e8b5`): پروژه، تسک سه‌فیلدی و «پیش‌نویس»، واگذاری ⇒ اعلان با لینک درست، کانبان PATCH ۲۰۰، ثبت ساعت ۲۰۱؛ هیچ باگ کدی. نسنجیده با چشم: عدد overview و ظاهر زنگوله/کانبان ⇒ سعید روی 3019 | f28cb4d2، (pm.json داخل 9afc3c36 ی SMO-M49) |
+| ۱۱ | prod | ⛔ نگه‌داشته تا سعید (دستور SMO-M48 از قول سعید) | — |
 
-## یافته‌ی مهم
-`fetch` ی Node هدر `Host` را نمی‌فرستد ⇒ انتخاب سایت با Host از smart-org کار نمی‌کند. کارت ۳ به‌جایش `X-Frappe-Site-Name` می‌فرستد که
-nginx ی frontend ی Frappe معمولاً بازنویسی‌اش می‌کند. پس کارت ۱ اصلاح شد: **frontend دوم روی `8085`** برای dev. اگر CORE راه Host را
-برگزید، یا (الف) از او 8085 بخواه، یا (ب) `extra_hosts: erp-dev.aatilis.local:192.168.2.9` در `docker-compose.dev.yml` سرویس smart-org و
-`ERPNEXT_DEV_BASE_URL=http://erp-dev.aatilis.local:8084`. `provision.mjs` هم هدر `Host` می‌گذارد — همان محدودیت؛ با 8085 بی‌اثر است.
+## باز
+- 3019 همگام شد (CORE-M73)؛ Webhook های ERP dev به `http://192.168.2.11:3019/api/public/erp-webhook` برگشتند؛ پنل موقت 3119 بسته شد.
+  sync های بعدی 3019: build ی `packages/core/erpnext` فراموش نشود (dist گیت‌ایگنور).
+- ورود در تست: سقف ۵ OTP/ساعت (`lib/console/auth/otp.ts`) — دفترچه خط ۱۶.
+- prod (کارت ۱۱): Dockerfile ی smart-org باید `@atlas/erpnext` را build کند؛ `provision.mjs --i-know-this-is-prod` پس از بکاپ؛ provisioner prod نقش `Projects User` هم بخواهد.
+- «مهلت نزدیک» (اعلان زمان‌بندی‌شده) کارت جدا با systemd. تب «اعضا» ی پروژه TODO (Project User تأمین نمی‌شود).
 
-## گام بعد (جانشین)
+## (تاریخچه) گام بعد (جانشین)
 1. وقتی گزارش CORE رسید: `.env.local` را بسنج (فقط وجود کلیدها)، `node scripts/erpnext/provision.mjs` دو بار روی dev (دومی `0 changes`،
    `atlas_%` ⇒ ۷) و `node packages/core/erpnext/scripts/smoke.mjs` ⇒ آرایه. اگر `--webhook-url` آدرس CT 103:3019 را هنوز نداریم، Webhook ها در کارت ۹.
 2. یک ردیف `ErpSiteLink` برای workspace ی آتیلیس روی dev (seed یا اسکریپت کوچک؛ secret با `apps/smart-org/lib/ai/crypto.ts`).
