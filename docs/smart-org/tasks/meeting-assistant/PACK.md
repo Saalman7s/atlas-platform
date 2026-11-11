@@ -9,13 +9,14 @@ Commit prefix: `feat(smart-org):` مگر کارت چیز دیگری بگوید. 
 
 | # | کارت | وضع | agent | موج | paths | commit |
 |---|---|---|---|---|---|---|
-| [6a](cards/6a.md) | سیم‌کشی آرشیو MediaRecorder | ⬜ | impl-build | 1 | `apps/smart-org/app/dashboard/meetings/[id]/_components/use-live-recorder.ts` | — |
+| [6a](cards/6a.md) | سیم‌کشی آرشیو MediaRecorder | ✅ | impl-build | 1 | `apps/smart-org/app/dashboard/meetings/[id]/_components/use-live-recorder.ts` | 1a321283 |
 | [6b](cards/6b.md) | چک `/jobs` + README + env | ⬜ | impl-build | 1 | `services/transcriber/__checks__/jobs.check.js`, `services/transcriber/README.md`, `apps/smart-org/.env.example` | — |
 | [6c](cards/6c.md) | اجرای واقعی `/jobs` روی ۴۰۳۷ | ⬜ | impl-build | 2 | `services/transcriber/README.md` (فقط بخش سنجش) | — |
-| [8a](cards/8a.md) | بازبینی: خلاصه + مصوبه/تسک | ⬜ | impl-metronic | 1 | `apps/smart-org/app/dashboard/meetings/[id]/page.tsx`, `apps/smart-org/app/dashboard/meetings/[id]/_components/review-*.tsx`, `apps/smart-org/app/api/meetings/[id]/items/**` | — |
-| [8b](cards/8b.md) | بازبینی: متن با پخش + جزوه | ⬜ | impl-metronic | 2 | `apps/smart-org/app/dashboard/meetings/[id]/_components/review-{transcript,notes}*.tsx`, `apps/smart-org/app/api/meetings/[id]/audio/**` | — |
-| [10a](cards/10a.md) | نگه‌داری صوت ۳۰ روز | ⬜ | impl-feature | 1 | `apps/smart-org/scripts/meetings/retention.ts`, `apps/smart-org/scripts/meetings/systemd/meetings-retention.{service,timer}` | — |
-| [10b](cards/10b.md) | دیکته روی شرح تسک | ⬜ | impl-feature | 1 | `apps/smart-org/app/dashboard/projects/[id]/tasks/_components/task-sheet.tsx` | — |
+| [6d](cards/6d.md) | آرشیو روی همان stream + پیام «پایان» | ⬜ | impl-feature | 2 | `packages/core/voice/src/client/use-mic-recorder.ts`, `apps/smart-org/app/dashboard/meetings/[id]/_components/{use-live-recorder.ts,meeting-live.tsx}` | — |
+| [8a](cards/8a.md) | بازبینی: خلاصه + مصوبه/تسک | ✅ | impl-feature | 1 | `apps/smart-org/app/dashboard/meetings/[id]/page.tsx`, `apps/smart-org/app/dashboard/meetings/[id]/_components/review-*.tsx`, `apps/smart-org/app/api/meetings/[id]/items/**` | fb846f3c |
+| [8b](cards/8b.md) | بازبینی: متن با پخش + جزوه | ⬜ | impl-feature | 2 | `apps/smart-org/app/dashboard/meetings/[id]/_components/review-{transcript,notes}*.tsx`, `apps/smart-org/app/api/meetings/[id]/audio/**` | — |
+| [10a](cards/10a.md) | نگه‌داری صوت ۳۰ روز | ✅ | impl-feature | 1 | `apps/smart-org/scripts/meetings/retention.ts`, `apps/smart-org/scripts/meetings/systemd/meetings-retention.{service,timer}` | 38956471, 684473fd |
+| [10b](cards/10b.md) | دیکته روی شرح تسک | ✅ | impl-feature | 1 | `apps/smart-org/app/dashboard/projects/[id]/tasks/_components/task-sheet.tsx` | d8ce76a7 |
 
 ## قاعده‌های خانه — در هر پرامپت واگذاری تکرار شود
 
