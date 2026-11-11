@@ -3,7 +3,7 @@
 // تک‌مرحله‌ای رمز عبور بود). کارت ۷ب: ورود حالا رمز عبور ⇒ کد پیامکی ⇒ سشن.
 'use client'
 
-import { useState, FormEvent } from 'react'
+import { useState, FormEvent, useRef } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
@@ -36,6 +36,32 @@ export default function LoginPage() {
     return (reason && REASON_MESSAGES[reason]) || ''
   })
   const [loading, setLoading] = useState(false)
+  const lastSubmittedCode = useRef<string>('')
+
+  async function submitOtp(otpCode: string) {
+    // Double-submit guard: if loading or same code was already sent
+    if (loading || otpCode.length !== 6 || otpCode === lastSubmittedCode.current) {
+      return
+    }
+
+    setError('')
+    lastSubmittedCode.current = otpCode
+    setLoading(true)
+
+    const result = await signIn('otp', { challenge, code: otpCode, redirect: false })
+    setLoading(false)
+
+    if (result?.error) {
+      // Wrong code: clear fields and refocus for new auto-submit
+      setError(result.error)
+      setCode('')
+      lastSubmittedCode.current = ''
+      return
+    }
+
+    router.push('/dashboard')
+    router.refresh()
+  }
 
   async function handlePasswordSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -65,6 +91,7 @@ export default function LoginPage() {
       setChallenge(data.challenge)
       setCode('')
       setNotice('')
+      lastSubmittedCode.current = ''
       setStep('otp')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ورود ناموفق بود')
@@ -75,24 +102,7 @@ export default function LoginPage() {
 
   async function handleOtpSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    setError('')
-
-    if (code.length !== 6) {
-      setError('کد تایید باید ۶ رقم باشد')
-      return
-    }
-
-    setLoading(true)
-    const result = await signIn('otp', { challenge, code, redirect: false })
-    setLoading(false)
-
-    if (result?.error) {
-      setError(result.error)
-      return
-    }
-
-    router.push('/dashboard')
-    router.refresh()
+    await submitOtp(code)
   }
 
   function backToPassword() {
@@ -100,6 +110,7 @@ export default function LoginPage() {
     setChallenge('')
     setCode('')
     setError('')
+    lastSubmittedCode.current = ''
   }
 
   return (
@@ -169,7 +180,21 @@ export default function LoginPage() {
         ) : (
           <form onSubmit={handleOtpSubmit} className="space-y-4">
             <div dir="ltr" className="flex flex-col items-center gap-3">
-              <InputOTP maxLength={6} value={code} onChange={(v) => setCode(v.replace(/\D/g, ''))} autoFocus>
+              <InputOTP
+                maxLength={6}
+                value={code}
+                onChange={(v) => {
+                  const newCode = v.replace(/\D/g, '')
+                  setCode(newCode)
+                  // Auto-submit when sixth digit is entered
+                  if (newCode.length === 6) {
+                    submitOtp(newCode)
+                  }
+                }}
+                autoFocus
+                autoComplete="one-time-code"
+                inputMode="numeric"
+              >
                 <InputOTPGroup>
                   <InputOTPSlot index={0} />
                   <InputOTPSlot index={1} />
