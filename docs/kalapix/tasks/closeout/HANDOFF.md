@@ -6,6 +6,10 @@
 > pack: [`PACK.md`](./PACK.md) · cards: [`cards/`](./cards/) · protocol:
 > [`../../../core/ops/IMPLEMENTATION_MANAGEMENT.md`](../../../core/ops/IMPLEMENTATION_MANAGEMENT.md)
 
+> **به‌روزرسانی KPX-M14 (۱۴۰۵/۰۸/۲۰):** فهرست `/missing-images` و شمارشش حالا فقط کالاهایی را نشان می‌دهند که `store_products."wpProductId">0` دارند (کارت ۴۰، `366f3ccd`). این یک شرط در `baseSQL` ی `listMissingImage` است که فهرست و شمارش هر دو از آن استفاده می‌کنند. مهاجرت ندارد. seed یک کالای کنترلی با `wpProductId=0` (`6260000000044`) گرفت. tsc پاس شد. تست مرورگر `flows/wave-m14.json` هم پاس شد (`bf479ebe`): «پیدا نشد» و ثبت آدرس با فاصله سالم‌اند.
+> ⏳ **دیپلوی نشده است.** باید CORE با روال CORE-M74 دیپلوی کند و **پیش از آن** یک بار `POST /api/v1/sites/{id}/sync/fetch-wp-ids` بزند. این کار در ووکامرس فقط GET است و فقط `store_products.wpProductId` و `operation_logs` را می‌نویسد. پیش از دیپلوی شمارش را بسنجید، چون فهرست شدید کوچک می‌شود (اجرای قبلی matched ۵٬۲۰۸ و notFound ۲۳٬۰۶۴ داد).
+> 🔴 تله: اگر fetch-wp-ids اجرا نشود، کالای تازه‌ای که شناسه‌اش هنوز ۰ است از فهرست منشی بیرون می‌ماند.
+
 > **به‌روزرسانی KPX-M13 (۱۴۰۵/۰۸/۲۱):** خطای تکراری «آدرس تصویر» رفع و دیپلوی شد (CORE-M74). کامیت‌ها: `a2a88843` (حلقه‌ی restart ی api-dev)، `1211638a` و `fe2c52c3` (رفع)، `238d3dab` (یادداشت مرورگر و seed). علت این بود که `@IsUrl` در DTO آدرسی را که فاصله یا نویسه‌ی نامرئی داشت با ۴۰۰ ی انگلیسی رد می‌کرد. شرح کامل در `OPERATOR_GUIDE.md` بخش KPX-M13 آمده است.
 > 🔴 تله‌های تازه: (۱) کانتینرهای kalapix-dev در حالت `Dead` بودند و `dev-ctl up` با خطای «marked for removal» شکست خورد. راه حل `docker rm -f` و بعد `compose up -d kalapix-api kalapix` بود. (۲) پایگاه dev ی `kalapix_db` از ۰۸/۰۳ خالی است. برای تست، seed را از `docs/kalapix/testing/seed-missing-images.sql` بزنید. (۳) `@IsUrl` در DTO جلوی هر نرمال‌سازی‌ای را که در service باشد می‌گیرد. اصلاحی که فقط unit test دارد را با curl ی زنده بسنجید. impl-verify همین را گرفت.
 > کار باز KPX: پیشنهاد «فقط کالاهای `wpProductId>0`» در `/missing-images` (سعید ۰۸/۱۹ گفته «بله»، طبق کارتابل PMO) هنوز پیاده نشده است.
