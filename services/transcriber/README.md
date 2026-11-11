@@ -218,6 +218,43 @@ in-flight python child died with the old process.
 `/transcribe`/`/live` normally; a `/jobs` request on it fails that one job with `error: "jobs_not_configured"` rather than
 refusing to boot.
 
+### Measured (card 6c, dev LXC 103, 1405-08-21, scratch instance on port 4037, `MemAvailable` ~10.4 GiB throughout)
+
+A real `/jobs` run end to end — not the fake-S3 `jobs.check.js` — against `atlas-minio-dev` (bucket `smart-org-meetings`, prefix
+`__check__/6c-1405-08-21/`, deleted right after measuring). Input: the same `~/.cache/transcriber-fixtures/fa-meeting-5min.wav` fixture
+as the Live sessions table above — 345.06 s of concatenated FLEURS Persian read speech, **clean, single-speaker — not a noisy
+meeting** (the real-meeting/class test is still pending, per that table's own note). Segmented with `ffmpeg -f segment -segment_time
+60 -c:a libopus -b:a 32k` into 6 parts (`part-0000.webm`…`part-0005.webm`, the same `audio/webm;codecs=opus` shape
+`use-live-recorder.ts`'s archive `MediaRecorder` produces) — 5×60.01 s + 1×45.07 s. Service started as `saeed` from the checkout (not
+`/opt`), `TRANSCRIBER_TOOL_DIR` = the `aatilis_ops` checkout, `AATILIS_WHISPER_DIR=/opt/transcriber/models` (CORE's already-downloaded
+`fa-large` weights — `saeed`'s own `~/.cache/aatilis-whisper` only has an incomplete `fa-turbo`, no `fa-large` at all).
+
+| metric | value |
+|---|---|
+| model | `fa-large` |
+| input | 345.06 s (6 parts: 5×60.01 s + 1×45.07 s) |
+| total wall time (`POST /jobs` → `done`) | **215.85 s** |
+| RTF (processing ÷ audio length) | **0.63×** |
+| peak RSS (child `VmHWM`, sampled every 1 s across all 6 part-spawns) | **3103 MB** — matches the fa-large 3029-3030 MB already measured above for live sessions |
+| `MemAvailable` before / after | 10,639,932 kB / 10,644,031 kB — back to baseline, no leak across 6 sequential spawns |
+
+`transcript.json`'s `durationMs: 340000` vs the fixture's real 345,060 ms: each of the 5 full-length parts reported `مدت: 00:59` (not
+`00:60`) — confirmed independently by re-running `transcribe.py` directly on parts 0-1 — a second-precision floor/rounding artifact of
+the CLI's own `مدت` field (already documented above for `/transcribe`), now also visible on the batch path. `jobs.js`'s cumulative
+offsets are exactly `0 / 59000 / 118000 / 177000 / 236000 / 295000` ms, which sum with the 45 s last part to the reported 340000 ms
+with **zero residual** — proof the REAL per-part duration drove every offset, never `NOMINAL_PART_MS`. At all 5 real part boundaries
+the nearest segments across the cut overlap by at most 980 ms or gap by at most 1940 ms, **except one**: the part1→part2 cut shows a
+4.05 s gap between its two nearest segments — decomposed, that is 2.18 s of trailing silence inside part1 plus 1.87 s of leading
+silence inside part2, each individually under 2 s, and genuine FLEURS inter-sentence silence that happened to straddle an arbitrary
+60 s cut, not an offset defect (the offset math above already has zero residual error). Sample text, part 0's first segment: «محققان
+اظهار داشتند که حتی اگر این دم یک داناسور جهان باشد، باز هم این نمونه نشان دهنده پر حیوان بالغ است، نه کرک یک جوجه.» — real
+transcription, not a fixture echo. «صوت تمیز، نه جلسه‌ی شلوغ» — clean read-speech audio, not a noisy meeting.
+
+Final `GET /jobs/:id`:
+```json
+{"state":"done","progress":{"part":6,"totalParts":6},"outputKeys":{"json":"__check__/6c-1405-08-21/transcript.json","md":"__check__/6c-1405-08-21/transcript.md","srt":"__check__/6c-1405-08-21/transcript.srt"}}
+```
+
 ### Deploy (CORE — `/opt/transcriber` is root-owned and runs as `svc-transcriber`)
 
 Copy `server.js`, `env-loader.js`, `package.json`, **`jobs.js`, `s3-client.js`** to `/opt/transcriber/app/` and
