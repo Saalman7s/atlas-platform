@@ -110,9 +110,12 @@ function ProductImageForm({
       body.append('barcode', product.barcode)
       body.append('file', pending.blob, pending.filename)
       const response = await fetch('/api/kalapix/images', { method: 'POST', body })
-      const payload = (await response.json()) as KalapixCreateImageResult | { message?: string; error?: string }
+      const payload = (await response.json()) as KalapixCreateImageResult | { message?: string | string[]; error?: string }
       if (!response.ok || !('ok' in payload) || !payload.ok) {
-        const message = 'message' in payload ? payload.message : 'error' in payload ? payload.error : undefined
+        // KPX-M13 correction: Nest's ValidationPipe sends `message` as a
+        // string[] — join it instead of forwarding "[object Object]"/blank.
+        const raw = 'message' in payload ? payload.message : 'error' in payload ? payload.error : undefined
+        const message = Array.isArray(raw) ? raw.join('؛ ') : raw
         throw new Error(message ?? 'ذخیره‌سازی ناموفق بود')
       }
       return payload as KalapixCreateImageResult
@@ -136,9 +139,10 @@ function ProductImageForm({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'verify', barcode: saved.barcode }),
       })
-      const payload = (await response.json()) as { ok: boolean; undoLogId?: number } | { message?: string; error?: string }
+      const payload = (await response.json()) as { ok: boolean; undoLogId?: number } | { message?: string | string[]; error?: string }
       if (!response.ok || !('ok' in payload) || !payload.ok) {
-        const message = 'message' in payload ? payload.message : 'error' in payload ? payload.error : undefined
+        const raw = 'message' in payload ? payload.message : 'error' in payload ? payload.error : undefined
+        const message = Array.isArray(raw) ? raw.join('؛ ') : raw
         throw new Error(message ?? 'تأیید ناموفق بود')
       }
       return payload

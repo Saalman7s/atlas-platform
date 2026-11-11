@@ -42,6 +42,20 @@ export const ALLOWED_IMAGE_EXTENSIONS = new Set(Object.values(CONTENT_TYPE_TO_EX
 const MAX_REDIRECTS = 3;
 const FETCH_TIMEOUT_MS = 15_000;
 
+// KPX-M13 correction: the DTOs on this intake path (`FetchUrlDto`,
+// `FetchUrlImgQueryDto`, `CreateImageDto`) used to validate with `@IsUrl`,
+// which rejected whitespace/zero-width/quoted/protocol-relative input with
+// a generic message *before* `normalizeImageUrl` below ever ran — this is
+// the length bound that replaces it, long enough for any realistic
+// http(s) URL (including a Google wrapper URL carrying a second, encoded
+// URL in `imgurl=`) but short of being a second body-size control: Nest's
+// default Express body parser already caps a JSON request body at ~100KB,
+// so this can't itself admit a multi-megabyte `data:` URI — those are
+// rejected by `normalizeImageUrl` with a clear Persian message anyway
+// (data: is documented as browser-only, see its check below), not
+// intended to be fetched server-side.
+export const MAX_IMAGE_URL_INPUT_LENGTH = 8192;
+
 /** IPv4/IPv6 loopback, private, link-local (incl. cloud metadata 169.254.169.254),
  * and other non-public ranges — blocks SSRF to internal services. */
 function isPrivateOrReservedIp(ip: string): boolean {
@@ -191,8 +205,13 @@ export function normalizeImageUrl(raw: string): string {
       'آدرس blob: فقط در مرورگر خودتان معتبر است — روی عکس راست‌کلیک کنید و «Copy image» را بزنید، یا فایل را با «انتخاب فایل» بار کنید',
     );
   }
-  if (/^data:/i.test(stripped) && !/^data:image\//i.test(stripped)) {
-    throw new InvalidImageUrlError('این آدرس data: یک تصویر نیست');
+  if (/^data:/i.test(stripped)) {
+    // data: URIs are resolved entirely client-side (the frontend never
+    // sends one here) — rejecting with one clear message instead of
+    // letting it reach `fetchWithGuardedRedirects` below, where it would
+    // otherwise fail the http(s)-only protocol check with a misleading
+    // "wrong protocol" reason.
+    throw new InvalidImageUrlError('آدرس data: باید در خود مرورگر پردازش شود، نه در سرور — لطفاً از «انتخاب فایل» استفاده کنید');
   }
 
   const candidate = stripped.startsWith('//') ? `https:${stripped}` : stripped;
@@ -233,6 +252,39 @@ export function sniffImageExtension(buffer: Buffer): string | null {
     if (brand === 'avif' || brand === 'avis') return 'avif';
   }
   return null;
+}
+
+// KPX-M13 correction: `response.text()` buffers the *entire* body before
+// returning — for the HTML-page branch above that is attacker/mistake
+// controlled (any URL an operator pastes) and was unbounded. `og:image` is
+// always in `<head>`, so reading past a modest cap and stopping is both
+// safe and sufficient; this never runs on the already-size-checked binary
+// image path below.
+const HTML_SNIFF_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Reads at most `maxBytes` of `response`'s body as UTF-8 text, stopping
+ * (not erroring) once the cap is hit — the caller only needs enough of the
+ * document to find a `<meta>` tag in `<head>`. */
+async function readTextCapped(response: Response, maxBytes: number): Promise<string> {
+  const body = response.body;
+  if (!body) return '';
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        total += value.byteLength;
+        if (total >= maxBytes) break;
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
 }
 
 const OG_IMAGE_RES = [
@@ -310,7 +362,7 @@ export async function fetchImage(rawUrl: string, depth = 0): Promise<FetchImageR
   // (`depth === 0`): if that extracted image is *also* an HTML page, two
   // sites pointing `og:image` at each other would otherwise loop forever.
   if (!extension && !isAvifByHeader && contentType.startsWith('text/html') && depth === 0) {
-    const html = await response.text().catch(() => '');
+    const html = await readTextCapped(response, HTML_SNIFF_MAX_BYTES).catch(() => '');
     const pageImage = extractPageImage(html, response.url);
     if (pageImage) {
       const nested = await fetchImage(pageImage, depth + 1);
@@ -367,13 +419,17 @@ export async function fetchImage(rawUrl: string, depth = 0): Promise<FetchImageR
     extension = sniffed;
   }
 
-  // AVIF (by header or by sniffed magic bytes) is never returned as-is —
-  // WooCommerce's media library / older browsers don't reliably render it,
-  // so it is decoded and re-encoded to JPEG via `@atlas/images`' existing
-  // sharp-based `optimizeImage` (already a declared dependency here, and
-  // the same function the upload pipeline would use) rather than adding a
-  // second, direct `sharp` import for one conversion.
-  if (isAvifByHeader || extension === 'avif') {
+  // AVIF (by header or sniff) and TIFF (by sniff/header) are never returned
+  // as-is — neither renders reliably in WooCommerce's media library or in
+  // browsers, so both are decoded and re-encoded to JPEG via
+  // `@atlas/images`' existing sharp-based `optimizeImage` (already a
+  // declared dependency here) rather than adding a second, direct `sharp`
+  // import. KPX-M13 correction: TIFF was previously accepted into
+  // `ALLOWED_IMAGE_EXTENSIONS` unconverted on this path (card ۳۸) with no
+  // check that anything downstream could actually display it — the
+  // multipart file-upload path still accepts a raw `.tiff` unconverted,
+  // which is a separate, pre-existing gap this card does not fix.
+  if (isAvifByHeader || extension === 'avif' || extension === 'tiff') {
     try {
       const { buffer: jpegBuffer } = await optimizeImage(buffer);
       const sha256Hash = createHash('sha256').update(jpegBuffer).digest('hex');
@@ -381,7 +437,7 @@ export async function fetchImage(rawUrl: string, depth = 0): Promise<FetchImageR
     } catch (err) {
       return {
         ok: false,
-        reason: 'تصویر AVIF قابل تبدیل نبود — فایل را با فرمت jpg یا png دوباره امتحان کنید',
+        reason: 'تصویر قابل تبدیل نبود — فایل را با فرمت jpg یا png دوباره امتحان کنید',
         detail: (err as Error).message,
       };
     }

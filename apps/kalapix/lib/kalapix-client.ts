@@ -10,8 +10,13 @@ export async function kalapixRequest<T>(path: string, init?: RequestInit): Promi
 
   if (!response.ok) {
     if (typeof payload === 'object' && payload !== null) {
-      const err = payload as { message?: string; error?: string }
-      throw new Error(err.message ?? err.error ?? 'خطا در دریافت اطلاعات')
+      // KPX-M13 correction: Nest's ValidationPipe sends `message` as a
+      // string[] (one entry per failed field), not a string — showing that
+      // array un-joined (or dropping it) is how a real server-side Persian
+      // reason silently turned into a generic/English toast.
+      const err = payload as { message?: string | string[]; error?: string }
+      const message = Array.isArray(err.message) ? err.message.join('؛ ') : err.message
+      throw new Error(message ?? err.error ?? 'خطا در دریافت اطلاعات')
     }
     throw new Error('خطا در دریافت اطلاعات')
   }
