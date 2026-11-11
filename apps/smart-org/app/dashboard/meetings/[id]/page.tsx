@@ -23,9 +23,10 @@ import { MeetingLive } from './_components/meeting-live'
 import { ReviewProcessing } from './_components/review-processing'
 import { ReviewTabs } from './_components/review-tabs'
 import { toMeetingDetail, toSegmentRow, toSuggestionRow } from '../_serialize'
-import { toMeetingItemRow, toReviewMeetingDetail } from './_review-serialize'
+import { toMeetingItemRow, toReviewMeetingDetail, toVocabTermRow } from './_review-serialize'
 import { MEETING_KIND_LABELS } from '../_strings'
 import { REVIEW_PAGE_DESCRIPTION } from './_review-strings'
+import { MeetingSuggestionKind } from '@/lib/db'
 
 export const dynamic = 'force-dynamic'
 
@@ -65,8 +66,8 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
     )
   }
 
-  // ── TRANSCRIBING / EXTRACTING / FAILED — processing card ────────────────
-  if (status === 'TRANSCRIBING' || status === 'EXTRACTING' || status === 'FAILED') {
+  // ── TRANSCRIBING / EXTRACTING — processing card (polls until done) ──────
+  if (status === 'TRANSCRIBING' || status === 'EXTRACTING') {
     return (
       <PageShell title={meeting.title} description={REVIEW_PAGE_DESCRIPTION}>
         <ReviewProcessing status={status} />
@@ -74,9 +75,12 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
     )
   }
 
-  // ── REVIEW / APPROVED — review tabs ────────────────────────────────────
-  // Load resolved attendees (Membership → User.fullName) + items in one go.
-  const [meetingWithAttendees, items] = await Promise.all([
+  // ── REVIEW / APPROVED / FAILED — review tabs ───────────────────────────
+  // FAILED: extraction failed but transcript may still exist; show review
+  // tabs with a failure banner so the user can at least read the transcript.
+  //
+  // Load resolved attendees (Membership → User.fullName) + items + terms.
+  const [meetingWithAttendees, items, termSuggestions] = await Promise.all([
     db.meeting.findFirst({
       where: { id: meeting.id },
       include: {
@@ -97,6 +101,12 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
       where: { meetingId: meeting.id },
       orderBy: [{ quoteTs: 'asc' }, { createdAt: 'asc' }],
     }),
+    // TERM suggestions — only used by CLASS_LEARN notes tab; harmless to
+    // load for all kinds (always a small or empty set for non-class meetings).
+    db.meetingSuggestion.findMany({
+      where: { meetingId: meeting.id, kind: MeetingSuggestionKind.TERM },
+      orderBy: { atMs: 'asc' },
+    }),
   ])
 
   // Should never happen — `getMeetingAccess` just returned it — but guard
@@ -105,6 +115,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
 
   const reviewDetail = toReviewMeetingDetail(meetingWithAttendees)
   const itemRows = items.map(toMeetingItemRow)
+  const termRows = termSuggestions.map(toVocabTermRow)
 
   return (
     <PageShell title={meeting.title} description={REVIEW_PAGE_DESCRIPTION}>
@@ -112,6 +123,8 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
         meeting={reviewDetail}
         initialItems={itemRows}
         attendees={reviewDetail.attendees}
+        initialTerms={termRows}
+        failed={status === 'FAILED'}
       />
     </PageShell>
   )

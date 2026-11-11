@@ -88,3 +88,33 @@ export const ITEMS_READONLY_HINT = 'این ردیف تأیید یا ارسال �
 
 // ── Review page header ───────────────────────────────────────────────────────
 export const REVIEW_PAGE_DESCRIPTION = 'بازبینی جلسه'
+
+// ── Transcript tab (card 8b) ─────────────────────────────────────────────────
+export const TRANSCRIPT_LOADING = 'متن جلسه در حال بارگذاری است…'
+export const TRANSCRIPT_EMPTY = 'متنی برای این جلسه ثبت نشده.'
+export const TRANSCRIPT_LIVE_ONLY_BANNER = 'متن زنده — پاس دوم هنوز آماده نیست'
+export const TRANSCRIPT_AUDIO_DELETED = 'صوت پس از ۳۰ روز حذف شد و قابل پخش نیست.'
+export const TRANSCRIPT_PLAY_PART = 'پخش از این لحظه'
+export const TRANSCRIPT_SEARCH_PLACEHOLDER = 'جستجو در متن…'
+export const TRANSCRIPT_LOAD_ERROR = 'بارگذاری متن ممکن نشد.'
+export const TRANSCRIPT_AUDIO_ERROR = 'خطا در پخش صوت.'
+export const TRANSCRIPT_NO_PART = 'پخشی انتخاب نشده.'
+export const TRANSCRIPT_RESULTS_SUFFIX = 'مورد یافت شد'
+export const TRANSCRIPT_SEEK_LABEL = 'برو به ثانیه'
+
+// ── Notes tab / class notes (card 8b) ────────────────────────────────────────
+export const NOTES_LOADING = 'جزوه در حال بارگذاری است…'
+export const NOTES_EMPTY = 'جزوه‌ای برای این کلاس استخراج نشده.'
+export const NOTES_SUMMARY_LABEL = 'خلاصه‌ی کلاس'
+export const NOTES_KEYPOINTS_LABEL = 'نکات کلیدی'
+export const NOTES_VOCAB_LABEL = 'واژگان'
+export const NOTES_VOCAB_COL_TERM = 'اصطلاح'
+export const NOTES_VOCAB_COL_MEANING = 'معنی'
+export const NOTES_QUESTIONS_LABEL = 'سؤال‌های بی‌پاسخ'
+export const NOTES_SUGGESTIONS_LABEL = 'پیشنهادهای جلسه‌ی بعد'
+export const NOTES_DOWNLOAD_BTN = 'دانلود Markdown'
+export const NOTES_NOT_CLASS = 'جزوه فقط برای جلسه‌های کلاسی موجود است.'
+
+// ── FAILED banner in review tabs (card 8b) ──────────────────────────────────
+export const REVIEW_FAILED_TITLE = 'استخراج مصوبه‌ها ناموفق بود'
+export const REVIEW_FAILED_HINT = 'متن جلسه در صورت وجود در تب «متن» قابل مشاهده است. برای بررسی بیشتر با مدیر سامانه تماس بگیرید.'

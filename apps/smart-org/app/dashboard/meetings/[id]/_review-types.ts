@@ -45,7 +45,9 @@ export interface MeetingItemRow {
 }
 
 /** Extended detail used only on the review page — adds the fields the live
- * view never needed: `summary`, `llmRoute`, and the resolved attendee list. */
+ * view never needed: `summary`, `llmRoute`, and the resolved attendee list.
+ * Card 8b added `audioDeletedAt`, `transcriptKey`, `partCount` for the
+ * transcript player and audio lifetime check. */
 export interface ReviewMeetingDetail {
   id: string
   kind: 'MEETING' | 'CLASS_TEACH' | 'CLASS_LEARN'
@@ -62,6 +64,55 @@ export interface ReviewMeetingDetail {
   summary: string | null
   llmRoute: AiRouteValue | null
   attendees: AttendeeRow[]
+  /** ISO — set when audio was removed after the 30-day retention window
+   * (card 10). Null means audio is still present in MinIO. */
+  audioDeletedAt: string | null
+  /** MinIO key of the second-pass `transcript.json`; null until transcription
+   * is done. Used by the transcript tab to know whether a full transcript is
+   * available vs. only live segments. */
+  transcriptKey: string | null
+  /** Number of 60-second archive parts. Used by the player to auto-advance
+   * to the next part when the current one ends. */
+  partCount: number
+}
+
+// ── Card 8b types ────────────────────────────────────────────────────────────
+
+/** One segment of the full transcript, as returned by
+ * `GET /api/meetings/[id]/audio/transcript`. Shape mirrors
+ * `TranscriptSegment` in `lib/meetings/extract.ts` and
+ * `SegmentRow` in `../_types.ts` so the transcript column can reuse the
+ * same `formatClock` helper. */
+export interface TranscriptSegmentRow {
+  startMs: number
+  endMs: number
+  text: string
+}
+
+/** Response from `GET /api/meetings/[id]/audio/transcript`. */
+export interface TranscriptApiResponse {
+  segments: TranscriptSegmentRow[]
+  /** true when the data came from `MeetingLiveSegment` rows (second-pass
+   * `transcript.json` was not yet available). The transcript tab shows a
+   * warning banner in this case. */
+  isLiveOnly: boolean
+}
+
+/** Response from `GET /api/meetings/[id]/audio?part=N`. */
+export interface AudioPartResponse {
+  url: string
+  partIndex: number
+}
+
+/** A vocabulary term stored as a `MeetingSuggestion` with kind TERM.
+ * Passed from page.tsx to `ReviewNotes` for the class notes tab. */
+export interface VocabTermRow {
+  id: string
+  term: string
+  /** Short meaning / definition. */
+  detail: string | null
+  /** Milliseconds from meeting start — mirrors `MeetingSuggestion.atMs`. */
+  atMs: number
 }
 
 /** Patch body the client sends to `PATCH /api/meetings/[id]/items/[itemId]`. */

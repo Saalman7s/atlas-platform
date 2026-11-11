@@ -64,6 +64,12 @@ interface Props {
   isClass: boolean
   /** true when meeting is APPROVED or PUSHED — all rows read-only */
   readOnly: boolean
+  /**
+   * Card 8b: called when the user clicks a quote timestamp — the parent
+   * (ReviewTabs) switches to the transcript tab and seeks to that position.
+   * Optional so existing callers that don't wire it up still compile.
+   */
+  onSeekRequest?: (ms: number) => void
 }
 
 /** Renders a toned badge matching the item state. */
@@ -110,11 +116,13 @@ function ItemRow({
   attendees,
   globalReadOnly,
   onUpdated,
+  onSeekRequest,
 }: {
   item: MeetingItemRow
   attendees: AttendeeRow[]
   globalReadOnly: boolean
   onUpdated: (updated: MeetingItemRow) => void
+  onSeekRequest?: (ms: number) => void
 }) {
   const [item, setItem] = useState<MeetingItemRow>(initialItem)
   const [editing, setEditing] = useState(false)
@@ -206,11 +214,22 @@ function ItemRow({
         {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
       </td>
 
-      {/* نقل‌قول + زمان */}
+      {/* نقل‌قول + زمان — کلیک روی زمان ⇒ تب متن و seek (کارت ۸ب) */}
       <td className="p-2 align-top">
-        <span className="block text-xs text-muted-foreground">
+        <button
+          type="button"
+          onClick={() => onSeekRequest?.(item.quoteTs)}
+          disabled={!onSeekRequest}
+          title={onSeekRequest ? 'برو به این لحظه در متن' : undefined}
+          className={`block font-mono text-xs tabular-nums transition-colors ${
+            onSeekRequest
+              ? 'cursor-pointer text-muted-foreground hover:text-primary hover:underline'
+              : 'cursor-default text-muted-foreground'
+          }`}
+          dir="ltr"
+        >
           [{formatClock(item.quoteTs)}]
-        </span>
+        </button>
         <span className="mt-0.5 block max-w-[200px] truncate text-xs" title={item.quote}>
           {item.quote}
         </span>
@@ -331,7 +350,7 @@ function ItemRow({
   )
 }
 
-export function ReviewItems({ meetingId, initialItems, attendees, isClass, readOnly }: Props) {
+export function ReviewItems({ meetingId, initialItems, attendees, isClass, readOnly, onSeekRequest }: Props) {
   const [items, setItems] = useState<MeetingItemRow[]>(initialItems)
 
   const handleUpdated = useCallback((updated: MeetingItemRow) => {
@@ -379,6 +398,7 @@ export function ReviewItems({ meetingId, initialItems, attendees, isClass, readO
                   attendees={attendees}
                   globalReadOnly={readOnly}
                   onUpdated={handleUpdated}
+                  onSeekRequest={onSeekRequest}
                 />
               ))}
             </tbody>
