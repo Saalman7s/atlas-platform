@@ -17,7 +17,8 @@
 // its PATTERN instead, sized for its own job.
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { AiRoute, db, MeetingItemKind, MeetingKind, type Meeting } from '@/lib/db'
+import { AiRoute, db, MeetingItemKind, MeetingKind, WorkspaceRole, type Meeting } from '@/lib/db'
+import { requireRouteOneAccess } from '@/lib/ai/staff-access'
 import { getWorkspaceAiTenant } from '@/lib/ai/workspace-link'
 import { resolveChatRoute, sendChatMessage, type HubHeaders } from '@/lib/ai/hub-client'
 import { parseSseEvents } from '@/lib/ai/sse'
@@ -261,7 +262,11 @@ function parseAnswer<T>(raw: string, schema: z.ZodType<T>): T | null {
  * meetings request `AiRoute.OLLAMA` and refuse (no call, no retry on a
  * different route) if the gateway resolves to anything else.
  */
-async function resolveExtractRoute(h: HubHeaders, confidential: boolean): Promise<{ route: AiRoute; model: string | null } | null> {
+async function resolveExtractRoute(
+  h: HubHeaders,
+  confidential: boolean,
+  membership: { id: string; role: WorkspaceRole },
+): Promise<{ route: AiRoute; model: string | null } | null> {
   const resolved = await resolveChatRoute(h, confidential ? { requestedRoute: AiRoute.OLLAMA } : undefined)
   if (!resolved.ok) {
     console.error('[meetings/extract] route resolution failed', resolved.error)
@@ -270,6 +275,16 @@ async function resolveExtractRoute(h: HubHeaders, confidential: boolean): Promis
   if (confidential && resolved.value.route !== AiRoute.OLLAMA) {
     console.error(`[meetings/extract] confidential meeting resolved to ${resolved.value.route}, not OLLAMA — refusing to call it`)
     return null
+  }
+  // Route ۱ needs a real station id as `model` (gateway rejects the generic
+  // `claude-code-cli`) — same gate as the chat route and live-assist.ts.
+  if (resolved.value.route === AiRoute.CLAUDE_CODE_OWNER) {
+    const access = await requireRouteOneAccess(membership, null)
+    if (!access.ok) {
+      console.error(`[meetings/extract] no route-1 access to station ${access.station}`)
+      return null
+    }
+    return { route: resolved.value.route, model: access.station }
   }
   return resolved.value
 }
@@ -428,14 +443,14 @@ export async function extractMeeting(args: { meeting: Meeting; segments: Transcr
   // logged-in caller of its own.
   const secretary = await db.membership.findUnique({
     where: { id: meeting.secretaryMembershipId },
-    select: { userId: true },
+    select: { id: true, userId: true, role: true },
   })
   if (!secretary) {
     return { ok: false, reason: 'دبیر این جلسه پیدا نشد.' }
   }
 
   const h: HubHeaders = { token: link.token, workspaceId: meeting.workspaceId, subjectRef: secretary.userId }
-  const resolved = await resolveExtractRoute(h, meeting.confidential)
+  const resolved = await resolveExtractRoute(h, meeting.confidential, { id: secretary.id, role: secretary.role })
   if (!resolved) {
     return { ok: false, reason: 'مسیر مدل هوش مصنوعی برای این جلسه تعیین نشد یا رد شد.' }
   }
