@@ -1,0 +1,535 @@
+[
+ {
+  "id": "6c72de7",
+  "elType": "container",
+  "settings": {
+   "content_width": "full"
+  },
+  "elements": [
+   {
+    "id": "2b4d7ee",
+    "elType": "widget",
+    "settings": {
+     "badge_text": "مهیا برای مدرسه، دانشگاه و خلاقیت",
+     "title_line_1": "لوازم‌تحریر و نوشت‌افزار",
+     "title_line_2": "در بازارچه جوانه",
+     "description": "مهیا برای مدرسه، دانشگاه و خلاقیت",
+     "btn_1_text": "مشاهده همه محصولات",
+     "btn_2_text": "بازگشت به فروشگاه",
+     "feature_1": "ضمانت اصالت",
+     "feature_2": "ارسال سریع",
+     "feature_3": "پشتیبانی پاسخگو",
+     "hero_image": {
+      "url": "https://organicjavaneh.ir/wp-content/uploads/2026/11/Colorful-Persian-Stationery-Banner.png",
+      "id": 1208,
+      "size": "",
+      "alt": "",
+      "source": "library"
+     }
+    },
+    "elements": [],
+    "widgetType": "javaneh_hero"
+   },
+   {
+    "id": "a59f33a",
+    "elType": "container",
+    "settings": {
+     "padding": {
+      "unit": "px",
+      "top": "16",
+      "right": "20",
+      "bottom": "24",
+      "left": "20",
+      "isLinked": false
+     }
+    },
+    "elements": [
+     {
+      "id": "ece1716",
+      "elType": "widget",
+      "settings": {
+       "text": "مشاهده همه‌ی محصولات ←",
+       "link": {
+        "url": "/product-category/stationery/",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "lg",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     }
+    ],
+    "isInner": true
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "45fa108",
+  "elType": "container",
+  "settings": {
+   "content_width": "full"
+  },
+  "elements": [
+   {
+    "id": "bc11c7d",
+    "elType": "widget",
+    "settings": {
+     "categories_list": [
+      {
+       "cat_name": "نوشت‌افزار",
+       "cat_icon": {
+        "value": "fas fa-pen",
+        "library": "fa-solid"
+       },
+       "_id": "39ce8ad",
+       "color_start": "#5c86b0",
+       "color_end": "#375877",
+       "cat_link": {
+        "url": "/product-category/stationery/writing-tools/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "دفتر و کاغذ",
+       "cat_icon": {
+        "value": "fas fa-book",
+        "library": "fa-solid"
+       },
+       "_id": "8d42d7b",
+       "color_start": "#4a9ebf",
+       "color_end": "#2d7191",
+       "cat_link": {
+        "url": "/product-category/stationery/notebooks-paper/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "لوازم مدرسه",
+       "cat_icon": {
+        "value": "fas fa-graduation-cap",
+        "library": "fa-solid"
+       },
+       "_id": "c216b29",
+       "color_start": "#6c8ebf",
+       "color_end": "#415f8c",
+       "cat_link": {
+        "url": "/product-category/stationery/school-supplies/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "لوازم نقاشی",
+       "cat_icon": {
+        "value": "fas fa-paint-brush",
+        "library": "fa-solid"
+       },
+       "_id": "b0e61ce",
+       "color_start": "#7ca9d6",
+       "color_end": "#4d7aa8",
+       "cat_link": {
+        "url": "/product-category/stationery/drawing-supplies/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "لوازم هنری و خلاقیت",
+       "cat_icon": {
+        "value": "fas fa-palette",
+        "library": "fa-solid"
+       },
+       "_id": "b112f85",
+       "color_start": "#5c86b0",
+       "color_end": "#375877",
+       "cat_link": {
+        "url": "/product-category/stationery/art-craft/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "لوازم اداری",
+       "cat_icon": {
+        "value": "fas fa-briefcase",
+        "library": "fa-solid"
+       },
+       "_id": "f7f8863",
+       "color_start": "#4a9ebf",
+       "color_end": "#2d7191",
+       "cat_link": {
+        "url": "/product-category/stationery/office-supplies/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "ابزار برنامه‌ریزی",
+       "cat_icon": {
+        "value": "fas fa-calendar-alt",
+        "library": "fa-solid"
+       },
+       "_id": "5ed9a22",
+       "color_start": "#6c8ebf",
+       "color_end": "#415f8c",
+       "cat_link": {
+        "url": "/product-category/stationery/planners/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "بسته‌های لوازم‌تحریر",
+       "cat_icon": {
+        "value": "fas fa-box-open",
+        "library": "fa-solid"
+       },
+       "_id": "eb5ce56",
+       "color_start": "#7ca9d6",
+       "color_end": "#4d7aa8",
+       "cat_link": {
+        "url": "/product-category/stationery/stationery-sets/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      }
+     ],
+     "heading_title": "زیرشاخه‌های لوازم‌تحریر و نوشت‌افزار",
+     "heading_desc": "مهیا برای مدرسه، دانشگاه و خلاقیت",
+     "view_all_text": "مشاهده همه",
+     "view_all_btn_text": "مشاهده همه محصولات",
+     "modal_title": "زیرشاخه‌های لوازم‌تحریر و نوشت‌افزار",
+     "modal_desc": "مهیا برای مدرسه، دانشگاه و خلاقیت"
+    },
+    "elements": [],
+    "widgetType": "javaneh_categories"
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "a9fe987",
+  "elType": "container",
+  "settings": {
+   "content_width": "full",
+   "padding": {
+    "unit": "px",
+    "top": "40",
+    "right": "20",
+    "bottom": "40",
+    "left": "20",
+    "isLinked": false
+   },
+   "background_background": "classic",
+   "background_color": "#eaf5e1"
+  },
+  "elements": [
+   {
+    "id": "edd642c",
+    "elType": "widget",
+    "settings": {
+     "title": "خرید بر اساس نیاز",
+     "header_size": "h2",
+     "align": "center",
+     "title_color": "#20331f",
+     "typography_typography": "custom",
+     "typography_font_size": {
+      "unit": "px",
+      "size": 28
+     },
+     "typography_font_weight": "700"
+    },
+    "elements": [],
+    "widgetType": "heading"
+   },
+   {
+    "id": "16707e8",
+    "elType": "container",
+    "settings": {
+     "flex_direction": "row",
+     "flex_wrap": "wrap",
+     "justify_content": "center",
+     "gap": {
+      "column": "12",
+      "row": "12",
+      "unit": "px",
+      "size": 12,
+      "isLinked": true
+     }
+    },
+    "elements": [
+     {
+      "id": "03cc76b",
+      "elType": "widget",
+      "settings": {
+       "text": "مدرسه",
+       "link": {
+        "url": "/shop/?filter_use-case=school",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "7492a5e",
+      "elType": "widget",
+      "settings": {
+       "text": "دانشگاه",
+       "link": {
+        "url": "/shop/?filter_use-case=university",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "395c59d",
+      "elType": "widget",
+      "settings": {
+       "text": "نقاشی و هنر",
+       "link": {
+        "url": "/shop/?filter_use-case=art",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "30b02e7",
+      "elType": "widget",
+      "settings": {
+       "text": "دفتر کار",
+       "link": {
+        "url": "/shop/?filter_use-case=office",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "88325b6",
+      "elType": "widget",
+      "settings": {
+       "text": "هدیه",
+       "link": {
+        "url": "/shop/?filter_use-case=gift",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     }
+    ],
+    "isInner": true
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "54212dd",
+  "elType": "container",
+  "settings": {
+   "content_width": "full",
+   "padding": {
+    "unit": "px",
+    "top": "50",
+    "right": "20",
+    "bottom": "50",
+    "left": "20",
+    "isLinked": false
+   }
+  },
+  "elements": [
+   {
+    "id": "95bb93c",
+    "elType": "widget",
+    "settings": {
+     "title": "به‌زودی",
+     "header_size": "h2",
+     "align": "center",
+     "title_color": "#20331f",
+     "typography_typography": "custom",
+     "typography_font_size": {
+      "unit": "px",
+      "size": 30
+     },
+     "typography_font_weight": "700"
+    },
+    "elements": [],
+    "widgetType": "heading"
+   },
+   {
+    "id": "a625440",
+    "elType": "widget",
+    "settings": {
+     "editor": "<p>محصولات این بخش در حال آماده‌سازی است — در همین حین از محصولات ارگانیک ما دیدن کنید.</p>",
+     "align": "center",
+     "text_color": "#20331f"
+    },
+    "elements": [],
+    "widgetType": "text-editor"
+   },
+   {
+    "id": "d0ea7f9",
+    "elType": "container",
+    "settings": {},
+    "elements": [
+     {
+      "id": "92761c3",
+      "elType": "widget",
+      "settings": {
+       "text": "مشاهده محصولات ارگانیک ←",
+       "link": {
+        "url": "/organic/",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "md",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     }
+    ],
+    "isInner": true
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "f094197",
+  "elType": "container",
+  "settings": {
+   "content_width": "full"
+  },
+  "elements": [
+   {
+    "id": "39f9bc0",
+    "elType": "widget",
+    "settings": {
+     "badge_text": "مسئولیت اجتماعی",
+     "heading_text": "هر خرید شما،\nیک آجر برای ساختن آینده",
+     "description_text": "بخش عمده سود خرید شما صرف هزینه تحصیل و رشد کودکان مسجد امام حسن مجبتی میشود",
+     "charity_image": {
+      "url": "https://organicjavaneh.ir/wp-content/uploads/2026/02/ارگانیک-جوانه.webp",
+      "id": 45,
+      "size": "",
+      "alt": "",
+      "source": "library"
+     },
+     "stat_1_num": "۱۵۰+",
+     "stat_1_txt": "کودک تحت پوشش",
+     "stat_2_num": "۱۲",
+     "stat_2_txt": "پروژه فعال",
+     "stat_3_num": "۵",
+     "stat_3_txt": "سال فعالیت"
+    },
+    "elements": [],
+    "widgetType": "charity_section"
+   }
+  ],
+  "isInner": false
+ }
+]

@@ -1,0 +1,565 @@
+[
+ {
+  "id": "2cf1785",
+  "elType": "container",
+  "settings": {
+   "content_width": "full"
+  },
+  "elements": [
+   {
+    "id": "8b9ffb4",
+    "elType": "widget",
+    "settings": {
+     "badge_text": "تولید محلی، بدون افزودنی، مستقیم از طبیعت",
+     "title_line_1": "خوراکی‌های ارگانیک و محلی",
+     "title_line_2": "در بازارچه جوانه",
+     "description": "تولید محلی، بدون افزودنی، مستقیم از طبیعت",
+     "btn_1_text": "مشاهده همه محصولات",
+     "btn_2_text": "بازگشت به فروشگاه",
+     "feature_1": "ضمانت اصالت",
+     "feature_2": "ارسال سریع",
+     "feature_3": "پشتیبانی پاسخگو",
+     "hero_image": {
+      "url": "https://organicjavaneh.ir/wp-content/uploads/2026/11/Organic-Persian-Pantry-Delights.png",
+      "id": 1211,
+      "size": "",
+      "alt": "",
+      "source": "library"
+     }
+    },
+    "elements": [],
+    "widgetType": "javaneh_hero"
+   },
+   {
+    "id": "5232cb6",
+    "elType": "container",
+    "settings": {
+     "padding": {
+      "unit": "px",
+      "top": "16",
+      "right": "20",
+      "bottom": "24",
+      "left": "20",
+      "isLinked": false
+     }
+    },
+    "elements": [
+     {
+      "id": "66ad5f1",
+      "elType": "widget",
+      "settings": {
+       "text": "مشاهده همه‌ی محصولات ←",
+       "link": {
+        "url": "/product-category/organic-local-food/",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "lg",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     }
+    ],
+    "isInner": true
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "a124f2c",
+  "elType": "container",
+  "settings": {
+   "content_width": "full"
+  },
+  "elements": [
+   {
+    "id": "9883f52",
+    "elType": "widget",
+    "settings": {
+     "categories_list": [
+      {
+       "cat_name": "عسل و فرآورده‌های طبیعی",
+       "cat_icon": {
+        "value": "fas fa-tint",
+        "library": "fa-solid"
+       },
+       "_id": "315e9e3",
+       "color_start": "#86a35e",
+       "color_end": "#5c7a3b",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/honey-natural/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "خشکبار و مغزها",
+       "cat_icon": {
+        "value": "fas fa-leaf",
+        "library": "fa-solid"
+       },
+       "_id": "d84d658",
+       "color_start": "#c9a227",
+       "color_end": "#9c7a16",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/dried-fruits-nuts/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "میوه خشک",
+       "cat_icon": {
+        "value": "fas fa-apple-whole",
+        "library": "fa-solid"
+       },
+       "_id": "ac818ab",
+       "color_start": "#4f8a5b",
+       "color_end": "#2f5c3a",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/dried-fruits/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "حبوبات و غلات",
+       "cat_icon": {
+        "value": "fas fa-seedling",
+        "library": "fa-solid"
+       },
+       "_id": "7f5329c",
+       "color_start": "#b08d57",
+       "color_end": "#7a5c2e",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/legumes-grains/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "ادویه و چاشنی",
+       "cat_icon": {
+        "value": "fas fa-mortar-pestle",
+        "library": "fa-solid"
+       },
+       "_id": "1a4dadf",
+       "color_start": "#86a35e",
+       "color_end": "#5c7a3b",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/organic-spices/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "روغن‌های طبیعی خوراکی",
+       "cat_icon": {
+        "value": "fas fa-oil-can",
+        "library": "fa-solid"
+       },
+       "_id": "c00516f",
+       "color_start": "#c9a227",
+       "color_end": "#9c7a16",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/natural-edible-oils/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "محصولات سنتی و محلی",
+       "cat_icon": {
+        "value": "fas fa-utensils",
+        "library": "fa-solid"
+       },
+       "_id": "876539c",
+       "color_start": "#4f8a5b",
+       "color_end": "#2f5c3a",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/traditional-foods/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "تنقلات سالم",
+       "cat_icon": {
+        "value": "fas fa-cookie",
+        "library": "fa-solid"
+       },
+       "_id": "aa936a1",
+       "color_start": "#b08d57",
+       "color_end": "#7a5c2e",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/healthy-snacks/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "صبحانه سالم و مقوی",
+       "cat_icon": {
+        "value": "fas fa-bread-slice",
+        "library": "fa-solid"
+       },
+       "_id": "cebed5a",
+       "color_start": "#86a35e",
+       "color_end": "#5c7a3b",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/healthy-breakfast/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "لبنیات و تخم‌مرغ",
+       "cat_icon": {
+        "value": "fas fa-egg",
+        "library": "fa-solid"
+       },
+       "_id": "97a10e3",
+       "color_start": "#c9a227",
+       "color_end": "#9c7a16",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/dairy-eggs/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "دمنوش و چای گیاهی",
+       "cat_icon": {
+        "value": "fas fa-mug-hot",
+        "library": "fa-solid"
+       },
+       "_id": "ae598ef",
+       "color_start": "#4f8a5b",
+       "color_end": "#2f5c3a",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/herbal-tea/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "عرقیجات و نوشیدنی‌های گیاهی",
+       "cat_icon": {
+        "value": "fas fa-flask",
+        "library": "fa-solid"
+       },
+       "_id": "007f372",
+       "color_start": "#b08d57",
+       "color_end": "#7a5c2e",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/herbal-distillates/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "نوشیدنی‌های سالم",
+       "cat_icon": {
+        "value": "fas fa-wine-bottle",
+        "library": "fa-solid"
+       },
+       "_id": "46b20b0",
+       "color_start": "#86a35e",
+       "color_end": "#5c7a3b",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/healthy-drinks/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "سلامت ارگانیک",
+       "cat_icon": {
+        "value": "fas fa-heartbeat",
+        "library": "fa-solid"
+       },
+       "_id": "28dc73a",
+       "color_start": "#c9a227",
+       "color_end": "#9c7a16",
+       "cat_link": {
+        "url": "/product-category/organic-local-food/organic-health/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      }
+     ],
+     "heading_title": "زیرشاخه‌های خوراکی‌های ارگانیک و محلی",
+     "heading_desc": "تولید محلی، بدون افزودنی، مستقیم از طبیعت",
+     "view_all_text": "مشاهده همه",
+     "view_all_btn_text": "مشاهده همه محصولات",
+     "modal_title": "زیرشاخه‌های خوراکی‌های ارگانیک و محلی",
+     "modal_desc": "تولید محلی، بدون افزودنی، مستقیم از طبیعت"
+    },
+    "elements": [],
+    "widgetType": "javaneh_categories"
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "c30bebf",
+  "elType": "container",
+  "settings": {
+   "content_width": "full",
+   "padding": {
+    "unit": "px",
+    "top": "40",
+    "right": "20",
+    "bottom": "40",
+    "left": "20",
+    "isLinked": false
+   },
+   "background_background": "classic",
+   "background_color": "#eaf5e1"
+  },
+  "elements": [
+   {
+    "id": "5d4b059",
+    "elType": "widget",
+    "settings": {
+     "title": "ارگانیک، بدون افزودنی",
+     "header_size": "h2",
+     "align": "center",
+     "title_color": "#20331f",
+     "typography_typography": "custom",
+     "typography_font_size": {
+      "unit": "px",
+      "size": 28
+     },
+     "typography_font_weight": "700"
+    },
+    "elements": [],
+    "widgetType": "heading"
+   },
+   {
+    "id": "fc376b3",
+    "elType": "widget",
+    "settings": {
+     "editor": "<p>تولید محلی، تضمینی و بدون هیچ افزودنی مصنوعی</p>",
+     "align": "center",
+     "text_color": "#20331f"
+    },
+    "elements": [],
+    "widgetType": "text-editor"
+   },
+   {
+    "id": "1b91618",
+    "elType": "container",
+    "settings": {
+     "flex_direction": "row",
+     "flex_wrap": "wrap",
+     "justify_content": "center",
+     "gap": {
+      "column": "12",
+      "row": "12",
+      "unit": "px",
+      "size": 12,
+      "isLinked": true
+     }
+    },
+    "elements": [
+     {
+      "id": "8d82679",
+      "elType": "widget",
+      "settings": {
+       "text": "ارگانیک",
+       "link": {
+        "url": "/shop/?filter_food-feature=organic",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "a53e469",
+      "elType": "widget",
+      "settings": {
+       "text": "محلی",
+       "link": {
+        "url": "/shop/?filter_food-feature=local",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "16c052c",
+      "elType": "widget",
+      "settings": {
+       "text": "بدون افزودنی",
+       "link": {
+        "url": "/shop/?filter_food-feature=no-additives",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     }
+    ],
+    "isInner": true
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "f9ac980",
+  "elType": "container",
+  "settings": {
+   "content_width": "full",
+   "padding": {
+    "unit": "px",
+    "top": "50",
+    "right": "20",
+    "bottom": "50",
+    "left": "20",
+    "isLinked": false
+   }
+  },
+  "elements": [
+   {
+    "id": "09f1983",
+    "elType": "widget",
+    "settings": {
+     "title": "گزیده محصولات ارگانیک",
+     "header_size": "h2",
+     "align": "center",
+     "title_color": "#20331f",
+     "typography_typography": "custom",
+     "typography_font_size": {
+      "unit": "px",
+      "size": 30
+     },
+     "typography_font_weight": "700"
+    },
+    "elements": [],
+    "widgetType": "heading"
+   },
+   {
+    "id": "0c9ddb0",
+    "elType": "widget",
+    "settings": {
+     "editor": "<p>بخشی از محصولات این دسته — برای مشاهده‌ی همه به آرشیو دسته بروید.</p>",
+     "align": "center",
+     "text_color": "#20331f"
+    },
+    "elements": [],
+    "widgetType": "text-editor"
+   },
+   {
+    "id": "627ca3f",
+    "elType": "widget",
+    "settings": {
+     "shortcode": "[products category=\"organic-local-food\" limit=\"8\" columns=\"4\"]"
+    },
+    "elements": [],
+    "widgetType": "shortcode"
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "55315ca",
+  "elType": "container",
+  "settings": {
+   "content_width": "full"
+  },
+  "elements": [
+   {
+    "id": "5d486e2",
+    "elType": "widget",
+    "settings": {
+     "badge_text": "مسئولیت اجتماعی",
+     "heading_text": "هر خرید شما،\nیک آجر برای ساختن آینده",
+     "description_text": "بخش عمده سود خرید شما صرف هزینه تحصیل و رشد کودکان مسجد امام حسن مجبتی میشود",
+     "charity_image": {
+      "url": "https://organicjavaneh.ir/wp-content/uploads/2026/02/ارگانیک-جوانه.webp",
+      "id": 45,
+      "size": "",
+      "alt": "",
+      "source": "library"
+     },
+     "stat_1_num": "۱۵۰+",
+     "stat_1_txt": "کودک تحت پوشش",
+     "stat_2_num": "۱۲",
+     "stat_2_txt": "پروژه فعال",
+     "stat_3_num": "۵",
+     "stat_3_txt": "سال فعالیت"
+    },
+    "elements": [],
+    "widgetType": "charity_section"
+   }
+  ],
+  "isInner": false
+ }
+]

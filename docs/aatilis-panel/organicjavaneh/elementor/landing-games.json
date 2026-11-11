@@ -1,0 +1,629 @@
+[
+ {
+  "id": "207d78c",
+  "elType": "container",
+  "settings": {
+   "content_width": "full"
+  },
+  "elements": [
+   {
+    "id": "37b6bb6",
+    "elType": "widget",
+    "settings": {
+     "badge_text": "فکر کن، بازی کن، لذت ببر",
+     "title_line_1": "بازی‌های فکری و سرگرمی",
+     "title_line_2": "در بازارچه جوانه",
+     "description": "فکر کن، بازی کن، لذت ببر",
+     "btn_1_text": "مشاهده همه محصولات",
+     "btn_2_text": "بازگشت به فروشگاه",
+     "feature_1": "ضمانت اصالت",
+     "feature_2": "ارسال سریع",
+     "feature_3": "پشتیبانی پاسخگو",
+     "hero_image": {
+      "url": "https://organicjavaneh.ir/wp-content/uploads/2026/11/بازی_های-فکری-و-سرگرمی-کودکانه.png",
+      "id": 1210,
+      "size": "",
+      "alt": "",
+      "source": "library"
+     }
+    },
+    "elements": [],
+    "widgetType": "javaneh_hero"
+   },
+   {
+    "id": "9ba1463",
+    "elType": "container",
+    "settings": {
+     "padding": {
+      "unit": "px",
+      "top": "16",
+      "right": "20",
+      "bottom": "24",
+      "left": "20",
+      "isLinked": false
+     }
+    },
+    "elements": [
+     {
+      "id": "a150ff2",
+      "elType": "widget",
+      "settings": {
+       "text": "مشاهده همه‌ی محصولات ←",
+       "link": {
+        "url": "/product-category/games-hobbies/",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "lg",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     }
+    ],
+    "isInner": true
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "f8a1ca9",
+  "elType": "container",
+  "settings": {
+   "content_width": "full"
+  },
+  "elements": [
+   {
+    "id": "0baa1b6",
+    "elType": "widget",
+    "settings": {
+     "categories_list": [
+      {
+       "cat_name": "بازی‌های رومیزی",
+       "cat_icon": {
+        "value": "fas fa-chess-board",
+        "library": "fa-solid"
+       },
+       "_id": "293a474",
+       "color_start": "#8b74ac",
+       "color_end": "#5e4b7c",
+       "cat_link": {
+        "url": "/product-category/games-hobbies/board-games/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "بازی‌های فکری",
+       "cat_icon": {
+        "value": "fas fa-brain",
+        "library": "fa-solid"
+       },
+       "_id": "45aa1ec",
+       "color_start": "#a68cc9",
+       "color_end": "#7a5e9e",
+       "cat_link": {
+        "url": "/product-category/games-hobbies/brain-games/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "پازل و جورچین",
+       "cat_icon": {
+        "value": "fas fa-puzzle-piece",
+        "library": "fa-solid"
+       },
+       "_id": "9150e8b",
+       "color_start": "#6f5a94",
+       "color_end": "#48395f",
+       "cat_link": {
+        "url": "/product-category/games-hobbies/puzzles/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "بازی‌های آموزشی",
+       "cat_icon": {
+        "value": "fas fa-graduation-cap",
+        "library": "fa-solid"
+       },
+       "_id": "91a7983",
+       "color_start": "#b79ed9",
+       "color_end": "#8d71b8",
+       "cat_link": {
+        "url": "/product-category/games-hobbies/educational-games/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "بازی‌های خلاقیت",
+       "cat_icon": {
+        "value": "fas fa-paint-brush",
+        "library": "fa-solid"
+       },
+       "_id": "f1810bb",
+       "color_start": "#8b74ac",
+       "color_end": "#5e4b7c",
+       "cat_link": {
+        "url": "/product-category/games-hobbies/creative-games/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "بازی‌های کودک",
+       "cat_icon": {
+        "value": "fas fa-child",
+        "library": "fa-solid"
+       },
+       "_id": "e83f1c8",
+       "color_start": "#a68cc9",
+       "color_end": "#7a5e9e",
+       "cat_link": {
+        "url": "/product-category/games-hobbies/kids-games/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "اسباب‌بازی",
+       "cat_icon": {
+        "value": "fas fa-robot",
+        "library": "fa-solid"
+       },
+       "_id": "b652889",
+       "color_start": "#6f5a94",
+       "color_end": "#48395f",
+       "cat_link": {
+        "url": "/product-category/games-hobbies/toys/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "بازی‌های دونفره",
+       "cat_icon": {
+        "value": "fas fa-user-friends",
+        "library": "fa-solid"
+       },
+       "_id": "ae1b2a1",
+       "color_start": "#b79ed9",
+       "color_end": "#8d71b8",
+       "cat_link": {
+        "url": "/product-category/games-hobbies/two-player-games/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      },
+      {
+       "cat_name": "سرگرمی‌های گروهی",
+       "cat_icon": {
+        "value": "fas fa-glass-cheers",
+        "library": "fa-solid"
+       },
+       "_id": "fb8300a",
+       "color_start": "#8b74ac",
+       "color_end": "#5e4b7c",
+       "cat_link": {
+        "url": "/product-category/games-hobbies/party-games/",
+        "is_external": "",
+        "nofollow": "",
+        "custom_attributes": ""
+       }
+      }
+     ],
+     "heading_title": "زیرشاخه‌های بازی‌های فکری و سرگرمی",
+     "heading_desc": "فکر کن، بازی کن، لذت ببر",
+     "view_all_text": "مشاهده همه",
+     "view_all_btn_text": "مشاهده همه محصولات",
+     "modal_title": "زیرشاخه‌های بازی‌های فکری و سرگرمی",
+     "modal_desc": "فکر کن، بازی کن، لذت ببر"
+    },
+    "elements": [],
+    "widgetType": "javaneh_categories"
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "447a853",
+  "elType": "container",
+  "settings": {
+   "content_width": "full",
+   "padding": {
+    "unit": "px",
+    "top": "40",
+    "right": "20",
+    "bottom": "40",
+    "left": "20",
+    "isLinked": false
+   },
+   "background_background": "classic",
+   "background_color": "#eaf5e1"
+  },
+  "elements": [
+   {
+    "id": "69c30c1",
+    "elType": "widget",
+    "settings": {
+     "title": "بر اساس سن و تعداد بازیکن",
+     "header_size": "h2",
+     "align": "center",
+     "title_color": "#20331f",
+     "typography_typography": "custom",
+     "typography_font_size": {
+      "unit": "px",
+      "size": 28
+     },
+     "typography_font_weight": "700"
+    },
+    "elements": [],
+    "widgetType": "heading"
+   },
+   {
+    "id": "5a91996",
+    "elType": "container",
+    "settings": {
+     "flex_direction": "row",
+     "flex_wrap": "wrap",
+     "justify_content": "center",
+     "gap": {
+      "column": "12",
+      "row": "12",
+      "unit": "px",
+      "size": 12,
+      "isLinked": true
+     }
+    },
+    "elements": [
+     {
+      "id": "746aaa2",
+      "elType": "widget",
+      "settings": {
+       "text": "زیر ۳ سال",
+       "link": {
+        "url": "/shop/?filter_age-group=under-3",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "7394c92",
+      "elType": "widget",
+      "settings": {
+       "text": "۳ تا ۶ سال",
+       "link": {
+        "url": "/shop/?filter_age-group=3-6",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "469a038",
+      "elType": "widget",
+      "settings": {
+       "text": "۷ تا ۱۰ سال",
+       "link": {
+        "url": "/shop/?filter_age-group=7-10",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "c4d1a4a",
+      "elType": "widget",
+      "settings": {
+       "text": "بیش از ۱۰ سال",
+       "link": {
+        "url": "/shop/?filter_age-group=over-10",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "56b3cc0",
+      "elType": "widget",
+      "settings": {
+       "text": "یک نفره",
+       "link": {
+        "url": "/shop/?filter_players=1-player",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "569e334",
+      "elType": "widget",
+      "settings": {
+       "text": "دو نفره",
+       "link": {
+        "url": "/shop/?filter_players=2-players",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "9d357d6",
+      "elType": "widget",
+      "settings": {
+       "text": "۲ تا ۴ نفر",
+       "link": {
+        "url": "/shop/?filter_players=2-4-players",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     },
+     {
+      "id": "26b0b2a",
+      "elType": "widget",
+      "settings": {
+       "text": "بیش از ۴ نفر",
+       "link": {
+        "url": "/shop/?filter_players=4-plus-players",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "sm",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     }
+    ],
+    "isInner": true
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "f733843",
+  "elType": "container",
+  "settings": {
+   "content_width": "full",
+   "padding": {
+    "unit": "px",
+    "top": "50",
+    "right": "20",
+    "bottom": "50",
+    "left": "20",
+    "isLinked": false
+   }
+  },
+  "elements": [
+   {
+    "id": "e85b5a4",
+    "elType": "widget",
+    "settings": {
+     "title": "به‌زودی",
+     "header_size": "h2",
+     "align": "center",
+     "title_color": "#20331f",
+     "typography_typography": "custom",
+     "typography_font_size": {
+      "unit": "px",
+      "size": 30
+     },
+     "typography_font_weight": "700"
+    },
+    "elements": [],
+    "widgetType": "heading"
+   },
+   {
+    "id": "2c26932",
+    "elType": "widget",
+    "settings": {
+     "editor": "<p>محصولات این بخش در حال آماده‌سازی است — در همین حین از محصولات ارگانیک ما دیدن کنید.</p>",
+     "align": "center",
+     "text_color": "#20331f"
+    },
+    "elements": [],
+    "widgetType": "text-editor"
+   },
+   {
+    "id": "b2a5ffc",
+    "elType": "container",
+    "settings": {},
+    "elements": [
+     {
+      "id": "0736ade",
+      "elType": "widget",
+      "settings": {
+       "text": "مشاهده محصولات ارگانیک ←",
+       "link": {
+        "url": "/organic/",
+        "is_external": "",
+        "nofollow": ""
+       },
+       "align": "center",
+       "size": "md",
+       "background_color": "#f6c623",
+       "button_text_color": "#20331f",
+       "border_radius": {
+        "unit": "px",
+        "top": "8",
+        "right": "8",
+        "bottom": "8",
+        "left": "8",
+        "isLinked": true
+       }
+      },
+      "elements": [],
+      "widgetType": "button"
+     }
+    ],
+    "isInner": true
+   }
+  ],
+  "isInner": false
+ },
+ {
+  "id": "aeee6f9",
+  "elType": "container",
+  "settings": {
+   "content_width": "full"
+  },
+  "elements": [
+   {
+    "id": "4da4627",
+    "elType": "widget",
+    "settings": {
+     "badge_text": "مسئولیت اجتماعی",
+     "heading_text": "هر خرید شما،\nیک آجر برای ساختن آینده",
+     "description_text": "بخش عمده سود خرید شما صرف هزینه تحصیل و رشد کودکان مسجد امام حسن مجبتی میشود",
+     "charity_image": {
+      "url": "https://organicjavaneh.ir/wp-content/uploads/2026/02/ارگانیک-جوانه.webp",
+      "id": 45,
+      "size": "",
+      "alt": "",
+      "source": "library"
+     },
+     "stat_1_num": "۱۵۰+",
+     "stat_1_txt": "کودک تحت پوشش",
+     "stat_2_num": "۱۲",
+     "stat_2_txt": "پروژه فعال",
+     "stat_3_num": "۵",
+     "stat_3_txt": "سال فعالیت"
+    },
+    "elements": [],
+    "widgetType": "charity_section"
+   }
+  ],
+  "isInner": false
+ }
+]
