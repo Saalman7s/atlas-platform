@@ -58,6 +58,16 @@ export interface StreamingRecorderOptions {
    * to call `stop()`.
    */
   onSourceEnded?: () => void
+  /**
+   * Called once, immediately after the `MediaStream` is acquired (before
+   * the AudioWorklet is created). Callers that want to open a second
+   * `MediaRecorder` over the same stream — e.g. the archive leg in
+   * `use-live-recorder` — receive the stream here so they never need to
+   * call `getUserMedia`/`getDisplayMedia` a second time (§۲ "دو جریان از
+   * یک میکروفون"). Optional: existing callers (`<DictationButton>`, chat
+   * composer) are unaffected.
+   */
+  onStream?: (stream: MediaStream) => void
 }
 
 export type UseMicRecorderOptions = ClipRecorderOptions | StreamingRecorderOptions
@@ -315,6 +325,11 @@ export function useMicRecorder(options: UseMicRecorderOptions): UseMicRecorderRe
       return
     }
     streamRef.current = stream
+
+    // Notify the caller as soon as the stream is known — before the
+    // AudioWorklet is created so it can open a MediaRecorder over the
+    // same track without a second permission prompt (§۲, card 6d).
+    opts.onStream?.(stream)
 
     // The user can revoke the source from outside this UI (Chrome's own
     // "Stop sharing" bar, unplugging the mic) — without this the loop would

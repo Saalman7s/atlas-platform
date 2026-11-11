@@ -12,11 +12,12 @@
 //    وضعیت واقعی ی حلقه‌ی زنده دادند: تأخیر (`lagMs`)، صف تکه‌ها، وضعیت
 //    Wake Lock. هیچ عدد نمایشی ساخته نشد (قاعده‌ی «فقط عدد واقعی» ی این اپ).
 //  • دکمه‌های ثابت سرآیند مرجع (Share/Export/Settings) TODO شده‌اند.
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   AlertTriangle,
   CircleStop,
+  Info,
   Lock,
   MonitorSpeaker,
   Mic,
@@ -47,6 +48,7 @@ import {
   formatJalaliDateTime,
   formatLag,
   lagTone,
+  readApiMessage,
   toPersianDigits,
 } from '../../_strings'
 import type { MeetingDetail, SegmentRow, SuggestionRow } from '../../_types'
@@ -70,6 +72,14 @@ export function MeetingLive({ meeting, initialSegments, initialSuggestions }: Pr
   const router = useRouter()
   const live = useLiveRecorder({ meeting, initialSegments, initialSuggestions })
 
+  // `finish` endpoint may respond with an informational message (e.g.
+  // `jobs_unavailable` ⇒ «سرویس رونویسی هنوز نسخهٔ پاس دوم را ندارد.»)
+  // that is not an error — the recording is safely stored, the second-pass
+  // job just was not queued yet. We show it as a dismissible info banner,
+  // never as a destructive error. Non-2xx ⇒ separate error banner.
+  const [finishNote, setFinishNote] = useState<string | null>(null)
+  const [finishError, setFinishError] = useState<string | null>(null)
+
   const isLiveMeeting = meeting.status === 'LIVE'
   const recording = live.phase === 'recording'
   const busy = live.phase === 'starting' || live.phase === 'stopping'
@@ -81,15 +91,26 @@ export function MeetingLive({ meeting, initialSegments, initialSuggestions }: Pr
     // before returning, so every part this browser is ever going to send
     // has either landed or been queued for retry by the time `finish` is
     // called — starting the second pass against a still-growing archive
-    // would read a job that never sees the last part. A failure here is
-    // not fatal: the meeting just stays `UPLOADED` and a later poll/retry
-    // (card 8's review page, or this same button's own idempotent re-POST)
-    // can call `finish` again.
+    // would read a job that never sees the last part.
     try {
-      await fetch(`/api/meetings/${meeting.id}/finish`, { method: 'POST' })
+      const res = await fetch(`/api/meetings/${meeting.id}/finish`, { method: 'POST' })
+      if (res.ok) {
+        try {
+          const body = (await res.json()) as { message?: string }
+          if (body?.message) setFinishNote(body.message)
+        } catch {
+          // no JSON body — normal 204/200 with no content
+        }
+      } else {
+        // 4xx/5xx: show a Persian error banner; the recording itself is safe
+        // (already stored), so this is non-fatal — the user or a retry can
+        // call `finish` again via the review page.
+        setFinishError(await readApiMessage(res, 'پردازش نهایی جلسه ممکن نشد.'))
+      }
     } catch {
-      // Network-level failure only — same "never block on this" rule the
-      // archive upload itself follows.
+      // Network-level failure — same "never block on this" rule the archive
+      // upload itself follows. The meeting stays UPLOADED; a later refresh
+      // can re-POST finish idempotently.
     }
     // وضعیت ردیف سمت سرور به `UPLOADED` (یا `TRANSCRIBING`) رفته ⇒ صفحه
     // (server component) دوباره خوانده می‌شود تا سرآیند همان را نشان دهد.
@@ -221,6 +242,44 @@ export function MeetingLive({ meeting, initialSegments, initialSuggestions }: Pr
               </AlertContent>
               <AlertToolbar>
                 <Button size="sm" variant="ghost" onClick={live.clearError}>
+                  بستن
+                </Button>
+              </AlertToolbar>
+            </Alert>
+          )}
+
+          {/* پیام اطلاعاتی `finish` — مثلاً `jobs_unavailable`: ضبط ذخیره
+              شده ولی صف پردازش هنوز آماده نیست. خطا نیست؛ کاربر را
+              نگران نمی‌کند (card 6d). */}
+          {finishNote && (
+            <Alert variant="info" appearance="light" size="sm">
+              <AlertIcon>
+                <Info className="size-4" />
+              </AlertIcon>
+              <AlertContent>
+                <AlertDescription>{finishNote}</AlertDescription>
+              </AlertContent>
+              <AlertToolbar>
+                <Button size="sm" variant="ghost" onClick={() => setFinishNote(null)}>
+                  بستن
+                </Button>
+              </AlertToolbar>
+            </Alert>
+          )}
+
+          {/* خطای `finish` — ضبط ذخیره شده ولی شروع پردازش ممکن نشد؛
+              صفحه‌ی بازبینی می‌تواند دوباره امتحان کند (card 6d). */}
+          {finishError && (
+            <Alert variant="destructive" appearance="light" size="sm">
+              <AlertIcon>
+                <AlertTriangle className="size-4" />
+              </AlertIcon>
+              <AlertContent>
+                <AlertTitle>شروع پردازش ممکن نشد</AlertTitle>
+                <AlertDescription>{finishError}</AlertDescription>
+              </AlertContent>
+              <AlertToolbar>
+                <Button size="sm" variant="ghost" onClick={() => setFinishError(null)}>
                   بستن
                 </Button>
               </AlertToolbar>
