@@ -60,6 +60,9 @@ function relativeTime(iso: string): string {
   return `${d} روز پیش`
 }
 
+/** مدت انیمیشن بسته‌شدن منوی Radix — اکشنی که ردیف را از درخت می‌برد بعد از آن اجرا می‌شود. */
+const MENU_CLOSE_MS = 180
+
 function displayTitle(row: ChatRow): string {
   return row.title?.trim() || 'گفت‌وگوی تازه'
 }
@@ -179,7 +182,12 @@ function AssistantChatsInner() {
         <div className="space-y-px">
           {chats.map((row) => (
             <div key={row.id} className="group relative flex items-center">
-              {renamingId === row.id ? (
+              {/* تغییر نام: ورودی *روی* ردیف می‌نشیند و ردیف unmount نمی‌شود.
+                  اگر trigger ی DropdownMenu هم‌زمان با بسته‌شدن منو از درخت
+                  برود، Radix دیگر `pointer-events: none` ی <body> را پس
+                  نمی‌گیرد و کل صفحه کلیک‌ناپذیر می‌ماند — در تست مرورگر همین
+                  شد (کلیک بعدی timeout گرفت). */}
+              {renamingId === row.id && (
                 <input
                   ref={renameInputRef}
                   value={renameValue}
@@ -189,66 +197,67 @@ function AssistantChatsInner() {
                     if (e.key === 'Escape') setRenamingId(null)
                   }}
                   onBlur={() => void handleRename(row.id)}
-                  className="h-8 w-full rounded-md border border-ring bg-background px-2.5 text-sm outline-none"
+                  className="absolute inset-0 z-1 h-8 w-full rounded-md border border-ring bg-background px-2.5 text-sm outline-none"
                   maxLength={120}
                   dir="auto"
                   aria-label={`نام تازه برای ${displayTitle(row)}`}
                 />
-              ) : (
-                <>
+              )}
+              <button
+                type="button"
+                onClick={() => router.push(`/dashboard/assistant?chat=${encodeURIComponent(row.id)}`)}
+                aria-current={activeChatId === row.id ? 'page' : undefined}
+                className={cn(
+                  'flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 text-start text-sm transition-colors',
+                  activeChatId === row.id
+                    ? 'bg-background font-medium text-primary'
+                    : 'text-accent-foreground hover:bg-background hover:text-primary',
+                )}
+              >
+                <KeenIcon icon="message-text" className="shrink-0 text-sm text-muted-foreground/60" />
+                <span className="min-w-0 flex-1 truncate">
+                  <bdi>{displayTitle(row)}</bdi>
+                </span>
+                <span className="shrink-0 text-[10px] text-muted-foreground/50 opacity-0 transition-opacity group-hover:opacity-100">
+                  {relativeTime(row.updatedAt)}
+                </span>
+              </button>
+
+              {/* منوی ردیف — در RTL لبه‌ی start همان راست است */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    onClick={() => router.push(`/dashboard/assistant?chat=${encodeURIComponent(row.id)}`)}
-                    aria-current={activeChatId === row.id ? 'page' : undefined}
-                    className={cn(
-                      'flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 text-start text-sm transition-colors',
-                      activeChatId === row.id
-                        ? 'bg-background font-medium text-primary'
-                        : 'text-accent-foreground hover:bg-background hover:text-primary',
-                    )}
+                    className="absolute start-1 flex size-6 items-center justify-center rounded opacity-0 transition-opacity hover:bg-muted group-hover:opacity-100 focus-visible:opacity-100"
+                    aria-label={`گزینه‌های ${displayTitle(row)}`}
                   >
-                    <KeenIcon icon="message-text" className="shrink-0 text-sm text-muted-foreground/60" />
-                    <span className="min-w-0 flex-1 truncate">
-                      <bdi>{displayTitle(row)}</bdi>
-                    </span>
-                    <span className="shrink-0 text-[10px] text-muted-foreground/50 opacity-0 transition-opacity group-hover:opacity-100">
-                      {relativeTime(row.updatedAt)}
-                    </span>
+                    <KeenIcon icon="dots-vertical" className="text-xs text-muted-foreground" />
                   </button>
-
-                  {/* منوی ردیف — در RTL لبه‌ی start همان راست است */}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className="absolute start-1 flex size-6 items-center justify-center rounded opacity-0 transition-opacity hover:bg-muted group-hover:opacity-100 focus-visible:opacity-100"
-                        aria-label={`گزینه‌های ${displayTitle(row)}`}
-                      >
-                        <KeenIcon icon="dots-vertical" className="text-xs text-muted-foreground" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" side="bottom">
-                      <DropdownMenuItem
-                        onClick={() => {
-                          setRenamingId(row.id)
-                          setRenameValue(row.title?.trim() ?? '')
-                        }}
-                      >
-                        <KeenIcon icon="pencil" className="me-2" />
-                        تغییر نام
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
-                        onClick={() => void handleDelete(row.id)}
-                      >
-                        <KeenIcon icon="trash" className="me-2" />
-                        حذف
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </>
-              )}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" side="bottom">
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setRenamingId(row.id)
+                      setRenameValue(row.title?.trim() ?? '')
+                    }}
+                  >
+                    <KeenIcon icon="pencil" className="me-2" />
+                    تغییر نام
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    // ردیف با حذفِ optimistic از درخت می‌رود؛ اگر trigger ی منو
+                    // هم‌زمان با بسته‌شدن منو unmount شود، Radix پاک‌سازی
+                    // `pointer-events: none` ی <body> را از دست می‌دهد. پس
+                    // اجرا یک قدم بعد از پایان بسته‌شدن منو:
+                    onClick={() => setTimeout(() => void handleDelete(row.id), MENU_CLOSE_MS)}
+                  >
+                    <KeenIcon icon="trash" className="me-2" />
+                    حذف
+              </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           ))}
         </div>
