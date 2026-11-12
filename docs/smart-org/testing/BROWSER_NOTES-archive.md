@@ -18,6 +18,13 @@
 
 ## تله‌ها (قدیمی)
 
+- ۱۴۰۵/۰۸/۱۳: حساب واقعی tech01 (۰۹۱۲۳۷۷۴۲۲۶، linuxUser=tech01) رمز فیکسچر `atlas1234` را نپذیرفت؛ رمز واقعی را فقط خودش/سعید دارد — حدس نزن.
+- ۱۴۰۵/۰۸/۱۴: جدول `/dashboard/users` و `/dashboard/org-chart` موبایل را با رقم فارسی (۰۹۱۲…) نشان می‌دهند نه ASCII؛ regex سنجش باید رقم فارسی را هم بپذیرد یا قبلش map کند.
+- ۱۴۰۵/۰۸/۱۳: `/dashboard/console` با دستگاه pin‌شده از قصد به `/dashboard/chat` redirect می‌شود (مستند در `console-workspace.tsx`: «گیت باز ⇒ redirect»)؛ منوی واقعی: پیشخوان=`/dashboard/overview`، کاربران=`/dashboard/users` (نه `/dashboard/employees`).
+- ۱۴۰۵/۰۸/۱۳: دکمه‌ی «ارسال» واقعی را force-click هم گاهی واقعاً کلیک نمی‌کند (DOM تغییر می‌کند ولی چیزی ارسال نمی‌شود)؛ `textarea.press('Enter')` بعد از fill قابل‌اعتمادتر است.
+- ۱۴۰۵/۰۸/۱۳: کلیک دستی MCP روی فرم ورود گاهی بی‌خطا به `/login?mobile=…` برمی‌گردد (ظاهراً سشن/HMR کهنه)؛ `flow-check.mjs` با همان سلکتورها موفق بود — برای ورود همیشه از runner استفاده کن.
+- ۱۴۰۵/۰۸/۲۸: در 1280px/360px، `textarea`/دکمه‌ی «ارسال» واقعی گفتگو با `getByText('ارسال')` چندتایی می‌خورَد چون یک پنل مخفی ادمین (فهرست کل سشن‌های claude agents) همیشه در DOM همان صفحه هست؛ باید با `xpath=//textarea/ancestor::div[1]` اسکوپ کرد.
+- ۱۴۰۵/۰۸/۱۳: کلیک مستقیم (حتی `{force:true}`) روی دکمه‌ی «ارسال» composer اثر نمی‌کند؛ فقط `Enter` در خودِ textarea واقعاً پیام را می‌فرستد.
 - `signIn`/NextAuth روی این dev با `NEXTAUTH_URL=...:3019` پیکربندی شده؛ `/api/console/*` فقط Origin ی `3019`/`3919` را قبول می‌کند حتی وقتی اپ روی ۳۰۲۹ سرو می‌شود — با مرورگر معمولی روی ۳۰۲۹، فعل‌های POST کنسول با «origin نامعتبر» ۴۰۳ می‌خورند؛ برای pin/unlock باید هدر `Origin: http://localhost:3019` دستی فرستاده شود (curl) یا اصلاً از ۳۰۱۹ باز شود.
 - `GET /api/console/sessions` بی دستگاه pin‌شده ⇒ ۴۰۴ حتی برای OWNER؛ enroll با `x-console-nonce` (از `GET /api/console/nonce`، یک‌بارمصرف — برای send و unlock دو نانس جدا لازم است) + کد OTP از جدول `OTP` (دیتابیس `smart_org_db`, `docker exec atlas-postgres-dev psql -U atlas -d smart_org_db`).
 - `flow-check.mjs` سقف ۲ اسکرین‌شات **در کل اجرا** دارد نه هر فلو؛ و viewport/header-override ندارد (موبایل ۳۶۰px و spoof-Origin از مسیر آن ممکن نیست).
