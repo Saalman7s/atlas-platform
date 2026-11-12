@@ -8,10 +8,12 @@
 // **هیچ فیلد «شرکت»** (سمت سرور از Global Defaults پر می‌شود — سنجیده‌ی SMO-M42).
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { JalaliDatePicker } from '@atlas/persian-date'
 import {
+  AsyncCombobox,
+  type AsyncComboboxOption,
   Button,
   Input,
   Label,
@@ -43,6 +45,13 @@ export function NewProjectSheet({ open, onOpenChange }: Props) {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
+
+  const loadCustomerOptions = useCallback(async (q: string): Promise<AsyncComboboxOption[]> => {
+    const res = await fetch(`/api/pm/lookup?doctype=customer&q=${encodeURIComponent(q)}`)
+    const json = (await res.json()) as { success: boolean; data?: { items: AsyncComboboxOption[] } }
+    if (!json.success) return []
+    return json.data?.items ?? []
+  }, [])
 
   useEffect(() => {
     if (open) {
@@ -100,19 +109,19 @@ export function NewProjectSheet({ open, onOpenChange }: Props) {
           </div>
 
           <div>
-            <Label htmlFor="pm-project-customer">مشتری (اختیاری)</Label>
-            <Input
-              id="pm-project-customer"
+            <Label>مشتری (اختیاری)</Label>
+            <AsyncCombobox
               value={customer}
-              onChange={(e) => setCustomer(e.target.value)}
-              placeholder="نام مشتری در ERP"
+              onChange={setCustomer}
+              loadOptions={loadCustomerOptions}
+              placeholder="جستجوی مشتری در ERP…"
+              searchPlaceholder="نام مشتری…"
+              emptyText="مشتری پیدا نشد"
+              allowClear
               className="mt-1.5"
             />
-            {/* TODO (کارت بعدی): انتخاب از فهرست `Customer` ی ERPNext به‌جای
-                ورودی آزاد — سند پروژه نام دقیق مشتری را می‌خواهد و فهرست
-                مشتری‌ها هنوز route ی خودش را ندارد. */}
             <p className="mt-1 text-[11px] text-muted-foreground">
-              اگر نام مشتری در ERP نباشد، ساخت پروژه رد می‌شود.
+              نام دقیق مشتری در ERP باید انتخاب شود.
             </p>
           </div>
 

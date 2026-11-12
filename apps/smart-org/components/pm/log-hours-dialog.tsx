@@ -10,8 +10,10 @@
 // ⚠️ این کامپوننت را کارت ۷ import نمی‌کند — از آن‌جا فقط لینک `?task=` می‌آید.
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useCallback, useState, useEffect } from 'react'
 import {
+  AsyncCombobox,
+  type AsyncComboboxOption,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -21,11 +23,6 @@ import {
   Button,
   Input,
   Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
 } from '@atlas/ui'
 import { JalaliDatePicker } from '@atlas/persian-date'
 import { tehranDayIso } from '@atlas/persian-date'
@@ -53,8 +50,11 @@ export function LogHoursDialog({
   projectName,
   onDone,
 }: LogHoursDialogProps) {
-  const [activityTypes, setActivityTypes] = useState<string[]>([])
-  const [loadingTypes, setLoadingTypes] = useState(false)
+  // وقتی دیالوگ بدون پروژه/تسک از قبل‌پر باز می‌شود (صفحه‌ی timesheets)،
+  // کاربر باید پروژه و تسک را انتخاب کند.
+  const needProjectPicker = !projectName && !taskName
+  const [selectedProject, setSelectedProject] = useState('')
+  const [selectedTask, setSelectedTask] = useState('')
 
   const [dateIso, setDateIso] = useState<string>('')
   const [hours, setHours] = useState('')
@@ -64,32 +64,47 @@ export function LogHoursDialog({
   const [submitting, setSubmitting] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
 
-  // بارگذاری فهرست Activity Type ها هنگام باز شدن دیالوگ
+  // loadOptions callbacks — مستقل از state، فقط selectedProject برای task
+  const loadActivityTypeOptions = useCallback(async (q: string): Promise<AsyncComboboxOption[]> => {
+    const res = await fetch(`/api/pm/lookup?doctype=activity_type&q=${encodeURIComponent(q)}`)
+    const json = (await res.json()) as { success: boolean; data?: { items: AsyncComboboxOption[] } }
+    if (!json.success) return []
+    return json.data?.items ?? []
+  }, [])
+
+  const loadProjectOptions = useCallback(async (q: string): Promise<AsyncComboboxOption[]> => {
+    const res = await fetch(`/api/pm/lookup?doctype=project&q=${encodeURIComponent(q)}`)
+    const json = (await res.json()) as { success: boolean; data?: { items: AsyncComboboxOption[] } }
+    if (!json.success) return []
+    return json.data?.items ?? []
+  }, [])
+
+  const loadTaskOptions = useCallback(async (q: string): Promise<AsyncComboboxOption[]> => {
+    const proj = projectName || selectedProject
+    if (!proj) return []
+    const params = new URLSearchParams({ doctype: 'task', q, project: proj })
+    const res = await fetch(`/api/pm/lookup?${params.toString()}`)
+    const json = (await res.json()) as { success: boolean; data?: { items: AsyncComboboxOption[] } }
+    if (!json.success) return []
+    return json.data?.items ?? []
+  }, [projectName, selectedProject])
+
   useEffect(() => {
     if (!open) return
     // reset فرم
     setDateIso(tehranDayIso())
     setHours('')
     setActivityType('')
+    setSelectedProject('')
+    setSelectedTask('')
     setDescription('')
     setErrors({})
     setServerError(null)
-
-    // load types
-    setLoadingTypes(true)
-    fetch('/api/pm/timesheets?types=1')
-      .then((r) => r.json())
-      .then((data: { success: boolean; data?: { types: string[] } }) => {
-        if (data.success && data.data?.types) {
-          setActivityTypes(data.data.types)
-          if (data.data.types.length > 0) setActivityType(data.data.types[0])
-        }
-      })
-      .catch(() => {
-        // فهرست خالی — کاربر می‌تواند تایپ کند
-      })
-      .finally(() => setLoadingTypes(false))
   }, [open])
+
+  // پروژه و تسک نهایی — از prop یا از picker
+  const effectiveProject = projectName || selectedProject || null
+  const effectiveTask = taskName || selectedTask || null
 
   function validate(): boolean {
     const e: Record<string, string> = {}
@@ -99,6 +114,7 @@ export function LogHoursDialog({
       e['hours'] = 'ساعت باید عددی بین ۰ و ۲۴ باشد'
     }
     if (!activityType.trim()) e['activityType'] = 'نوع فعالیت الزامی است'
+    if (needProjectPicker && !effectiveProject) e['project'] = 'پروژه الزامی است'
     setErrors(e)
     return Object.keys(e).length === 0
   }
@@ -116,8 +132,8 @@ export function LogHoursDialog({
           activity_type: activityType,
           dateIso,
           hours: parseFloat(hours),
-          task: taskName || null,
-          project: projectName || null,
+          task: effectiveTask,
+          project: effectiveProject,
           description: description.trim() || null,
         }),
       })
@@ -178,48 +194,60 @@ export function LogHoursDialog({
             {/* نوع فعالیت */}
             <div>
               <Label>نوع فعالیت</Label>
-              <div className="mt-1.5">
-                {activityTypes.length > 0 ? (
-                  <Select value={activityType} onValueChange={setActivityType} disabled={loadingTypes}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="انتخاب نوع فعالیت" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {activityTypes.map((t) => (
-                        <SelectItem key={t} value={t}>
-                          {t}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <Input
-                    value={activityType}
-                    onChange={(e) => setActivityType(e.target.value)}
-                    placeholder={loadingTypes ? 'در حال بارگذاری…' : 'نوع فعالیت'}
-                    disabled={loadingTypes}
-                    className="mt-0"
-                  />
-                )}
-              </div>
+              <AsyncCombobox
+                value={activityType}
+                onChange={setActivityType}
+                loadOptions={loadActivityTypeOptions}
+                placeholder="انتخاب نوع فعالیت…"
+                searchPlaceholder="جستجوی نوع فعالیت…"
+                emptyText="نوع فعالیتی پیدا نشد"
+                className="mt-1.5"
+              />
               <FieldError message={errors['activityType']} />
             </div>
 
-            {/* پروژه/تسک — فقط نمایش اگر پیش‌پر شده */}
-            {(taskName || projectName) && (
-              <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                {taskName && (
-                  <div>
-                    <span className="font-medium">تسک:</span> {taskName}
-                  </div>
-                )}
-                {projectName && (
-                  <div>
-                    <span className="font-medium">پروژه:</span> {projectName}
-                  </div>
-                )}
+            {/* پروژه — picker اگر پیش‌پر نشده، نمایش فقط اگر پیش‌پر */}
+            {needProjectPicker ? (
+              <div>
+                <Label>پروژه (اختیاری)</Label>
+                <AsyncCombobox
+                  value={selectedProject}
+                  onChange={(v) => { setSelectedProject(v); setSelectedTask('') }}
+                  loadOptions={loadProjectOptions}
+                  placeholder="انتخاب پروژه…"
+                  searchPlaceholder="جستجوی پروژه…"
+                  emptyText="پروژه‌ای پیدا نشد"
+                  allowClear
+                  className="mt-1.5"
+                />
+                <FieldError message={errors['project']} />
               </div>
-            )}
+            ) : projectName ? (
+              <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                <span className="font-medium">پروژه:</span> {projectName}
+              </div>
+            ) : null}
+
+            {/* تسک — picker اگر پیش‌پر نشده و پروژه انتخاب شده، نمایش فقط اگر پیش‌پر */}
+            {needProjectPicker && selectedProject ? (
+              <div>
+                <Label>تسک (اختیاری)</Label>
+                <AsyncCombobox
+                  value={selectedTask}
+                  onChange={setSelectedTask}
+                  loadOptions={loadTaskOptions}
+                  placeholder="انتخاب تسک…"
+                  searchPlaceholder="جستجوی تسک…"
+                  emptyText="تسکی در این پروژه پیدا نشد"
+                  allowClear
+                  className="mt-1.5"
+                />
+              </div>
+            ) : taskName ? (
+              <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                <span className="font-medium">تسک:</span> {taskName}
+              </div>
+            ) : null}
 
             {/* توضیح */}
             <div>
