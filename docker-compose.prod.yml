@@ -255,6 +255,10 @@ services:
       NEXT_PUBLIC_SITE_URL: "${VAKIL_YAR_SITE_URL}"
       SITE_NOINDEX: "${VAKIL_YAR_SITE_NOINDEX}"
       CRON_SECRET: "${VAKIL_YAR_CRON_SECRET}"
+      # دستیار هوشمند — درگاه توکن‌دار Ollama روی dev ی دفتر (VKL-M10)
+      OLLAMA_GW_URL: "${VAKIL_YAR_OLLAMA_GW_URL:-}"
+      OLLAMA_GW_TOKEN: "${VAKIL_YAR_OLLAMA_GW_TOKEN:-}"
+      OLLAMA_STATIONS: "${VAKIL_YAR_OLLAMA_STATIONS:-bonyad1:gemma3:latest,office:gemma3:4b}"
       S3_ENDPOINT: "minio"
       S3_PORT: "9000"
       S3_USE_SSL: "false"
