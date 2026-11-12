@@ -45,6 +45,28 @@ const CHAIN_BY_CHANNEL: Record<LoginCodeChannel, DeliveryStep[]> = {
   SMS: ['SMS'],
 }
 
+// کارت ۱۲ fixes-0821: هر مرحله‌ای از زنجیره که یک ربات مشخص را هدف می‌گیرد
+// (BALE_BOT ⇒ BALE، RUBIKA_BOT ⇒ RUBIKA) — `link.ts` از این روی این کانال
+// استفاده می‌کند تا فقط برای پلتفرمی که این کانال واقعاً در زنجیره‌اش دارد
+// پیوند پیشنهاد بدهد (کانال SMS هیچ رباتی در زنجیره ندارد ⇒ هیچ پیوندی
+// پیشنهاد نمی‌شود؛ کانال BALE هم BALE_BOT هم RUBIKA_BOT را در زنجیره دارد
+// ⇒ هر دو پیشنهاد می‌شوند).
+const STEP_PLATFORM: Partial<Record<DeliveryStep, MessengerPlatform>> = {
+  BALE_BOT: 'BALE',
+  RUBIKA_BOT: 'RUBIKA',
+}
+
+/** پلتفرم‌هایی که ربات‌شان واقعاً در زنجیره‌ی این کانال استفاده می‌شود (ترتیب زنجیره، بی تکرار). */
+export function botPlatformsForChannel(channel: LoginCodeChannel): MessengerPlatform[] {
+  const chain = CHAIN_BY_CHANNEL[channel] ?? CHAIN_BY_CHANNEL.SMS
+  const platforms: MessengerPlatform[] = []
+  for (const step of chain) {
+    const platform = STEP_PLATFORM[step]
+    if (platform && !platforms.includes(platform)) platforms.push(platform)
+  }
+  return platforms
+}
+
 function logAttempt(step: DeliveryStep, result: DeliveryOutcome, extra?: Record<string, unknown>): void {
   console.log('[login-code-delivery]', JSON.stringify({ step, result, ...extra }))
 }
@@ -59,16 +81,28 @@ async function botLinkFor(userId: string, platform: MessengerPlatform) {
 
 // `*_BASE_URL` فقط برای چک/تست داخلی — سرور واقعی پیش‌فرض می‌ماند، هیچ‌جا در
 // .env.example سند نشده چون تنظیمش برای یک استقرار واقعی معنا ندارد.
+//
+// افزوده‌ی SMO-M56 (۰۸/۲۲): سفیر v3 (api-access-key + bot_id، کارت ۱۳) اولویت
+// دارد؛ v2 (OAuth2 client_id/secret) پشتیبان می‌ماند — `BaleSafirProvider`
+// خودش همین اولویت را دارد (packages/core/sms/src/providers/bale-safir.ts:۸۶-۱۰۹:
+// apiKey+botId یعنی v3، وگرنه clientId+clientSecret یعنی v2). این‌جا پیش از
+// ساختن provider همان دو حالت را چک می‌کنیم تا «هیچ‌کدام نبود» رد شود، نه
+// خطای سازنده‌ی provider (که outcome اش `error` است، نه `rejected`).
 async function trySafir(mobile: string, code: string): Promise<DeliveryAttempt> {
+  const apiKey = process.env.SMART_ORG_BALE_SAFIR_API_KEY
+  const botId = process.env.SMART_ORG_BALE_SAFIR_BOT_ID
   const clientId = process.env.SMART_ORG_BALE_SAFIR_CLIENT_ID
   const clientSecret = process.env.SMART_ORG_BALE_SAFIR_CLIENT_SECRET
-  if (!clientId || !clientSecret) {
+  const hasV3 = !!apiKey && !!botId
+  const hasV2 = !!clientId && !!clientSecret
+  if (!hasV3 && !hasV2) {
     logAttempt('SAFIR', 'rejected', { reason: 'no-env' })
     return { step: 'SAFIR', result: 'rejected', reason: 'سفیر بله تنظیم نشده است' }
   }
   try {
     const provider = createSMSProvider('bale-safir', {
-      apiKey: '',
+      apiKey: apiKey ?? '',
+      botId,
       clientId,
       clientSecret,
       apiUrl: process.env.SMART_ORG_BALE_SAFIR_BASE_URL,
