@@ -2538,6 +2538,9 @@ importers:
       '@atlas/ui':
         specifier: workspace:*
         version: link:../../packages/core/ui
+      '@atlas/voice':
+        specifier: workspace:*
+        version: file:packages/core/voice(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(i18next@26.2.0(typescript@5.9.3))(react-date-object@2.1.9)(react-i18next@17.0.8(i18next@26.2.0(typescript@5.9.3))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3))(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))
       '@hookform/resolvers':
         specifier: 5.2.2
         version: 5.2.2(react-hook-form@7.71.1(react@19.2.4))

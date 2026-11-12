@@ -4,6 +4,7 @@ import { listCasesForUser } from '@/lib/case/case-service'
 import { caseStatusLabels, caseTypeLabels } from '@/lib/case/labels'
 import { db } from '@/lib/db'
 import { aiConfigured, streamChat, type ChatMessage } from '@/lib/ai/ollama'
+import { extractAction, looksLikeAction } from '@/lib/ai/actions'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,6 +45,17 @@ export async function POST(req: NextRequest) {
 
   // زمینه: پرونده‌های قابل‌دید همین کاربر + جلسات دادگاه دو هفته‌ی آینده
   const cases = await listCasesForUser(user, tenantId, {})
+  // دستور ساخت اقدام («۲۸ آبان کارشناسی فلان را ثبت کن») ⇒ پیشنهاد ساختاریافته برای تأیید کاربر
+  const lastUser = history[history.length - 1]
+  if (mode === 'chat' && lastUser.role === 'user' && looksLikeAction(lastUser.content)) {
+    try {
+      const proposal = await extractAction(lastUser.content, cases)
+      if (proposal) return NextResponse.json({ success: true, kind: 'proposal', proposal })
+    } catch (e) {
+      console.error('assistant action extract error:', e)
+    }
+  }
+
   const now = new Date()
   const until = new Date(now.getTime() + 14 * 86400_000)
   const startOfDay = new Date(now)

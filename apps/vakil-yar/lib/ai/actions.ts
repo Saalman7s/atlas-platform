@@ -1,0 +1,136 @@
+// استخراج «اقدام» از جمله‌ی کاربر (VKL-M10): «۲۸ آبان کارشناسی پرونده‌ی فلان را ثبت کن».
+// مدل فقط پیشنهاد می‌دهد؛ ثبت واقعی بعد از تأیید کاربر در /api/assistant/action است.
+import { chatJson } from './ollama'
+import { parseJalaliDateTime, toJalaliYmd, weekdayFa } from './jalali'
+
+export type ActionType = 'task' | 'session'
+export type ActionProposal = {
+  type: ActionType
+  title: string
+  caseId: string | null
+  caseLabel: string | null
+  dateIso: string
+  dateLabel: string
+  hasTime: boolean
+}
+
+type CaseLite = {
+  id: string
+  caseNumber: string
+  subject: string
+  client?: { fullName: string } | null
+  opposingParty?: string | null
+}
+
+/** جمله‌ای که «ثبت/اضافه/یادآوری/بگذار» دارد ⇒ احتمالاً دستور ساخت اقدام است */
+export const looksLikeAction = (t: string) =>
+  /(ثبت\s*(کن|کنید|بشه|شود|نما)|اضافه\s*کن|یادآوری\s*(کن|بذار|بگذار)|یادم\s*بنداز|بذار\s*برای|بگذار\s*برای|تو(ی)?\s*تقویم|در\s*تقویم|وقت\s*بگیر)/.test(t)
+
+const fmtFa = (d: Date, withTime: boolean) =>
+  new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
+    timeZone: 'Asia/Tehran',
+  }).format(d)
+
+const norm = (t: string) =>
+  t
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[‌‏ً-ٟ]/g, ' ')
+
+const STOP = new Set(['پرونده', 'آقای', 'خانم', 'شرکت', 'ثبت', 'کن', 'کنید', 'ساعت', 'جلسه', 'برای', 'فردا', 'تقویم', 'دادگاه', 'رسیدگی', 'مهلت', 'آبان', 'آذر', 'دی', 'بهمن'])
+
+export function guessCase<T extends CaseLite>(ref: string, cases: T[]): T | null {
+  const r = norm(ref).trim()
+  if (!r) return null
+  for (const num of r.match(/\d{4,}/g) ?? []) {
+    const hit = cases.find((c) => c.caseNumber === num || c.caseNumber.endsWith(num))
+    if (hit) return hit
+  }
+  const words = r.split(/[\s،,.\-:]+/).filter((w) => w.length > 2 && !STOP.has(w))
+  let best: T | null = null
+  let bestScore = 0
+  for (const c of cases) {
+    const hay = norm(`${c.subject} ${c.client?.fullName ?? ''} ${c.opposingParty ?? ''}`)
+    const score = words.filter((w) => hay.includes(w)).length
+    if (score > bestScore) {
+      best = c
+      bestScore = score
+    }
+  }
+  return bestScore > 0 ? best : null
+}
+
+export async function extractAction(text: string, cases: CaseLite[]): Promise<ActionProposal | null> {
+  const now = new Date()
+  const days = Array.from({ length: 21 }, (_, i) => new Date(now.getTime() + i * 86400_000))
+    .map((d, i) => `${i === 0 ? 'امروز' : i === 1 ? 'فردا' : weekdayFa(d)}: ${toJalaliYmd(d)}`)
+    .join('\n')
+  const caseList = cases
+    .slice(0, 60)
+    .map((c, i) => `${i + 1}. ${c.caseNumber} | ${c.subject}${c.client ? ` | موکل: ${c.client.fullName}` : ''}`)
+    .join('\n')
+
+  const system = [
+    'تو دستور کاربر (وکیل) را به یک اقدام ساختاریافته تبدیل می‌کنی. فقط JSON بده با این کلیدها:',
+    '{"action": "task" | "session" | "none", "title": string, "caseIndex": number, "caseRef": string, "date": "YYYY/MM/DD" شمسی, "time": "HH:MM" یا null}',
+    '- "session" فقط وقتی کاربر جلسه‌ی دادگاه/رسیدگی ثبت می‌کند. بقیه (کارشناسی، تجدیدنظر، لایحه، تماس، پیگیری، مهلت) "task" است.',
+    '- title: عنوان کوتاه فارسی اقدام، مثل «ثبت تجدیدنظرخواهی» یا «جلسه‌ی کارشناسی»، بی تاریخ.',
+    '- caseIndex: شماره‌ی ردیف پرونده از فهرست زیر که کاربر به آن اشاره کرده؛ اگر نبود 0. caseRef: عبارتی که کاربر برای پرونده گفته.',
+    '- date: تاریخ شمسی کامل. اگر سال نگفته 1405. برای «فردا»، «شنبه» و مانند آن از جدول روزها استفاده کن.',
+    '- اگر دستور ساخت اقدام نیست، action را "none" بگذار.',
+    '',
+    'جدول روزها:',
+    days,
+    '',
+    'پرونده‌ها:',
+    caseList,
+  ].join('\n')
+
+  const out = await chatJson<{
+    action?: string
+    title?: string
+    caseIndex?: number
+    caseRef?: string
+    date?: string
+    time?: string | null
+  }>([
+    { role: 'system', content: system },
+    { role: 'user', content: text },
+  ])
+  if (!out || (out.action !== 'task' && out.action !== 'session') || !out.date) return null
+  // «۵ آذر» و «ساعت ۱۰» را از خود جمله می‌خوانیم؛ مدل فقط برای «فردا/شنبه» لازم است
+  const t = norm(text)
+  const MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
+  const md = t.match(new RegExp(`(\\d{1,2})\\s*(${MONTHS.join('|')})(?:\\s*(?:ماه)?\\s*(\\d{4}))?`))
+  let dateStr = String(out.date).trim()
+  if (md) dateStr = `${md[3] ?? toJalaliYmd(new Date()).slice(0, 4)}/${MONTHS.indexOf(md[2]) + 1}/${md[1]}`
+  const tm = t.match(/ساعت\s*(\d{1,2})(?:[:٫.](\d{2}))?/)
+  let timeStr = out.time && /\d{1,2}:\d{2}/.test(out.time) ? out.time : null
+  if (tm) timeStr = `${tm[1]}:${tm[2] ?? '00'}`
+  const hasTime = Boolean(timeStr)
+  const date = parseJalaliDateTime(dateStr, timeStr)
+  if (!date) return null
+
+  // تطبیق قطعی روی جمله‌ی خود کاربر اول؛ ردیف انتخابی مدل فقط آخرین چاره (مدل کوچک ردیف را اشتباه می‌گیرد)
+  const idx = Number(out.caseIndex) || 0
+  const c = guessCase(text, cases) ?? guessCase(out.caseRef || '', cases) ?? (idx >= 1 && idx <= cases.length ? cases[idx - 1] : null)
+  const courtWords = /جلسه(‌ی|ی)?\s*(دادگاه|رسیدگی|دادرسی)/.test(text)
+  const type: ActionType = (out.action === 'session' || courtWords) && c ? 'session' : 'task'
+
+  return {
+    type,
+    title: (out.title || '').trim() || (type === 'session' ? 'جلسه‌ی رسیدگی' : 'اقدام'),
+    caseId: c?.id ?? null,
+    caseLabel: c ? `${c.caseNumber} — ${c.subject}${c.client ? ` (${c.client.fullName})` : ''}` : null,
+    dateIso: date.toISOString(),
+    dateLabel: fmtFa(date, hasTime),
+    hasTime,
+  }
+}
