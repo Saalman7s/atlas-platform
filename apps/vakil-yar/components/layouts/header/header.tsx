@@ -33,10 +33,8 @@ export function Header() {
   const mobileMode = useIsMobile()
   const scrollPosition = useScrollPosition()
   const headerSticky = scrollPosition > 0
-  // VKL-M11/3c — روی روت دستیار ستون دومِ گفت‌وگوها کنار سایدبار جمع‌شده اضافه
-  // می‌شود؛ هدر fixed است و demo1 جای شروعش را با `!important` از
-  // `--sidebar-width` می‌نویسد، پس همان‌قدر که قاب محتوا جابه‌جا می‌شود این هم
-  // باید جابه‌جا شود (`dashboard-layout.tsx` را ببینید).
+  // VKL-M11/3c — روی روت دستیار کشوی موبایل فهرست گفت‌وگوها را هم نشان می‌دهد.
+  // جابه‌جا شدنِ خودِ هدر (که fixed است) کار CSS ی `assistant-chats-column.tsx` است.
   const isAssistant = isAssistantRoute(pathname)
 
   const [prevPathname, setPrevPathname] = useState(pathname)
@@ -50,8 +48,7 @@ export function Header() {
     <header
       className={cn(
         'header fixed top-0 z-10 start-0 flex items-stretch shrink-0 border-b border-transparent bg-background end-0 pe-[var(--removed-body-scroll-bar-size,0px)]',
-        headerSticky && 'border-b border-border',
-        isAssistant && 'lg:start-[calc(var(--sidebar-width)+280px)]!'
+        headerSticky && 'border-b border-border'
       )}
     >
       <Container className="flex justify-between items-stretch lg:gap-4">

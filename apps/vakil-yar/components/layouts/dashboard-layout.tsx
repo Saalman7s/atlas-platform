@@ -6,14 +6,10 @@
 //     عملاً همان ستون آیکونی demo4 است). کلیدِ خودش هنوز بازش می‌کند.
 //  ۲) کنارش ستون دوم اضافه می‌شود: فهرست گفت‌وگوها
 //     (`sidebar/assistant-chats-column.tsx`، پورت از ستون دومِ سازمان هوشمند).
-// قابِ محتوا به اندازه‌ی همان ستون دوم جابه‌جا می‌شود. CSS ی demo1
-// (`styles/metronic/demo1.css` خطوط ۵۶–۶۲) `padding-inline-start` ی `.wrapper` و
-// `inset-inline-start` ی هدر را با `!important` از `--sidebar-width` می‌نویسد، پس
-// جابه‌جایی با utility ی important (`lg:ps-[...]!`) انجام می‌شود، نه با عوض‌کردن
-// خودِ `--sidebar-width` — آن متغیر عرضِ خودِ سایدبار هم هست و عوض‌کردنش سایدبار
-// مشکی را پهن می‌کرد. calc روی `var(--sidebar-width)` سوار است تا باز کردنِ
-// دستیِ سایدبار هم درست بنشیند (reference_metronic_layout_gotchas: CSS ی قالب
-// در لایه‌ی components است و utility ی هم‌تراز important لازم دارد).
+// جابه‌جایی قابِ محتوا و هدر به اندازه‌ی ستون دوم، در خودِ
+// `sidebar/assistant-chats-column.tsx` با یک <style> بی‌لایه انجام می‌شود —
+// دلیلش (و اینکه چرا utility ی important ی Tailwind این‌جا کار نمی‌کند) در
+// هدرِ همان فایل، بند ۲.
 'use client'
 
 import { ReactNode, useEffect } from 'react'
@@ -21,16 +17,12 @@ import { usePathname } from 'next/navigation'
 import { useIsMobile } from '@atlas/ui'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { useBodyClass } from '@/hooks/use-body-class'
-import { cn } from '@/lib/utils'
 import { Sidebar } from './sidebar/sidebar'
 import { AssistantChatsColumn } from './sidebar/assistant-chats-column'
 import { isAssistantRoute } from './assistant-route'
 import { Header } from './header/header'
 import { Footer } from './footer/footer'
 import { BottomNav } from './bottom-nav/bottom-nav'
-
-/** جابه‌جایی قاب محتوا روی روت دستیار: عرض ستون دوم (۲۸۰px) + خودِ سایدبار. */
-const ASSISTANT_FRAME_OFFSET = 'lg:ps-[calc(var(--sidebar-width)+280px)]!'
 
 export function DashboardLayout({ children }: { children: ReactNode }) {
   const isMobile = useIsMobile()
@@ -78,7 +70,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
       {!isMobile && <Sidebar />}
       {/* ستون دوم — فقط روت دستیار، فقط دسکتاپ (موبایل: کشوی هدر) */}
       {!isMobile && isAssistant && <AssistantChatsColumn />}
-      <div className={cn('wrapper flex grow flex-col', isAssistant && ASSISTANT_FRAME_OFFSET)}>
+      <div className="wrapper flex grow flex-col">
         <Header />
         {/* pb-24: جا برای نوار پایین شناور (h-13 دکمه‌ی مرکزی + margin) تا محتوا زیرش گم نشود؛
             فقط زیر lg چون خودِ BottomNav هم فقط زیر lg رندر می‌شود. */}
