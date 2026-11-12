@@ -505,6 +505,10 @@ export function AiChat({
             </div>
           )}
           <div className="flex items-end gap-1 rounded-2xl border border-input bg-background p-1.5 shadow-xs shadow-black/5 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30">
+            {/* میکروفون سمت راست کادر (RTL ⇒ اولین فرزند)، هم‌اندازه‌ی دکمه‌ی ارسال — خواست سعید ۱۴۰۵/۰۸/۲۱ */}
+            <div className="flex h-8 shrink-0 items-center">
+              <VoiceInput draft={input} onChange={setInput} disabled={busy} className="size-8 shrink-0 rounded-xl bg-secondary text-secondary-foreground hover:bg-secondary/90" />
+            </div>
             <Textarea
               rows={1}
               value={input}
@@ -520,7 +524,6 @@ export function AiChat({
             />
             <div className="flex h-8 shrink-0 items-center gap-1">
               {toolbar?.(append, busy)}
-              <VoiceInput draft={input} onChange={setInput} disabled={busy} />
               {busy ? (
                 <Button
                   type="button"
