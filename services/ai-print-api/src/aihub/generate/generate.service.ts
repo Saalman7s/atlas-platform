@@ -101,6 +101,11 @@ export class GenerateService {
         explicitStation = requested ?? DEFAULT_STATION_ID;
         model = explicitStation;
       }
+    } else if (route === AiRoute.OLLAMA && body.model) {
+      // SMO-M57: route ۳ honours the model the app picked
+      // (`<station>/<model>`, e.g. `bonyad1/gemma3:latest` — see
+      // `ollama-adapter.module.ts`), else the grant's / route default.
+      model = body.model;
     } else {
       model = resolved.model ?? ROUTE_DEFAULT_MODEL[route];
     }
