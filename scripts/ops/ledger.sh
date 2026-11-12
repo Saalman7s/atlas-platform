@@ -50,6 +50,7 @@ cd "$(git rev-parse --show-toplevel)"
 exec python3 - "$@" <<'PY'
 import argparse, datetime, fcntl, json, os, re, subprocess, sys
 import urllib.request, urllib.parse, urllib.error
+from zoneinfo import ZoneInfo
 
 ROOT = os.getcwd()  # cd'd to repo toplevel by the bash wrapper above
 _LEDGER_DIR_OVERRIDE = os.environ.get("ATLAS_LEDGER_DIR")
@@ -275,6 +276,20 @@ def _erp_warn(msg):
     print(f"ledger.sh: warning: ERP — {msg}", file=sys.stderr)
 
 
+# Card 21: the Activity Type to log a dev session under. scripts/erpnext/desired.mjs
+# provisions ACTIVITY_TYPES = ['توسعه', 'طراحی', 'پشتیبانی', 'جلسه', 'agent'] — 'توسعه'
+# ("development") is the one that fits a manager/worker session; the others are
+# design/support/meeting/agent-specific and not what add-session is closing.
+TIMESHEET_ACTIVITY_TYPE = "توسعه"
+
+# Site-local timezone for Timesheet.time_logs.from_time — ERPNext/Frappe expects a
+# naive "YYYY-MM-DD HH:MM:SS" string in the site's own timezone, not UTC and not with
+# a tz suffix. Verified live on dev, 2026-11-13: GET /api/resource/System Settings
+# reports time_zone = "Asia/Tehran" for this site, so claimed_at (stored UTC-aware in
+# sessions.jsonl) must be converted to Tehran local before being sent.
+SITE_TZ = ZoneInfo("Asia/Tehran")
+
+
 def erp_comment_on_claim(task_name, code, title):
     """Best-effort Comment on an ERP Task when `claim --task` was given. Never
     raises — claim's own row is already written by the time this runs."""
@@ -291,8 +306,10 @@ def erp_comment_on_claim(task_name, code, title):
 
 def erp_comment_on_close(task_name, code, commits, note):
     """Best-effort closing Comment for `add-session` on a code whose `claim` row
-    carried an erp_task. Timesheet is a later stage (§5 stage 3) — this only
-    posts a Comment, even when cost_usd/ctx_pct were enriched onto the row."""
+    carried an erp_task. Always posted, independent of whether a Timesheet could
+    also be created (erp_create_timesheet_on_close below, card 21) — the Comment
+    is cheap and never gated on claimed_at being present, so even an unclaimed
+    turn's close is visible on the Task."""
     cfg = load_erp_config()
     if cfg is None:
         _erp_warn(f"{ERP_ENV_PATH} نیست یا کامل نیست — ردیف دفتر نوشته شد ولی روی "
@@ -307,6 +324,88 @@ def erp_comment_on_close(task_name, code, commits, note):
         erp_post_comment(cfg, "Task", task_name, "؛ ".join(parts))
     except Exception as e:
         _erp_warn(f"نشد روی Task '{task_name}' Comment بگذارم ({e}) — ردیف دفتر درست نوشته شد")
+
+
+def erp_create_timesheet_on_close(task_name, code, title, claimed_at, closed_at_dt,
+                                   commits, note, cost_usd, ctx_pct, model):
+    """Card 21 (§5 stage 3): `add-session` closing a code whose `claim` row carried
+    BOTH erp_task and claimed_at (an unclaimed turn has no claimed_at and must not
+    reach here — see the call site in cmd_add_session) creates one Timesheet row
+    with task/project/from_time/hours/activity_type/description.
+
+    Idempotent across re-runs of the same `add-session` call (and across a retried
+    one): a Timesheet is treated as already done for this code if any existing
+    Timesheet has a time_logs row whose task matches AND whose description starts
+    with "<code>: " — checked with one GET before the POST.
+
+    Submitted, not left draft: verified live on dev, 2026-11-13 — a Draft
+    Timesheet's hours do not reach Task.actual_time or Project.actual_time (both
+    stayed 0.0 with one sitting against the Task), only a submitted one does
+    (both updated to the logged hours immediately on submit). Since the whole
+    point of this stage is an ERP report Saeed can read (TASK_MANAGEMENT.md §3),
+    a draft would silently fail that, so this submits right after creating — if
+    submit itself fails, the Timesheet is left as the draft it already is and a
+    warning explains why, instead of losing the record.
+
+    Never raises — the ledger row and the closing Comment are already written by
+    the time this runs; any ERP error here must not affect either."""
+    cfg = load_erp_config()
+    if cfg is None:
+        _erp_warn(f"{ERP_ENV_PATH} نیست یا کامل نیست — Timesheet روی Task "
+                   f"'{task_name}' نساختم")
+        return
+    claimed_dt = _parse_ts(claimed_at)
+    if claimed_dt is None:
+        _erp_warn(f"claimed_at '{claimed_at}' قابل parse نیست — Timesheet روی "
+                   f"Task '{task_name}' نساختم")
+        return
+    try:
+        existing = erp_request(cfg, "GET", "/api/resource/Timesheet", params={
+            "filters": json.dumps([["Timesheet Detail", "task", "=", task_name],
+                                    ["Timesheet Detail", "description", "like", f"{code}:%"]]),
+            "fields": json.dumps(["name"]), "limit_page_length": 0,
+        })
+        if existing.get("data"):
+            return  # already created for this code on this Task — nothing to do
+        task_doc = erp_request(cfg, "GET",
+                                "/api/resource/Task/" + urllib.parse.quote(task_name, safe=""))
+        project = (task_doc.get("data") or {}).get("project")
+        hours = round(max((closed_at_dt - claimed_dt).total_seconds() / 3600.0, 0.01), 2)
+        from_time = claimed_dt.astimezone(SITE_TZ).strftime("%Y-%m-%d %H:%M:%S")
+        parts = [f"{code}: {title}"]
+        extra = []
+        if cost_usd:
+            extra.append(f"cost_usd={cost_usd}")
+        if ctx_pct is not None:
+            extra.append(f"ctx_pct={ctx_pct}")
+        if model:
+            extra.append(f"model={model}")
+        if extra:
+            parts.append("(" + ", ".join(extra) + ")")
+        if commits:
+            parts.append("کامیت‌ها: " + ", ".join(commits))
+        if note:
+            parts.append("یادداشت: " + note)
+        log = {"task": task_name, "from_time": from_time, "hours": hours,
+               "activity_type": TIMESHEET_ACTIVITY_TYPE, "description": " ".join(parts)}
+        if project:
+            log["project"] = project
+        created = erp_request(cfg, "POST", "/api/resource/Timesheet",
+                               body={"doctype": "Timesheet", "time_logs": [log]})
+        ts_name = (created.get("data") or {}).get("name")
+        if not ts_name:
+            _erp_warn(f"Timesheet روی Task '{task_name}' ساخته شد ولی نام آن در "
+                       f"پاسخ ERP نبود — submit نکردم")
+            return
+        try:
+            erp_request(cfg, "PUT",
+                        "/api/resource/Timesheet/" + urllib.parse.quote(ts_name, safe=""),
+                        body={"docstatus": 1})
+        except Exception as e:
+            _erp_warn(f"Timesheet '{ts_name}' ساخته شد ولی submit نشد ({e}) — draft "
+                       f"می‌ماند و در گزارش پروژه دیده نمی‌شود تا دستی submit شود")
+    except Exception as e:
+        _erp_warn(f"نشد روی Task '{task_name}' Timesheet بسازم ({e}) — ردیف دفتر درست نوشته شد")
 
 
 def latest_module_rows():
@@ -628,7 +727,8 @@ def cmd_add_session(a):
 
     row = {"date": date, "code": a.code, "app": a.app, "title": a.title,
            "status": "closed"}
-    row["closed_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    closed_at_dt = datetime.datetime.now(datetime.timezone.utc)
+    row["closed_at"] = closed_at_dt.isoformat(timespec="seconds")
     if a.cards:
         row["cards"] = a.cards
     if a.commits:
@@ -648,11 +748,17 @@ def cmd_add_session(a):
     verb = "closed" if was_open else "added"
     print(f"{verb} session: {a.code}")
 
-    # Card 19: Timesheet (duration/cost_usd/ctx_pct) is a later stage (§5 stage
-    # 3) — here, a linked Task only ever gets a Comment, never more, even when
-    # --session enriched cost_usd/ctx_pct onto this very row above.
+    # Card 19/21: a linked Task always gets the closing Comment; it ALSO gets a
+    # Timesheet, but only when this code was actually `claim`ed (claimed_at on the
+    # prior/opening row) — a session that only ever called add-session without
+    # claim has no start time to measure hours from, so there is nothing to log.
     if erp_task:
         erp_comment_on_close(erp_task, a.code, row.get("commits"), a.note)
+        claimed_at = prior.get("claimed_at")
+        if claimed_at:
+            erp_create_timesheet_on_close(erp_task, a.code, a.title, claimed_at, closed_at_dt,
+                                           row.get("commits"), a.note, row.get("cost_usd"),
+                                           row.get("ctx_pct"), row.get("model"))
 
 
 # ----------------------------------------------- shared code allocation -----
