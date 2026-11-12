@@ -16,7 +16,7 @@
 | ۸ | Timesheet (insert+submit) + overview | ✅ | 6fb9a22c |
 | ۹ | Webhook ⇒ `/api/public/erp-webhook` ⇒ Notification | ✅ زنده: امضای غلط 401، واگذاری ⇒ اعلان ۴۰۳ms، لینک `/dashboard/projects/<id>/tasks` | fed7b495، f5223594 |
 | ۱۰ | تست مرورگر | ✅ جریان کامل با Playwright مستقیم روی پنل موقت 3119 سبز؛ رانر `flow-check.mjs` زیر بار میزبان کامل سبز نشد (زیرساخت). باگ «دیرکرد» برای بی‌مهلت ⇒ رفع 63557890 | 6554b4cb، f28cb4d2، 46adde73 |
-| ۱۱ | 🟢 prod (`erp.aatilis.ir`) | ⏸️ بسته‌ی درخواست `CARD-11-PROD-REQUEST.md` ⇒ PMO ⇒ CORE-M77 (اجرا با تأیید مستقیم سعید). کد روی prod هست (`smo-prod-15`)؛ Dockerfile/deploy لازم نیست | 6f099f6f |
+| ۱۱ | 🟢 prod (`erp.aatilis.ir`) | ✅ اجرا شد — CORE-M80 با تأیید سعید گام‌های ۰–۶ (بکاپ bench/ZFS/pg_dump، provisioner، provision.mjs، ErpSiteLink ⇒ `http://192.168.2.9:8084` + `erp.aatilis.ir`، ۶ کاربر)؛ webhook ی 3029 بی‌امضا ⇒ 401. HANDOFF ی CORE: aatilis_ops `5fcd58e`. ⏳ **پذیرش:** سعید روی `smart.aatilis.ir/dashboard/projects` یک پروژه + یک تسک بسازد ⇒ فاز ۱ بسته | 6f099f6f |
 
 ## باز
 0. **SMO-M59 (۰۸/۲۱):** «پروژه‌ها خالی» ی 3019 = سایت ERP dev خالی بود (نه باگ) ⇒ `scripts/pm/seed-dev-projects.ts` ۴ پروژه + ۹ تسک (19f4ffee)؛ همه‌ی ۶ عضو می‌بینند.
