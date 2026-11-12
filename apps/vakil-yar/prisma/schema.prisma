@@ -102,6 +102,7 @@ model Tenant {
   checklistItems     ChecklistItem[]
   subscriptionsPaid  Subscription[] @relation("SubscriptionPaidByTenant")
   lawyerPosts        LawyerPost[]
+  assistantChats     AssistantChat[]
 }
 
 model TenantSettings {
@@ -196,6 +197,7 @@ model Membership {
   letterheads          Letterhead[]
   checklistItems       ChecklistItem[]
   assignedChecklistItems ChecklistItem[] @relation("ChecklistAssignedBy")
+  assistantChats       AssistantChat[]
 
   @@unique([userId, tenantId])
   @@index([tenantId, roleKey])
@@ -419,6 +421,53 @@ model LawReference {
   createdAt DateTime @default(now())
 
   @@index([category])
+}
+
+// ─────────────────────────────────────────────────────────
+// دستیار هوشمند — گفت‌وگوهای ذخیره‌شده (VKL-M11)
+// ─────────────────────────────────────────────────────────
+
+/// یک گفت‌وگو با دستیار هوشمند. دامنه‌ی دیدن مثل ChecklistItem شخصی است:
+/// tenantId + membershipId (نه کاربر همه‌ی تنانت را می‌بیند، نه عضو دیگر این
+/// گفت‌وگو را) — دستیار پرونده‌های همان کاربر را می‌بیند، گفت‌وگویش هم شخصی است.
+model AssistantChat {
+  id           String   @id @default(cuid())
+  tenantId     String
+  membershipId String
+  /// اولین پیام کاربر، کوتاه‌شده (مثل عنوان گفت‌وگوی سازمان هوشمند) — نبودش
+  /// یعنی هنوز پیامی ثبت نشده (گفت‌وگوی تازه‌ساخته از دکمه‌ی «+»).
+  title     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id])
+  membership Membership         @relation(fields: [membershipId], references: [id])
+  messages   AssistantMessage[]
+
+  // فهرست سایدبار: تازه‌ترین گفت‌وگوهای همین عضو.
+  @@index([tenantId, membershipId, updatedAt])
+}
+
+enum AssistantMessageRole {
+  USER
+  ASSISTANT
+}
+
+/// پیام یک گفت‌وگوی دستیار. `proposal` فقط برای پاسخ‌های `kind: 'proposal'`
+/// (پیشنهاد ثبت اقدام/جلسه، `lib/ai/actions.ts`) پر می‌شود؛ شکلش دقیقاً همان
+/// type Proposal در ai-chat.tsx است (حذف عمدیِ یک مدل Prisma جدا برایش — این
+/// شکل فقط در UI معنا دارد، نه در کوئری‌های سروری).
+model AssistantMessage {
+  id        String                @id @default(cuid())
+  chatId    String
+  role      AssistantMessageRole
+  content   String                @db.Text
+  proposal  Json?
+  createdAt DateTime              @default(now())
+
+  chat AssistantChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, createdAt])
 }
 
 // ─────────────────────────────────────────────────────────
