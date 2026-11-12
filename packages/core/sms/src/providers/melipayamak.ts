@@ -30,11 +30,8 @@ export class MeliPayamakProvider implements SMSProvider {
   private isDevelopment: boolean
 
   constructor(config: SMSConfig) {
-    if (!config.apiKey) {
-      throw new Error('ملی‌پیامک: apiKey لازم است')
-    }
     // apiKey holds "username:password" for this provider
-    const [username, password] = config.apiKey.split(':')
+    const [username, password] = (config.apiKey ?? '').split(':')
     this.username = username ?? ''
     this.password = password ?? ''
     this.apiUrl = config.apiUrl || 'https://rest.payamak-panel.com/api/SendSMS'
