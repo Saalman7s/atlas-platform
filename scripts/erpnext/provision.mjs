@@ -92,7 +92,7 @@ export function loadEnvFile(path) {
   return vars;
 }
 
-function applyEnvFile(envFileArg) {
+export function applyEnvFile(envFileArg) {
   const path = envFileArg ?? 'apps/smart-org/.env.local';
   if (!existsSync(path)) return;
   const vars = loadEnvFile(path);
@@ -108,7 +108,7 @@ export function isProdTarget(site, host) {
   );
 }
 
-class ErpClient {
+export class ErpClient {
   constructor({ baseUrl, host, apiKey, apiSecret }) {
     this.baseUrl = baseUrl.replace(/\/$/, '');
     this.host = host;
