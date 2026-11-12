@@ -2,6 +2,10 @@
 // کارت ۲۹ فقط «POST /api/console/unlock: کد پیامکی ⇒ توکن unlock» را گفته
 // بود؛ ارسال خودِ کد باید از جایی شروع شود — این زیرمسیر همان نقطه‌ی شروع
 // است (هنوز زیر api/console/unlock/** است، در مالکیت همین کارت).
+//
+// کارت ۱۴ fixes-0821 (SMO-M56): دیگر `links` برنمی‌گردد — پیوند پیام‌رسان
+// فقط از پروفایل (`POST /api/account/messengers`) با session کامل ساخته
+// می‌شود، نه این‌جا. علت: `lib/messenger/link.ts` بالای همین فایل.
 import { NextRequest, NextResponse } from 'next/server'
 import {
   getConsoleGate,
@@ -14,7 +18,6 @@ import {
 } from '@/lib/console/auth'
 import { sendConsoleOTP } from '@/lib/console/auth/otp'
 import { logConsoleAudit } from '@/lib/console/audit'
-import { issueLoginLinks } from '@/lib/messenger/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -60,7 +63,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: result.error, ok: false, via: null }, { status: 400 })
   }
 
-  // پیوندهای اختیاری «اتصال به ربات» — همان شرط login/start (کارت ۸الف، عمومی‌شده در کارت ۱۲).
-  const links = await issueLoginLinks(user.id, result.channel)
-  return NextResponse.json({ success: true, ok: true, via: result.via, links: links.length ? links : undefined })
+  return NextResponse.json({ success: true, ok: true, via: result.via })
 }

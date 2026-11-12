@@ -3,11 +3,16 @@
 // (۵ دقیقه، lib/auth-login-challenge.ts) برمی‌گردد. سشن این‌جا ساخته نمی‌شود —
 // فقط authorize ی CredentialsProvider('otp') در lib/auth.ts آن کار را می‌کند،
 // بعد از کد پیامکی درست.
+//
+// کارت ۱۴ fixes-0821 (SMO-M56): دیگر `links` برنمی‌گردد و توکن پیوندی این‌جا
+// ساخته نمی‌شود — پیش از این کارت پیوند در همین مرحله (بی session کامل)
+// ساخته می‌شد، پس دارنده‌ی رمز تنها می‌توانست پیوند حساب پیام‌رسانِ شخص
+// دیگری را هم بپذیرد. اتصال بله/روبیکا از این کارت به بعد فقط از پروفایل
+// (کارت ۱۵، `POST /api/account/messengers`) با session کامل انجام می‌شود.
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyPassword } from '@/lib/auth'
 import { createLoginChallenge } from '@/lib/auth-login-challenge'
 import { sendConsoleOTP } from '@/lib/console/auth/otp'
-import { issueLoginLinks } from '@/lib/messenger/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,9 +44,5 @@ export async function POST(req: NextRequest) {
   }
 
   const challenge = await createLoginChallenge({ mobile: user.mobile, userId: user.id })
-  // پیوندهای اختیاری «اتصال به ربات» — یک ردیف برای هر پلتفرمی که در زنجیره‌ی
-  // این کانال ربات‌اش واقعاً استفاده می‌شود، env دارد و کاربر هنوز پیوند ندارد
-  // (کارت ۸الف، عمومی‌شده در کارت ۱۲). شکست/سقف یعنی بی آن ردیف، نه خطای ورود.
-  const links = await issueLoginLinks(user.id, sent.channel)
-  return NextResponse.json({ success: true, challenge, ok: true, via: sent.via, links: links.length ? links : undefined })
+  return NextResponse.json({ success: true, challenge, ok: true, via: sent.via })
 }

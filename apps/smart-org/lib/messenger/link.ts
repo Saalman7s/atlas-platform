@@ -1,6 +1,13 @@
-// پیوند اختیاری «اتصال به ربات» — کارت ۸الف fixes-0821 (فقط بله)، کارت ۱۲
-// fixes-0821 (عمومی برای بله و روبیکا). ورود به این پیوند بسته نیست: نبودش
-// فقط یعنی زنجیره‌ی تحویل کد از آن مرحله‌ی ربات رد می‌شود.
+// پیوند «اتصال به ربات» — کارت ۸الف fixes-0821 (فقط بله)، کارت ۱۲ fixes-0821
+// (عمومی برای بله و روبیکا)، کارت ۱۴ fixes-0821 (SMO-M56): از این کارت به بعد
+// فقط از پروفایل (کارت ۱۵، `POST /api/account/messengers`) ساخته می‌شود — نه
+// در مرحله‌ی ورود. ورود به این پیوند بسته نیست: نبودش فقط یعنی زنجیره‌ی
+// تحویل کد از آن مرحله‌ی ربات رد می‌شود.
+//
+// 🔴 چرا نه در ورود: پیش از این کارت پیوند در مرحله‌ی کد ساخته می‌شد — بی
+// session کامل، پس هر کس رمز را می‌دانست می‌توانست پیوند حساب پیام‌رسانِ شخص
+// دیگری را هم بپذیرد (سعید با شماره‌ی دیگری آزمود، پیوند پذیرفته شد). حالا
+// فقط `currentUser()` (NextAuth session) می‌تواند پیوند درخواست کند.
 //
 // 🔴 ربات بله مشترک (SHARED=1، پیش‌فرض): بک‌اند شبک همین ربات را با offset ی
 // مخرب می‌خواند (shaback/backend/app/services/channel/bale_connect_service.py,
@@ -11,14 +18,12 @@
 // را ندارد، ولی پیشوند یکسان روی هر دو پلتفرم را برای یکدستی نگه می‌داریم —
 // ضرری ندارد و فرمت payload را سراسر یکی می‌کند.
 import { createMessengerBot, newLinkPayload, isValidPayload } from '@atlas/messenger'
-import { db, type LoginCodeChannel, type MessengerPlatform } from '@/lib/db'
-import { botPlatformsForChannel } from './delivery'
+import { db, type MessengerPlatform } from '@/lib/db'
 
 const LINK_TOKEN_TTL_MINUTES = 10
 // سقف کارت: «۵ بار در ساعت» — به تفکیک هر پلتفرم (نه کلی)، هم‌سقف با سقف
 // ارسال کد (otp.ts): هر دو همان ریسک را محدود می‌کنند، کاربر/مهاجمی که مدام
-// لینک/کد تازه بخواهد. برخورد با سقف یک پلتفرم باعث رد آن پلتفرم می‌شود، نه
-// بقیه‌ی پلتفرم‌ها یا خودِ ورود.
+// لینک/کد تازه بخواهد.
 const MAX_LINK_TOKENS_PER_HOUR = 5
 const SO_PAYLOAD_PREFIX = 'so'
 
@@ -45,7 +50,7 @@ interface BotEnv {
 }
 
 /** env ی ربات این پلتفرم — نبودن token یا username یعنی ربات تنظیم نشده (undefined، نه خطا). */
-function botEnvFor(platform: MessengerPlatform): BotEnv | undefined {
+export function botEnvFor(platform: MessengerPlatform): BotEnv | undefined {
   const prefix = platform === 'BALE' ? 'SMART_ORG_BALE_BOT' : 'SMART_ORG_RUBIKA_BOT'
   const token = process.env[`${prefix}_TOKEN`]
   const username = process.env[`${prefix}_USERNAME`]
@@ -60,42 +65,38 @@ async function linkTokensThisHour(userId: string, platform: MessengerPlatform): 
   })
 }
 
+export type IssueAccountLinkResult =
+  | { ok: true; link: LoginLink }
+  | { ok: false; status: 400 | 429; error: string }
+
 /**
- * پیوند «اتصال به ربات» این پلتفرم را فقط وقتی می‌سازد که: ربات env دارد و
- * کاربر هنوز پیوندی ندارد. سقف ۵ بار در ساعت — برخورد با سقف یعنی بی لینک
- * برگردد (undefined)، نه خطا؛ این پیوند هیچ‌وقت ورود را نمی‌بندد.
+ * پیوند «اتصال به ربات» این پلتفرم — کارت ۱۴ fixes-0821، فقط از پروفایل،
+ * با session کامل (مسیر صدازننده در app/api/account/messengers مسئول
+ * احراز session است، این تابع فقط userId می‌گیرد). رد صریح با پیام فارسی —
+ * برخلاف پیوند دوره‌ی ورود (که بی‌صدا undefined برمی‌گرداند)، این‌جا کاربر
+ * مستقیم دکمه زده، پس باید بداند چرا نشد.
  */
-async function maybeIssueLoginLink(userId: string, platform: MessengerPlatform): Promise<LoginLink | undefined> {
+export async function issueAccountLink(userId: string, platform: MessengerPlatform): Promise<IssueAccountLinkResult> {
   const env = botEnvFor(platform)
-  if (!env) return undefined
+  if (!env) {
+    return { ok: false, status: 400, error: 'ربات این پلتفرم تنظیم نشده است' }
+  }
 
   const existing = await db.messengerLink.findUnique({
     where: { userId_platform: { userId, platform } },
   })
-  if (existing) return undefined
+  if (existing) {
+    return { ok: false, status: 400, error: 'این پلتفرم قبلاً وصل است — ابتدا آن را قطع کنید' }
+  }
 
-  if ((await linkTokensThisHour(userId, platform)) >= MAX_LINK_TOKENS_PER_HOUR) return undefined
+  if ((await linkTokensThisHour(userId, platform)) >= MAX_LINK_TOKENS_PER_HOUR) {
+    return { ok: false, status: 429, error: 'تعداد درخواست‌های پیوند بیش از حد مجاز است — کمی بعد دوباره تلاش کنید' }
+  }
 
   const payload = newLoginLinkPayload()
   const expiresAt = new Date(Date.now() + LINK_TOKEN_TTL_MINUTES * 60 * 1000)
   await db.messengerLinkToken.create({ data: { userId, platform, payload, expiresAt } })
 
   const bot = createMessengerBot(platform, env)
-  return { platform, deepLink: bot.deepLink(payload), payload }
-}
-
-/**
- * پیوندهای «اتصال به ربات» این کاربر — یک ردیف برای هر پلتفرمی که ربات‌اش
- * واقعاً در زنجیره‌ی این کانال استفاده می‌شود (`botPlatformsForChannel`)، env
- * دارد، و کاربر هنوز پیوند ندارد (کارت ۱۲ fixes-0821). کانال SMS هیچ رباتی
- * در زنجیره ندارد ⇒ آرایه‌ی خالی.
- */
-export async function issueLoginLinks(userId: string, channel: LoginCodeChannel): Promise<LoginLink[]> {
-  const platforms = botPlatformsForChannel(channel)
-  const links: LoginLink[] = []
-  for (const platform of platforms) {
-    const link = await maybeIssueLoginLink(userId, platform)
-    if (link) links.push(link)
-  }
-  return links
+  return { ok: true, link: { platform, deepLink: bot.deepLink(payload), payload } }
 }

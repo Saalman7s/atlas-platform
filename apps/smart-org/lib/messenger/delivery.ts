@@ -14,7 +14,7 @@
 import { createMessengerBot } from '@atlas/messenger'
 import { createSMSProvider, createAppSMSProvider } from '@atlas/sms'
 import '@/lib/sms-config'
-import { db, type LoginCodeChannel, type MessengerPlatform } from '@/lib/db'
+import { db, type LoginCodeChannel, type LoginCodePreference, type MessengerPlatform } from '@/lib/db'
 
 export type DeliveryStep = 'SAFIR' | 'BALE_BOT' | 'RUBIKA_BOT' | 'SMS'
 export type DeliveryOutcome = 'ok' | 'rejected' | 'error'
@@ -30,6 +30,9 @@ export interface DeliverLoginCodeInput {
   mobile: string
   code: string
   channel: LoginCodeChannel
+  // کارت ۱۴ fixes-0821 — ترجیح کاربر (`User.loginCodePreference`، پیش‌فرض
+  // AUTO). اختیاری تا هر فراخوان قدیمی‌تر یا چک بی preference هم کار کند.
+  preference?: LoginCodePreference
 }
 
 export interface DeliverLoginCodeResult {
@@ -45,26 +48,16 @@ const CHAIN_BY_CHANNEL: Record<LoginCodeChannel, DeliveryStep[]> = {
   SMS: ['SMS'],
 }
 
-// کارت ۱۲ fixes-0821: هر مرحله‌ای از زنجیره که یک ربات مشخص را هدف می‌گیرد
-// (BALE_BOT ⇒ BALE، RUBIKA_BOT ⇒ RUBIKA) — `link.ts` از این روی این کانال
-// استفاده می‌کند تا فقط برای پلتفرمی که این کانال واقعاً در زنجیره‌اش دارد
-// پیوند پیشنهاد بدهد (کانال SMS هیچ رباتی در زنجیره ندارد ⇒ هیچ پیوندی
-// پیشنهاد نمی‌شود؛ کانال BALE هم BALE_BOT هم RUBIKA_BOT را در زنجیره دارد
-// ⇒ هر دو پیشنهاد می‌شوند).
-const STEP_PLATFORM: Partial<Record<DeliveryStep, MessengerPlatform>> = {
-  BALE_BOT: 'BALE',
-  RUBIKA_BOT: 'RUBIKA',
-}
-
-/** پلتفرم‌هایی که ربات‌شان واقعاً در زنجیره‌ی این کانال استفاده می‌شود (ترتیب زنجیره، بی تکرار). */
-export function botPlatformsForChannel(channel: LoginCodeChannel): MessengerPlatform[] {
-  const chain = CHAIN_BY_CHANNEL[channel] ?? CHAIN_BY_CHANNEL.SMS
-  const platforms: MessengerPlatform[] = []
-  for (const step of chain) {
-    const platform = STEP_PLATFORM[step]
-    if (platform && !platforms.includes(platform)) platforms.push(platform)
-  }
-  return platforms
+// کارت ۱۴ fixes-0821: ترجیح کاربر (`preference`، غیر AUTO) فقط وقتی اثر
+// دارد که همان مرحله واقعاً در زنجیره‌ی کانال workspace باشد — وگرنه بی‌اثر
+// می‌ماند و ترتیب امروز اجرا می‌شود (نه خطا، نه حذف مراحل دیگر). وقتی اثر
+// دارد، فقط *ترتیب* عوض می‌شود: مرحله‌ی ترجیحی اول می‌رود، بقیه‌ی زنجیره به
+// همان ترتیب قبلی‌اش پشتیبان می‌ماند (نه حذف، نه بازآرایی بیشتر).
+function reorderChainForPreference(chain: DeliveryStep[], preference?: LoginCodePreference): DeliveryStep[] {
+  if (!preference || preference === 'AUTO') return chain
+  const preferredStep = preference as DeliveryStep // 'SAFIR' | 'BALE_BOT' | 'RUBIKA_BOT' — همان نام‌ها
+  if (!chain.includes(preferredStep)) return chain
+  return [preferredStep, ...chain.filter((step) => step !== preferredStep)]
 }
 
 function logAttempt(step: DeliveryStep, result: DeliveryOutcome, extra?: Record<string, unknown>): void {
@@ -207,9 +200,14 @@ async function runStep(step: DeliveryStep, input: DeliverLoginCodeInput): Promis
   }
 }
 
-/** تحویل کد ورود — کانال workspace زنجیره را تعیین می‌کند؛ اولین مرحله‌ی موفق `via` می‌شود. */
+/**
+ * تحویل کد ورود — کانال workspace زنجیره را تعیین می‌کند؛ ترجیح کاربر
+ * (کارت ۱۴ fixes-0821) اگر در همان زنجیره باشد اول امتحان می‌شود، بقیه به
+ * ترتیب قبلی پشتیبان می‌مانند. اولین مرحله‌ی موفق `via` می‌شود.
+ */
 export async function deliverLoginCode(input: DeliverLoginCodeInput): Promise<DeliverLoginCodeResult> {
-  const chain = CHAIN_BY_CHANNEL[input.channel] ?? CHAIN_BY_CHANNEL.SMS
+  const baseChain = CHAIN_BY_CHANNEL[input.channel] ?? CHAIN_BY_CHANNEL.SMS
+  const chain = reorderChainForPreference(baseChain, input.preference)
   const attempts: DeliveryAttempt[] = []
   for (const step of chain) {
     const attempt = await runStep(step, input)
