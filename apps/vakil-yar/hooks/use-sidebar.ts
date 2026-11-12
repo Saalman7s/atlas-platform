@@ -11,6 +11,9 @@ interface SidebarState {
   open: () => void
   close: () => void
   toggleCollapse: () => void
+  /** مقدار isCollapsed را مستقیم تنظیم می‌کند — برای صفحاتی که ورود به آن‌ها
+   * سایدبار را می‌بندند و خروج از آن‌ها وضعیت قبلی را برمی‌گردانند. */
+  setCollapsed: (val: boolean) => void
 }
 
 export const useSidebar = create<SidebarState>()(
@@ -22,6 +25,7 @@ export const useSidebar = create<SidebarState>()(
       open: () => set({ isOpen: true }),
       close: () => set({ isOpen: false }),
       toggleCollapse: () => set((s) => ({ isCollapsed: !s.isCollapsed })),
+      setCollapsed: (val: boolean) => set({ isCollapsed: val }),
     }),
     { name: 'sidebar-state' }
   )

@@ -322,7 +322,11 @@ export function AiChat({
       const res = await fetch('/api/assistant/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode, messages: next.map((m) => ({ role: m.role, content: m.content })) }),
+        body: JSON.stringify({
+          mode,
+          messages: next.map((m) => ({ role: m.role, content: m.content })),
+          ...(chatIdRef.current ? { chatId: chatIdRef.current } : {}),
+        }),
         signal: ctrl.signal,
       })
       if (!res.ok || !res.body) {
@@ -330,7 +334,12 @@ export function AiChat({
         throw new Error(j?.error || 'خطا در ارتباط با دستیار')
       }
       if ((res.headers.get('content-type') || '').includes('application/json')) {
-        const j = (await res.json()) as { kind?: string; proposal?: Proposal }
+        const j = (await res.json()) as { kind?: string; proposal?: Proposal; chatId?: string }
+        // adopt chatId returned on first (or any) reply
+        if (j.chatId && j.chatId !== chatIdRef.current) {
+          chatIdRef.current = j.chatId
+          onChatIdChange?.(j.chatId)
+        }
         if (j.kind === 'proposal' && j.proposal) {
           const p = j.proposal
           setMsgs([
@@ -344,6 +353,12 @@ export function AiChat({
           ])
           return
         }
+      }
+      // adopt chatId from stream response header
+      const headerChatId = res.headers.get('X-Chat-Id')
+      if (headerChatId && headerChatId !== chatIdRef.current) {
+        chatIdRef.current = headerChatId
+        onChatIdChange?.(headerChatId)
       }
       const reader = res.body.getReader()
       const dec = new TextDecoder()
@@ -412,7 +427,17 @@ export function AiChat({
           </div>
         </div>
         {msgs.length > 0 && (
-          <Button variant="outline" size="sm" onClick={() => setMsgs([])} disabled={busy}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setMsgs([])
+              chatIdRef.current = null
+              loadedChatId.current = null
+              onChatIdChange?.(null)
+            }}
+            disabled={busy}
+          >
             <KeenIcon icon="plus" />
             گفت‌وگوی تازه
           </Button>
