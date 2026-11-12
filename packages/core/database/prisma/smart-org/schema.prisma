@@ -189,6 +189,9 @@ model Membership {
   jobTitle    String?
   isActive    Boolean       @default(true)
   joinedAt    DateTime      @default(now())
+  // کارت ۱۲ — دسترسی مدیریت پروژه جدا از نقش workspace (`lib/pm/guard.ts`،
+  // `canManage = MANAGE_ROLES ∨ pmManager`). نقش workspace عوض نمی‌شود.
+  pmManager   Boolean       @default(false)
 
   // حذف User فقط وقتی هیچ Membershipی به آن اشاره نکند: کاربر واقعی عملاً
   // isActive=false می‌شود نه حذف (قاعدهٔ خانگی «isActive به‌جای soft-delete»)،

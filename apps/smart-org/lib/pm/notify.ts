@@ -184,12 +184,13 @@ async function handleProjectUpdate(payload: Record<string, unknown>): Promise<vo
   const link = `/dashboard/projects`
   const message = `پروژه «${label}» به پایان رسید`
 
-  // Notify all OWNER and ADMIN members of the workspace.
+  // Notify all OWNER/ADMIN members of the workspace, plus pmManager members
+  // (card 12: PM access is separate from workspace role).
   const memberships = await db.membership.findMany({
     where: {
       workspaceId: atlasWorkspaceId,
       isActive: true,
-      role: { in: ['OWNER', 'ADMIN'] },
+      OR: [{ role: { in: ['OWNER', 'ADMIN'] } }, { pmManager: true }],
     },
     select: { userId: true },
   })

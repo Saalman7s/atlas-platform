@@ -93,10 +93,13 @@ export async function PATCH(
     return NextResponse.json({ success: true, data: updated })
   }
 
-  // ── Edit role / jobTitle / staffCode ────────────────────────────────────────
+  // ── Edit role / jobTitle / staffCode / pmManager ────────────────────────────
   const role = b.role as WorkspaceRole | undefined
   const jobTitle = b.jobTitle !== undefined ? ((b.jobTitle as string | null)?.trim() || null) : undefined
   const staffCode = b.staffCode !== undefined ? ((b.staffCode as string | null)?.trim() || null) : undefined
+  // کارت ۱۲ — دسترسی مدیریت پروژه، جدا از نقش workspace. فقط OWNER/ADMIN این
+  // route را صدا می‌زنند (گیت بالای تابع)، پس تیک «فقط OWNER/ADMIN» خودش برقرار است.
+  const pmManager = b.pmManager !== undefined ? Boolean(b.pmManager) : undefined
 
   if (role !== undefined) {
     if (!Object.values(WorkspaceRole).includes(role)) return err('نقش نامعتبر است', 422)
@@ -127,6 +130,7 @@ export async function PATCH(
   if (role !== undefined) data.role = role
   if (jobTitle !== undefined) data.jobTitle = jobTitle
   if (staffCode !== undefined) data.staffCode = staffCode
+  if (pmManager !== undefined) data.pmManager = pmManager
 
   if (Object.keys(data).length === 0) {
     return err('هیچ تغییری ارسال نشد', 422)
@@ -142,9 +146,23 @@ export async function PATCH(
       staffCode: true,
       jobTitle: true,
       joinedAt: true,
+      pmManager: true,
       user: { select: { id: true, fullName: true, mobile: true } },
     },
   })
 
-  return NextResponse.json({ success: true, data: updated })
+  // ERP role sync: نقش workspace یا پرچم pmManager عوض شده باشد، نقش‌های
+  // ERPNext باید هم‌تراز شوند. خطای ERP ذخیره‌ی خودِ عضو را نمی‌شکند — در پاسخ
+  // گزارش می‌شود تا UI هشدار بدهد (کارت ۱۲).
+  let pmSyncError: string | undefined
+  if (role !== undefined || pmManager !== undefined) {
+    try {
+      await provisionMembership(id)
+    } catch (erpErr) {
+      pmSyncError = erpErr instanceof Error ? erpErr.message : String(erpErr)
+      console.error('[api/users/[id]] خطای همگام‌سازی نقش ERP:', pmSyncError)
+    }
+  }
+
+  return NextResponse.json({ success: true, data: updated, ...(pmSyncError ? { pmSyncError } : {}) })
 }
