@@ -51,6 +51,41 @@ node scripts/erpnext/provision.selftest.mjs
 ```
 
 Runs an in-memory `node:http` fake of the ERPNext REST surface and calls the
-provisioner's `run()` twice: first run must report `15 changes`, second `0`.
-No network and no real ERPNext required; this is what CI/local checks should
+provisioner's `run()` twice: first run must report `17 changes` (8 custom
+fields + 1 Custom DocPerm + 5 activity types + 3 webhooks), second `0`. No
+network and no real ERPNext required; this is what CI/local checks should
 run instead of hitting a live site.
+
+## Importing Atlas tasks (`import-atlas-tasks.mjs`, SMO-M60 card 18b)
+
+One-time(ish) import of `docs/core/ops/tasks/atlas-tasks.json` (produced by
+`extract-atlas-tasks.mjs`) into ERPNext: one Project per Atlas app, one Task
+per open item under it.
+
+```bash
+node scripts/erpnext/import-atlas-tasks.mjs --site <baseUrl> [--host <h>] \
+  --workspace-id <id> --file docs/core/ops/tasks/atlas-tasks.json \
+  [--dry-run] [--i-know-this-is-prod] [--env-file <path>]
+```
+
+- Reuses `ErpClient`, `applyEnvFile`/env fallbacks and the `erp.aatilis.ir`
+  prod guard from `provision.mjs`, and the apps.tsv loader from
+  `extract-atlas-tasks.mjs` — same prod guard, same `--env-file` default
+  (`apps/smart-org/.env.local`), same `ERPNEXT_PROVISIONER_KEY/SECRET` env vars.
+- **Project** is matched by the `atlas_app` Custom Field, never by name —
+  `Project.name` is an autoseries (`PROJ-####`) independent of
+  `project_name`, so matching on the human title would duplicate the project
+  the moment anyone edited it in the ERPNext UI. Missing ones are created as
+  «پلتفرم اطلس — `<app label>`» with `atlas_app`, `atlas_workspace_id`,
+  `status: Open`, and `company` read live from `Global Defaults.default_company`.
+- **Task** is matched by exact `(project, subject)`. Missing ones are
+  created with `status` (`Open`/`Working` from the source item),
+  `description` (source markdown converted to simple HTML — paragraphs,
+  bullet/ordered lists, inline `` `code` ``, `[text](url)` links, all other
+  text HTML-escaped; `Task.description` is a Frappe "Text Editor" field that
+  renders HTML, not markdown), `atlas_session_code` when present, and
+  `atlas_unit: TECH`. `atlas_expected_output`/`atlas_target_value` are left
+  empty — this import has no data for either.
+- **Never updates or deletes** an existing Task or Project; a second run
+  against the same site prints `created 0` everywhere.
+- Prints per-app `created`/`existing` counts and a total line.
