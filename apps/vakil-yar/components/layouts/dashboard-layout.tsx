@@ -39,8 +39,15 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   // با reload داخل دستیار «جمع» خوانده می‌شود؛ نشانگر localStorage می‌گوید
   // جمع‌شدن کارِ خودِ دستیار بوده تا خروج باز هم منو را باز کند (cdc2d770).
   useEffect(() => {
-    if (!isAssistant) return
     const KEY = 'vy-assistant-collapsed'
+    if (!isAssistant) {
+      // خروج با بارگذاری کامل صفحه (لینک مستقیم، reload، تب تازه) cleanup را اجرا نمی‌کند ⇒ این‌جا جبران
+      if (localStorage.getItem(KEY) === '1') {
+        localStorage.removeItem(KEY)
+        setCollapsed(false)
+      }
+      return
+    }
     const forced = localStorage.getItem(KEY) === '1' || !useSidebar.getState().isCollapsed
     if (forced) {
       localStorage.setItem(KEY, '1')

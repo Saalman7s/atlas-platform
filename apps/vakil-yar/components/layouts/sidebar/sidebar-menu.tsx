@@ -1,4 +1,6 @@
 // Source: apps/etebar/components/layouts/sidebar/sidebar-menu.tsx
+// تفاوت عمدی (VKL-M11، خواست سعید ۱۴۰۵/۰۸/۲۱ «منو کوچک است»): آیکون text-lg (۱۸px) مثل Metronic HTML demo1
+// (dist/html/demo1 kt-menu-icon text-lg)؛ عنوان ۱۵px و زیرمنو ۱۴px به‌جای ۱۴/۱۳ تا Vazirmatn هم‌اندازه‌ی دیداری Inter شود.
 'use client'
 
 import { JSX, useCallback, useMemo } from 'react'
@@ -104,9 +106,9 @@ export function SidebarMenu() {
     if (item.children) {
       return (
         <AccordionMenuSub key={index} value={item.path || `root-${index}`}>
-          <AccordionMenuSubTrigger className="text-sm font-medium flex items-center gap-2">
+          <AccordionMenuSubTrigger className="text-[15px] font-medium flex items-center gap-2">
             {item.icon && (
-              <KeenIcon icon={item.icon} className="text-base shrink-0" />
+              <KeenIcon icon={item.icon} className="text-lg shrink-0" />
             )}
             <span data-slot="accordion-menu-title">{item.title}</span>
           </AccordionMenuSubTrigger>
@@ -121,7 +123,7 @@ export function SidebarMenu() {
                 <AccordionMenuItem
                   key={ci}
                   value={child.path || ''}
-                  className="text-[13px]"
+                  className="text-sm"
                 >
                   <Link
                     href={child.path || '#'}
@@ -154,7 +156,7 @@ export function SidebarMenu() {
       <AccordionMenuItem
         key={index}
         value={item.path || ''}
-        className={cn('text-sm font-medium', item.disabled && 'opacity-50')}
+        className={cn('text-[15px] font-medium', item.disabled && 'opacity-50')}
       >
         <Link
           href={item.disabled ? '#' : item.path || '#'}
@@ -167,7 +169,7 @@ export function SidebarMenu() {
           className="flex items-center grow gap-2"
         >
           {item.icon && (
-            <KeenIcon icon={item.icon} className="text-base shrink-0" />
+            <KeenIcon icon={item.icon} className="text-lg shrink-0" />
           )}
           <span data-slot="accordion-menu-title" className="grow">{item.title}</span>
           {item.comingSoon && <ComingSoonBadge expectedSprint={item.expectedSprint} className="ms-auto" />}
