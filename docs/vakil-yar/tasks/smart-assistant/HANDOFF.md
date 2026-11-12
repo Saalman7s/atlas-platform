@@ -1,3 +1,20 @@
+# دستیار هوشمند وکالت‌خانه — تحویل VKL-M11 (۱۴۰۵/۰۸/۲۱)
+
+## وضع (VKL-M11)
+- **prod روی `baf00240`، سالم و سنجیده** (ورود، دستیار، کارت تأیید، گفت‌وگوهای ذخیره‌شده؛ migration `20261112110213_assistant_chats` اعمال شد).
+- رفع build: `@atlas/voice/client|server` در `paths` ی `apps/vakil-yar/tsconfig.json` نبود (`f90d2709`). **تله:** با `injectWorkspacePackages` نصب در ایمیج پیش از کپی سورس است ⇒ هر بسته‌ی `@atlas/*` تازه باید در tsconfig paths ی اپ بیاید.
+- «جلسه تنظیم کن/قرار بذار» ⇒ کار بی‌پرونده؛ پرونده فقط با کلمه‌ی «پرونده» یا شماره؛ CourtSession فقط با دادگاه/رسیدگی/دادرسی + پرونده‌ی صریح. «امروز/فردا/پس‌فردا/روز هفته» در کد (`relativeDay`) حساب می‌شود، نه مدل (`lib/ai/actions.ts`).
+- میکروفون: `components/voice-input.tsx` روی `DictationButton` (همان smart-org). روی https (prod) ضبط واقعی؛ dev http ⇒ انتخاب فایل. امن کردن dev = دامنه‌ی https هاب مثل nightly.smart (کار CORE)، انجام نشد.
+- گفت‌وگوها: `AssistantChat`/`AssistantMessage` (tenant+membership)، API `app/api/assistant/chats`، ستون دوم Metronic کنار سایدبار مشکی demo1 جمع‌شده (`components/layouts/sidebar/assistant-chats*.tsx`، تصمیم در `dashboard-layout.tsx` با نشانگر `vy-assistant-collapsed`). سعید: سایدبار مشکی بماند، فقط ستون دوم اضافه شود.
+- منو: آیکون text-lg (Metronic HTML demo1)، عنوان ۱۵px برای Vazirmatn؛ نشان کوچک «و» در حالت جمع. سعید گفت smart-org هم ریز است ⇒ پیشنهاد به SMO.
+
+## باز
+- پایان ارائه (وقتی سعید گفت): `systemctl --user stop vakil-yar-dev` و برداشتن `vakil-yar` از `~/.config/dev-idle-reaper/keep`.
+- بدهی DRY: ستون گفت‌وگو و قاب چت ⇒ بسته‌ی core با SMO؛ تست موبایل (flow-check viewport ندارد) انجام نشد.
+- `rename-and-delete` در `wave-m11.json` گاهی ناپایدار (کلیک اول منوی «…»).
+
+---
+
 # دستیار هوشمند وکالت‌خانه — تحویل VKL-M10 (۱۴۰۵/۰۸/۲۱)
 
 ## وضع
