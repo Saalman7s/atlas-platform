@@ -695,7 +695,7 @@ parallel sessions: <N>. Commit prefix: `feat(<app>):` unless a card says otherwi
 | 3 | apps/<app>/i18n/messages/** | impl-chore | ⬜ | |
 ```
 
-جدول مالکیت **تنها** جای وضعیت است. کارت بعد از dispatch عوض نمی‌شود.
+جدول مالکیت **تنها** جای وضعیت است. کارت بعد از dispatch عوض نمی‌شود. جدول مالکیت PACK می‌تواند ستون `ERP` (نام Task) داشته باشد؛ وضعیت تسک منبع حقیقتش ERP است (TASK_MANAGEMENT §۴).
 
 **PACK.md فعال ≤۱۵KB.** وقتی `python3 scripts/ops/pack.py <PACK> lint` گفت `over_15kb`، بخش‌های تصمیم/نتیجه‌ی
 موج‌های بسته را با `pack.py <PACK> archive --apply` عین متن به `PACK-archive.md` ببر؛ جدول مالکیت هرگز. مدیر

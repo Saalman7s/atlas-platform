@@ -65,7 +65,7 @@ ROADMAP، کارتابل PMO، سند عملیات) و هیچ‌کدام منب�
 | ۱ | Custom Field `atlas_app` روی Project؛ اسکریپت استخراج مکانیکی کارت‌های باز از ROADMAP/TASKS/task pack با Ollama (`ask.py --task extract-json`) ⇒ `atlas-tasks.json`؛ **بازبینی انسانی/Claude قبل از import** (شماره‌ها و تصمیم‌ها را Ollama نسنجیده قبول نکند) | کارت ۱۸ (فاز ۲ موجود) | روی dev: هر اپ یک Project؛ اجرای دوم import ⇒ ۰ تغییر (idempotent) |
 | ۲ | `ledger.sh claim --task <ERP-task-id>` — claim هم‌زمان کد نوبت را در ledger و Comment را در Task ERP می‌گذارد | بعد از ۱ | `claim --task` روی dev یک Comment با کد نوبت می‌نشاند؛ بدون `--task` رفتار فعلی دست‌نخورده |
 | ۳ | `ledger.sh add-session` در کنار نوشتن ردیف jsonl، اگر Task لینک‌شده دارد یک Timesheet با مدت/هزینه می‌سازد | بعد از ۲ | بستن نوبتی با `--task` ⇒ یک Timesheet تازه در ERP با `cost_usd`/مدت درست |
-| ۴ | قالب HANDOFF یک خط می‌گیرد: «ERP task: <لینک>»؛ `impl-handoff` آن را از جدول مالکیت PACK می‌خواند | بعد از ۲ | HANDOFF تازه‌ای که از فازی با Task ی ERP نوشته می‌شود، آن لینک را دارد |
+| ۴ | قالب HANDOFF یک خط می‌گیرد: «ERP task: <لینک>»؛ `impl-handoff` آن را از جدول مالکیت PACK می‌خواند | ✅ Card 22 | HANDOFF تازه‌ای که از فازی با Task ی ERP نوشته می‌شود، آن لینک را دارد |
 | ۵ | کارتابل PMO **موازی** می‌ماند تا سعید صریح بگوید حذف شود (دامنه‌اش بین‌سازمانی است، نه تسک یک اپ) | تصمیم جدا از سعید | — |
 | ۶ | سنجش هزینه‌ی واقعی فراخوانی ERPNext API از داخل نوبت مدیر (طبق روش `TOKEN_ECONOMY.md`) و افزودن نتیجه به همان سند | بعد از ۱–۴ در عمل | عدد واقعی توکن/هزینه ثبت شود، نه تخمین |
 
