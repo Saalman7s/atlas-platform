@@ -8,7 +8,11 @@ export const metadata: Metadata = {
   title: { template: '%s | بارنامه', default: 'بارنامه — سامانه مدیریت بارنامه' },
   description: 'سامانه مدیریت بارنامه',
   icons: {
-    icon: '/icon.png',
+    // نشان بارنامه (BRB-M7) — پیش‌تر نشان تعاونی گاز از etebar کپی شده بود
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/icon.png', type: 'image/png', sizes: '192x192' },
+    ],
     apple: '/apple-touch-icon.png',
   },
 }

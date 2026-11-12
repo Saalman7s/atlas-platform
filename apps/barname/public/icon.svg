@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- نشان بارنامه (BRB-M7): کامیون باری سفید روی زمینه‌ی primary اپ (#3b82f6) -->
+  <rect width="512" height="512" rx="112" fill="#3b82f6"/>
+  <g fill="#ffffff">
+    <rect x="72" y="150" width="232" height="168" rx="18"/>
+    <path d="M320 198h70c9 0 17 4 22 11l40 56c4 5 6 11 6 18v35c0 10-8 18-18 18H320z"/>
+    <circle cx="146" cy="346" r="42"/>
+    <circle cx="384" cy="346" r="42"/>
+  </g>
+  <g fill="#3b82f6">
+    <circle cx="146" cy="346" r="18"/>
+    <circle cx="384" cy="346" r="18"/>
+    <path d="M344 218h44l32 46h-76z"/>
+    <rect x="104" y="186" width="120" height="16" rx="8"/>
+    <rect x="104" y="218" width="168" height="16" rx="8"/>
+    <rect x="104" y="250" width="92" height="16" rx="8"/>
+  </g>
+</svg>
