@@ -19,12 +19,16 @@
 //  2) جابه‌جایی قاب محتوا و هدر در همین فایل است، نه در پوسته: CSS ی demo1
 //     (`styles/metronic/demo1.css` خطوط ۵۶–۶۲) `padding-inline-start` ی
 //     `.wrapper` و `inset-inline-start` ی هدر را با `!important` از
-//     `--sidebar-width` می‌نویسد. **اندازه‌گیری‌شده (تست مرورگر، همین کارت):**
-//     یک utility ی important ی Tailwind (`lg:ps-[calc(...)]!`) این را نمی‌برد —
-//     برای اعلان‌های `!important` ترتیبِ لایه‌ها برعکس است، پس لایه‌ی
-//     `components` بر `utilities` می‌چربد. اعلانِ **بی‌لایه** (همین <style>)
-//     بالاتر از هر دو است. رفتن سراغ `--sidebar-width` چاره نبود: همان متغیر
-//     عرضِ خودِ سایدبار هم هست و سایدبار مشکی را پهن می‌کرد.
+//     `--sidebar-width` می‌نویسد. **دو بار اندازه‌گیری‌شده در تست مرورگر همین
+//     کارت:** (الف) utility ی important ی Tailwind (`lg:ps-[calc(...)]!`) آن را
+//     نمی‌برد و (ب) یک <style> ی **بی‌لایه** هم نمی‌برد — برای اعلان‌های
+//     `!important` ترتیب لایه‌ها برعکس می‌شود و سبک‌های بی‌لایه (که در حالت
+//     عادی آخر و برنده‌اند) در این ترتیبِ معکوس *پایین‌ترین* اولویت را دارند.
+//     تنها راهِ درست: همان لایه‌ی `components` با specificity بالاتر — این
+//     <style> خودش `@layer components { … }` می‌نویسد و انتخاب‌گرش
+//     `.demo1.sidebar-fixed` ی demo1 را هم دارد به‌علاوه‌ی `:has(...)`.
+//     رفتن سراغ `--sidebar-width` چاره نبود: همان متغیر عرضِ خودِ سایدبار هم
+//     هست و سایدبار مشکی را پهن می‌کرد.
 //     (reference_metronic_layout_gotchas — نسخه‌ی تکمیلی‌اش همین است.)
 //  3) انتخاب‌گر `body:has([data-slot='assistant-chats-column'])`: تا وقتی ستون
 //     در DOM است قاب جابه‌جا می‌شود و با ترک روت دستیار خودبه‌خود برمی‌گردد —
@@ -53,15 +57,17 @@ const SLOT = 'assistant-chats-column'
 
 /** ۱۰۲۴px = `lg` ی پیش‌فرض Tailwind؛ این اپ `--breakpoint-lg` را override نمی‌کند. */
 const FRAME_CSS = `
-@media (min-width: 1024px) {
-  body:has([data-slot='${SLOT}']) .wrapper {
-    padding-inline-start: calc(var(--sidebar-width) + ${ASSISTANT_CHATS_WIDTH_PX}px) !important;
-  }
-  body:has([data-slot='${SLOT}']) .header {
-    inset-inline-start: calc(var(--sidebar-width) + ${ASSISTANT_CHATS_WIDTH_PX}px) !important;
-  }
-  body:has([data-slot='${SLOT}']).sidebar-collapse .sidebar:hover {
-    width: var(--sidebar-width-collapse);
+@layer components {
+  @media (min-width: 1024px) {
+    body.demo1.sidebar-fixed:has([data-slot='${SLOT}']) .wrapper {
+      padding-inline-start: calc(var(--sidebar-width) + ${ASSISTANT_CHATS_WIDTH_PX}px) !important;
+    }
+    body.demo1.sidebar-fixed.header-fixed:has([data-slot='${SLOT}']) .header {
+      inset-inline-start: calc(var(--sidebar-width) + ${ASSISTANT_CHATS_WIDTH_PX}px) !important;
+    }
+    body.demo1.sidebar-collapse:has([data-slot='${SLOT}']) .sidebar:hover {
+      width: var(--sidebar-width-collapse);
+    }
   }
 }
 `
