@@ -56,8 +56,8 @@ export default async function ProjectsOverviewPage() {
     ]
     const overdueTaskFilters: Filter[] = [
       ['status', 'not in', ['Completed', 'Cancelled', 'Template']],
+      ['exp_end_date', 'is', 'set'], // ifnull(…,'0001-01-01') would count no-deadline tasks
       ['exp_end_date', '<', today],
-      ['exp_end_date', '!=', ''],
     ]
     const completedThisWeekFilters: Filter[] = [
       ['status', '=', 'Completed'],

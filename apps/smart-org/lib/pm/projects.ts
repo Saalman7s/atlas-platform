@@ -209,6 +209,9 @@ export async function getProjectStats(ctx: PmContext): Promise<{
     ctx.client.getCount(DOCTYPE, [
       ...base,
       ['status', '=', 'Open'],
+      // Frappe wraps date filters in ifnull(…, '0001-01-01'), so a project with
+      // no deadline would count as overdue without this guard.
+      ['expected_end_date', 'is', 'set'],
       ['expected_end_date', '<', today],
     ]),
     ctx.client.getList<RawProject>(DOCTYPE, {
