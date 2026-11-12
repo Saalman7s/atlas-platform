@@ -1,0 +1,49 @@
+{
+  "cookies": [
+    {
+      "name": "next-auth.csrf-token",
+      "value": "828009ed76adf98af0c86739758c7d78891696fe2abc859e32f8725c56daac06%7C2b386bea66e0b83a9824b873d58f78fa0d140884749690cedcfe97d59e88758a",
+      "domain": "localhost",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "next-auth.callback-url",
+      "value": "http%3A%2F%2F192.168.2.11%3A3010",
+      "domain": "localhost",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "next-auth.session-token",
+      "value": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..KkVdjctSW9-VI3wH.PUjRMyP3nfw05wYuiFmw6RiDG6wZKWlUmcK0mSsXvpchMJXpLG_DWGYWy78mRYd955W5bBtxmFaLqGhllR8tUoWtbBk2szukyRCAK0YLxptdsET9K-DEyCzcvBUNFuu9ZZs23uARdSbNwYeXw3kezjf-9Uvc5tP7w97bTjUGnsmvJa6teZOd9V7NgRaTo0P9LQ_MffQNSJdGWbB1b1SrYqJgiwt-INM5CwAjOQ51798Y_Zu1IV2iQoxI-BzKbaQwFIC1xJvRan0rqYmIMefgaZnIlYklBCufn4Vf70YLdd1hSaXJ3WakaAHabvfViM9BCQDe8jXdUWqRqMjnG8nR-6Owakt9WOMSVrhnXrnH4cnbg4ebiPDb_Grj93N7i0zWr-vpDSMJStTJ2icl7_-NyF9mlwWHMs-zhsxzT9QmjN3IpyGxu7WYO-McbhuXvPDyWdRQxIO__teSMFqijiE6Bfg18g0P8pjrPVgNJkdDGCUbdtldLnkKeeFxdT4ezT1gLhlwFR2-iI8gsRAoIb1AwZwByPoFC0qq2r-Th-x3BQCr-BkSVm_fLcTOxCl9ZCCZyqwq-B347hqNt30Mqj9ed8cH73u7WTQAmcnG736rgxnI6lMxYnXDfNp7w8ohEedzSji-73bTRl8_CC4RW2Q_demt20sqJ7Z8daEWy4z989Sbi0sR0nEvMxbokF-cI0bIEKnnIePiB_Lho4ct-aGYdyODHqCy9Mt51Y7UIFnYGtnm3I1xdLdg7KKIIZjMFMPttp9eD9wrBD-qkvaUtgUiL4QT0iQo_cTA-6spzbeMrQpZjc8RL5gJy_v3V8gXop198Ocew-HCJQ-Qz0B1kvwNMotD34vnr9X4JBJF6Jkg_nKS_4B0pP0.5AwIK-ivdIR9T2gYXco4mQ",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1797074515.651267,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": [
+    {
+      "origin": "http://localhost:3010",
+      "localStorage": [
+        {
+          "name": "nextauth.message",
+          "value": "{\"event\":\"session\",\"data\":{\"trigger\":\"getSession\"},\"timestamp\":1794482515}"
+        },
+        {
+          "name": "language",
+          "value": "en-US"
+        }
+      ]
+    }
+  ]
+}
