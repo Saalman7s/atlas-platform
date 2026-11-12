@@ -1,8 +1,10 @@
 // Bale Safir OTP Provider — «سفیر بله»
-// Docs: https://safir.bale.ai/api/v2
-// Ported from the reference Python implementation (shaback
+// Docs: https://safir.bale.ai/api/v2 (OAuth2) and https://safir.bale.ai/api/v3 (api-access-key)
+// v2 ported from the reference Python implementation (shaback
 // backend/app/services/integration/social/bale/bale_safir.py): OAuth2
 // client-credentials auth, then a Bearer-authenticated send_otp call.
+// v3 added per Saeed's own example (CORE-M77, 1405/08/22): a single
+// api-access-key + bot_id request, no token round-trip.
 // Only sendOTP is real — this is an OTP channel, not a general SMS gateway.
 
 import type {
@@ -14,7 +16,8 @@ import type {
   SMSProvider,
 } from '../types'
 
-const DEFAULT_BASE_URL = 'https://safir.bale.ai/api/v2'
+const DEFAULT_BASE_URL_V2 = 'https://safir.bale.ai/api/v2'
+const DEFAULT_BASE_URL_V3 = 'https://safir.bale.ai/api/v3'
 const REQUEST_TIMEOUT_MS = 10_000
 // Expire the cached token 60s before the server says it actually does, so a
 // request never races a token that is about to lapse.
@@ -26,7 +29,7 @@ interface BaleTokenResponse {
   expires_in?: unknown
 }
 
-interface BaleSendOtpResponse {
+interface BaleSendResponse {
   balance?: unknown
 }
 
@@ -70,20 +73,39 @@ function describeException(error: unknown): string {
 }
 
 export class BaleSafirProvider implements SMSProvider {
-  private readonly clientId: string
-  private readonly clientSecret: string
+  private readonly mode: 'v2' | 'v3'
+  // v2 (OAuth client-credentials)
+  private readonly clientId?: string
+  private readonly clientSecret?: string
+  // v3 (api-access-key + bot_id, no token round-trip)
+  private readonly apiAccessKey?: string
+  private readonly botId?: number
   private readonly baseUrl: string
   private cachedToken: CachedToken | null = null
 
   constructor(config: SMSConfig) {
-    if (!config.clientId || !config.clientSecret) {
-      throw new Error('سفیر بله: clientId و clientSecret لازم است')
+    const hasV3Creds = !!config.apiKey && config.botId !== undefined && config.botId !== null && config.botId !== ''
+    const hasV2Creds = !!config.clientId && !!config.clientSecret
+
+    if (hasV3Creds) {
+      this.mode = 'v3'
+      this.apiAccessKey = config.apiKey
+      const botId = Number(config.botId)
+      if (!Number.isFinite(botId)) {
+        throw new Error('سفیر بله: botId باید عددی باشد')
+      }
+      this.botId = botId
+      // apiUrl doubles as the Safir base URL override — used by tests/checks to
+      // point at a fake server instead of the real https://safir.bale.ai.
+      this.baseUrl = (config.apiUrl ?? DEFAULT_BASE_URL_V3).replace(/\/+$/, '')
+    } else if (hasV2Creds) {
+      this.mode = 'v2'
+      this.clientId = config.clientId
+      this.clientSecret = config.clientSecret
+      this.baseUrl = (config.apiUrl ?? DEFAULT_BASE_URL_V2).replace(/\/+$/, '')
+    } else {
+      throw new Error('سفیر بله: برای v3 به apiKey و botId یا برای v2 به clientId و clientSecret نیاز است')
     }
-    this.clientId = config.clientId
-    this.clientSecret = config.clientSecret
-    // apiUrl doubles as the Safir base URL override — used by tests/checks to
-    // point at a fake server instead of the real https://safir.bale.ai.
-    this.baseUrl = (config.apiUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '')
   }
 
   private async fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
@@ -96,13 +118,45 @@ export class BaleSafirProvider implements SMSProvider {
     }
   }
 
-  /** Best-effort read of `balance` from a successful send_otp body; never throws. */
+  /** Best-effort read of `balance` from a successful send body; never throws. */
   private async parseBalance(response: Response): Promise<number | undefined> {
     try {
-      const data = (await response.json()) as BaleSendOtpResponse
+      const data = (await response.json()) as BaleSendResponse
       return typeof data.balance === 'number' ? data.balance : undefined
     } catch {
       return undefined
+    }
+  }
+
+  /**
+   * Shared POST + response handling for both v2's send_otp and v3's
+   * send_message — same success/error/timeout contract either way, only the
+   * URL, headers and body differ.
+   */
+  private async performSend(url: string, headers: Record<string, string>, body: unknown): Promise<SMSResponse> {
+    try {
+      const response = await this.fetchWithTimeout(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      })
+
+      if (response.ok) {
+        // The balance is the only evidence we have of what a send actually
+        // costs — surface it when safir.bale.ai sends one back, but never
+        // fail the send over a malformed/missing body.
+        const balance = await this.parseBalance(response)
+        return {
+          success: true,
+          message: 'پیامک سفیر بله با موفقیت ارسال شد',
+          ...(balance !== undefined ? { balance } : {}),
+        }
+      }
+
+      const detail = await describeErrorResponse(response)
+      return { success: false, error: `ارسال پیامک سفیر بله ناموفق بود: ${detail}` }
+    } catch (error) {
+      return { success: false, error: `اتصال به سفیر بله ناموفق بود: ${describeException(error)}` }
     }
   }
 
@@ -115,8 +169,10 @@ export class BaleSafirProvider implements SMSProvider {
     try {
       const body = new URLSearchParams({
         grant_type: 'client_credentials',
-        client_id: this.clientId,
-        client_secret: this.clientSecret,
+        // Only reachable in v2 mode, where the constructor has already
+        // guaranteed clientId/clientSecret are set.
+        client_id: this.clientId!,
+        client_secret: this.clientSecret!,
         scope: 'read',
       })
 
@@ -145,8 +201,7 @@ export class BaleSafirProvider implements SMSProvider {
     }
   }
 
-  /** Only real method on this provider — sends an OTP via Bale Safir. */
-  async sendOTP(params: OTPParams): Promise<SMSResponse> {
+  private async sendOtpV2(params: OTPParams): Promise<SMSResponse> {
     const tokenResult = await this.getAccessToken()
     if ('error' in tokenResult) {
       return { success: false, error: tokenResult.error }
@@ -159,33 +214,36 @@ export class BaleSafirProvider implements SMSProvider {
 
     const phone = normalizeMobile(params.mobile)
 
-    try {
-      const response = await this.fetchWithTimeout(`${this.baseUrl}/send_otp`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${tokenResult.token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ phone, otp }),
-      })
+    return this.performSend(
+      `${this.baseUrl}/send_otp`,
+      {
+        Authorization: `Bearer ${tokenResult.token}`,
+        'Content-Type': 'application/json',
+      },
+      { phone, otp }
+    )
+  }
 
-      if (response.ok) {
-        // The balance is the only evidence we have of what a send actually
-        // costs — surface it when safir.bale.ai sends one back, but never
-        // fail the send over a malformed/missing body.
-        const balance = await this.parseBalance(response)
-        return {
-          success: true,
-          message: 'پیامک سفیر بله با موفقیت ارسال شد',
-          ...(balance !== undefined ? { balance } : {}),
-        }
+  private async sendOtpV3(params: OTPParams): Promise<SMSResponse> {
+    const phone = normalizeMobile(params.mobile)
+
+    return this.performSend(
+      `${this.baseUrl}/send_message`,
+      {
+        'api-access-key': this.apiAccessKey!,
+        'Content-Type': 'application/json',
+      },
+      {
+        bot_id: this.botId,
+        phone_number: phone,
+        message_data: { otp_message: { otp: params.code } },
       }
+    )
+  }
 
-      const detail = await describeErrorResponse(response)
-      return { success: false, error: `ارسال پیامک سفیر بله ناموفق بود: ${detail}` }
-    } catch (error) {
-      return { success: false, error: `اتصال به سفیر بله ناموفق بود: ${describeException(error)}` }
-    }
+  /** Only real method on this provider — sends an OTP via Bale Safir. */
+  async sendOTP(params: OTPParams): Promise<SMSResponse> {
+    return this.mode === 'v3' ? this.sendOtpV3(params) : this.sendOtpV2(params)
   }
 
   async sendBulk(_params: BulkSMSParams): Promise<SMSResponse> {
