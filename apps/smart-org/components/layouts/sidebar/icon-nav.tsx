@@ -41,6 +41,7 @@ import {
 } from '@atlas/ui'
 import { branding } from '@/config/branding'
 import { useSidebar } from '@/hooks/use-sidebar'
+import { useCurrentUser } from '@/hooks/use-current-user'
 import { cn } from '@/lib/utils'
 import { AboutDialog } from './about-dialog'
 import { SidebarUserMenu } from './sidebar-user-menu'
@@ -50,14 +51,33 @@ interface NavItem {
   icon: string
   href?: string
   soon?: boolean
+  /**
+   * اگر مشخص شود، آیتم فقط برای این نقش‌ها نمایش داده می‌شود.
+   * مدیران پلتفرم (`isPlatformAdmin`) همه‌ی آیتم‌ها را می‌بینند —
+   * همان معنایی که `roles` در `config/menu.ts` دارد.
+   */
+  roles?: string[]
+}
+
+/** آیا کاربر جاری مجاز به دیدن این آیتم است (همان منطق `canSeeChild` در `sidebar.tsx`). */
+function canSeeNavItem(
+  item: NavItem,
+  user: { isPlatformAdmin?: boolean; role?: string } | null | undefined,
+): boolean {
+  if (!item.roles?.length) return true
+  if (user?.isPlatformAdmin) return true
+  return item.roles.includes(user?.role ?? '')
 }
 
 // آیتم‌های اصلی (بالای ستون)
+// ترتیب: ۱) پیشخوان، ۲) پروژه‌ها (role-gated)، ۳) اسناد، ۴) مدیرها، ۵–۶) «به‌زودی»
+// fixes-SMO-M60: «پروژه‌ها» در اسلات ۲ جایگزین «مدیرها» شد؛ «مدیرها» به اسلات
+// ۴ رفت (جای placeholder «چت» که حذف شد).
 const TOP_ITEMS: NavItem[] = [
   { label: 'پیشخوان', icon: 'home-2', href: '/dashboard/overview' },
-  { label: 'مدیرها', icon: 'technology-2', href: '/dashboard/chat' },
+  { label: 'پروژه‌ها', icon: 'notepad', href: '/dashboard/projects', roles: ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER'] },
   { label: 'اسناد', icon: 'document', soon: true },
-  { label: 'چت', icon: 'message-text', soon: true },
+  { label: 'مدیرها', icon: 'technology-2', href: '/dashboard/chat' },
   { label: 'زمان‌بندی', icon: 'timer', soon: true },
   { label: 'تقویم', icon: 'calendar-2', soon: true },
 ]
@@ -125,8 +145,10 @@ function NavButton({ item, active }: { item: NavItem; active: boolean }) {
 export function IconNav() {
   const pathname = usePathname()
   const { isCollapsed, toggleCollapse } = useSidebar()
+  const { user } = useCurrentUser()
   const [aboutOpen, setAboutOpen] = useState(false)
 
+  const visibleTopItems = TOP_ITEMS.filter((item) => canSeeNavItem(item, user))
   const isMoreActive = MORE_ITEMS.some((item) => item.href && matchHref(item.href, pathname))
 
   return (
@@ -142,7 +164,7 @@ export function IconNav() {
 
         <div className="flex min-h-0 grow">
           <div className="kt-scrollable-y-hover flex min-h-0 grow flex-col gap-2.5 ps-4">
-            {TOP_ITEMS.map((item) => (
+            {visibleTopItems.map((item) => (
               <NavButton
                 key={item.label}
                 item={item}
