@@ -4,7 +4,7 @@
 // کارت ۸ب: نشان دادن کانال کد (via) و کادر اختیاری اتصال پیام‌رسان.
 'use client'
 
-import { useState, FormEvent, useRef, useEffect } from 'react'
+import { useState, FormEvent, useRef } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
@@ -24,23 +24,11 @@ const REASON_MESSAGES: Record<string, string> = {
 
 // پیام کانال — کارت ۸ب
 const VIA_MESSAGES: Record<string, string> = {
-  SAFIR: 'کد در بله فرستاده شد (پیام سفیر بله)',
-  BALE_BOT: 'کد در ربات بله فرستاده شد',
-  RUBIKA_BOT: 'کد در روبیکا فرستاده شد',
+  SAFIR: 'کد در بله فرستاده شد',
+  BALE_BOT: 'کد را دستیار سازمان در بله فرستاد',
+  RUBIKA_BOT: 'کد را دستیار سازمان در روبیکا فرستاد',
   SMS: 'کد با پیامک فرستاده شد',
 }
-
-// نام نمایشی پلتفرم
-const PLATFORM_LABELS: Record<string, string> = {
-  BALE: 'بله',
-  RUBIKA: 'روبیکا',
-}
-
-type LinkItem = { platform: 'BALE' | 'RUBIKA'; deepLink: string; payload: string }
-
-// تنظیمات polling — کارت ۸ب
-const POLL_INTERVAL_MS = 3000
-const POLL_MAX_MS = 10 * 60 * 1000 // ۱۰ دقیقه
 
 export default function LoginPage() {
   const router = useRouter()
@@ -51,12 +39,6 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   // کانال ارسال کد — کارت ۸ب
   const [via, setVia] = useState<string | null>(null)
-  // پیوندهای اختیاری اتصال پیام‌رسان — کارت ۸ب
-  const [links, setLinks] = useState<LinkItem[]>([])
-  // وضعیت linked هر payload — کارت ۸ب
-  const [linkedStatus, setLinkedStatus] = useState<Record<string, boolean>>({})
-  // payloadهایی که کاربر روی آن‌ها کلیک کرده — کارت ۸ب
-  const [clickedPayloads, setClickedPayloads] = useState<Set<string>>(new Set())
   // مقدار اولیهٔ lazy (نه useEffect+setState) — روی سرور window نیست (''),
   // روی کلاینت همان رندر اول پیام را دارد، بی cascade رندر اضافه.
   const [notice, setNotice] = useState(() => {
@@ -68,69 +50,6 @@ export default function LoginPage() {
   const lastSubmittedCode = useRef<string>('')
   // رمز عبور نگه‌داشته می‌شود فقط برای «ارسال دوباره» — به state نمی‌رود
   const passwordRef = useRef<string>('')
-  // challenge به ref هم می‌رود تا polling (closure) همیشه تازه‌ترین مقدار را ببیند
-  const challengeRef = useRef<string>('')
-  const pollingIntervals = useRef<Map<string, ReturnType<typeof setInterval>>>(new Map())
-  const pollingTimeouts = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
-
-  // هم‌زمان‌کردن challengeRef با state
-  useEffect(() => {
-    challengeRef.current = challenge
-  }, [challenge])
-
-  // پاک‌کردن همه‌ی polling‌ها هنگام unmount
-  useEffect(() => {
-    return () => { clearAllPolling() }
-  }, [])
-
-  function clearAllPolling() {
-    pollingIntervals.current.forEach(id => clearInterval(id))
-    pollingTimeouts.current.forEach(id => clearTimeout(id))
-    pollingIntervals.current.clear()
-    pollingTimeouts.current.clear()
-  }
-
-  function stopPolling(payload: string) {
-    const iv = pollingIntervals.current.get(payload)
-    if (iv !== undefined) { clearInterval(iv); pollingIntervals.current.delete(payload) }
-    const to = pollingTimeouts.current.get(payload)
-    if (to !== undefined) { clearTimeout(to); pollingTimeouts.current.delete(payload) }
-  }
-
-  // شروع polling برای یک payload — هر ۳ ثانیه تا ۱۰ دقیقه
-  // ۴۲۹ بی‌صدا تحمل می‌شود؛ خطاهای دیگر polling را متوقف می‌کنند
-  function startPolling(payload: string) {
-    if (pollingIntervals.current.has(payload)) return
-
-    const iv = setInterval(async () => {
-      try {
-        const res = await fetch(
-          `/api/auth/messenger/status?payload=${encodeURIComponent(payload)}`,
-          { headers: { 'x-login-challenge': challengeRef.current } },
-        )
-        if (res.status === 429) return // tolerate silently, keep polling
-        if (!res.ok) { stopPolling(payload); return }
-        const data: { success: boolean; linked: boolean } = await res.json()
-        if (data.linked) {
-          setLinkedStatus(prev => ({ ...prev, [payload]: true }))
-          stopPolling(payload)
-        }
-      } catch {
-        // خطای شبکه — polling ادامه دارد
-      }
-    }, POLL_INTERVAL_MS)
-
-    pollingIntervals.current.set(payload, iv)
-
-    const to = setTimeout(() => stopPolling(payload), POLL_MAX_MS)
-    pollingTimeouts.current.set(payload, to)
-  }
-
-  function handleConnectClick(item: LinkItem) {
-    window.open(item.deepLink, '_blank', 'noopener,noreferrer')
-    setClickedPayloads(prev => new Set(prev).add(item.payload))
-    startPolling(item.payload)
-  }
 
   // helper مشترک برای فراخوانی login/start
   async function callLoginStart(mobileValue: string, password: string) {
@@ -148,7 +67,6 @@ export default function LoginPage() {
       challenge: string
       ok: boolean
       via: string | null
-      links?: LinkItem[]
     }
   }
 
@@ -173,8 +91,6 @@ export default function LoginPage() {
       return
     }
 
-    // ورود موفق — polling پاک شود
-    clearAllPolling()
     router.push('/dashboard')
     router.refresh()
   }
@@ -201,10 +117,6 @@ export default function LoginPage() {
       setMobile(mobileValue)
       setChallenge(data.challenge)
       setVia(data.via ?? null)
-      setLinks(data.links ?? [])
-      setLinkedStatus({})
-      setClickedPayloads(new Set())
-      clearAllPolling()
       setCode('')
       setNotice('')
       lastSubmittedCode.current = ''
@@ -225,8 +137,6 @@ export default function LoginPage() {
       const data = await callLoginStart(mobile, passwordRef.current)
       setChallenge(data.challenge)
       setVia(data.via ?? null)
-      // links تازه — linkedStatus قبلی حفظ می‌شود (قبلاً وصل‌شده‌ها ریست نمی‌شوند)
-      setLinks(data.links ?? [])
       setCode('')
       lastSubmittedCode.current = ''
     } catch (err) {
@@ -242,15 +152,11 @@ export default function LoginPage() {
   }
 
   function backToPassword() {
-    clearAllPolling()
     setStep('password')
     setChallenge('')
     setCode('')
     setError('')
     setVia(null)
-    setLinks([])
-    setLinkedStatus({})
-    setClickedPayloads(new Set())
     lastSubmittedCode.current = ''
     passwordRef.current = ''
   }
@@ -361,42 +267,6 @@ export default function LoginPage() {
                 بازگشت
               </Button>
             </form>
-
-            {/* کادر اختیاری اتصال پیام‌رسان — فقط اگر links بیاید — کارت ۸ب */}
-            {links.length > 0 && (
-              <div className="mt-4 rounded-lg border border-border p-4 space-y-3">
-                <p className="text-sm text-muted-foreground text-center">
-                  برای اطمینان بیشتر، پیام‌رسان خود را وصل کنید
-                </p>
-                <div className="space-y-2">
-                  {links.map((item) =>
-                    linkedStatus[item.payload] ? (
-                      <Alert key={item.payload} variant="success">
-                        <AlertIcon>
-                          <KeenIcon icon="check-circle" className="text-base" />
-                        </AlertIcon>
-                        <AlertDescription>
-                          {PLATFORM_LABELS[item.platform] ?? item.platform} وصل شد ✅
-                        </AlertDescription>
-                      </Alert>
-                    ) : (
-                      <Button
-                        key={item.payload}
-                        type="button"
-                        variant="outline"
-                        className="w-full"
-                        disabled={loading}
-                        onClick={() => handleConnectClick(item)}
-                      >
-                        {clickedPayloads.has(item.payload)
-                          ? `در انتظار اتصال ${PLATFORM_LABELS[item.platform] ?? item.platform}...`
-                          : `اتصال به ${PLATFORM_LABELS[item.platform] ?? item.platform}`}
-                      </Button>
-                    ),
-                  )}
-                </div>
-              </div>
-            )}
           </>
         )}
       </CardContent>
