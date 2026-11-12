@@ -259,6 +259,9 @@ services:
       OLLAMA_GW_URL: "${VAKIL_YAR_OLLAMA_GW_URL:-}"
       OLLAMA_GW_TOKEN: "${VAKIL_YAR_OLLAMA_GW_TOKEN:-}"
       OLLAMA_STATIONS: "${VAKIL_YAR_OLLAMA_STATIONS:-bonyad1:gemma3:latest,office:gemma3:4b}"
+      # رونویسی صوت — smart-org-transcriber روی dev از راه relay ی 4037 (VKL-M10)
+      VAKIL_YAR_TRANSCRIBER_URL: "${VAKIL_YAR_TRANSCRIBER_URL:-}"
+      VAKIL_YAR_TRANSCRIBER_TOKEN: "${VAKIL_YAR_TRANSCRIBER_TOKEN:-}"
       S3_ENDPOINT: "minio"
       S3_PORT: "9000"
       S3_USE_SSL: "false"

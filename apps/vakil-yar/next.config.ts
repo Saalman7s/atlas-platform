@@ -21,7 +21,7 @@ const nextConfig: NextConfig = {
  transpilePackages: [
    '@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config',
     '@atlas/ui', '@atlas/print', '@atlas/persian-date', '@atlas/s3', '@atlas/sms', '@atlas/scheduler',
-    '@atlas/entitlements'
+    '@atlas/entitlements', '@atlas/voice'
   ],
   experimental: {
     // `forbidden()` و `unauthorized()` پشت این فلگ‌اند. لازمشان داریم چون React در

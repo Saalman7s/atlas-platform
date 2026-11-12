@@ -87,3 +87,28 @@ function ndjsonToText(body: ReadableStream<Uint8Array>): ReadableStream<Uint8Arr
     },
   })
 }
+
+/** پاسخ غیرجریانی با خروجی JSON (format: json ی Ollama) — برای استخراج اقدام. */
+export async function chatJson<T>(messages: ChatMessage[]): Promise<T | null> {
+  const base = (process.env.OLLAMA_GW_URL || '').replace(/\/$/, '')
+  const token = process.env.OLLAMA_GW_TOKEN || ''
+  for (const { station, model } of stations()) {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 30000)
+    try {
+      const res = await fetch(`${base}/${station}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ model, stream: false, format: 'json', messages, options: { temperature: 0 } }),
+        signal: ctrl.signal,
+      })
+      clearTimeout(timer)
+      if (!res.ok) continue
+      const j = (await res.json()) as { message?: { content?: string } }
+      return JSON.parse(j.message?.content || 'null') as T
+    } catch {
+      clearTimeout(timer)
+    }
+  }
+  return null
+}

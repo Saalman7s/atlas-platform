@@ -7,9 +7,25 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Bot, Copy, LoaderCircle, Square, User } from 'lucide-react'
 import { toast } from 'sonner'
+import { DictationButton } from '@atlas/voice/client'
 import { Avatar, AvatarFallback, Button, Card, CardContent, KeenIcon, Textarea } from '@atlas/ui'
 
-type Msg = { role: 'user' | 'assistant'; content: string }
+type Proposal = {
+  type: 'task' | 'session'
+  title: string
+  caseId: string | null
+  caseLabel: string | null
+  dateIso: string
+  dateLabel: string
+  hasTime: boolean
+}
+type Msg = {
+  role: 'user' | 'assistant'
+  content: string
+  proposal?: Proposal
+  status?: 'pending' | 'saving' | 'saved' | 'cancelled'
+  href?: string
+}
 export type ChatMode = 'chat' | 'plan' | 'note'
 
 const cn = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ')
@@ -98,7 +114,63 @@ function Markdown({ text }: { text: string }) {
 }
 
 // ── قاب پیام (الگوی ChatMessageFrame سازمان هوشمند) ────────────────────
-function MessageFrame({ msg, streaming }: { msg: Msg; streaming: boolean }) {
+function ProposalCard({ msg, onSave, onCancel }: { msg: Msg; onSave: () => void; onCancel: () => void }) {
+  const p = msg.proposal!
+  const row = (label: string, value: ReactNode) => (
+    <div className="flex gap-3">
+      <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
+      <span className="font-medium">{value}</span>
+    </div>
+  )
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2 font-semibold">
+        <KeenIcon icon={p.type === 'session' ? 'courthouse' : 'calendar-add'} className="text-primary" />
+        {p.type === 'session' ? 'ثبت جلسه‌ی دادگاه' : 'ثبت اقدام در تقویم'}
+      </div>
+      <div className="space-y-1.5 rounded-lg border border-border bg-background p-3 text-sm">
+        {row('عنوان', p.title)}
+        {row('تاریخ', p.dateLabel)}
+        {row('پرونده', p.caseLabel ?? <span className="text-muted-foreground">بدون پرونده</span>)}
+      </div>
+      {msg.status === 'saved' ? (
+        <div className="flex items-center gap-2 text-sm text-[var(--color-success-accent,var(--color-green-600))]">
+          <KeenIcon icon="check-circle" />
+          ثبت شد.
+          {msg.href && (
+            <a href={msg.href} className="text-primary underline">
+              {p.type === 'session' ? 'دیدن پرونده' : 'دیدن در تقویم'}
+            </a>
+          )}
+        </div>
+      ) : msg.status === 'cancelled' ? (
+        <div className="text-sm text-muted-foreground">لغو شد.</div>
+      ) : (
+        <div className="flex gap-2">
+          <Button size="sm" onClick={onSave} disabled={msg.status === 'saving'}>
+            {msg.status === 'saving' ? <LoaderCircle className="size-4 animate-spin" /> : <KeenIcon icon="check" />}
+            ثبت شود
+          </Button>
+          <Button size="sm" variant="outline" onClick={onCancel} disabled={msg.status === 'saving'}>
+            انصراف
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function MessageFrame({
+  msg,
+  streaming,
+  onSave,
+  onCancel,
+}: {
+  msg: Msg
+  streaming: boolean
+  onSave?: () => void
+  onCancel?: () => void
+}) {
   const isUser = msg.role === 'user'
   const copy = async () => {
     try {
@@ -126,6 +198,8 @@ function MessageFrame({ msg, streaming }: { msg: Msg; streaming: boolean }) {
         >
           {isUser ? (
             msg.content
+          ) : msg.proposal ? (
+            <ProposalCard msg={msg} onSave={() => onSave?.()} onCancel={() => onCancel?.()} />
           ) : msg.content ? (
             <Markdown text={msg.content} />
           ) : (
@@ -135,7 +209,7 @@ function MessageFrame({ msg, streaming }: { msg: Msg; streaming: boolean }) {
             </span>
           )}
           {streaming && !isUser && msg.content && <span className="ms-1 inline-block h-4 w-2 animate-pulse bg-current align-middle" />}
-          {!isUser && !streaming && msg.content && (
+          {!isUser && !streaming && msg.content && !msg.proposal && (
             <div className="mt-3 flex items-center gap-1 border-t border-border pt-3">
               <Button
                 type="button"
@@ -200,12 +274,28 @@ export function AiChat({
       const res = await fetch('/api/assistant/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode, messages: next }),
+        body: JSON.stringify({ mode, messages: next.map((m) => ({ role: m.role, content: m.content })) }),
         signal: ctrl.signal,
       })
       if (!res.ok || !res.body) {
         const j = await res.json().catch(() => null)
         throw new Error(j?.error || 'خطا در ارتباط با دستیار')
+      }
+      if ((res.headers.get('content-type') || '').includes('application/json')) {
+        const j = (await res.json()) as { kind?: string; proposal?: Proposal }
+        if (j.kind === 'proposal' && j.proposal) {
+          const p = j.proposal
+          setMsgs([
+            ...next,
+            {
+              role: 'assistant',
+              content: `پیشنهاد ثبت: ${p.title}، ${p.dateLabel}${p.caseLabel ? `، پرونده ${p.caseLabel}` : ''}`,
+              proposal: p,
+              status: 'pending',
+            },
+          ])
+          return
+        }
       }
       const reader = res.body.getReader()
       const dec = new TextDecoder()
@@ -235,6 +325,28 @@ export function AiChat({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  async function saveProposal(i: number) {
+    const m = msgs[i]
+    if (!m?.proposal) return
+    setMsgs((all) => all.map((x, k) => (k === i ? { ...x, status: 'saving' } : x)))
+    try {
+      const res = await fetch('/api/assistant/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(m.proposal),
+      })
+      const j = await res.json().catch(() => null)
+      if (!res.ok || !j?.success) throw new Error(j?.error || 'ثبت نشد')
+      setMsgs((all) => all.map((x, k) => (k === i ? { ...x, status: 'saved', href: j.href, content: `${x.content} — ثبت شد` } : x)))
+      toast.success('ثبت شد')
+    } catch (e) {
+      setMsgs((all) => all.map((x, k) => (k === i ? { ...x, status: 'pending' } : x)))
+      toast.error(e instanceof Error ? e.message : 'ثبت نشد')
+    }
+  }
+  const cancelProposal = (i: number) =>
+    setMsgs((all) => all.map((x, k) => (k === i ? { ...x, status: 'cancelled', content: `${x.content} — لغو شد` } : x)))
 
   const append = (t: string) => setInput((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t))
   const canSend = !busy && input.trim().length > 0
@@ -292,7 +404,15 @@ export function AiChat({
               )}
             </div>
           ) : (
-            msgs.map((m, i) => <MessageFrame key={i} msg={m} streaming={busy && i === msgs.length - 1} />)
+            msgs.map((m, i) => (
+              <MessageFrame
+                key={i}
+                msg={m}
+                streaming={busy && i === msgs.length - 1}
+                onSave={() => void saveProposal(i)}
+                onCancel={() => cancelProposal(i)}
+              />
+            ))
           )}
         </div>
 
@@ -327,6 +447,12 @@ export function AiChat({
             />
             <div className="flex h-8 shrink-0 items-center gap-1">
               {toolbar?.(append, busy)}
+              <DictationButton
+                transcribeUrl="/api/voice/transcribe"
+                onText={append}
+                disabled={busy}
+                onError={(m) => toast.error(m)}
+              />
               {busy ? (
                 <Button
                   type="button"
