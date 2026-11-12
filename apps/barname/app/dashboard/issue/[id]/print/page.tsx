@@ -70,12 +70,21 @@ export default async function WaybillPrintPage({ params }: PageProps) {
 
       <div dir="rtl" className="mx-auto min-h-screen max-w-md p-4 print:p-0">
         <div className="print-hidden mx-auto mb-4 flex max-w-md items-center justify-between">
-          <a
-            href="/dashboard/issue"
-            className="rounded-md border border-border bg-background px-4 py-2 text-sm"
-          >
-            بازگشت
-          </a>
+          <div className="flex items-center gap-2">
+            <a
+              href="/dashboard/issue"
+              className="rounded-md border border-border bg-background px-4 py-2 text-sm"
+            >
+              بارنامه بعدی
+            </a>
+            {/* BRB-M7: پس از ثبت، راه مستقیم به فهرست که بارنامه‌ی تازه بالای آن است */}
+            <a
+              href="/dashboard/waybills"
+              className="rounded-md border border-border bg-background px-4 py-2 text-sm"
+            >
+              فهرست بارنامه‌ها
+            </a>
+          </div>
           <PrintButton className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90">
             چاپ بارنامه
           </PrintButton>
