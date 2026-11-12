@@ -133,7 +133,11 @@ export const authOptions: NextAuthOptions = {
   // providers/idle-session-provider.tsx.
   session: { strategy: 'jwt', maxAge: idleTimeoutSeconds() },
   callbacks: {
-    async jwt({ token, user }: { token: JWT; user?: unknown }) {
+    async jwt({ token, user, trigger, session }: { token: JWT; user?: unknown; trigger?: string; session?: unknown }) {
+      // ویرایش نام در پروفایل (account/edit-profile) ⇒ update({ name }). فقط name پذیرفته می‌شود.
+      if (trigger === 'update' && session && typeof (session as { name?: unknown }).name === 'string') {
+        token.name = (session as { name: string }).name.trim().slice(0, 100)
+      }
       if (user) {
         const u = user as SessionUser
         token.id = u.id

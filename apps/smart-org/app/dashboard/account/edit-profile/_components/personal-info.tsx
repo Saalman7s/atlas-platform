@@ -22,6 +22,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import { toast } from 'sonner'
 import {
   Badge,
@@ -158,6 +159,7 @@ export function PersonalInfo({
   joinedAtLabel,
 }: PersonalInfoProps) {
   const router = useRouter()
+  const { update } = useSession()
 
   async function handleFieldSave(field: EditableField, value: string) {
     const res = await fetch('/api/account/profile', {
@@ -172,7 +174,8 @@ export function PersonalInfo({
     }
     toast.success('ذخیره شد')
     // سربرگ حساب و صفحه‌ی پروفایل سمت سرور از DB می‌خوانند.
-    // نام داخل منوی کاربر از JWT می‌آید و تا ورود بعدی تازه نمی‌شود.
+    // نام منوی کاربر از JWT می‌آید ⇒ با update() توکن تازه می‌شود (lib/auth.ts، trigger 'update').
+    if (field === 'fullName') await update({ name: value })
     router.refresh()
   }
 
