@@ -1,0 +1,113 @@
+// `syncBaleUpdates()` — کارت ۸الف fixes-0821. هر `/start so…` ی معتبر و
+// منقضی‌نشده را به `MessengerLink` تبدیل می‌کند و در همان چت پاسخ می‌دهد.
+//
+// 🔴 ربات مشترک (پیش‌فرض SHARED=1): بک‌اند شبک همین ربات را با offset ی
+// مخرب می‌خواند (shaback/backend/app/services/channel/bale_connect_service.py —
+// تلگرام‌مانند: پاس‌دادن offset یعنی «این و قبل‌ترها را دیگر نده»، یک صفِ
+// مشترک برای هر خواننده‌ای). پس اینجا:
+//   - `getUpdates()` بی offset صدا زده می‌شود — خودش چیزی را ack نمی‌کند.
+//   - `MessengerCursor.offset` فقط محلی است (چه update_idهایی را خودمان
+//     قبلاً دیدیم)، نه چیزی که به بله اعلام شود.
+//   - ack واقعی (offset دادن به getUpdates) فقط وقتی دسته ≥ ۹۰ است و فقط تا
+//     آخرین update ی که `message.date` اش بیش از ۱۵ دقیقه گذشته — یعنی
+//     صرفاً برای سبک‌کردن صفی که دارد پر می‌شود، و فقط چیزهایی که دیگر بعید
+//     است شبک هنوز منتظرشان باشد.
+//   - payload ی بی‌پیشوند `so` (مال شبک) بی‌صدا و بی پاسخ رد می‌شود.
+// `SHARED=0` یعنی ربات مخصوص همین اپ است ⇒ ack عادی (offset همیشه فرستاده می‌شود).
+import { createMessengerBot } from '@atlas/messenger'
+import { db } from '@/lib/db'
+import { isSmartOrgPayload } from './link'
+
+const SHARED_BOT_ACK_BATCH_THRESHOLD = 90
+const SHARED_BOT_ACK_STALE_MS = 15 * 60 * 1000
+const BALE_LINKED_REPLY = 'حساب شما به سازمان هوشمند وصل شد ✅'
+
+interface BaleUpdateShape {
+  update_id?: number
+  message?: { date?: number }
+}
+
+/** خوانشی که env ندارد یعنی ربات تنظیم نشده — بی crash، فقط هیچ کاری نکن. */
+export async function syncBaleUpdates(): Promise<void> {
+  const token = process.env.SMART_ORG_BALE_BOT_TOKEN
+  const username = process.env.SMART_ORG_BALE_BOT_USERNAME
+  if (!token || !username) return
+
+  const shared = process.env.SMART_ORG_BALE_BOT_SHARED !== '0'
+  const bot = createMessengerBot('BALE', { token, username, baseUrl: process.env.SMART_ORG_BALE_BOT_BASE_URL })
+
+  await db.$transaction(async (tx) => {
+    // یک قفل برای کل سنک — دو درخواست هم‌زمان نباید هر دو همان دسته‌ی
+    // update ها را دوبار پردازش کنند یا هر دو تصمیم به ack بگیرند.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('MessengerSync:BALE'))`
+
+    const cursorRow = await tx.messengerCursor.findUnique({ where: { platform: 'BALE' } })
+    const localOffset = cursorRow?.offset ?? BigInt(0)
+
+    let updates: BaleUpdateShape[]
+    try {
+      updates = (shared ? await bot.getUpdates() : await bot.getUpdates(Number(localOffset))) as BaleUpdateShape[]
+    } catch (error) {
+      console.error('[messenger-sync] bale getUpdates failed', { reason: error instanceof Error ? error.message : error })
+      return
+    }
+
+    let maxUpdateId = localOffset
+    for (const update of updates) {
+      const updateId = BigInt(update.update_id ?? 0)
+      if (updateId > maxUpdateId) maxUpdateId = updateId
+      if (updateId <= localOffset) continue // قبلاً پردازش شده (سنک قبلی یا سرور دوباره داده)
+
+      const start = bot.parseStart(update)
+      if (!start) continue
+      if (!isSmartOrgPayload(start.payload)) continue // payload بیگانه (مال شبک روی ربات مشترک) — بی‌صدا رد
+
+      const linkToken = await tx.messengerLinkToken.findUnique({ where: { payload: start.payload } })
+      if (!linkToken || linkToken.usedAt || linkToken.expiresAt < new Date()) continue
+
+      // chatId ی تکراری (کاربر دیگری قبلاً همین چت را وصل کرده بود) ⇒ آن
+      // پیوند جابه‌جا می‌شود، نه خطا — @@unique([platform, chatId]) وگرنه رد می‌کرد.
+      await tx.messengerLink.deleteMany({
+        where: { platform: 'BALE', chatId: start.chatId, userId: { not: linkToken.userId } },
+      })
+      await tx.messengerLink.upsert({
+        where: { userId_platform: { userId: linkToken.userId, platform: 'BALE' } },
+        update: { chatId: start.chatId, lastUsedAt: new Date() },
+        create: { userId: linkToken.userId, platform: 'BALE', chatId: start.chatId, lastUsedAt: new Date() },
+      })
+      await tx.messengerLinkToken.update({ where: { id: linkToken.id }, data: { usedAt: new Date() } })
+
+      try {
+        await bot.sendMessage(start.chatId, BALE_LINKED_REPLY)
+      } catch (error) {
+        // پیوند خودش ثبت شد؛ فقط پاسخ به کاربر نرسید — این دلیلی برای crash یا رول‌بک نیست.
+        console.error('[messenger-sync] bale reply failed', { reason: error instanceof Error ? error.message : error })
+      }
+    }
+
+    if (shared && updates.length >= SHARED_BOT_ACK_BATCH_THRESHOLD) {
+      const staleCutoffSec = Math.floor((Date.now() - SHARED_BOT_ACK_STALE_MS) / 1000)
+      let ackOffset: bigint | null = null
+      for (const update of updates) {
+        const date = update.message?.date
+        if (typeof date !== 'number' || date >= staleCutoffSec) continue
+        const candidate = BigInt(update.update_id ?? 0) + BigInt(1)
+        if (ackOffset === null || candidate > ackOffset) ackOffset = candidate
+      }
+      if (ackOffset !== null) {
+        try {
+          await bot.getUpdates(Number(ackOffset))
+        } catch (error) {
+          // ack فقط بهینه‌سازی صف مشترک است؛ شکستش نباید این دور سنک را خراب کند.
+          console.error('[messenger-sync] bale ack failed', { reason: error instanceof Error ? error.message : error })
+        }
+      }
+    }
+
+    await tx.messengerCursor.upsert({
+      where: { platform: 'BALE' },
+      update: { offset: maxUpdateId },
+      create: { platform: 'BALE', offset: maxUpdateId },
+    })
+  })
+}

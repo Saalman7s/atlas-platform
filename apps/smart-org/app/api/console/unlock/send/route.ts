@@ -14,6 +14,7 @@ import {
 } from '@/lib/console/auth'
 import { sendConsoleOTP } from '@/lib/console/auth/otp'
 import { logConsoleAudit } from '@/lib/console/audit'
+import { maybeIssueBaleLoginLink } from '@/lib/messenger/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
 
   const ip = clientIp(req)
   const ua = req.headers.get('user-agent')
-  const result = await sendConsoleOTP(user.mobile)
+  const result = await sendConsoleOTP(user.id, user.mobile)
 
   await logConsoleAudit({
     actorUserId: user.id,
@@ -55,6 +56,11 @@ export async function POST(req: NextRequest) {
     argv: { instance: scopeInstance, scope: gate.scope.kind },
   })
 
-  if (!result.ok) return NextResponse.json({ success: false, error: result.error }, { status: 400 })
-  return NextResponse.json({ success: true })
+  if (!result.ok) {
+    return NextResponse.json({ success: false, error: result.error, ok: false, via: null }, { status: 400 })
+  }
+
+  // پیوند اختیاری «اتصال به ربات بله» — همان شرط login/start (کارت ۸الف).
+  const link = await maybeIssueBaleLoginLink(user.id, result.channel)
+  return NextResponse.json({ success: true, ok: true, via: result.via, link })
 }
