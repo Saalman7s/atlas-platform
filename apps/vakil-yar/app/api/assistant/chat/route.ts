@@ -4,7 +4,7 @@ import { listCasesForUser } from '@/lib/case/case-service'
 import { caseStatusLabels, caseTypeLabels } from '@/lib/case/labels'
 import { db } from '@/lib/db'
 import { aiConfigured, streamChat, type ChatMessage } from '@/lib/ai/ollama'
-import { extractAction, looksLikeAction } from '@/lib/ai/actions'
+import { actionTextFrom, extractAction } from '@/lib/ai/actions'
 
 export const dynamic = 'force-dynamic'
 
@@ -72,9 +72,10 @@ export async function POST(req: NextRequest) {
     data: chat.title ? { updatedAt: new Date() } : { title: lastUser.content.trim().slice(0, 60) || null, updatedAt: new Date() },
   })
 
-  if (mode === 'chat' && lastUser.role === 'user' && looksLikeAction(lastUser.content)) {
+  const actionText = mode === 'chat' && lastUser.role === 'user' ? actionTextFrom(history) : null
+  if (actionText) {
     try {
-      const proposal = await extractAction(lastUser.content, cases)
+      const proposal = await extractAction(actionText, cases)
       if (proposal) {
         const content = `پیشنهاد ثبت: ${proposal.title}، ${proposal.dateLabel}${proposal.caseLabel ? `، پرونده ${proposal.caseLabel}` : ''}`
         await db.assistantMessage.create({ data: { chatId, role: 'ASSISTANT', content, proposal } })

@@ -37,13 +37,37 @@ const fmtFa = (d: Date, withTime: boolean) =>
     timeZone: 'Asia/Tehran',
   }).format(d)
 
-const norm = (t: string) =>
+const MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
+
+// عدد حروفی ۱ تا ۳۱ («بیست و هفت»، «دهم») ⇒ رقم؛ فقط پیش از نام ماه یا بعد از «ساعت» تا «یک جمله»/«جلسه» دست نخورد
+const UNITS: Record<string, number> = { یک: 1, دو: 2, سه: 3, چهار: 4, پنج: 5, شش: 6, شیش: 6, هفت: 7, هشت: 8, نه: 9 }
+const TEENS: Record<string, number> = {
+  ده: 10, یازده: 11, دوازده: 12, سیزده: 13, چهارده: 14, پانزده: 15, پونزده: 15, شانزده: 16, شونزده: 16, هفده: 17, هجده: 18, هیجده: 18, نوزده: 19,
+}
+const NUM_WORD = `(?:(?:بیست|سی)(?:\\s*و\\s*(?:${Object.keys(UNITS).join('|')}))?|${Object.keys(TEENS).join('|')}|${Object.keys(UNITS).join('|')}|یکم|اول)`
+const wordToNum = (w: string) => {
+  const p = w.replace(/(ام|م)$/, '').split(/\s*و\s*/)
+  const one = (x: string) => (x === 'بیست' ? 20 : x === 'سی' ? 30 : x === 'اول' || x === 'یک' ? 1 : TEENS[x] ?? UNITS[x] ?? NaN)
+  return p.reduce((a, x) => a + one(x), 0)
+}
+export const numberWordsToDigits = (t: string) =>
   t
+    .replace(new RegExp(`(^|[^\\u0600-\\u06FF])(${NUM_WORD})(?:ام|م)?(\\s*(?:${MONTHS.join('|')}))`, 'g'), (_m, pre, w, rest) => {
+      const n = wordToNum(w)
+      return n >= 1 && n <= 31 ? `${pre}${n}${rest}` : _m
+    })
+    .replace(new RegExp(`(ساعت\\s*)(${NUM_WORD})(?![\\u0600-\\u06FF])`, 'g'), (_m, pre, w) => {
+      const n = wordToNum(w)
+      return n >= 0 && n <= 24 ? `${pre}${n}` : _m
+    })
+
+const norm = (t: string) =>
+  numberWordsToDigits(t
     .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
     .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
     .replace(/ي/g, 'ی')
     .replace(/ك/g, 'ک')
-    .replace(/[‌‏ً-ٟ]/g, ' ')
+    .replace(/[‌‏ً-ٟ]/g, ' '))
 
 const STOP = new Set(['پرونده', 'آقای', 'خانم', 'شرکت', 'ثبت', 'کن', 'کنید', 'ساعت', 'جلسه', 'برای', 'فردا', 'تقویم', 'دادگاه', 'رسیدگی', 'مهلت', 'آبان', 'آذر', 'دی', 'بهمن'])
 
@@ -101,6 +125,33 @@ export function relativeDay(t: string, now = new Date()): Date | null {
   return null
 }
 
+/** جمله‌ی اصلاح/پیگیری («میگم ۲۷ آبان»، «بده تسکش را ثبت کنم»، «ساعت ۱۰ باشه») */
+const hasDate = (t: string) => {
+  const n = norm(t)
+  return new RegExp(`\\d{1,2}\\s*(${MONTHS.join('|')})`).test(n) || /ساعت\s*\d/.test(n) || relativeDay(n) !== null
+}
+const looksLikeFollowUp = (t: string) => {
+  const n = norm(t)
+  return (
+    hasDate(t) ||
+    /(تسک|ثبتش|ثبت\s*کن|بده|درست\s*کن|اصلاح|عوض\s*کن|تاریخ|اشتباه)/.test(n)
+  )
+}
+
+/**
+ * متنی که باید به اقدام تبدیل شود، یا null. پیام آخر خودش دستور است ⇒ همان.
+ * پیام آخر اصلاح/پیگیری است و در ۶ پیام اخیر کاربر یک دستور اقدام داده ⇒ آن دستور + پیام آخر
+ * (تاریخ/ساعتِ آخر برنده است). گفت‌وگوی prod سعید ۱۴۰۵/۰۸/۲۱: «میگم ۲۷ آبان» به گپ عادی می‌رفت (VKL-M11).
+ */
+export function actionTextFrom(history: { role: string; content: string }[]): string | null {
+  const last = history[history.length - 1]?.content ?? ''
+  const isAction = looksLikeAction(last)
+  if (isAction && hasDate(last)) return last
+  if (!isAction && !looksLikeFollowUp(last)) return null
+  const earlier = history.slice(-7, -1).filter((m) => m.role === 'user').reverse().find((m) => looksLikeAction(m.content))
+  return earlier ? `${earlier.content}\n${last}` : isAction ? last : null
+}
+
 export async function extractAction(text: string, cases: CaseLite[]): Promise<ActionProposal | null> {
   const now = new Date()
   const days = Array.from({ length: 21 }, (_, i) => new Date(now.getTime() + i * 86400_000))
@@ -142,8 +193,9 @@ export async function extractAction(text: string, cases: CaseLite[]): Promise<Ac
   if (!out || (out.action !== 'task' && out.action !== 'session') || !out.date) return null
   // «۵ آذر» و «ساعت ۱۰» را از خود جمله می‌خوانیم؛ مدل فقط برای «فردا/شنبه» لازم است
   const t = norm(text)
-  const MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
-  const md = t.match(new RegExp(`(\\d{1,2})\\s*(${MONTHS.join('|')})(?:\\s*(?:ماه)?\\s*(\\d{4}))?`))
+  // آخرین «روز ماه» در متن برنده است: اصلاح کاربر («میگم ۲۷ آبان») بعد از درخواست اول می‌آید.
+  // (?<!\d): در «۱۴۰۵ آبان ۵» دو رقم آخر سال روز خوانده نشود (VKL-M11، گفت‌وگوی prod سعید)
+  const md = [...t.matchAll(new RegExp(`(?<!\\d)(\\d{1,2})\\s*(${MONTHS.join('|')})(?:\\s*(?:ماه)?\\s*(\\d{4}))?`, 'g'))].pop()
   let dateStr = String(out.date).trim()
   if (md) dateStr = `${md[3] ?? toJalaliYmd(new Date()).slice(0, 4)}/${MONTHS.indexOf(md[2]) + 1}/${md[1]}`
   // «امروز/فردا/پس‌فردا/شنبه…» را هم قطعی حساب می‌کنیم — gemma3 روز هفته را گاهی یک هفته جابه‌جا می‌گیرد (VKL-M11)
@@ -151,7 +203,7 @@ export async function extractAction(text: string, cases: CaseLite[]): Promise<Ac
     const rel = relativeDay(t)
     if (rel) dateStr = toJalaliYmd(rel)
   }
-  const tm = t.match(/ساعت\s*(\d{1,2})(?:[:٫.](\d{2}))?/)
+  const tm = [...t.matchAll(/ساعت\s*(\d{1,2})(?:[:٫.](\d{2}))?/g)].pop()
   let timeStr = out.time && /\d{1,2}:\d{2}/.test(out.time) ? out.time : null
   if (tm) timeStr = `${tm[1]}:${tm[2] ?? '00'}`
   const hasTime = Boolean(timeStr)
