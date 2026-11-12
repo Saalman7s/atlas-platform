@@ -35,6 +35,15 @@ async function main() {
     create: { mobile: MOBILE, fullName: 'مدیر آتیلیس', passwordHash },
   })
 
+  // ── کاربر آزمایشی MEMBER + pmManager (card 20b) ────────────
+  const SECRETARY_MOBILE = '09120000002'
+  const secretaryHash = await bcrypt.hash(PASSWORD, 10)
+  const secretary = await db.user.upsert({
+    where: { mobile: SECRETARY_MOBILE },
+    update: { fullName: 'منشی آزمایشی', passwordHash: secretaryHash },
+    create: { mobile: SECRETARY_MOBILE, fullName: 'منشی آزمایشی', passwordHash: secretaryHash },
+  })
+
   // ── رستهٔ شغلی پایه ────────────────────────────────────────
   const catWebAgency = await db.businessCategory.upsert({
     where: { key: 'WEB_AGENCY' },
@@ -436,16 +445,32 @@ async function main() {
     },
   })
 
+  // ── عضویت منشی آزمایشی در آتیلیس با pmManager=true ─────────
+  await db.membership.upsert({
+    where: { userId_workspaceId: { userId: secretary.id, workspaceId: orgWorkspace.id } },
+    update: { pmManager: true },
+    create: {
+      userId: secretary.id,
+      workspaceId: orgWorkspace.id,
+      role: WorkspaceRole.MEMBER,
+      pmManager: true,
+      staffCode: 'ATL-02',
+      jobTitle: 'منشی',
+    },
+  })
+
   // ── چاپ اطلاعات ورود ────────────────────────────────────────
   console.log('')
   console.log('✅ Seed complete!')
   console.log('')
   console.log('   🔑 شماره موبایل : ' + MOBILE)
   console.log('   🔑 رمز عبور     : ' + PASSWORD)
+  console.log('   🔑 منشی آزمایشی: ' + SECRETARY_MOBILE + ' / ' + PASSWORD + ' (MEMBER + pmManager)')
   console.log('')
   console.log('   محیط‌های کاری ساخته‌شده:')
   console.log('     - آتیلیس (ORGANIZATION, OWNER)')
   console.log('     - کارگاه شخصی مدیر (PERSONAL, MEMBER)')
+  console.log('     - آتیلیس (ORGANIZATION, MEMBER + pmManager) ← منشی آزمایشی')
 }
 
 main()
