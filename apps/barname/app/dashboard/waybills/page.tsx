@@ -8,7 +8,8 @@
 // this page has no waybill-writing surface of any kind (پیوست۱ بند۲).
 import { Suspense } from 'react'
 import type { Prisma } from '@prisma/barname-client'
-import { Container, Skeleton, Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
+import Link from 'next/link'
+import { Button, Container, KeenIcon, Skeleton, Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { db } from '@/lib/db'
 import { scoped } from '@/lib/server/tenant'
 import { WaybillsFilters } from './_components/waybills-filters'
@@ -83,9 +84,17 @@ export default async function WaybillsPage({ searchParams }: PageProps) {
             </p>
           </ToolbarHeading>
           <ToolbarActions>
-            {/* نقش کاربر — جای دکمه‌ی «افزودن» مرجع. این صفحه هیچ کنترل نوشتن/ویرایش ندارد
-                (پیوست۱ بند۲)، نه فعال و نه غیرفعال؛ صدور در /dashboard/issue است. */}
+            {/* نقش کاربر، و برای صادرکننده (تنها نقشی که صدور دارد، ت۹) میان‌بر «بارنامه جدید» به
+                /dashboard/issue — BRB-M7: سعید آن را در لیست ندید. خود فهرست ویرایش ندارد (پیوست۱ بند۲). */}
             <span className="text-sm text-muted-foreground">{roleLabels[viewer.role]}</span>
+            {viewer.role === 'ISSUER' && (
+              <Link href="/dashboard/issue">
+                <Button variant="primary" size="sm">
+                  <KeenIcon icon="plus" className="me-2" />
+                  بارنامه جدید
+                </Button>
+              </Link>
+            )}
           </ToolbarActions>
         </Toolbar>
       </Container>
