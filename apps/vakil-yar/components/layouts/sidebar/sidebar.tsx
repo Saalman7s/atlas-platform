@@ -21,8 +21,14 @@ export function Sidebar() {
       )}
     >
       <div className="sidebar-header hidden lg:flex items-center relative justify-between px-3 lg:px-6 shrink-0">
-        <Link href="/dashboard" className="default-logo flex items-center gap-2 py-5">
-          <span className="text-lg font-bold text-foreground">{branding.name}</span>
+        <Link href="/dashboard" className="default-logo py-5">
+          <span className="text-lg font-bold text-foreground whitespace-nowrap">{branding.name}</span>
+        </Link>
+        {/* جمع‌شده: نشان کوچک به‌جای نام (upstream demo1 sidebar-header: default-logo/small-logo، demo1.css:52/85) */}
+        <Link href="/dashboard" className="small-logo py-5" aria-label={branding.name}>
+          <span className="size-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-base font-bold">
+            {branding.name.charAt(0)}
+          </span>
         </Link>
         <Button
           onClick={toggleCollapse}
