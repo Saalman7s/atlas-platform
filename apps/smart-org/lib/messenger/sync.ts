@@ -28,8 +28,12 @@ import { isSmartOrgPayload } from './link'
 
 const SHARED_BOT_ACK_BATCH_THRESHOLD = 90
 const SHARED_BOT_ACK_STALE_MS = 15 * 60 * 1000
-// پاسخ پیوند موفق — یکسان روی هر دو پلتفرم (کارت ۱۲ `must:`).
-const LINKED_REPLY = 'حساب شما به سازمان هوشمند وصل شد ✅'
+// پاسخ پیوند موفق — کارت ۱۴ fixes-0821 (SMO-M56) متن را عوض کرد: واژه‌ی
+// «ربات» نه، «دستیار سازمان»، و نام پلتفرم توی خود پیام (بله/روبیکا).
+const PLATFORM_LABEL_FA: Record<MessengerPlatform, string> = { BALE: 'بله', RUBIKA: 'روبیکا' }
+function linkedReply(platform: MessengerPlatform): string {
+  return `حساب شما به دستیار سازمان در ${PLATFORM_LABEL_FA[platform]} وصل شد ✅`
+}
 
 interface BaleUpdateShape {
   update_id?: number
@@ -87,7 +91,7 @@ async function syncBale(): Promise<void> {
       await tx.messengerLinkToken.update({ where: { id: linkToken.id }, data: { usedAt: new Date() } })
 
       try {
-        await bot.sendMessage(start.chatId, LINKED_REPLY)
+        await bot.sendMessage(start.chatId, linkedReply('BALE'))
       } catch (error) {
         // پیوند خودش ثبت شد؛ فقط پاسخ به کاربر نرسید — این دلیلی برای crash یا رول‌بک نیست.
         console.error('[messenger-sync] bale reply failed', { reason: error instanceof Error ? error.message : error })
@@ -164,7 +168,7 @@ async function syncRubika(): Promise<void> {
       await tx.messengerLinkToken.update({ where: { id: linkToken.id }, data: { usedAt: new Date() } })
 
       try {
-        await bot.sendMessage(start.chatId, LINKED_REPLY)
+        await bot.sendMessage(start.chatId, linkedReply('RUBIKA'))
       } catch (error) {
         console.error('[messenger-sync] rubika reply failed', { reason: error instanceof Error ? error.message : error })
       }

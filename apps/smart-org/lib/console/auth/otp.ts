@@ -8,6 +8,10 @@
 // `SessionUser`/`ConsoleGateUser` هیچ‌کدام `workspaceId` ندارند، پس اینجا
 // دقیقاً همان کوئری `lib/auth.ts` (`memberships`, `isActive`, `take:1`,
 // `orderBy: joinedAt asc`) را روی Membership می‌زند.
+//
+// کارت ۱۴ fixes-0821 (SMO-M56): `User.loginCodePreference` هم همین‌جا
+// خوانده می‌شود و به `deliverLoginCode` می‌رود — اگر در زنجیره‌ی کانال باشد
+// اول امتحان می‌شود، وگرنه بی‌اثر (AUTO همان ترتیب امروز).
 import { db, type LoginCodeChannel } from '@/lib/db'
 import { deliverLoginCode, type DeliveryStep } from '@/lib/messenger/delivery'
 
@@ -30,6 +34,12 @@ async function resolveLoginCodeChannel(userId: string): Promise<LoginCodeChannel
   return membership?.workspace.loginCodeChannel ?? 'SMS'
 }
 
+/** ترجیح کانال کد ورود خودِ کاربر (کارت ۱۴ fixes-0821) — کاربر یافت نشد ⇒ AUTO (ترتیب امروز). */
+async function resolveLoginCodePreference(userId: string) {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { loginCodePreference: true } })
+  return user?.loginCodePreference ?? 'AUTO'
+}
+
 export type SendConsoleOtpResult =
   | { ok: true; via: DeliveryStep | null; channel: LoginCodeChannel }
   | { ok: false; error: string; channel: LoginCodeChannel }
@@ -37,6 +47,7 @@ export type SendConsoleOtpResult =
 /** ارسال کد پیامکی کنسول به موبایل خودِ کاربر — با سقف ۵ درخواست در ساعت */
 export async function sendConsoleOTP(userId: string, mobile: string): Promise<SendConsoleOtpResult> {
   const channel = await resolveLoginCodeChannel(userId)
+  const preference = await resolveLoginCodePreference(userId)
 
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
   const recentCount = await db.oTP.count({ where: { mobile, createdAt: { gte: oneHourAgo } } })
@@ -52,7 +63,7 @@ export async function sendConsoleOTP(userId: string, mobile: string): Promise<Se
   const expiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000)
   await db.oTP.create({ data: { mobile, code, expiresAt } })
 
-  const result = await deliverLoginCode({ userId, mobile, code, channel })
+  const result = await deliverLoginCode({ userId, mobile, code, channel, preference })
   if (!result.ok) return { ok: false, error: result.error ?? 'خطا در ارسال کد', channel }
   return { ok: true, via: result.via, channel }
 }
