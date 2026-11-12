@@ -76,10 +76,11 @@ export async function requirePmContext(): Promise<PmContext> {
 
   // `erpUser` از همین ردیف می‌آید؛ `getUserErpClient` فقط کلاینت برمی‌گرداند.
   // هر دو همان شرط «ردیف هست و باطل نشده» را می‌سنجند تا اگر کارت ۵ شرطش را عوض
-  // کرد این‌جا سکوت نکند.
+  // کرد این‌جا سکوت نکند. `membership.pmManager` هم همین‌جا می‌آید (کارت ۱۲) —
+  // یک کوئری، نه یک رفت‌وبرگشت جدا به دیتابیس.
   const link = await db.erpUserLink.findUnique({
     where: { membershipId: user.membershipId },
-    select: { erpUser: true, revokedAt: true },
+    select: { erpUser: true, revokedAt: true, membership: { select: { pmManager: true } } },
   })
   if (!link || link.revokedAt !== null) throw new ErpUserNotProvisionedError(user.membershipId)
 
@@ -92,7 +93,7 @@ export async function requirePmContext(): Promise<PmContext> {
     role,
     erpUser: link.erpUser,
     client,
-    canManage: (MANAGE_ROLES as readonly string[]).includes(role),
+    canManage: (MANAGE_ROLES as readonly string[]).includes(role) || link.membership.pmManager,
   }
 }
 

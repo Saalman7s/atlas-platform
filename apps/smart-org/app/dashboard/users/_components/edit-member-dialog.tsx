@@ -13,6 +13,7 @@ import {
 import { Button } from '@atlas/ui'
 import { Input } from '@atlas/ui'
 import { Label } from '@atlas/ui'
+import { Checkbox } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
 import { useEditMember } from '../_hooks'
 import { useCurrentUser } from '@/hooks/use-current-user'
@@ -44,13 +45,19 @@ export function EditMemberDialog({ open, onOpenChange, member }: Props) {
   const [role, setRole] = useState<string>('')
   const [jobTitle, setJobTitle] = useState('')
   const [staffCode, setStaffCode] = useState('')
+  const [pmManager, setPmManager] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+
+  // فقط OWNER/ADMIN این دیالوگ را می‌بینند (گیت در page.tsx) — تیک همیشه برای
+  // هر دو قابل ویرایش است، سمت سرور هم همان گیت را دوباره می‌سنجد.
+  const canEditPmManager = viewer?.role === 'OWNER' || viewer?.role === 'ADMIN'
 
   useEffect(() => {
     if (open && member) {
       setRole(member.role)
       setJobTitle(member.jobTitle ?? '')
       setStaffCode(member.staffCode ?? '')
+      setPmManager(member.pmManager)
       setErrors({})
     }
   }, [open, member])
@@ -68,6 +75,7 @@ export function EditMemberDialog({ open, onOpenChange, member }: Props) {
       role,
       jobTitle: jobTitle || null,
       staffCode: staffCode || null,
+      ...(pmManager !== member.pmManager ? { pmManager } : {}),
     })
     onOpenChange(false)
   }
@@ -113,6 +121,18 @@ export function EditMemberDialog({ open, onOpenChange, member }: Props) {
                 placeholder="مثال: EMP-001"
               />
             </div>
+            {canEditPmManager && (
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="edit-pmManager"
+                  checked={pmManager}
+                  onCheckedChange={(v) => setPmManager(v === true)}
+                />
+                <Label htmlFor="edit-pmManager" dir="auto" className="font-normal leading-5">
+                  مدیریت پروژه‌ها (ساخت پروژه، تسک و واگذاری)
+                </Label>
+              </div>
+            )}
           </form>
         </DialogBody>
         <DialogFooter>

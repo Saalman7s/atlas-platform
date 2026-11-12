@@ -10,6 +10,8 @@ export interface MemberRow {
   staffCode: string | null
   jobTitle: string | null
   joinedAt: string
+  // کارت ۱۲ — دسترسی مدیریت پروژه جدا از نقش workspace
+  pmManager: boolean
   user: { id: string; fullName: string; mobile: string }
 }
 
@@ -26,6 +28,7 @@ export interface EditMemberValues {
   role?: string
   jobTitle?: string | null
   staffCode?: string | null
+  pmManager?: boolean
 }
 
 // ── Queries ──────────────────────────────────────────────────────────────────
@@ -92,11 +95,13 @@ export function useEditMember() {
         const e = await res.json()
         throw new Error(e.error || 'خطا در ویرایش اطلاعات')
       }
-      return res.json()
+      return res.json() as Promise<{ success: boolean; data: MemberRow; pmSyncError?: string }>
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['members'] })
       toast.success('اطلاعات عضو به‌روزرسانی شد')
+      // همگام‌سازی نقش ERP شکست خورده — ذخیره‌ی خودِ عضو موفق بوده، پس فقط هشدار.
+      if (res.pmSyncError) toast.error(`ذخیره شد، ولی همگام‌سازی نقش ERP ناموفق بود: ${res.pmSyncError}`)
     },
     onError: (e: Error) => toast.error(e.message),
   })

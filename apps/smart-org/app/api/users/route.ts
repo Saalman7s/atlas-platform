@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
         staffCode: true,
         jobTitle: true,
         joinedAt: true,
+        pmManager: true,
         user: { select: { id: true, fullName: true, mobile: true } },
       },
     }),

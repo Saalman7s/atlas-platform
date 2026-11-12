@@ -12,6 +12,8 @@ import { ErpNotFoundError } from '@atlas/erpnext'
 //  OWNER / ADMIN / MANAGER  ⇒  Projects User + Projects Manager
 //  MEMBER                   ⇒  Projects User
 //  VIEWER                   ⇒  تأمین نمی‌شود (فاز ۱)
+// کارت ۱۲: `Membership.pmManager` از نقش workspace جداست — هر عضو تأمین‌شده
+// (VIEWER نه) با این پرچم روشن، Projects Manager هم می‌گیرد، نقشش عوض نمی‌شود.
 const ROLES_FOR_PM: WorkspaceRole[] = [
   WorkspaceRole.OWNER,
   WorkspaceRole.ADMIN,
@@ -20,10 +22,16 @@ const ROLES_FOR_PM: WorkspaceRole[] = [
 const ROLE_PROJECTS_USER = 'Projects User'
 const ROLE_PROJECTS_MANAGER = 'Projects Manager'
 
-function erpRolesForWorkspaceRole(role: WorkspaceRole): string[] {
-  if (ROLES_FOR_PM.includes(role)) return [ROLE_PROJECTS_USER, ROLE_PROJECTS_MANAGER]
-  if (role === WorkspaceRole.MEMBER) return [ROLE_PROJECTS_USER]
-  return []
+function erpRolesForWorkspaceRole(role: WorkspaceRole, pmManager: boolean): string[] {
+  const base = ROLES_FOR_PM.includes(role)
+    ? [ROLE_PROJECTS_USER, ROLE_PROJECTS_MANAGER]
+    : role === WorkspaceRole.MEMBER
+      ? [ROLE_PROJECTS_USER]
+      : [] // VIEWER — تأمین نمی‌شود، پرچم pmManager هم اثری ندارد
+  if (pmManager && base.length > 0 && !base.includes(ROLE_PROJECTS_MANAGER)) {
+    return [...base, ROLE_PROJECTS_MANAGER]
+  }
+  return base
 }
 
 /** ایمیل ERPNext: از User.email یا یک آدرس مصنوعی بر اساس membershipId. */
@@ -121,7 +129,7 @@ export async function provisionMembership(membershipId: string): Promise<Provisi
   if (!membership) throw new Error(`Membership ${membershipId} یافت نشد`)
 
   // VIEWER تأمین نمی‌شود
-  const roles = erpRolesForWorkspaceRole(membership.role)
+  const roles = erpRolesForWorkspaceRole(membership.role, membership.pmManager)
   if (roles.length === 0) return 'skipped_viewer'
 
   // بررسی وجود ErpSiteLink
@@ -133,9 +141,18 @@ export async function provisionMembership(membershipId: string): Promise<Provisi
     throw err
   }
 
-  // بررسی وجود ErpUserLink فعال (idempotency)
+  // بررسی وجود ErpUserLink فعال (idempotency). کاربر از قبل تأمین‌شده هنوز هم
+  // باید نقش‌هایش هم‌تراز بماند — نقش workspace یا `pmManager` می‌تواند بعداً
+  // عوض شود (کارت ۱۲) و این تنها مسیری است که آن تغییر به ERP می‌رسد. کلید
+  // دوباره صادر نمی‌شود — فقط نقش‌ها روی User موجود هم‌تراز می‌شوند.
   const existingLink = await db.erpUserLink.findUnique({ where: { membershipId } })
-  if (existingLink && existingLink.revokedAt === null) return 'already_active'
+  if (existingLink && existingLink.revokedAt === null) {
+    await client.update('User', existingLink.erpUser, {
+      enabled: 1,
+      roles: roles.map((role) => ({ role })),
+    })
+    return 'already_active'
+  }
 
   const email = erpEmail(membership.user.email, membershipId)
   const firstName = membership.user.fullName ?? email.split('@')[0]
