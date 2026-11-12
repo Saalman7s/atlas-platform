@@ -1,9 +1,15 @@
 // عامل دوم پیامکی کنسول — کپی مستقیم الگوی apps/etebar/lib/otp.ts روی جدول OTP
 // موجود (schema.prisma:98) + apps/etebar/lib/sms.ts برای اتصال به @atlas/sms.
 // جواب سعید A2 (DESIGN.md §۷): پیامک، نه TOTP؛ بی وابستگی enrollment تازه.
-import { createAppSMSProvider } from '@atlas/sms'
-import '@/lib/sms-config'
-import { db } from '@/lib/db'
+//
+// کارت ۸الف fixes-0821 (SMO-M55): ارسال واقعی حالا از راه `deliverLoginCode`
+// می‌رود (سفیر ⇒ ربات بله ⇒ ربات روبیکا ⇒ پیامک، به ترتیب کانال workspace).
+// `sendConsoleOTP` خودش `loginCodeChannel` را از `userId` پیدا می‌کند —
+// `SessionUser`/`ConsoleGateUser` هیچ‌کدام `workspaceId` ندارند، پس اینجا
+// دقیقاً همان کوئری `lib/auth.ts` (`memberships`, `isActive`, `take:1`,
+// `orderBy: joinedAt asc`) را روی Membership می‌زند.
+import { db, type LoginCodeChannel } from '@/lib/db'
+import { deliverLoginCode, type DeliveryStep } from '@/lib/messenger/delivery'
 
 const OTP_EXPIRY_MINUTES = 5
 const MAX_ATTEMPTS = 3
@@ -14,38 +20,41 @@ function generateOTPCode(): string {
   return Math.floor(100000 + Math.random() * 900000).toString()
 }
 
-let cachedProvider: ReturnType<typeof createAppSMSProvider> | null = null
-function provider() {
-  if (!cachedProvider) cachedProvider = createAppSMSProvider('smart-org')
-  return cachedProvider
+/** کانال کد ورود عضویت فعال کاربر — عضو هیچ workspaceی نیست (مثلاً PlatformAdmin) ⇒ SMS. */
+async function resolveLoginCodeChannel(userId: string): Promise<LoginCodeChannel> {
+  const membership = await db.membership.findFirst({
+    where: { userId, isActive: true },
+    orderBy: { joinedAt: 'asc' },
+    select: { workspace: { select: { loginCodeChannel: true } } },
+  })
+  return membership?.workspace.loginCodeChannel ?? 'SMS'
 }
 
-export type SendConsoleOtpResult = { ok: true } | { ok: false; error: string }
+export type SendConsoleOtpResult =
+  | { ok: true; via: DeliveryStep | null; channel: LoginCodeChannel }
+  | { ok: false; error: string; channel: LoginCodeChannel }
 
 /** ارسال کد پیامکی کنسول به موبایل خودِ کاربر — با سقف ۵ درخواست در ساعت */
-export async function sendConsoleOTP(mobile: string): Promise<SendConsoleOtpResult> {
+export async function sendConsoleOTP(userId: string, mobile: string): Promise<SendConsoleOtpResult> {
+  const channel = await resolveLoginCodeChannel(userId)
+
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
   const recentCount = await db.oTP.count({ where: { mobile, createdAt: { gte: oneHourAgo } } })
   if (recentCount >= MAX_SEND_PER_HOUR) {
-    return { ok: false, error: 'تعداد درخواست‌های کد تایید بیش از حد مجاز است — کمی بعد دوباره تلاش کنید' }
+    return {
+      ok: false,
+      error: 'تعداد درخواست‌های کد تایید بیش از حد مجاز است — کمی بعد دوباره تلاش کنید',
+      channel,
+    }
   }
 
   const code = generateOTPCode()
   const expiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000)
   await db.oTP.create({ data: { mobile, code, expiresAt } })
 
-  const sms = provider()
-  if (!sms) {
-    // سنجیده (DESIGN.md §۲): در dev ارائه‌دهنده پیکربندی نیست ⇒ مثل etebar فقط
-    // لاگ می‌کنیم، کرش نمی‌کنیم. کد از جدول OTP خوانده می‌شود، نه این لاگ —
-    // باز کردن کنسول به همان سختی می‌ماند.
-    console.log(`[console-otp][dev] no SMS provider configured for mobile=${mobile}`)
-    return { ok: true }
-  }
-
-  const result = await sms.sendOTP({ mobile, code })
-  if (!result.success) return { ok: false, error: result.error || 'خطا در ارسال پیامک' }
-  return { ok: true }
+  const result = await deliverLoginCode({ userId, mobile, code, channel })
+  if (!result.ok) return { ok: false, error: result.error ?? 'خطا در ارسال کد', channel }
+  return { ok: true, via: result.via, channel }
 }
 
 export type VerifyConsoleOtpResult = { ok: true } | { ok: false; error: string }
