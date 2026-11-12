@@ -1,4 +1,4 @@
-# HANDOFF — فاز ۲ پروژه‌ها (SMO-M60 ⇒ SMO-M61)
+# HANDOFF — فاز ۲ پروژه‌ها (SMO-M60 ⇒ SMO-M63 ⇒ جانشین)
 
 > ۱۴۰۵/۰۸/۲۱ · برنامه: `PLAN-PHASE2.md` · سند تسک: `docs/core/ops/TASK_MANAGEMENT.md` · فاز ۱: `HANDOFF.md` (کارت ۱۱ روی prod اجرا شد، پذیرش سعید مانده).
 
@@ -36,7 +36,20 @@ PLAN-PHASE2: (۱) جای چت = خانه‌ی ۴ ستون آیکون (۲) کار
 | ۶ | `import-atlas-tasks.mjs --site … --host erp.aatilis.ir --workspace-id <aatilis ی prod> --file docs/core/ops/tasks/atlas-tasks.json --dry-run` ⇒ تأیید سعید ⇒ واقعی | اجرای دوم 0 | حذف Project های `atlas_app` و تسک‌هایشان (اسکریپت فقط می‌سازد ⇒ فهرست ساخته‌ها از خروجی) |
 | ۷ | `~/.config/atlas/erpnext.env` برای ledger: بعد از جواب پرسش ۳ (کاربر سرویس) به prod اشاره کند | `ledger.sh task-find --app smart-org` | برگرداندن به dev |
 
-## کار اول جانشین
+## به‌روزرسانی SMO-M63 (۱۴۰۵/۰۸/۲۲) — همه‌ی کار بی‌prod تمام است
+
+| # | وضعیت | کامیت |
+|---|---|---|
+| ۱۹-ابزار | ✅ impl-verify: claim --task/add-session روی دفتر آزمایشی (`ATLAS_LEDGER_DIR`) Comment گذاشتند؛ بی --task تماس ERP نیست؛ کامنت‌ها و /tmp کارگر پاک شد | 7c1bc7c8 |
+| ۱۷ سند | ✅ `CARD-17-PROD-REQUEST.md` ⇒ PMO ⇒ CORE-M80. prod = `smo-prod-16` (c12388e7)، deploy ی بعدی `smo-prod-17` فقط با migration ی pm_manager. CORE-M80 گام ۰–۱ را کرد (3019 ⇒ 27a1509e، تگ `core-m80-before-card17`). **گام ۲+ منتظر تأیید سعید در چت CORE-M80** | 27a1509e، 9c9b9c52 |
+| ۲۰ | ✅ 3019: OWNER (ترتیب آیکون، تیک مدیریت پروژه‌ها) و منشی آزمایشی (پروژه با مشتری combobox، تسک، واگذاری، ثبت ساعت، مشتری‌ها) سبز؛ داده‌ی آزمایشی ERP dev پاک شد | 7da4e870، fbcd06ac |
+| 20b | ✅ fixture ی dev: `09120000002`/`atlas1234` = MEMBER + pmManager (DEV_LOGIN.md) | c573b852 |
+| ۲۱ | ✅ §۵ مرحله‌ی ۳: add-session ⇒ Timesheet ی submit‌شده روی Task لینک‌شده (فعالیت «توسعه»، idempotent؛ اثر جانبی: Task ⇒ Working) | 28fc58ab |
+| ۲۲ | ✅ §۵ مرحله‌ی ۴: خط ERP task در impl-handoff، MANAGER_CARD، IMPLEMENTATION_MANAGEMENT | 6992fbb7، 35af9618 |
+
+**کار جانشین (فقط پس از اجرای کارت ۱۷ با تأیید سعید):** (۱) پذیرش گام‌های ۵ و ۶ (فهرست adopt و شمار import را به سعید بده). (۲) گام ۷: ledger به prod ⇒ `task-find` بسنج. (۳) درخواست PMO ردیف ۳۱: در prod پروژه‌ی «زیرساخت/بنیاد» (اگر نیست) + Task برای سعید «بازدید حضوری بنیاد: تعویض هارد sda ی pve3 (WD-WCC6Y0PCAZF3، ۱TB) و ری‌بوت pve3 برای کرنل تازه» — عدد ۱ هارد + ۱ ری‌بوت، مهلت = بازدید بعدی (سعید)، خروجی: health ی harekat پس از ری‌بوت 200، چک‌لیست: open-issues.md ی مسجد هوشمند «بازدید حضوری». (۴) TASK_MANAGEMENT §۵ مرحله‌ی ۶ (سنجش هزینه‌ی توکن API در عمل). ask.py با تکه‌کردن خودکار اصلاح شد (aatilis_ops b04568e) — برای متن بلند بعدی امتحان شود.
+
+## کار اول جانشین (SMO-M60 ⇒ انجام شد)
 1. تست مانده‌ی کارت ۱۹-ابزار (بالا) با `impl-verify`.
 2. نوشتن `CARD-17-PROD-REQUEST.md` از جدول بالا ⇒ PMO ⇒ CORE-M80.
 3. پس از sync ی 3019: کارت ۲۰ با `impl-tester` (منشی: آیکون ⇒ پروژه ⇒ مشتری از combobox ⇒ تسک ⇒ واگذاری؛ مشتری‌ها؛ ledger task-find).
