@@ -15,11 +15,12 @@ status: **فقط جدول مالکیت همین فایل.** Commit prefix: `fix(
 | [6](cards/6.md) | `@atlas/messenger`: ربات بله + حذف سفیر | ✅ | impl-build | 4 | `packages/core/messenger/**`, `packages/core/sms/src/**` | bb416a94 |
 | [7](cards/7.md) | Prisma: پیوند پیام‌رسان + کانال کد | ✅ | impl-build | 4 | `packages/core/database/prisma/smart-org/**` | 291cf1e0 (`20261111230717_messenger_login`) |
 | [8](cards/8.md) | (شکسته شد به 8a، 8b و 10؛ سعید ۰۸/۲۲: سفیر ⇒ ربات بله ⇒ روبیکا ⇒ پیامک) | — | — | — | — |
-| [8a](cards/8a.md) | زنجیره‌ی کد: سفیر ⇒ ربات بله ⇒ روبیکا ⇒ پیامک | 🔄 | impl-build | 5 | `apps/smart-org/lib/messenger/**`, `apps/smart-org/lib/console/auth/otp.ts`, `apps/smart-org/app/api/auth/{login/start,messenger}/**`, `apps/smart-org/app/api/console/unlock/send/route.ts`, `apps/smart-org/{package.json,.env.example}`, `pnpm-lock.yaml` | — |
-| [8b](cards/8b.md) | ورود: کانال کد + اتصال اختیاری بله/روبیکا | ⬜ | impl-feature | 7 | `apps/smart-org/app/login/**` | — |
+| [8a](cards/8a.md) | زنجیره‌ی کد: سفیر ⇒ ربات بله ⇒ روبیکا ⇒ پیامک | ✅ | impl-build | 5 | `apps/smart-org/lib/messenger/**`, `apps/smart-org/lib/console/auth/otp.ts`, `apps/smart-org/app/api/auth/{login/start,messenger}/**`, `apps/smart-org/app/api/console/unlock/send/route.ts`, `apps/smart-org/{package.json,.env.example}`, `pnpm-lock.yaml` | 03b9b91e, 1832a04c, 18c3f674, a6725db1 |
+| [8b](cards/8b.md) | ورود: کانال کد + اتصال اختیاری بله/روبیکا | ✅ | impl-feature | 7 | `apps/smart-org/app/login/**` | e24e5558 |
 | [10](cards/10.md) | `@atlas/sms`: برگرداندن سفیر | ✅ | impl-build | 5 | `packages/core/sms/src/**` | 65c58614 |
 | [11](cards/11.md) | `@atlas/messenger`: روبیکا (`@AiOrgBot`) | ✅ | impl-build | 5 | `packages/core/messenger/**` | 72323ce4 |
-| [12](cards/12.md) | روبیکا در زنجیره‌ی کد | ⬜ | impl-build | 6 | `packages/core/database/prisma/smart-org/**`, `apps/smart-org/{prisma,lib/messenger,lib/console/auth/otp.ts,app/api/auth}/**`, `apps/smart-org/app/api/console/unlock/send/route.ts` | — |
+| [12](cards/12.md) | روبیکا در زنجیره‌ی کد | ✅ | impl-build | 6 | `packages/core/database/prisma/smart-org/**`, `apps/smart-org/{prisma,lib/messenger,lib/console/auth/otp.ts,app/api/auth}/**`, `apps/smart-org/app/api/console/unlock/send/route.ts` | 9d678297 (`20261112002336_messenger_cursor_text`), c6b9f166, 6f270cd6, 50b32f7a |
+| [13](cards/13.md) | `@atlas/sms`: سفیر v3 (`api-access-key`+`bot_id`) | ✅ | impl-build | 6 | `packages/core/sms/src/**` | ee0b421d, b6656cbb |
 | [9](cards/9.md) | «به‌زودی» با الگوی Metronic | ✅ | impl-feature | 4 | `apps/smart-org/components/layouts/sidebar/sidebar.tsx` | f3e013ac |
 
 ## قاعده‌های خانه — در هر پرامپت واگذاری تکرار شود
