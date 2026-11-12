@@ -7,8 +7,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Bot, Copy, LoaderCircle, Square, User } from 'lucide-react'
 import { toast } from 'sonner'
-import { DictationButton } from '@atlas/voice/client'
 import { Avatar, AvatarFallback, Button, Card, CardContent, KeenIcon, Textarea } from '@atlas/ui'
+import { VoiceInput } from '@/components/voice-input'
 
 type Proposal = {
   type: 'task' | 'session'
@@ -447,12 +447,7 @@ export function AiChat({
             />
             <div className="flex h-8 shrink-0 items-center gap-1">
               {toolbar?.(append, busy)}
-              <DictationButton
-                transcribeUrl="/api/voice/transcribe"
-                onText={append}
-                disabled={busy}
-                onError={(m) => toast.error(m)}
-              />
+              <VoiceInput draft={input} onChange={setInput} disabled={busy} />
               {busy ? (
                 <Button
                   type="button"

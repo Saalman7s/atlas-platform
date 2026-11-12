@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button, Card, CardContent, CardHeader, CardTitle, KeenIcon } from '@atlas/ui'
-import { DictationButton } from '@atlas/voice/client'
+import { VoiceInput } from '@/components/voice-input'
 import { AiChat } from '../assistant/components/ai-chat'
 
 const SAMPLE =
@@ -11,7 +11,7 @@ const SAMPLE =
 export function VoiceNote() {
   const [text, setText] = useState('')
   const [run, setRun] = useState<{ key: number; prompt: string } | null>(null)
-  const [micError, setMicError] = useState<string | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   return (
     <div className="space-y-5">
@@ -27,20 +27,16 @@ export function VoiceNote() {
         </CardHeader>
         <CardContent className="space-y-3">
           <textarea
+            ref={textareaRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={6}
             placeholder="دکمه‌ی میکروفون را بزنید و صحبت کنید (دوباره بزنید تا متن شود)، یا متن را بنویسید…"
             className="w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm leading-7 outline-none focus:border-primary"
           />
-          {micError && <div className="text-sm text-destructive">{micError}</div>}
           <div className="flex flex-wrap gap-2">
             <div className="flex items-center gap-2 rounded-lg border border-border px-2">
-              <DictationButton
-                transcribeUrl="/api/voice/transcribe"
-                onText={(t) => setText((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t))}
-                onError={(m) => setMicError(m)}
-              />
+              <VoiceInput draft={text} onChange={setText} textareaRef={textareaRef} />
               <span className="text-xs text-muted-foreground">ضبط صدا</span>
             </div>
             <Button
