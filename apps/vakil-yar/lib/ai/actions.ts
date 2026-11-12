@@ -24,6 +24,7 @@ type CaseLite = {
 
 /** جمله‌ای که «ثبت/اضافه/یادآوری/بگذار» دارد ⇒ احتمالاً دستور ساخت اقدام است */
 export const looksLikeAction = (t: string) =>
+  (/(جلسه|قرار|ملاقات)/.test(t) && /(بذار|بگذار|بزار|بذارید|بگذارید|تنظیم|هماهنگ|بچین)/.test(t)) ||
   /(ثبت\s*(کن|کنید|بشه|شود|نما)|اضافه\s*کن|تنظیم\s*(کن|کنید)|(جلسه|قرار|ملاقات)\s*(بذار|بگذار|بزار|هماهنگ\s*کن)|یادآوری\s*(کن|بذار|بگذار)|یادم\s*بنداز|بذار\s*برای|بگذار\s*برای|تو(ی)?\s*تقویم|در\s*تقویم|وقت\s*بگیر)/.test(t)
 
 const fmtFa = (d: Date, withTime: boolean) =>
@@ -143,7 +144,7 @@ export async function extractAction(text: string, cases: CaseLite[]): Promise<Ac
 
   return {
     type,
-    title: (out.title || '').trim() || (type === 'session' ? 'جلسه‌ی رسیدگی' : /جلسه|قرار|ملاقات/.test(text) ? 'جلسه' : 'اقدام'),
+    title: (out.title || '').replace(/\s*(تنظیم|هماهنگی|ثبت)$/, '').trim() || (type === 'session' ? 'جلسه‌ی رسیدگی' : /جلسه|قرار|ملاقات/.test(text) ? 'جلسه' : 'اقدام'),
     caseId: c?.id ?? null,
     caseLabel: c ? `${c.caseNumber} — ${c.subject}${c.client ? ` (${c.client.fullName})` : ''}` : null,
     dateIso: date.toISOString(),
