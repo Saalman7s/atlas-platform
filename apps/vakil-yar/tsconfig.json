@@ -58,6 +58,12 @@
       ],
       "@atlas/scheduler": [
         "../../packages/core/scheduler/src/index.ts"
+      ],
+      "@atlas/voice/server": [
+        "../../packages/core/voice/src/server/index.ts"
+      ],
+      "@atlas/voice/client": [
+        "../../packages/core/voice/src/client/index.ts"
       ]
     }
   },
