@@ -360,6 +360,61 @@ async function main(): Promise<void> {
       '6h) ack offset is the stale-only max, not the batch overall max',
       !baleGetUpdatesOffsets.includes(base + 99) && !baleGetUpdatesOffsets.includes(base + 98),
     )
+
+    // --- 7) Rubika sync: MessengerLinkToken + aux_data.start_id ⇒
+    //        MessengerLink, linked reply, string cursorText advances, and a
+    //        re-sync of the same update doesn't reprocess it (card 12 `افزوده`
+    //        scenario list). Rubika's bot is dedicated (no shared-queue ack
+    //        dance like Bale's) — see `origCursor`/`base` above for the same
+    //        restore pattern, here on the `cursorText` column instead of
+    //        `offset`.
+    process.env.SMART_ORG_RUBIKA_BOT_TOKEN = RUBIKA_TOKEN
+    process.env.SMART_ORG_RUBIKA_BOT_USERNAME = 'delivery_check_rubika_bot'
+    process.env.SMART_ORG_RUBIKA_BOT_BASE_URL = baseUrl
+
+    origRubikaCursor = await db.messengerCursor.findUnique({ where: { platform: 'RUBIKA' } })
+
+    const rubikaPayload = newLoginLinkPayload()
+    await db.messengerLinkToken.create({
+      data: { userId: user.id, platform: 'RUBIKA', payload: rubikaPayload, expiresAt: new Date(Date.now() + 10 * 60 * 1000) },
+    })
+
+    rubikaUpdatesToReturn = [{ chat_id: 'chat-rubika-sync', new_message: { aux_data: { start_id: rubikaPayload } } }]
+    rubikaNextOffsetIdToReturn = 'rubika-cursor-1'
+    rubikaSendCalls.length = 0
+    rubikaGetUpdatesOffsetIds.length = 0
+
+    await syncUpdates('RUBIKA')
+
+    const rubikaLinkRow = await db.messengerLink.findUnique({
+      where: { userId_platform: { userId: user.id, platform: 'RUBIKA' } },
+    })
+    const rubikaTokenAfter = await db.messengerLinkToken.findUnique({ where: { payload: rubikaPayload } })
+    const rubikaCursorAfter = await db.messengerCursor.findUnique({ where: { platform: 'RUBIKA' } })
+
+    check(
+      '7a) Rubika update with aux_data.start_id ⇒ MessengerLink created for the right chat',
+      rubikaLinkRow?.chatId === 'chat-rubika-sync',
+      JSON.stringify(rubikaLinkRow),
+    )
+    check('7b) Rubika link token marked used', !!rubikaTokenAfter?.usedAt)
+    check(
+      '7c) linked reply sent to the Rubika chat',
+      rubikaSendCalls.length === 1 && rubikaSendCalls[0].chatId === 'chat-rubika-sync' && rubikaSendCalls[0].text === 'حساب شما به سازمان هوشمند وصل شد ✅',
+      JSON.stringify(rubikaSendCalls),
+    )
+    check(
+      '7d) MessengerCursor(RUBIKA).cursorText advanced',
+      rubikaCursorAfter?.cursorText === 'rubika-cursor-1',
+      `cursorText=${rubikaCursorAfter?.cursorText}`,
+    )
+
+    // Re-sync the same update, as a Rubika server that hadn't moved its own
+    // offset yet might — the token's `usedAt` (set in 7b), not an update_id
+    // cursor like Bale's, must stop this from sending the reply twice.
+    rubikaSendCalls.length = 0
+    await syncUpdates('RUBIKA')
+    check('7e) re-syncing the same update ⇒ not processed twice (link token usedAt)', rubikaSendCalls.length === 0)
   } finally {
     await close(server)
     await db.messengerLinkToken.deleteMany({ where: { userId: user.id } }).catch(() => undefined)
@@ -372,6 +427,12 @@ async function main(): Promise<void> {
       await db.messengerCursor.update({ where: { platform: 'BALE' }, data: { offset: origCursor.offset } }).catch(() => undefined)
     } else {
       await db.messengerCursor.deleteMany({ where: { platform: 'BALE' } }).catch(() => undefined)
+    }
+    // Same restore, for the global Rubika cursor row this check's section 7 advances.
+    if (origRubikaCursor) {
+      await db.messengerCursor.update({ where: { platform: 'RUBIKA' }, data: { cursorText: origRubikaCursor.cursorText } }).catch(() => undefined)
+    } else {
+      await db.messengerCursor.deleteMany({ where: { platform: 'RUBIKA' } }).catch(() => undefined)
     }
     await db.$disconnect()
     console.log = originalLog
