@@ -29,7 +29,7 @@
 >
 > - ✅ 8a (03b9b91e، 1832a04c، 18c3f674، a6725db1)، 12 (9d678297 migration `20261112002336_messenger_cursor_text`، c6b9f166، 6f270cd6، 50b32f7a)، **13 سفیر API v3** (ee0b421d، b6656cbb؛ `api-access-key` + `bot_id`، env `SMART_ORG_BALE_SAFIR_API_KEY|BOT_ID` از `~/.config/atlas-secrets/smart-org-bale-safir.env`)، 8b (e24e5558). همه‌ی کارت‌های fixes-0821 بسته‌اند.
 > - dev 3019 روی 6d8575b4 (CORE-M77، env در `/etc/atlas/smart-org-panel.env`). تست ورود ۰۸/۲۲ 04:23: ورود ⇒ `/dashboard/overview` ✅، کادر بله/روبیکا ✅. via=SMS، چون سفیر گفت «phone number is not bale user» (کلید پذیرفته شد) و ربات‌ها پیوند نداشتند. **سفیر با شماره‌ی واقعی بله سنجیده نشده.**
-> - prod (smo-prod-15 = 6d8575b4): SMO-M56 مانعی نداشت. CORE-M77 با تأیید سعید در چت خودش اجرا می‌کند.
+> - ✅ prod روی smo-prod-15 = 6d8575b4 (CORE-M77، ۰۸/۲۲). migration `messenger_cursor_text` روی `smart_org_prod` اعمال شد، env در `smart-org-panel-prod.env`. برگشت: `smo-prod-rollback-18` (= 386925ea)، با پشتیبان DB `smart_org_prod-pre-smo-prod-15-20261112-0425.sql`.
 > - تله: gate ی `flow-check.mjs` روی 3019 بی دسترسی `svc-smart-org` شکست می‌خورد (`could not parse pid`) ⇒ sha را از CORE بگیر و gate را رد کن. فیلدهای ورود با برچسب «موبایل» و «رمز عبور» پیدا می‌شوند، نه `input[name=mobile]`. چک `delivery.check.ts` به `SMART_ORG_DATABASE_URL` در shell نیاز دارد، وگرنه بی‌صدا هنگ می‌کند.
 > - باز برای سعید: سنجش سفیر با شماره‌ی خودش. ربات جدای «سازمان هوشمند» به‌جای ربات شبک. کارهای بعدی دستیار جلسات (بخش زیر، بند ۲ به بعد).
 >
