@@ -7,8 +7,12 @@
 // Differences from upstream, all carried over from the header version:
 //  1) `HeaderUserMenu` of `@atlas/ui` instead of the demo's
 //     `UserDropdownMenu` (rule 0 — it is the shared copy of the same menu).
-//  2) `profileHref`/`settingsHref` are `null`: neither page exists in this app;
-//     the defaults would link to two 404s.
+//  2) `profileHref`/`settingsHref` point at `/dashboard/account/**`, not at the
+//     demo's `/dashboard/{profile,settings}` — that is where this app's account
+//     section lives (fixes-0821 card 17). Until card 17 they were `null`,
+//     because neither page existed and the defaults were two 404s.
+//  2b) An extra «امنیت» item (card 15's page) sits next to the console item, so
+//     the two pages a user reaches most often from this menu are one click away.
 //  3) The role label comes from this app's `WorkspaceRole`, and a platform
 //     admin (member of no workspace) gets a label of their own.
 'use client'
@@ -56,18 +60,28 @@ export function SidebarUserMenu() {
         subtitle: user?.mobile,
         roleLabel,
       }}
-      profileHref={null}
-      settingsHref={null}
+      profileHref="/dashboard/account/profile"
+      settingsHref="/dashboard/account/settings"
       onSignOut={() => signOut({ callbackUrl: '/login' })}
       extraMenuItems={
-        showConsole ? (
+        <>
+          {/* fixes-0821 کارت ۱۷: «امنیت» صفحه‌ی کارت ۱۵ است
+              (`/dashboard/account/security`). */}
           <DropdownMenuItem asChild>
-            <Link href="/dashboard/console" className="flex items-center gap-2">
-              <KeenIcon icon="technology-4" className="size-4" />
-              مدیریت دستگاه‌ها
+            <Link href="/dashboard/account/security" className="flex items-center gap-2">
+              <KeenIcon icon="shield-tick" className="size-4" />
+              امنیت
             </Link>
           </DropdownMenuItem>
-        ) : undefined
+          {showConsole ? (
+            <DropdownMenuItem asChild>
+              <Link href="/dashboard/console" className="flex items-center gap-2">
+                <KeenIcon icon="technology-4" className="size-4" />
+                مدیریت دستگاه‌ها
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
+        </>
       }
     />
     </>

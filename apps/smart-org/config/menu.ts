@@ -87,3 +87,26 @@ export const sidebarMenu: MenuItem[] = [
   // کارت ۱۳: «درباره» — اکشن، نه ناوبری؛ آیکن lucide Info در sidebar-menu.tsx
   { title: 'درباره‌ی سازمان هوشمند', action: 'about' },
 ]
+
+/**
+ * fixes-0821 کارت ۱۷ — زبانه‌های بخش «حساب کاربری».
+ *
+ * Source: `~/projects/shaback/frontend/config/menu.config.ts` (شاخه‌ی
+ * `/account` ی `MENU_SIDEBAR`). drift: در شبک این ردیف‌ها زیرمجموعه‌ی یک آیتم
+ * سایدبار بودند و `page-navbar.tsx` با `find(...startsWith('/account'))`
+ * پیدایشان می‌کرد؛ این‌جا صادره‌ی صریح است، چون حساب کاربری در سایدبار نیست —
+ * از منوی کاربر باز می‌شود (`sidebar-user-menu.tsx`).
+ *
+ * «امنیت» صفحه‌ی کارت ۱۵ است (`account/security`) و این فایل تنها جایی است که
+ * آدرسش نوشته شده؛ تا فرود آن کارت، این زبانه ۴۰۴ می‌دهد — همان قاعده‌ی
+ * کامنت‌های بالای همین فایل.
+ */
+export const accountMenu: MenuItem[] = [
+  { title: 'پروفایل', path: '/dashboard/account/profile', icon: 'user' },
+  { title: 'ویرایش پروفایل', path: '/dashboard/account/edit-profile', icon: 'pencil' },
+  { title: 'سازمان', path: '/dashboard/account/organization', icon: 'bank' },
+  { title: 'امنیت', path: '/dashboard/account/security', icon: 'shield-tick' },
+  { title: 'تنظیمات', path: '/dashboard/account/settings', icon: 'setting-2' },
+  { title: 'اعلان‌ها', path: '/dashboard/account/notifications', icon: 'notification-status' },
+  { title: 'ظاهر', path: '/dashboard/account/appearance', icon: 'color-swatch' },
+]
