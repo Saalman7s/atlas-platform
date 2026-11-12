@@ -90,6 +90,10 @@ model User {
   // کارت ۷ fixes-0821 — پیوند پیام‌رسان (کد ورود بله/روبیکا به‌جای پیامک)
   messengerLinks      MessengerLink[]
   messengerLinkTokens MessengerLinkToken[]
+  // کارت ۱۴ fixes-0821 (SMO-M56) — کاربر خودش کانال کد ورودش را از پروفایل
+  // انتخاب می‌کند؛ اتصال بله/روبیکا دیگر در مرحله‌ی ورود ساخته نمی‌شود، فقط
+  // از پروفایل (کارت ۱۵). AUTO یعنی همان ترتیب زنجیره‌ی امروز، بی تغییر.
+  loginCodePreference LoginCodePreference @default(AUTO)
 }
 
 model PlatformAdmin {
@@ -1612,6 +1616,18 @@ enum LoginCodeChannel {
   SMS
   BALE
   RUBIKA
+}
+
+// کارت ۱۴ fixes-0821 (SMO-M56) — ترجیح کاربر برای مرحله‌ی کد ورود، در هر
+// چیزی که زنجیره‌ی کانال workspace واقعاً از آن رد می‌شود. SAFIR بی پیوند هم
+// کار می‌کند (مستقیم به موبایل)؛ BALE_BOT/RUBIKA_BOT فقط اگر کاربر همان
+// پلتفرم را وصل کرده باشد (API `PATCH /api/account/login-preference` همین
+// را اجرا می‌کند، نه این‌جا — Prisma خودش این قید را نمی‌تواند بگیرد).
+enum LoginCodePreference {
+  AUTO
+  SAFIR
+  BALE_BOT
+  RUBIKA_BOT
 }
 
 /// اتصال کاربر به حساب پیام‌رسانش (بله/روبیکا) — برای ارسال کد ورود و اعلان‌ها.
