@@ -43,8 +43,8 @@ export const sidebarMenu: MenuItem[] = [
     children: [
       // «داشبورد کلی» همان صفحه‌ی overview است که کارت ۲۲ ساخت.
       { title: 'داشبورد کلی', path: '/dashboard/overview', icon: 'home-2' },
-      // داشبورد پروژه‌ها: فقط نقش‌هایی که به PM دسترسی دارند (همان گیت پروژه‌ها).
-      { title: 'داشبورد پروژه‌ها', path: '/dashboard/projects/overview', icon: 'chart-line', roles: ['OWNER', 'ADMIN', 'MANAGER'] },
+      // «داشبورد پروژه‌ها» حذف شد (fixes-SMO-M60): حالا از آیکون ریل «پروژه‌ها»
+      // → ستون ثانوی → «داشبورد پروژه» قابل دسترس است، تکرار اینجا لازم نیست.
       // دو آیتم «به‌زودی» — صفحه‌شان هنوز ساخته نشده.
       { title: 'داشبورد مالی', icon: 'dollar', disabled: true, badge: 'به‌زودی' },
       { title: 'داشبورد منابع انسانی', icon: 'people', disabled: true, badge: 'به‌زودی' },
