@@ -35,14 +35,21 @@
 # always has for a session that never claimed — it stays the closing operation either
 # way, and existing call sites do not need to change.
 #
-# All ten subcommands: add, add-session, claim, open, close, show, best,
-# core-candidates, render, next-code. Every read subcommand (show/best/
-# core-candidates/render/next-code/open) takes --json for machine consumption; run
-# any subcommand with -h for its flags.
+# Subcommands: add, add-session, claim, open, close, show, best,
+# core-candidates, render, next-code, task-find, apps, roles. Every read subcommand
+# (show/best/core-candidates/render/next-code/open/task-find) takes --json for
+# machine consumption; run any subcommand with -h for its flags.
+#
+# Card 19 (SMO-M60) added the opt-in ledger <-> ERPNext bridge: `claim --task
+# <ERP Task name>` and `add-session` post a best-effort Comment on that Task
+# (never fatal — a missing ~/.config/atlas/erpnext.env or unreachable ERP only
+# warns on stderr); `task-find --app <app> [--q <text>]` lists that app's open
+# ERP Tasks to pick a --task value from. Details: docs/core/ops/TASK_MANAGEMENT.md §5.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 exec python3 - "$@" <<'PY'
 import argparse, datetime, fcntl, json, os, re, subprocess, sys
+import urllib.request, urllib.parse, urllib.error
 
 ROOT = os.getcwd()  # cd'd to repo toplevel by the bash wrapper above
 _LEDGER_DIR_OVERRIDE = os.environ.get("ATLAS_LEDGER_DIR")
@@ -164,6 +171,142 @@ def read_jsonl(path):
             except json.JSONDecodeError as e:
                 print(f"ledger.sh: warning: skipping malformed line {i} in "
                       f"{os.path.relpath(path, ROOT)}: {e}", file=sys.stderr)
+
+
+# ------------------------------------------------------------- ERP bridge ----
+# Card 19 (SMO-M60): ledger <-> ERPNext link. Opt-in — a session that never
+# passes --task (claim) or never claimed with one (add-session) sees zero
+# behaviour change. Every ERP call here is best-effort: a missing/incomplete
+# config or an unreachable ERPNext prints a warning on stderr and the ledger
+# write itself still succeeds — `claim`/`add-session` must never fail because
+# ERP is down (docs/core/ops/TASK_MANAGEMENT.md §5 stage 2/3). `task-find` is
+# the one exception: it has no ledger-only fallback, so a missing config there
+# is a hard error via die().
+#
+# Config file ~/.config/atlas/erpnext.env (chmod 600, never in git — same
+# shape as apps/smart-org/.env.local's ERPNEXT_* vars, but a separate file
+# because this runs as whichever Linux user invokes ledger.sh, not as the
+# smart-org app): ERPNEXT_BASE_URL, ERPNEXT_HOST (optional, for a dev site
+# behind a shared port), ERPNEXT_TOKEN_KEY, ERPNEXT_TOKEN_SECRET.
+ERP_ENV_PATH = os.path.expanduser("~/.config/atlas/erpnext.env")
+
+
+def load_erp_config():
+    """dict with base_url/host/key/secret, or None if the file is absent or
+    missing a required var. Never raises — callers decide fatal or warn-only."""
+    if not os.path.isfile(ERP_ENV_PATH):
+        return None
+    cfg = {}
+    try:
+        with open(ERP_ENV_PATH, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                v = v.strip()
+                if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
+                    v = v[1:-1]
+                cfg[k.strip()] = v
+    except OSError as e:
+        print(f"ledger.sh: warning: could not read {ERP_ENV_PATH} ({e})", file=sys.stderr)
+        return None
+    base_url, key, secret = (cfg.get("ERPNEXT_BASE_URL"), cfg.get("ERPNEXT_TOKEN_KEY"),
+                              cfg.get("ERPNEXT_TOKEN_SECRET"))
+    if not base_url or not key or not secret:
+        return None
+    return {"base_url": base_url.rstrip("/"), "host": cfg.get("ERPNEXT_HOST"),
+            "key": key, "secret": secret}
+
+
+def erp_request(cfg, method, path, params=None, body=None, timeout=8):
+    """Minimal stdlib REST call against ERPNext/Frappe — no new runtime
+    dependency, same auth/Host-header pattern scripts/erpnext/provision.mjs
+    uses in Node (`Authorization: token key:secret`, optional Host header for
+    a dev site behind a shared port). Raises on any failure (HTTPError,
+    URLError, timeout) — callers decide fatal (task-find) or warn-only
+    (claim/add-session)."""
+    url = cfg["base_url"] + path
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    headers = {"Authorization": f"token {cfg['key']}:{cfg['secret']}",
+               "Accept": "application/json"}
+    if cfg.get("host"):
+        headers["Host"] = cfg["host"]
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def erp_post_comment(cfg, doctype, name, content):
+    body = {"doctype": "Comment", "comment_type": "Comment",
+            "reference_doctype": doctype, "reference_name": name, "content": content}
+    return erp_request(cfg, "POST", "/api/resource/Comment", body=body)
+
+
+def erp_find_open_tasks(cfg, app_prefix, q=None):
+    """Open (not Completed/Cancelled) Tasks of every Project whose atlas_app ==
+    app_prefix (the SHORT CODE from apps.tsv, e.g. 'SMO' — see
+    scripts/erpnext/desired.mjs's atlas_app Custom Field comment, not the
+    ledger.sh --app slug). Returns a list of {name, subject, status} dicts, []
+    if no Project has that atlas_app yet."""
+    projects = erp_request(cfg, "GET", "/api/resource/Project", params={
+        "filters": json.dumps([["atlas_app", "=", app_prefix]]),
+        "fields": json.dumps(["name"]), "limit_page_length": 0,
+    })
+    proj_names = [p["name"] for p in projects.get("data", [])]
+    if not proj_names:
+        return []
+    filters = [["project", "in", proj_names], ["status", "not in", ["Completed", "Cancelled"]]]
+    if q:
+        filters.append(["subject", "like", f"%{q}%"])
+    tasks = erp_request(cfg, "GET", "/api/resource/Task", params={
+        "filters": json.dumps(filters),
+        "fields": json.dumps(["name", "subject", "status"]), "limit_page_length": 0,
+    })
+    return tasks.get("data", [])
+
+
+def _erp_warn(msg):
+    print(f"ledger.sh: warning: ERP — {msg}", file=sys.stderr)
+
+
+def erp_comment_on_claim(task_name, code, title):
+    """Best-effort Comment on an ERP Task when `claim --task` was given. Never
+    raises — claim's own row is already written by the time this runs."""
+    cfg = load_erp_config()
+    if cfg is None:
+        _erp_warn(f"{ERP_ENV_PATH} نیست یا کامل نیست — ردیف دفتر نوشته شد ولی روی "
+                   f"Task '{task_name}' Comment نگذاشتم")
+        return
+    try:
+        erp_post_comment(cfg, "Task", task_name, f"نوبت {code} شروع شد: {title}")
+    except Exception as e:
+        _erp_warn(f"نشد روی Task '{task_name}' Comment بگذارم ({e}) — ردیف دفتر درست نوشته شد")
+
+
+def erp_comment_on_close(task_name, code, commits, note):
+    """Best-effort closing Comment for `add-session` on a code whose `claim` row
+    carried an erp_task. Timesheet is a later stage (§5 stage 3) — this only
+    posts a Comment, even when cost_usd/ctx_pct were enriched onto the row."""
+    cfg = load_erp_config()
+    if cfg is None:
+        _erp_warn(f"{ERP_ENV_PATH} نیست یا کامل نیست — ردیف دفتر نوشته شد ولی روی "
+                   f"Task '{task_name}' Comment نگذاشتم")
+        return
+    parts = [f"نوبت {code} بسته شد"]
+    if commits:
+        parts.append("کامیت‌ها: " + ", ".join(commits))
+    if note:
+        parts.append("یادداشت: " + note)
+    try:
+        erp_post_comment(cfg, "Task", task_name, "؛ ".join(parts))
+    except Exception as e:
+        _erp_warn(f"نشد روی Task '{task_name}' Comment بگذارم ({e}) — ردیف دفتر درست نوشته شد")
 
 
 def latest_module_rows():
@@ -473,8 +616,15 @@ def cmd_add_session(a):
     # that never called claim (every call site before this card, and still a
     # supported path) has none. Either way, this call appends a row with
     # status=closed — that row becomes "latest" and the code stops reading as open.
-    was_open = session_status(latest_session_rows().get(a.code, (0, {}))[1]) == "open" \
-        if a.code in latest_session_rows() else False
+    # (One lookup, not two — the prior version called latest_session_rows() twice.)
+    prior = latest_session_rows().get(a.code, (0, {}))[1]
+    was_open = session_status(prior) == "open"
+    # Card 19: erp_task travels forward with the code. `claim --task` wrote it
+    # once on the opening row; carrying it onto this closing row too means a
+    # reader of sessions.jsonl alone still sees the link (no need to scan back
+    # to the opening row), and add-session knows whether there is a Task to
+    # post a closing Comment on at all.
+    erp_task = prior.get("erp_task")
 
     row = {"date": date, "code": a.code, "app": a.app, "title": a.title,
            "status": "closed"}
@@ -487,6 +637,8 @@ def cmd_add_session(a):
         row["modules"] = [m.strip() for m in a.modules.split(",") if m.strip()]
     if a.note:
         row["note"] = a.note
+    if erp_task:
+        row["erp_task"] = erp_task
 
     if a.session:
         _enrich_from_session_report(row, a.session)
@@ -495,6 +647,12 @@ def cmd_add_session(a):
         fh.write(json.dumps(row, ensure_ascii=False) + "\n")
     verb = "closed" if was_open else "added"
     print(f"{verb} session: {a.code}")
+
+    # Card 19: Timesheet (duration/cost_usd/ctx_pct) is a later stage (§5 stage
+    # 3) — here, a linked Task only ever gets a Comment, never more, even when
+    # --session enriched cost_usd/ctx_pct onto this very row above.
+    if erp_task:
+        erp_comment_on_close(erp_task, a.code, row.get("commits"), a.note)
 
 
 # ----------------------------------------------- shared code allocation -----
@@ -673,6 +831,8 @@ def cmd_claim(a):
         }
         if a.session:
             row["session"] = a.session
+        if a.task:
+            row["erp_task"] = a.task
         with open(SESSIONS_PATH, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         return code, open_rows, running_unclaimed, running_closed_but_alive, cross_warn
@@ -689,6 +849,11 @@ def cmd_claim(a):
     # depends on `CODE=$(ledger.sh claim ...)` capturing nothing else.
     print(code)
     print_collision_warnings(a.app, open_rows, running_unclaimed, running_closed_but_alive, cross_warn)
+    # Card 19: the ERP Comment happens AFTER the lock is released and the code
+    # already printed — a slow or unreachable ERP must never delay the ledger
+    # allocation other sessions may be waiting on for the lock.
+    if a.task:
+        erp_comment_on_claim(a.task, code, a.title)
 
 
 # -------------------------------------------------------------------- open ---
@@ -974,6 +1139,37 @@ def cmd_next_code(a):
     print_collision_warnings(a.app, open_rows, running_unclaimed, running_closed_but_alive, cross_warn)
 
 
+# --------------------------------------------------------------- task-find ---
+
+def cmd_task_find(a):
+    """Card 19: list open ERP Tasks under the Project(s) whose atlas_app matches
+    this app, so a manager can pick a --task value for `claim` without leaving
+    the terminal. Unlike claim/add-session's ERP calls, this command has no
+    ledger-only fallback — a missing config or unreachable ERP is a hard error."""
+    apps = load_apps()
+    if a.app not in apps:
+        die(f"--app '{a.app}' در apps.tsv نیست")
+    prefix = apps[a.app]
+    cfg = load_erp_config()
+    if cfg is None:
+        die(f"{ERP_ENV_PATH} نیست یا کامل نیست "
+            f"(ERPNEXT_BASE_URL/ERPNEXT_TOKEN_KEY/ERPNEXT_TOKEN_SECRET لازم است)")
+    try:
+        tasks = erp_find_open_tasks(cfg, prefix, a.q)
+    except Exception as e:
+        die(f"ERP در دسترس نیست یا خطا داد ({e})")
+
+    if a.json:
+        print(json.dumps(tasks, ensure_ascii=False, indent=2))
+        return
+    if not tasks:
+        print(f"هیچ Task باز برای اپ '{a.app}' (atlas_app={prefix}) پیدا نشد")
+        return
+    print(f"{'NAME':20} {'STATUS':14} SUBJECT")
+    for t in tasks:
+        print(f"{t.get('name', ''):20} {t.get('status', ''):14} {t.get('subject', '')}")
+
+
 # -------------------------------------------------------------------- apps ---
 
 def cmd_apps(a):
@@ -1147,6 +1343,10 @@ p.add_argument("--app", required=True)
 p.add_argument("--title", required=True)
 p.add_argument("--session", help="Claude Code session id")
 p.add_argument("--date")
+p.add_argument("--task", help="ERP Task name (e.g. TASK-2026-00123) to link this "
+                "session to — opt-in (card 19): stores erp_task on the row and "
+                "posts a best-effort Comment on that Task; ERP being down never "
+                "fails the claim itself")
 p.set_defaults(func=cmd_claim)
 
 p = sub.add_parser("open", help="list open (unclosed) session codes")
@@ -1187,6 +1387,14 @@ p = sub.add_parser("next-code", help="next free session code for an app, warning
 p.add_argument("app")
 p.add_argument("--json", action="store_true")
 p.set_defaults(func=cmd_next_code)
+
+p = sub.add_parser("task-find", help="list open ERP Tasks of the Project(s) whose "
+                    "atlas_app matches this app, to pick a --task for `claim` "
+                    "(card 19) — requires ~/.config/atlas/erpnext.env")
+p.add_argument("--app", required=True)
+p.add_argument("--q", help="filter by a substring of the Task subject")
+p.add_argument("--json", action="store_true")
+p.set_defaults(func=cmd_task_find)
 
 p = sub.add_parser("apps", help="list apps.tsv — slug, code, kind (app|role)")
 p.add_argument("--kind", choices=APP_KINDS)
