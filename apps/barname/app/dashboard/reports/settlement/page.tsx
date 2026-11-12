@@ -113,7 +113,8 @@ export default async function SettlementReportPage({ searchParams }: PageProps) 
               </div>
 
               <Card>
-                <CardTable>
+                {/* overflow-x-auto (BRB-M7): جدول ساده در موبایل اسکرول افقی خودش را می‌گیرد، نه کل صفحه */}
+                <CardTable className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-border text-muted-foreground text-xs">
