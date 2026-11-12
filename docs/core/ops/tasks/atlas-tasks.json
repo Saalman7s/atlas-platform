@@ -1,0 +1,1564 @@
+[
+  {
+    "app": "aatilis-panel",
+    "subject": "🔲 کار بعدی",
+    "description": "🔲 کار بعدی\n\n\n\nSource: docs/aatilis-panel/ROADMAP.md:53",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:53"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "AAT-01 (باقی‌مانده)",
+    "description": "AAT-01 (باقی‌مانده) — فیچر اعلان‌ها/کلیدهای API (نیاز به مدل جدید). تاریخچه‌ی پرداخت انجام شد (/api/user-management/account/billing-history + کارت در billing/basic).\n\nSource: docs/aatilis-panel/ROADMAP.md:58",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:58"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "AAT-09 (باقی‌مانده)",
+    "description": "AAT-09 (باقی‌مانده) — routeهای فیزیکی دموی حذف‌شده از منو هنوز در filesystem هستند.\n\nSource: docs/aatilis-panel/ROADMAP.md:59",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:59"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "retention policy برای backup",
+    "description": "retention policy برای backup — پیاده نشده؛ الان backupها برای همیشه می‌مانند.\n\nSource: docs/aatilis-panel/ROADMAP.md:60",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:60"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "SSH user برای production",
+    "description": "SSH user برای production — کاربر SSH باید root باشد یا sudoers محدود به btpython/tee/mysqldump/mysql داشته باشد؛ در .env.production.example مستند شده.\n\nSource: docs/aatilis-panel/ROADMAP.md:61",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:61"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "bucket واقعی MinIO/S3",
+    "description": "bucket واقعی MinIO/S3 — باید از قبل در production ساخته شده باشد (backup service خودش نمی‌سازدش).\n\nSource: docs/aatilis-panel/ROADMAP.md:62",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:62"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "تاریخ جلالی باقی‌مانده در components/sites/site-card.tsx, dashboard/sites/[id]/page.tsx.",
+    "description": "تاریخ جلالی باقی‌مانده در components/sites/site-card.tsx, dashboard/sites/[id]/page.tsx.\n\nSource: docs/aatilis-panel/ROADMAP.md:66",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:66"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "Toolbar duplication (دو مسیر لوکال).",
+    "description": "Toolbar duplication (دو مسیر لوکال).\n\nSource: docs/aatilis-panel/ROADMAP.md:67",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:67"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "Local UI components audit (datefield.tsx, scrollspy.tsx).",
+    "description": "Local UI components audit (datefield.tsx, scrollspy.tsx).\n\nSource: docs/aatilis-panel/ROADMAP.md:68",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:68"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "i18n completeness در auth/user-management.",
+    "description": "i18n completeness در auth/user-management.\n\nSource: docs/aatilis-panel/ROADMAP.md:69",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:69"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "Zibal end-to-end در محیط واقعی production.",
+    "description": "Zibal end-to-end در محیط واقعی production.\n\nSource: docs/aatilis-panel/ROADMAP.md:73",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:73"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "WooCommerce subscription mapping.",
+    "description": "WooCommerce subscription mapping.\n\nSource: docs/aatilis-panel/ROADMAP.md:74",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:74"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "IranServer lifecycle (تمدید، DNS wizard).",
+    "description": "IranServer lifecycle (تمدید، DNS wizard).\n\nSource: docs/aatilis-panel/ROADMAP.md:75",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:75"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "Monitoring package هنوز placeholder است.",
+    "description": "Monitoring package هنوز placeholder است.\n\nSource: docs/aatilis-panel/ROADMAP.md:76",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:76"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "smoke test مرورگر انجام‌شده",
+    "description": "smoke test مرورگر انجام‌شده: auth، سایدبار/هدر، ۳ صفحه‌ی account، همه‌ی عملیات فایل‌منیجر، site creation کامل (شامل نصب واقعی WP)، backup/restore کامل (FILES و DATABASE)، db-manager، و کل جریان با یک کاربر USER واقعی. باقی‌مانده: domains، marketplace payment، sms، user-management admin pages.\n\nSource: docs/aatilis-panel/ROADMAP.md:81",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:81"
+  },
+  {
+    "app": "aatilis-panel",
+    "subject": "مستندسازی نتیجه‌ی تست‌ها در deployment/CHECKLIST.md باید تکمیل شود.",
+    "description": "مستندسازی نتیجه‌ی تست‌ها در deployment/CHECKLIST.md باید تکمیل شود.\n\nSource: docs/aatilis-panel/ROADMAP.md:82",
+    "status": "Open",
+    "source": "docs/aatilis-panel/ROADMAP.md:82"
+  },
+  {
+    "app": "ai-print-platform",
+    "subject": "🔲 کار بعدی",
+    "description": "🔲 کار بعدی\n\n\n\nSource: docs/ai-print-platform/ROADMAP.md:19",
+    "status": "Open",
+    "source": "docs/ai-print-platform/ROADMAP.md:19"
+  },
+  {
+    "app": "ai-print-platform",
+    "subject": "راه‌اندازی i18n واقعی",
+    "description": "راه‌اندازی i18n واقعی — app/i18n-provider.tsx فعلاً فقط DirectionProvider خالیه، بدون fa.json/en.json. کامپوننت‌های @atlas/ui در این اپ فارسی نشون نمی‌دن. باید مثل ۳ اپ دیگه (etebar/payroll/mizban) راه‌اندازی بشه.\n\nSource: docs/ai-print-platform/ROADMAP.md:22",
+    "status": "Open",
+    "source": "docs/ai-print-platform/ROADMAP.md:22"
+  },
+  {
+    "app": "ai-print-platform",
+    "subject": "ریسک زیرساخت ImageMagick",
+    "description": "ریسک زیرساخت ImageMagick — docker/prod/Dockerfile.api نصب صریح imagemagick نداره؛ تبدیل CMYK→TIFF به convert وابسته‌ست که وابستگی مستندنشده به base image رجیستری خصوصیه. باید یا اضافه بشه یا ریسک صریحاً پذیرفته و مستند بشه.\n\nSource: docs/ai-print-platform/ROADMAP.md:23",
+    "status": "Open",
+    "source": "docs/ai-print-platform/ROADMAP.md:23"
+  },
+  {
+    "app": "ai-print-platform",
+    "subject": "Fallback خاموش provider موک",
+    "description": "Fallback خاموش provider موک — هر سه provider (openai, gemini, gapgpt) بدون کلید API خاموشانه به موک fallback می‌کنن، بدون خطا/هشدار به کاربر. در production یعنی سفارش مشتری بدون کلید تنانت با داده‌ی synthetic پردازش می‌شه (گمراه‌کننده). نیاز به تصمیم صریح: fail-fast یا graceful-degrade، per provider.\n\nSource: docs/ai-print-platform/ROADMAP.md:24",
+    "status": "Open",
+    "source": "docs/ai-print-platform/ROADMAP.md:24"
+  },
+  {
+    "app": "ai-print-platform",
+    "subject": "کارت ویزیت کسب‌وکارها",
+    "description": "کارت ویزیت کسب‌وکارها — features/BUSINESS_CARD.md · سمت کاربر در شبک (F12). ماشین وضعیت فعلی بدون تغییر جواب می‌دهد و services[]/serviceType رشته‌ی آزادند، پس business_card مهاجرت اسکیما نمی‌خواهد. کار اصلی یک سرویس رندر برداری جدید (card-render) است — سه ابزار فعلی image-pipeline برای کارت جواب نمی‌دهند (print-margins حاشیه‌ی سفید می‌زند، cmyk-converter کنترل TAC ندارد، svg-rasterizer فقط PNG می‌دهد). زنجیره‌ی رندر از ۱۴۰۵/۰۶/۰۵ به‌صورت ابزار پایتون ساخته و روی سه کار واقعی تأیید شده (aatilis_ops/tools/) — پس این فاز پورت منطقِ اثبات‌شده است نه کشف دوباره. باقی‌مانده‌ی ناشناخته: اندازه‌گیری متن فارسی با شکل‌دهی. دو بلوکر بالا مستقیماً این فیچر را تهدید می‌کنند: ریسک باینری‌های ایمیج (اینجا Inkscape/Ghostscript/poppler/فونت فارسی) و fallback خاموش provider موک (مشتری پول بدهد و طرح synthetic بگیرد).\n\nSource: docs/ai-print-platform/ROADMAP.md:27",
+    "status": "Open",
+    "source": "docs/ai-print-platform/ROADMAP.md:27"
+  },
+  {
+    "app": "ai-print-platform",
+    "subject": "همگام‌سازی پلاگین وردپرس با سرویس‌های TS",
+    "description": "همگام‌سازی پلاگین وردپرس با سرویس‌های TS — منبع حقیقت دوگانه: SERVICE_CATALOG (TS) و ProductFields::SERVICES (PHP) — sync دستیه، اضافه‌کردن سرویس جدید نیاز به تغییر هر دو فایل داره.\n\nSource: docs/ai-print-platform/ROADMAP.md:31",
+    "status": "Open",
+    "source": "docs/ai-print-platform/ROADMAP.md:31"
+  },
+  {
+    "app": "ai-print-platform",
+    "subject": "استراتژی چرخش کلید رمزنگاری",
+    "description": "استراتژی چرخش کلید رمزنگاری — deployment/CHECKLIST.md بند ۷ هشدار می‌ده «بعد از تنظیم AIPP_ENCRYPTION_KEY هرگز عوضش نکن، کلیدهای provider موجود decrypt نمی‌شن» ولی رویه‌ی چرخش/رمزنگاری مجدد مستند نیست.\n\nSource: docs/ai-print-platform/ROADMAP.md:32",
+    "status": "Open",
+    "source": "docs/ai-print-platform/ROADMAP.md:32"
+  },
+  {
+    "app": "bazaar",
+    "subject": "فاز ۲۵ — دو پوستهٔ رابط کاربری",
+    "description": "فاز ۲۵ — دو پوستهٔ رابط کاربری\n\nمحرک: بررسی میدانی نرم‌افزارهای حسابداری مشهد، ۱۴۰۵/۰۶/۲۶\n\nSource: docs/bazaar/ROADMAP.md:36",
+    "status": "Open",
+    "source": "docs/bazaar/ROADMAP.md:36"
+  },
+  {
+    "app": "bazaar",
+    "subject": "/settings",
+    "description": "/settings: نام نمایشی، تلفن، آدرس، فوتر و لوگوی فیش، خاموش/روشن کردن ماژول‌های\n  «طرح شرکت پشتیبان» و «نمایشگاه»، گرد کردن مبلغ نقدی، و مدیریت ترمینال‌های کارتخوان\n\nSource: docs/bazaar/ROADMAP.md:63",
+    "status": "Open",
+    "source": "docs/bazaar/ROADMAP.md:63"
+  },
+  {
+    "app": "bazaar",
+    "subject": "/invoices",
+    "description": "/invoices: فهرست فاکتورها با جست‌وجو، فیلتر وضعیت، وضعیت پرداخت، تأیید پیش‌فاکتور،\n  و چاپ دوبارهٔ فیش\n\nSource: docs/bazaar/ROADMAP.md:65",
+    "status": "Open",
+    "source": "docs/bazaar/ROADMAP.md:65"
+  },
+  {
+    "app": "bazaar",
+    "subject": "docker-compose.bazaar-standalone.yml + scripts/deploy/install-bazaar.sh:",
+    "description": "docker-compose.bazaar-standalone.yml + scripts/deploy/install-bazaar.sh:\n  نصب خودبسنده روی یک ماشین تازه، فقط با Docker\n\nSource: docs/bazaar/ROADMAP.md:67",
+    "status": "Open",
+    "source": "docs/bazaar/ROADMAP.md:67"
+  },
+  {
+    "app": "bazaar",
+    "subject": "seed-prod.js پارامتری شد (نام/اسلاگ سازمان، ایمیل ادمین، فلگ ماژول‌ها)",
+    "description": "seed-prod.js پارامتری شد (نام/اسلاگ سازمان، ایمیل ادمین، فلگ ماژول‌ها)\n\nSource: docs/bazaar/ROADMAP.md:69",
+    "status": "Open",
+    "source": "docs/bazaar/ROADMAP.md:69"
+  },
+  {
+    "app": "bazaar",
+    "subject": "⚠️ مرز با سفیدلیست فاز ۳ (پیوست ۲). SponsorMember (فهرست پرسنل شرکت پشتیبان)",
+    "description": "⚠️ مرز با سفیدلیست فاز ۳ (پیوست ۲). SponsorMember (فهرست پرسنل شرکت پشتیبان)\n  پروفایل مشتری نیست و عمداً شمارهٔ موبایل ندارد. وقتی این فاز ساخته می‌شود،\n  Customer (کلید = موبایل) یک رابطهٔ اختیاری به SponsorMember می‌گیرد؛ آن دو در\n  هم ادغام نمی‌شوند. شمارهٔ موبایل خرید فعلاً در Invoice.customerPhone است و مهاجرتش\n  به Customer کار همین فاز است.\n\nSource: docs/bazaar/ROADMAP.md:81",
+    "status": "Open",
+    "source": "docs/bazaar/ROADMAP.md:81"
+  },
+  {
+    "app": "bazaar",
+    "subject": "کد ملی با بارکدخوان از روی کارت ملی خوانده می‌شود (کارت ملی هوشمند بارکد دارد)",
+    "description": "کد ملی با بارکدخوان از روی کارت ملی خوانده می‌شود (کارت ملی هوشمند بارکد دارد)\n\nSource: docs/bazaar/ROADMAP.md:86",
+    "status": "Open",
+    "source": "docs/bazaar/ROADMAP.md:86"
+  },
+  {
+    "app": "bazaar",
+    "subject": "اگر تصویر کارت ملی گرفته شود، با OCR نام، نام خانوادگی، تاریخ تولد و نام پدر",
+    "description": "اگر تصویر کارت ملی گرفته شود، با OCR نام، نام خانوادگی، تاریخ تولد و نام پدر\n  استخراج و برای تأیید به کاربر نشان داده شود\n\nSource: docs/bazaar/ROADMAP.md:87",
+    "status": "Open",
+    "source": "docs/bazaar/ROADMAP.md:87"
+  },
+  {
+    "app": "bazaar",
+    "subject": "⚠️ این‌جا دادهٔ هویتی جمع می‌شود",
+    "description": "⚠️ این‌جا دادهٔ هویتی جمع می‌شود: کد ملی و تصویر کارت ملی. محرمانگی، دسترسی\n  محدود به نقش، و سیاست نگه‌داری باید پیش از پیاده‌سازی تعیین شود — نه بعدش.\n\nSource: docs/bazaar/ROADMAP.md:89",
+    "status": "Open",
+    "source": "docs/bazaar/ROADMAP.md:89"
+  },
+  {
+    "app": "bazaar",
+    "subject": "ظرف برگشتی. شیره در دبه خریداری می‌شود؛ وزن دبه از محصول کم است ولی خود دبه",
+    "description": "ظرف برگشتی. شیره در دبه خریداری می‌شود؛ وزن دبه از محصول کم است ولی خود دبه\n  برای ما می‌ماند و ارزش دارد. مدل امروز تک‌خروجی است. تا آن فاز، **راه‌حل موقت در\n  ورود داده: مقدار فاکتور خرید به وزن خالص محصول** ثبت شود نه وزن ناخالص —\n  آن‌وقت بهای واحد درست درمی‌آید و فقط خود ظرف ردیابی نمی‌شود.\n\nSource: docs/bazaar/ROADMAP.md:97",
+    "status": "Open",
+    "source": "docs/bazaar/ROADMAP.md:97"
+  },
+  {
+    "app": "bazaar",
+    "subject": "دارایی ثابت. ⚠️ ظرف قابل‌استفادهٔ مجدد دارایی ثابت نیست، مادهٔ بسته‌بندی",
+    "description": "دارایی ثابت. ⚠️ ظرف قابل‌استفادهٔ مجدد دارایی ثابت نیست، مادهٔ بسته‌بندی\n  انبارشدنی است. دارایی ثابت یعنی خودرو، تجهیزات، یخچال. این تفکیک مهم است چون\n  استهلاک هزینهٔ دوره است و پیش از تقسیم سود از آن کم می‌شود؛ بدون این ماژول،\n  سود خالصی که بین شرکا و سرمایه‌گذارها تقسیم می‌شود بیش‌برآورد است.\n\nSource: docs/bazaar/ROADMAP.md:114",
+    "status": "Open",
+    "source": "docs/bazaar/ROADMAP.md:114"
+  },
+  {
+    "app": "bazaar",
+    "subject": "کارتن — تصمیم صریح: ثبت نمی‌شود. فقط برای جابه‌جایی است و آخرش بازیافت",
+    "description": "کارتن — تصمیم صریح: ثبت نمی‌شود. فقط برای جابه‌جایی است و آخرش بازیافت\n  می‌شود. این را نوشتیم تا بعداً کسی «برای یکدستی» اضافه‌اش نکند.\n\nSource: docs/bazaar/ROADMAP.md:118",
+    "status": "Open",
+    "source": "docs/bazaar/ROADMAP.md:118"
+  },
+  {
+    "app": "bazaar",
+    "subject": "./scripts/ops/ledger.sh claim --app bazaar --title \"مدیر",
+    "description": "./scripts/ops/ledger.sh claim --app bazaar --title \"مدیر — bazaar / فاز ۱۷ (BZR-M18)\".\n\nSource: docs/bazaar/tasks/phase-17/HANDOFF.md:51",
+    "status": "Open",
+    "session_code": "BZR-M18",
+    "source": "docs/bazaar/tasks/phase-17/HANDOFF.md:51"
+  },
+  {
+    "app": "bazaar",
+    "subject": "**Fixture fix (new small card, impl-build, owns packages/core/database/prisma/bazaar/scripts/phase17-verify-fixture.ts",
+    "description": "**Fixture fix (new small card, impl-build, owns packages/core/database/prisma/bazaar/scripts/phase17-verify-fixture.ts\n   + VERIFY_ENV.md):** the fixture hardcodes purchaseUnitCost: 0 on every InvoiceItem/SalesReturnItem\n   (phase17-verify-fixture.ts:642,829,887), so the RETURN StockMove (unitCost 0) is the latest inbound move and\n   zeroes the PERIOD_END valuation (diagnosed by card ۱۶). Snapshot the product's real cost like the POS does.\n   The fixture DB bazaar_phase17_verify already holds an OPEN ۱۴۰۵ ف۱ period and two stray snapshots from run A\n   (an OPENING_SEED at the wrong instant, a PERIOD_END with value 0) — the card should **drop and recreate the\n   DB** (migrate deploy + script) so card ۱۳ starts clean. App runs on :4105 (next dev -p 4105 in apps/bazaar;\n   PORT= is ignored); restart it after the DB is recreated.\n\nSource: docs/bazaar/tasks/phase-17/HANDOFF.md:52",
+    "status": "Open",
+    "source": "docs/bazaar/tasks/phase-17/HANDOFF.md:52"
+  },
+  {
+    "app": "bazaar",
+    "subject": "Card ۱۷ can go in parallel with the fixture fix (disjoint paths). Then card ۱۳ run A, then run B",
+    "description": "Card ۱۷ can go in parallel with the fixture fix (disjoint paths). Then card ۱۳ run A, then run B — prompts: see\n   how run A was dispatched (card ۱۳ header dispatch: line). Run A's first pass: ✅ rows ۱ ۲ ۳ ۱۶ ۲۰; login is\n   provider password, field identifier (not email) — tell the verifier.\n\nSource: docs/bazaar/tasks/phase-17/HANDOFF.md:60",
+    "status": "Open",
+    "source": "docs/bazaar/tasks/phase-17/HANDOFF.md:60"
+  },
+  {
+    "app": "bazaar",
+    "subject": "Open question to raise (architect or ۰۴, not urgent)",
+    "description": "Open question to raise (architect or ۰۴, not urgent)\n\nvalueStockAt (lib/inventory/valuation.ts) costs stock by the latest inbound move with non-null unitCost,\n\nSource: docs/bazaar/tasks/phase-17/HANDOFF.md:64",
+    "status": "Open",
+    "source": "docs/bazaar/tasks/phase-17/HANDOFF.md:64"
+  },
+  {
+    "app": "core",
+    "subject": "🔲 کار بعدی (اولویت‌بندی‌شده)",
+    "description": "🔲 کار بعدی (اولویت‌بندی‌شده)\n\n\n\nSource: docs/core/ROADMAP.md:15",
+    "status": "Open",
+    "source": "docs/core/ROADMAP.md:15"
+  },
+  {
+    "app": "core",
+    "subject": "ai-print اصلاً i18next واقعی نداره",
+    "description": "ai-print اصلاً i18next واقعی نداره — providers/i18n-provider.tsx فقط DirectionProvider خالیه، بدون fa.json/en.json. رشته‌های @atlas/ui در این اپ امن fallback به انگلیسی می‌کنن (بدون کرش) ولی فارسی نشون نمی‌دن. باید مثل ۴ اپ دیگه i18next واقعی راه‌اندازی بشه.\n\nSource: docs/core/ROADMAP.md:18",
+    "status": "Open",
+    "source": "docs/core/ROADMAP.md:18"
+  },
+  {
+    "app": "core",
+    "subject": "aatilis-panel's react-i18next/i18next یک major عقب‌تره (^15.5.3/^25.2.1 در برابر ^17.0.7/^26.0.10 بقیه). چون packages/core/ui این‌ها رو pee…",
+    "description": "aatilis-panel's react-i18next/i18next یک major عقب‌تره (^15.5.3/^25.2.1 در برابر ^17.0.7/^26.0.10 بقیه). چون packages/core/ui این‌ها رو peerDependency اعلام کرده، instance فیزیکی جدا resolve می‌شه و useTranslation() داخل کامپوننت‌های @atlas/ui Context مربوط به I18nextProvider این اپ رو نمی‌بینه — فارسی نشون نمی‌ده (fallback امن به انگلیسی). نیاز به آپدیت dependencyهای i18next این اپ.\n\nSource: docs/core/ROADMAP.md:19",
+    "status": "Open",
+    "source": "docs/core/ROADMAP.md:19"
+  },
+  {
+    "app": "core",
+    "subject": "packages/core/database/prisma/schema.prisma (schema پایه، غیر per-app) و اسکریپت db:generate مربوطه به‌نظر از قبل از تفکیک per-app باقی‌مان…",
+    "description": "packages/core/database/prisma/schema.prisma (schema پایه، غیر per-app) و اسکریپت db:generate مربوطه به‌نظر از قبل از تفکیک per-app باقی‌مانده و بلااستفاده‌اند؛ چون هنوز url = env(...) دارند، تحت Prisma 7 اگر اجرا بشن خطا می‌دن. نیاز به بررسی و حذف یا migrate.\n\nSource: docs/core/ROADMAP.md:24",
+    "status": "Open",
+    "source": "docs/core/ROADMAP.md:24"
+  },
+  {
+    "app": "core",
+    "subject": "aatilis-panel's app/components/layouts در برابر layouts/ و app/components/partials در برابر partials/",
+    "description": "aatilis-panel's app/components/layouts در برابر layouts/ و app/components/partials در برابر partials/: دو مسیر near-duplicate با liveness مخلوط (تأیید شده در history/migration/UI_CONSOLIDATION_PLAN.md، بخش پایانی) — نیاز به بررسی فایل‌به‌فایل جدا.\n\nSource: docs/core/ROADMAP.md:25",
+    "status": "Open",
+    "source": "docs/core/ROADMAP.md:25"
+  },
+  {
+    "app": "core",
+    "subject": "ارتقای TypeScript به v7 (native/Go compiler)",
+    "description": "ارتقای TypeScript به v7 (native/Go compiler) — متوقف. next build/eslint هنوز به Compiler API کلاسیک وابسته‌اند. جزئیات کامل و شرط شروع دوباره در history/migration/TYPESCRIPT_7_UPGRADE.md.\n\nSource: docs/core/ROADMAP.md:28",
+    "status": "Open",
+    "source": "docs/core/ROADMAP.md:28"
+  },
+  {
+    "app": "core",
+    "subject": "هشدار کنسول next-themes با React 19.2",
+    "description": "هشدار کنسول next-themes با React 19.2 — \"Encountered a script tag while rendering React component\" از داخل ThemeProvider (packages/core/ui/providers/theme-provider.tsx). کد ما با مرجع Metronic (vendor/metronic/.../providers/theme-provider.tsx) دقیقاً یکسانه — علت، خودِ next-themes است که برای جلوگیری از چشمک‌زدن تم یک <script> داخلی رندر می‌کنه و React 19.2 برای این الگو هشدار سخت‌گیرانه‌ی جدیدی اضافه کرده. آخرین نسخه‌ی next-themes (0.4.6) هنوز این مورد را رفع نکرده (نسخه‌ی 1.0.0-beta از 2022 متروک است). Metronic خودش با react@19.1.1 پین شده (نه 19.2.4 مثل ما) و به همین دلیل این هشدار رو نمی‌بینه. فقط یک هشدار dev-only بدون تأثیر عملکردی است — تصمیم فعلی: نادیده گرفتن. اگر بعداً next-themes آپدیت شد یا خواستیم React رو به‌طور عمدی downgrade/pin کنیم، این‌جا برگردیم.\n\nSource: docs/core/ROADMAP.md:29",
+    "status": "Open",
+    "source": "docs/core/ROADMAP.md:29"
+  },
+  {
+    "app": "core",
+    "subject": "Does IMPLEMENTATION_MANAGEMENT.md §2-0 need updating for card 13's new --json key?",
+    "description": "Does IMPLEMENTATION_MANAGEMENT.md §2-0 need updating for card 13's new --json key?\n  open --json now returns three keys: open, running_unclaimed, running_closed_but_alive.\n  CORE-M2 asked to be told if key names changed so it could align §2-0. **This message is\n  owed and was not sent** — the session ran out of context first. Sending it is the first\n  item below.\n\nSource: docs/core/tasks/ledger/HANDOFF.md:70",
+    "status": "Open",
+    "session_code": "CORE-M2",
+    "source": "docs/core/tasks/ledger/HANDOFF.md:70"
+  },
+  {
+    "app": "core",
+    "subject": "add-session writes cost_usd",
+    "description": "add-session writes cost_usd: 0 when the cost is unknown rather than omitting the\n  field. Misleading data in a cost ledger. One-line fix; Saeed was told and has not ruled.\n\nSource: docs/core/tasks/ledger/HANDOFF.md:75",
+    "status": "Open",
+    "source": "docs/core/tasks/ledger/HANDOFF.md:75"
+  },
+  {
+    "app": "core",
+    "subject": "render prints the full why, and rows now carry paragraph-length justifications, so",
+    "description": "render prints the full why, and rows now carry paragraph-length justifications, so\n  the markdown table is unreadable. show truncates and best prints in full — both\n  correct for what they are. render wants truncation. CORE-M2 agrees and notes the\n  three must not be unified: best prints in full *on purpose*, because it answers one\n  specific question.\n\nSource: docs/core/tasks/ledger/HANDOFF.md:77",
+    "status": "Open",
+    "session_code": "CORE-M2",
+    "source": "docs/core/tasks/ledger/HANDOFF.md:77"
+  },
+  {
+    "app": "core",
+    "subject": "Message CORE-M2 that card 13 landed (fd1a5842) and that open --json now has",
+    "description": "Message CORE-M2 that card 13 landed (fd1a5842) and that open --json now has\n   three keys (open, running_unclaimed, running_closed_but_alive), so it can align\n   IMPLEMENTATION_MANAGEMENT.md §2-0. It explicitly asked to be told. Use ListAgents\n   to find it; its title is مدیر — زیرساخت (CORE-M2).\n\nSource: docs/core/tasks/ledger/HANDOFF.md:119",
+    "status": "Open",
+    "session_code": "CORE-M2",
+    "source": "docs/core/tasks/ledger/HANDOFF.md:119"
+  },
+  {
+    "app": "core",
+    "subject": "Ask Saeed whether he wants the two cosmetic fixes carded (cost_usd",
+    "description": "Ask Saeed whether he wants the two cosmetic fixes carded (cost_usd: 0, render\n   truncation). Both are one-card jobs and neither blocks anything. If yes, they are a\n   single impl-chore/impl-build card against scripts/ops/ledger.sh only.\n\nSource: docs/core/tasks/ledger/HANDOFF.md:123",
+    "status": "Open",
+    "source": "docs/core/tasks/ledger/HANDOFF.md:123"
+  },
+  {
+    "app": "core",
+    "subject": "Do not re-open any ledger decision listed above, and do not touch",
+    "description": "Do not re-open any ledger decision listed above, and do not touch\n   docs/core/ops/ledger/*.jsonl by hand — the three data files currently have\n   uncommitted rows belonging to other live sessions. Test via ATLAS_LEDGER_DIR.\n\nSource: docs/core/tasks/ledger/HANDOFF.md:126",
+    "status": "Open",
+    "source": "docs/core/tasks/ledger/HANDOFF.md:126"
+  },
+  {
+    "app": "core",
+    "subject": "If nothing above is wanted, this phase is done",
+    "description": "If nothing above is wanted, this phase is done — close the CORE-M3 session row\n   with ledger.sh close --code CORE-M3 and stop. There is no card 14.\n\nSource: docs/core/tasks/ledger/HANDOFF.md:129",
+    "status": "Open",
+    "session_code": "CORE-M3",
+    "source": "docs/core/tasks/ledger/HANDOFF.md:129"
+  },
+  {
+    "app": "core",
+    "subject": "vekalat-khaneh.ir",
+    "description": "vekalat-khaneh.ir — awaiting Saeed. It was 502, then hung, then recovered on its\n   own; no cause was found and no evidence trail exists. The deployment is temporary, on\n   another project's infrastructure (بنیاد رشد cluster), behind a single wireguard tunnel\n   and one DNAT rule, with backups explicitly out of scope and never done, and no uptime\n   monitoring. Resolution: either add monitoring with history so the next occurrence leaves\n   evidence, or move it off borrowed infrastructure. One request of five measured 5.8s\n   against ~0.5s for the rest — the profile is not flat.\n\nSource: docs/core/tasks/ledger-claim/HANDOFF.md:55",
+    "status": "Open",
+    "source": "docs/core/tasks/ledger-claim/HANDOFF.md:55"
+  },
+  {
+    "app": "core",
+    "subject": "cpu-powerlimit.service's malformed Documentation= URL",
+    "description": "cpu-powerlimit.service's malformed Documentation= URL — a one-line sudo fix\n   still open from CORE-M2. Not this repo's business; mention only if it comes up.\n\nSource: docs/core/tasks/ledger-claim/HANDOFF.md:62",
+    "status": "Open",
+    "session_code": "CORE-M2",
+    "source": "docs/core/tasks/ledger-claim/HANDOFF.md:62"
+  },
+  {
+    "app": "core",
+    "subject": "س۴ is closed (fd199c83), so ignore any older handoff that still lists it as",
+    "description": "س۴ is closed (fd199c83), so ignore any older handoff that still lists it as\n   pending.\n\nSource: docs/core/tasks/ledger-claim/HANDOFF.md:64",
+    "status": "Open",
+    "source": "docs/core/tasks/ledger-claim/HANDOFF.md:64"
+  },
+  {
+    "app": "core",
+    "subject": "Ask Saeed for the vekalat-khaneh.ir decision (open question 1). It is the only",
+    "description": "Ask Saeed for the vekalat-khaneh.ir decision (open question 1). It is the only\n   item blocking on him and it concerns a live contracted customer site.\n\nSource: docs/core/tasks/ledger-claim/HANDOFF.md:116",
+    "status": "Open",
+    "source": "docs/core/tasks/ledger-claim/HANDOFF.md:116"
+  },
+  {
+    "app": "core",
+    "subject": "Write ت۴۲ in PITFALLS.md as soon as that file is clean",
+    "description": "Write ت۴۲ in PITFALLS.md as soon as that file is clean — git status --short\n   docs/core/playbook/PITFALLS.md. Re-check the next free pitfall number first; it was ت۴۲\n   on 2026-10-10 but another session was mid-edit.\n\nSource: docs/core/tasks/ledger-claim/HANDOFF.md:118",
+    "status": "Open",
+    "source": "docs/core/tasks/ledger-claim/HANDOFF.md:118"
+  },
+  {
+    "app": "core",
+    "subject": "Claim a fresh code. This session's row is closed-but-alive",
+    "description": "Claim a fresh code. This session's row is closed-but-alive — the sibling\n   CORE-M4 closed the shared code. Run ./scripts/ops/ledger.sh open --app core and\n   claim a new code rather than reusing CORE-M4; the claim self-collision bug is fixed\n   now, so the number you get is trustworthy.\n\nSource: docs/core/tasks/ledger-claim/HANDOFF.md:121",
+    "status": "Open",
+    "session_code": "CORE-M4",
+    "source": "docs/core/tasks/ledger-claim/HANDOFF.md:121"
+  },
+  {
+    "app": "core",
+    "subject": "Do not touch AAT-M2 / AAT-M3. Both are live sessions with their own managers. If",
+    "description": "Do not touch AAT-M2 / AAT-M3. Both are live sessions with their own managers. If\n   they report something that belongs to the infrastructure line, take it as a handover, not\n   as your own card.\n\nSource: docs/core/tasks/ledger-claim/HANDOFF.md:125",
+    "status": "Open",
+    "session_code": "AAT-M2",
+    "source": "docs/core/tasks/ledger-claim/HANDOFF.md:125"
+  },
+  {
+    "app": "etebar",
+    "subject": "🔲 کار بعدی (به ترتیب اولویت طبق tasks/mvp/TASKS.md)",
+    "description": "🔲 کار بعدی (به ترتیب اولویت طبق tasks/mvp/TASKS.md)\n\n\n\nSource: docs/etebar/ROADMAP.md:33",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:33"
+  },
+  {
+    "app": "etebar",
+    "subject": "فلوی ثبت‌نام خودکار فروشگاه",
+    "description": "فلوی ثبت‌نام خودکار فروشگاه — در مسیر جدید ورود (/login)، وقتی شماره موبایل پیدا نشه و کاربر «فروشگاه هستم» رو انتخاب کنه، فعلاً فقط یک پیام placeholder نشون داده می‌شه («در حال حاضر، افزودن فروشگاه توسط مدیریت امکان‌پذیر است»). باید طبق PROJECT_CONTEXT.md (بخش Supplier) یک فلوی مشابه ثبت‌نام پرسنل (OTP + جمع‌آوری اطلاعات) طراحی و پیاده بشه که در نهایت یک Supplier واقعی (نه Personnel جعلی مثل باگ صفحه‌ی قدیمی /register) بسازه و role: SUPPLIER رو درست ست کنه.\n\nSource: docs/etebar/ROADMAP.md:38",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:38"
+  },
+  {
+    "app": "etebar",
+    "subject": "بخش‌های «به زودی» منوی پرسنل",
+    "description": "بخش‌های «به زودی» منوی پرسنل — اعتبارات، خریدهای اعتباری، معرفی‌نامه‌ها، اقساط و فروشگاه‌ها الان در منوی کناری پرسنل به‌صورت غیرفعال/«به زودی» نشون داده می‌شن (طبق تصمیم صریح کاربر، نه به این معنی که فیچرشون ناقصه — بلکه UI اختصاصی پرسنل برای این بخش‌ها هنوز طراحی نشده). باید یکی‌یکی صفحه‌ی مخصوص پرسنل (scoped به داده‌ی خودش) طراحی و این آیتم‌ها فعال بشن.\n\nSource: docs/etebar/ROADMAP.md:39",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:39"
+  },
+  {
+    "app": "etebar",
+    "subject": "org resolver برای ثبت‌نام پرسنل شاغل و بازنشسته (فرض تک‌سازمانی",
+    "description": "org resolver برای ثبت‌نام پرسنل شاغل و بازنشسته (فرض تک‌سازمانی — بررسی‌شده و تأیید شد ۱۴۰۵/۰۶/۲۴) —\n  POST /api/auth/personnel/retired/create از db.organization.findFirst() بدون هیچ فیلتری برای\n  تعیین سازمان استفاده می‌کنه؛ POST /api/auth/personnel/verify هم پرسنل را فقط با\n  personnelCode/nationalCode پیدا می‌کنه، بدون organizationId در where (یعنی روی\n  دیتابیسی با چند سازمان، اگه دو سازمان کد پرسنلی/کد ملی یکسان داشته باشن، اولین match — از هر\n  سازمانی — برنده می‌شه). در ممیزی مستقل فاز ۶ با دیتابیس dev واقعی (که چند سازمان همزمان دارد:\n  سازمان‌های آزمایشی + «تعاونی مصرف کارکنان شرکت گاز استان خراسان رضوی») این عملاً رخ داد — یک\n  تست ثبت‌نام بازنشستهٔ آزمایشی به‌جای سازمان تست، روی رکورد سازمان واقعی مشتری نشست (پاک شد).\n  امروز بی‌خطر است چون هر دیپلوی on-prem فقط یک سازمان واقعی دارد، ولی **قبل از اضافه‌شدن دومین\n  سازمان واقعی به همین دیتابیس، یا حتی برای تست دستی روی دیتابیس dev مشترک، باید حل شود** — یا با\n  یک قدم انتخاب سازمان (کد دعوت/subdomain)، یا با قفل‌کردن این دو endpoint پشت count() === 1.\n\nSource: docs/etebar/ROADMAP.md:40",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:40"
+  },
+  {
+    "app": "etebar",
+    "subject": "صفحات Edit",
+    "description": "صفحات Edit — contracts/[id]/edit, credits/[id]/edit, expenses/[id]/edit فقط stub متنی‌اند، فرم واقعی ندارند. (تسک‌های ۴.۱–۴.۳)\n\nSource: docs/etebar/ROADMAP.md:53",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:53"
+  },
+  {
+    "app": "etebar",
+    "subject": "استانداردسازی تاریخ جلالی",
+    "description": "استانداردسازی تاریخ جلالی — ۳۲ مورد toLocaleDateString('fa-IR') غیراستاندارد در ۱۹ فایل باقی مانده؛ باید با @atlas/persian-date جایگزین بشه. (تسک ۷). توجه: یک باگ واقعی در toGregorian() (تبدیل شمسی→میلادی که اصلاً کار نمی‌کرد) در ۱۴۰۵/۰۴/۲۳ رفع شد — روی این تسک هم تأثیر داره.\n\nSource: docs/etebar/ROADMAP.md:54",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:54"
+  },
+  {
+    "app": "etebar",
+    "subject": "رفع RTL هدر",
+    "description": "رفع RTL هدر — بخش breadcrumb (پیشوند نام سامانه + جهت chevron) در ۱۴۰۵/۰۴/۲۳ رفع شد؛ me-auto→ms-auto در اکشن‌های هدر هنوز چک نشده. (تسک ۶.۳)\n\nSource: docs/etebar/ROADMAP.md:55",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:55"
+  },
+  {
+    "app": "etebar",
+    "subject": "مدیریت سازمان‌ها",
+    "description": "مدیریت سازمان‌ها — فقط صفحه‌ی لیست موجوده؛ new/edit/detail وجود ندارند. (تسک‌های ۵.۱–۵.۳)\n\nSource: docs/etebar/ROADMAP.md:58",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:58"
+  },
+  {
+    "app": "etebar",
+    "subject": "UI تسویه‌ی حقوق (Payroll Settlement)",
+    "description": "UI تسویه‌ی حقوق (Payroll Settlement) — API کامل، UI دو-تبی (کسورات حقوق + تسویه‌ی تأمین‌کننده) باقی مانده.\n\nSource: docs/etebar/ROADMAP.md:59",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:59"
+  },
+  {
+    "app": "etebar",
+    "subject": "گزارشات پیشرفته",
+    "description": "گزارشات پیشرفته — صفحات پایه با KPI card موجودن، نمودار و جداول تفصیلی (تفکیک ماهانه بر اساس تأمین‌کننده، جزئیات پرسنل، تفکیک سود/زیان) باقی مانده. (تسک ۸)\n\nSource: docs/etebar/ROADMAP.md:60",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:60"
+  },
+  {
+    "app": "etebar",
+    "subject": "کیفیت TypeScript",
+    "description": "کیفیت TypeScript — ۳ مورد any/as any باقی‌مانده در credit-detail.tsx. (تسک‌های ۱۰.۱–۱۰.۲)\n\nSource: docs/etebar/ROADMAP.md:61",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:61"
+  },
+  {
+    "app": "etebar",
+    "subject": "ارزش سهم پویا و تاریخ‌دار (ایده‌ی معوق، ۱۴۰۵/۰۶/۲۶)",
+    "description": "ارزش سهم پویا و تاریخ‌دار (ایده‌ی معوق، ۱۴۰۵/۰۶/۲۶) — SHARE_UNIT_PRICE_RIAL (۱٬۰۰۰٬۰۰۰ ریال) در lib/utils/shares.ts هاردکد است. برخلاف کارمزد صدور (که مبلغش روی SharePurchase.feeAmount هر فاکتور ذخیره می‌شود و پویا کردنش گذشته را دست نمی‌زند)، قیمت سهم در محاسبهٔ ارزش سهام موجود (shares/me, shares/stats, داشبورد پرسنل) و ستون «ارزش مبلغ اسمی هر سهم» خروجی اتاق تعاون هم استفاده می‌شود — یعنی صرفاً منتقل‌کردنش به SystemSetting ارزش‌های تاریخی را بازنویسی می‌کند. طبق تصمیم کاربر فعلاً پیاده نمی‌شود؛ وقتی لازم شد باید برنامهٔ مفصل جدا ریخته شود: تاریخچهٔ ارزش اسمی (مدل جدید با بازهٔ اعتبار)، تفکیک «ارزش اسمی زمان خرید» از «ارزش روز»، و اثرش روی خروجی اتاق تعاون و افزایش سرمایه.\n\nSource: docs/etebar/ROADMAP.md:62",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:62"
+  },
+  {
+    "app": "etebar",
+    "subject": "خرید سهم به‌صورت نقد+قسط (ایده‌ی معوق، ۱۴۰۵/۰۴/۲۳)",
+    "description": "خرید سهم به‌صورت نقد+قسط (ایده‌ی معوق، ۱۴۰۵/۰۴/۲۳) — طبق فرم کاغذی عضویت، خرید سهم می‌تونه «نقداً + الباقی طی حداکثر ۳ قسط» باشه. از نظر فنی، مکانیزم مشابهش (نقد + تقسیم به اقساط + گزارش ماهانه به مالی) از قبل برای خرید اعتباری (CreditRequest/Installment) پیاده‌سازی شده — طبق تأیید صریح کاربر، فعلاً پیاده‌سازی نمی‌شه؛ فقط خرید نقدی زیبال (فعلی) فعاله. اگه بعداً لازم شد، احتمالاً می‌شه از همون فرمول تقسیم قسط (installment-calc.ts) برای خرید سهم هم استفاده کرد.\n\nSource: docs/etebar/ROADMAP.md:63",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:63"
+  },
+  {
+    "app": "etebar",
+    "subject": "[ ] Mirror روی هارددیسک‌های خارجی",
+    "description": "[ ] Mirror روی هارددیسک‌های خارجی — بعد از وصل‌شدن ۱-۲ هارد HDD به سرور on-premise توسط کاربر، یک sync دوره‌ای (rsync یا مشابه) از مسیر بک‌آپ فعلی روی آن هاردها راه‌اندازی شود (محافظت در برابر خرابی دیسک اصلی سرور).\n\nSource: docs/etebar/ROADMAP.md:69",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:69"
+  },
+  {
+    "app": "etebar",
+    "subject": "[ ] بک‌آپ خارج از محل تعاونی (off-site)",
+    "description": "[ ] بک‌آپ خارج از محل تعاونی (off-site) — نگهداری یک نسخه از بک‌آپ در یک مکان فیزیکی دیگر (خارج از ساختمان تعاونی)، از راه تونل WireGuard موجود یا یک مقصد بیرونی دیگر؛ محافظت در برابر سرقت/آتش‌سوزی/خرابی کامل محل.\n\nSource: docs/etebar/ROADMAP.md:70",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:70"
+  },
+  {
+    "app": "etebar",
+    "subject": "[ ] تست بازیابی (restore drill)",
+    "description": "[ ] تست بازیابی (restore drill) — بعد از پیاده‌سازی دو مورد بالا، یک بازیابی واقعی از بک‌آپ تست و نتیجه مستند شود.\n\nSource: docs/etebar/ROADMAP.md:71",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:71"
+  },
+  {
+    "app": "etebar",
+    "subject": "requireTenant() در خود route، نه اتکا به میدلور.",
+    "description": "requireTenant() در خود route، نه اتکا به میدلور.\n\nSource: docs/etebar/ROADMAP.md:91",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:91"
+  },
+  {
+    "app": "etebar",
+    "subject": "پیش از stream، مالکیت از دیتابیس بررسی شود (رکوردی از آن تنانت که به این مسیر ارجاع",
+    "description": "پیش از stream، مالکیت از دیتابیس بررسی شود (رکوردی از آن تنانت که به این مسیر ارجاع\n  می‌دهد)، نه از روی مسیر — چون کلید S3 اصلاً tenantId ندارد.\n\nSource: docs/etebar/ROADMAP.md:92",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:92"
+  },
+  {
+    "app": "etebar",
+    "subject": "باکتی که مدل مالک ندارد، fail closed.",
+    "description": "باکتی که مدل مالک ندارد، fail closed.\n\nSource: docs/etebar/ROADMAP.md:94",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:94"
+  },
+  {
+    "app": "etebar",
+    "subject": "کلید فایل با crypto.randomUUID() و بدون نام اصلی فایل.",
+    "description": "کلید فایل با crypto.randomUUID() و بدون نام اصلی فایل.\n\nSource: docs/etebar/ROADMAP.md:95",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:95"
+  },
+  {
+    "app": "etebar",
+    "subject": "bucket محدود به فهرست سفید؛ folder پاک‌سازی‌شده در برابر path traversal.",
+    "description": "bucket محدود به فهرست سفید؛ folder پاک‌سازی‌شده در برابر path traversal.\n\nSource: docs/etebar/ROADMAP.md:96",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:96"
+  },
+  {
+    "app": "etebar",
+    "subject": "صفحه‌های اعتبار عضومحور",
+    "description": "صفحه‌های اعتبار عضومحور — ⬜ برنامه‌ریزی‌نشده\n\nفاز جدا، پس از «سهام من» و پیش از روشن‌کردن کلید؛ بدون آن، مقصد دکمه‌های هیرو صفحهٔ مدیریتی است (PACK credit-module-toggle §۱۰ بند ۳).\n\nSource: docs/etebar/ROADMAP.md:109",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:109"
+  },
+  {
+    "app": "etebar",
+    "subject": "features/MODULES.md همه‌ی ۱۰ ماژول را هنوز planned نشون می‌ده، در حالی که tasks/mvp/TASKS.md/tasks/IMPLEMENTATION_MAP.md تأیید می‌کنن حدود…",
+    "description": "features/MODULES.md همه‌ی ۱۰ ماژول را هنوز planned نشون می‌ده، در حالی که tasks/mvp/TASKS.md/tasks/IMPLEMENTATION_MAP.md تأیید می‌کنن حدود ۶۰٪ واقعاً پیاده‌سازی شدن. قبل از هر ادعای \"این ماژول planned است\"، به TASKS.md مراجعه کن، نه MODULES.md.\n\nSource: docs/etebar/ROADMAP.md:115",
+    "status": "Open",
+    "source": "docs/etebar/ROADMAP.md:115"
+  },
+  {
+    "app": "etebar",
+    "subject": "کارت ۲ (پرکردن محتوا)",
+    "description": "کارت ۲ (پرکردن محتوا) — در پس‌زمینه‌ی ETB-M1 dispatch شد (impl-build/opus). اگر کامیت feat(etebar): fill cooperative landing… در git log هست ⇒ card-audit و ردیف PACK؛ اگر نیست و apps/etebar/app/(landing) یا config/landing.ts کثیف است ⇒ بررسی و ادامه با کارگر؛ اگر هیچ ⇒ دوباره dispatch.\n\nSource: docs/etebar/tasks/landing/HANDOFF.md:85",
+    "status": "Open",
+    "session_code": "ETB-M1",
+    "source": "docs/etebar/tasks/landing/HANDOFF.md:85"
+  },
+  {
+    "app": "etebar",
+    "subject": "کارت ۴ — impl-verify روی dev http://localhost:3002: لندینگ ۳۷۵/۷۶۸/۱۴۴۰، بی سرریز، خروج‌شده/واردشده، login?callbackUrl=%2Fdashboard%2Fmy-sh…",
+    "description": "کارت ۴ — impl-verify روی dev http://localhost:3002: لندینگ ۳۷۵/۷۶۸/۱۴۴۰، بی سرریز، خروج‌شده/واردشده، login?callbackUrl=%2Fdashboard%2Fmy-shares روی «سهام من»، callbackUrl=/\\evil.com روی /dashboard.\n\nSource: docs/etebar/tasks/landing/HANDOFF.md:86",
+    "status": "Open",
+    "source": "docs/etebar/tasks/landing/HANDOFF.md:86"
+  },
+  {
+    "app": "etebar",
+    "subject": "نشانی dev + اسکرین‌شات به سعید (SendUserFile) ⇒ تأیید ⇒ پرسیدن تأیید deploy ⇒ ./scripts/deploy/deploy-onprem-remote.sh etebar (ONPREM_REMOT…",
+    "description": "نشانی dev + اسکرین‌شات به سعید (SendUserFile) ⇒ تأیید ⇒ پرسیدن تأیید deploy ⇒ ./scripts/deploy/deploy-onprem-remote.sh etebar (ONPREM_REMOTE_BUILD.md).\n\nSource: docs/etebar/tasks/landing/HANDOFF.md:87",
+    "status": "Open",
+    "source": "docs/etebar/tasks/landing/HANDOFF.md:87"
+  },
+  {
+    "app": "etebar",
+    "subject": "منتظر سعید",
+    "description": "منتظر سعید: (الف) برداشتن etebar.tavonigas.ir panel.tavonigas.ir از server_name در /etc/nginx/sites-available/etebar.conf ی LXC 201 — نوشتن ریموت پس از ری‌استارت سشن را classifier رد کرد؛ دستور یک‌خطی در پیام آخر ETB-M1 به سعید. (ب) انتقال آرشیو cloud-server:/www/backup/archive-tavonigas.ir-14050725/ به هارد اکسترنال سرور دفتر — نقش «مدیر — سرور دفتر» (CORE/NET زنده نیست)؛ پیشنهاد: کشیدن به dev /home ⇒ آن نقش. پس از کپی سالم، به سعید بگو وردپرس را از aaPanel حذف کند. (ج) ثبت tavonigas.ir در پنل زیبال اگر لازم است.\n\nSource: docs/etebar/tasks/landing/HANDOFF.md:88",
+    "status": "Open",
+    "session_code": "ETB-M1",
+    "source": "docs/etebar/tasks/landing/HANDOFF.md:88"
+  },
+  {
+    "app": "etebar",
+    "subject": "مخزن: ارجاع‌های etebar.tavonigas.ir (README.md:7,275، docs/core/ops/ETEBAR_ONPREM.md:115–128، scripts/deploy/clear-nginx-cache.sh:40، اسناد…",
+    "description": "مخزن: ارجاع‌های etebar.tavonigas.ir (README.md:7,275، docs/core/ops/ETEBAR_ONPREM.md:115–128، scripts/deploy/clear-nginx-cache.sh:40، اسناد تعاونی در aatilis_ops از worktree) — کارت chore.\n\nSource: docs/etebar/tasks/landing/HANDOFF.md:89",
+    "status": "Open",
+    "source": "docs/etebar/tasks/landing/HANDOFF.md:89"
+  },
+  {
+    "app": "kalapix",
+    "subject": "Pipeline محلی",
+    "description": "| ۶ | Pipeline محلی | 🚧 کد کامل — فقط تست پذیرش رسمی (pipeline کامل روی V07) باقی‌مانده | b5446660 | ۱۴۰۵/۰۶/۰۳ |\n\nSource: docs/kalapix/ROADMAP.md:18",
+    "status": "Open",
+    "source": "docs/kalapix/ROADMAP.md:18"
+  },
+  {
+    "app": "kalapix",
+    "subject": "Worker اسکرپینگ",
+    "description": "| ۷ | Worker اسکرپینگ | 🚧 کد کامل — فقط تست پذیرش رسمی (fetch زنده روی ۵۰ بارکد) باقی‌مانده | c80ca676 | ۱۴۰۵/۰۶/۰۳ |\n\nSource: docs/kalapix/ROADMAP.md:19",
+    "status": "Open",
+    "source": "docs/kalapix/ROADMAP.md:19"
+  },
+  {
+    "app": "kalapix",
+    "subject": "پروداکشن و بازنشستگی",
+    "description": "| ۸ | پروداکشن و بازنشستگی | 🚧 کد و داده روی forge بالا — تست‌های پذیرش ۶/۷ و بکاپ پروداکشن (دیسک /data از vzdump حذف شده) باقی‌مانده | 4b14b855 + ea73992f | ۱۴۰۵/۰۶/۰۹ |\n\nSource: docs/kalapix/ROADMAP.md:20",
+    "status": "Open",
+    "source": "docs/kalapix/ROADMAP.md:20"
+  },
+  {
+    "app": "kalapix",
+    "subject": "uploaded — تصویر روی ووکامرس زنده نوشته شد",
+    "description": "| uploaded — تصویر روی ووکامرس زنده نوشته شد | ۱۲۷ |\n\nSource: docs/kalapix/ROADMAP.md:89",
+    "status": "Open",
+    "source": "docs/kalapix/ROADMAP.md:89"
+  },
+  {
+    "app": "kalapix",
+    "subject": "no_image (وقت اجرا با برچسب failed)",
+    "description": "| no_image (وقت اجرا با برچسب failed) — تصویر verified نداشتیم | ۱٬۷۴۱ |\n\nSource: docs/kalapix/ROADMAP.md:90",
+    "status": "Open",
+    "source": "docs/kalapix/ROADMAP.md:90"
+  },
+  {
+    "app": "kalapix",
+    "subject": "جمع پردازش‌شده",
+    "description": "| جمع پردازش‌شده | ۱٬۸۶۸ ✓ دقیقاً برابر enqueued |\n\nSource: docs/kalapix/ROADMAP.md:91",
+    "status": "Open",
+    "source": "docs/kalapix/ROADMAP.md:91"
+  },
+  {
+    "app": "kalapix",
+    "subject": "barcode",
+    "description": "| barcode | ۱۶٬۲۰۶ | ۱۶٬۰۶۲ | ۹۹.۱۱٪ |\n\nSource: docs/kalapix/ROADMAP.md:142",
+    "status": "Open",
+    "source": "docs/kalapix/ROADMAP.md:142"
+  },
+  {
+    "app": "kalapix",
+    "subject": "excel_ref",
+    "description": "| excel_ref | ۱۳٬۲۲۸ | ۰ | ۰٪ — توضیح‌پذیر، پایین ببینید |\n\nSource: docs/kalapix/ROADMAP.md:143",
+    "status": "Open",
+    "source": "docs/kalapix/ROADMAP.md:143"
+  },
+  {
+    "app": "kalapix",
+    "subject": "similarity:*",
+    "description": "| similarity:* | ۲٬۰۳۸ | ۱٬۵۵۳ | ۷۶.۲۴٪ |\n\nSource: docs/kalapix/ROADMAP.md:144",
+    "status": "Open",
+    "source": "docs/kalapix/ROADMAP.md:144"
+  },
+  {
+    "app": "kalapix",
+    "subject": "فاز ۷ — Worker اسکرپینگ 🚧",
+    "description": "فاز ۷ — Worker اسکرپینگ 🚧\n\n(24 مورد؛ سه مورد اول)\n- بستهٔ هسته @atlas/scraper — packages/core/scraper/: هارنس Playwright (withPage، مرورگر chromium مشترک، UA/headers پیش‌فرض هم‌شکل با پایتون)، SessionStore (کوکی/هدر رمزنگاری‌شده با @atlas/crypto، پشت یک ScraperSessionRepo تزریقی — بدون وابستگی مستقیم به Prisma تا بسته کاملاً دامنه‌آزاد بماند)، withRetry/sleep، و RateLimiter (محدودساز per-domain). کاملاً بدون مفهوم بارکد/کالاپیکس در امضای عمومی — طبق معیار سه‌گانهٔ بخش ۴.۱.\n- مدل ScraperSession در schema.prisma کالاپیکس — جایگزین _load_firefox_cookies() که cookies.sqlite هاست را mount می‌کرد؛ ستون cookiesEnc با پیشوند encv1: (همان الگوی Site.wcSecret).\n- services/kalapix-worker/src/dispatcher/ — پورت image_dispatcher.py (بخش fetch pipeline؛ approve_candidates/mark_verified/mark_rejected قبلاً در فاز ۴ پورت شده بودند و repair_* طبق تصمیم قبلی پورت نمی‌شوند): dispatcher-core.ts (توابع خالص: isIranianBarcode, isValidBarcode, extractImageUrls, extractThumbnailUrls, sortUrlsByPriority, isGood/isPreferred, detectSource — با تست jest) + dispatcher.ts (ارکستراسیون ناخالص: torob مستقیم و از طریق برتینا، buildCandidates، fetchByName، searchMulti، و fetchCandidatesForBarcode که خروجی نهایی صف kalapix:fetch است).\n\nSource: docs/kalapix/ROADMAP.md:160",
+    "status": "Open",
+    "source": "docs/kalapix/ROADMAP.md:160"
+  },
+  {
+    "app": "kalapix",
+    "subject": "فاز ۸ — پروداکشن و بازنشستگی 🚧",
+    "description": "فاز ۸ — پروداکشن و بازنشستگی 🚧\n\n(19 مورد؛ سه مورد اول)\n- docker/prod/Dockerfile.api پارامتری شد: ARG SERVICE_NAME/ARG PRISMA_APP/ARG SERVICE_PORT/ARG SERVICE_HEALTH_PATH جایگزین هر ۱۱ جای هاردکد ai-print-api شدند (همان الگوی APP_NAME/PRISMA_APP که docker/prod/Dockerfile برای اپ‌های Next از قبل دارد). این فایل حالا هر سرویس Nest مونوریپو را می‌سازد، نه فقط ai-print-api. مرحلهٔ پاکسازی tsbuildinfo/dist هم از لیست دستی packages/ai-print packages/core/wp به اسکن عمومی packages/ ساده شد (امن‌تر، نیاز به دانستن وابستگی‌های هر سرویس ندارد).\n- docker/prod/entrypoint.api.sh عمومی شد: پیام‌ها از SERVICE_NAME می‌آیند؛ SKIP_MIGRATIONS=true باعث می‌شود worker مهاجرت اجرا نکند (فقط api مالک migrate deploy است — دو کانتینر روی یک دیتابیس رقابت نمی‌کنند).\n- docker/prod/Dockerfile.kalapix-worker جدید: pruner/builder روی همان node:22-bookworm ساده (کامپایل TS نیاز به مرورگر واقعی ندارد)، فقط runner از mcr.microsoft.com/playwright:v1.49.0-noble — یعنی مشکل ناسازگاری Node/pnpm که فاز ۷ روی dev image کشف کرد (Node باندل‌شده v22.11.0 در برابر نیاز pnpm@11.5.0 به ≥22.13) اینجا اصلاً بروز نمی‌کند، چون pnpm فقط در مرحلهٔ builder (Node ساده) اجرا می‌شود، نه در runner. بدون EXPOSE/HEALTHCHECK (worker پس‌زمینه‌ای بدون پورت HTTP، مثل mizban-backup موجود).\n\nSource: docs/kalapix/ROADMAP.md:253",
+    "status": "Open",
+    "source": "docs/kalapix/ROADMAP.md:253"
+  },
+  {
+    "app": "kalapix",
+    "subject": "The self-lockout PATCH guard above",
+    "description": "The self-lockout PATCH guard above — the one concrete, ready-to-write card.\n\nSource: docs/kalapix/tasks/dev/HANDOFF.md:124",
+    "status": "Open",
+    "source": "docs/kalapix/tasks/dev/HANDOFF.md:124"
+  },
+  {
+    "app": "kalapix",
+    "subject": "Card ۳۶ row ۸",
+    "description": "Card ۳۶ row ۸ — the deferred operator-flow browser screenshot. Now genuinely doable: the flow is\n   on production and there are accounts to log in with.\n\nSource: docs/kalapix/tasks/dev/HANDOFF.md:125",
+    "status": "Open",
+    "source": "docs/kalapix/tasks/dev/HANDOFF.md:125"
+  },
+  {
+    "app": "kalapix",
+    "subject": "The create() tenant-scope gap, documented in code in images.service.ts. Needs tenantId on the",
+    "description": "The create() tenant-scope gap, documented in code in images.service.ts. Needs tenantId on the\n   DTO or an auth context. Still invisible on single-tenant data.\n\nSource: docs/kalapix/tasks/dev/HANDOFF.md:127",
+    "status": "Open",
+    "source": "docs/kalapix/tasks/dev/HANDOFF.md:127"
+  },
+  {
+    "app": "kalapix",
+    "subject": "Phase ۶ and ۷ acceptance tests remain Saeed's",
+    "description": "Phase ۶ and ۷ acceptance tests remain Saeed's — phase ۷ needs a live fetch of ۵۰ barcodes (an\n   irreversible third-party action) and phase ۶ needs a raw V07 dataset nobody has located. Unchanged.\n\nSource: docs/kalapix/tasks/dev/HANDOFF.md:129",
+    "status": "Open",
+    "source": "docs/kalapix/tasks/dev/HANDOFF.md:129"
+  },
+  {
+    "app": "kalapix",
+    "subject": "UI-level hiding of approve controls for operators",
+    "description": "UI-level hiding of approve controls for operators — deliberately out of scope in card ۴۲, which\n   returns a clear Persian 403 instead. Card ۴۲'s report lists the five pages that would show one\n   (/candidates, /images, /snapp-matches, /sites, /dashboard). Only worth doing if the 403s\n   actually annoy the operators.\n\nSource: docs/kalapix/tasks/dev/HANDOFF.md:131",
+    "status": "Open",
+    "source": "docs/kalapix/tasks/dev/HANDOFF.md:131"
+  },
+  {
+    "app": "mizban",
+    "subject": "فاز ۳ — خیریه (Charity) — عمداً اختیاری/به‌تعویق‌افتاده علامت‌گذاری شده در tasks/TASKS.md (F3-1, F3-2). مدل CharityAsset/CharityLoan هنوز ا…",
+    "description": "فاز ۳ — خیریه (Charity) — عمداً اختیاری/به‌تعویق‌افتاده علامت‌گذاری شده در tasks/TASKS.md (F3-1, F3-2). مدل CharityAsset/CharityLoan هنوز اضافه نشده.\n\nSource: docs/mizban/ROADMAP.md:20",
+    "status": "Open",
+    "source": "docs/mizban/ROADMAP.md:20"
+  },
+  {
+    "app": "mizban",
+    "subject": "پرداخت‌های جزئی فاز ۴ (F4-3)",
+    "description": "پرداخت‌های جزئی فاز ۴ (F4-3) — چاپ کارت/گروه (اولویت پایین، فقط اگر مشتری پرینتر داشته باشه)، لاگ فعالیت سبک برای امنیت/ردیابی.\n\nSource: docs/mizban/ROADMAP.md:21",
+    "status": "Open",
+    "source": "docs/mizban/ROADMAP.md:21"
+  },
+  {
+    "app": "mizban",
+    "subject": "ایجاد تنانت اول در production",
+    "description": "ایجاد تنانت اول در production — bootstrap SuperAdmin کار می‌کنه، ولی ایجاد اولین تنانت/کاربر در Docker هنوز دستی است تا UI کامل بشه (deployment/CHECKLIST.md بند ۵).\n\nSource: docs/mizban/ROADMAP.md:22",
+    "status": "Open",
+    "source": "docs/mizban/ROADMAP.md:22"
+  },
+  {
+    "app": "mizban",
+    "subject": "تست زنده «اتمام دوره» روی dev DB مشترک انجام نشد",
+    "description": "تست زنده «اتمام دوره» روی dev DB مشترک انجام نشد — چون دوره‌ی ACTIVE موجود (اربعین) داده‌ی مشترک بین سشن‌هاست و بستنش می‌تونه تست‌های دیگه رو مختل کنه؛ منطق closeEvent/closedAt با tsc + مرور کد تأیید شده ولی سناریوی کامل «اتمام دوره → ریدایرکت گزارش» به‌صورت زنده کلیک نشده. ارسال واقعی کمپین پیامک هم تست نشده (کلید SMS.ir واقعی در dev نیست)؛ مسیر lookup/eligibility/duplicate/submit نظرسنجی و /l/[code] به‌صورت کامل زنده تست شدند.\n\nSource: docs/mizban/ROADMAP.md:23",
+    "status": "Open",
+    "source": "docs/mizban/ROADMAP.md:23"
+  },
+  {
+    "app": "mizban",
+    "subject": "ورود OTP پیامکی",
+    "description": "ورود OTP پیامکی — زیرساخت قالب LOGIN_OTP و sendOtp() در features/EVENT_REPORT_SURVEY_SMS.md آماده شده؛ فلوی کامل ورود با کد یکبارمصرف (برای پرسنل پنل یا تایید موبایل فرم‌های عمومی) تسک جدا.\n\nSource: docs/mizban/ROADMAP.md:27",
+    "status": "Open",
+    "source": "docs/mizban/ROADMAP.md:27"
+  },
+  {
+    "app": "mizban",
+    "subject": "صف/retry برای کمپین‌های پیامکی بزرگ",
+    "description": "صف/retry برای کمپین‌های پیامکی بزرگ — ارسال فعلی درجا و ترتیبی است؛ اگر تعداد گیرندگان از چند هزار گذشت، صف سبک + ادامه‌ی کمپین ناتمام لازم می‌شود.\n\nSource: docs/mizban/ROADMAP.md:28",
+    "status": "Open",
+    "source": "docs/mizban/ROADMAP.md:28"
+  },
+  {
+    "app": "mizban",
+    "subject": "آرشیو مقایسه‌ای دوره‌ها",
+    "description": "آرشیو مقایسه‌ای دوره‌ها — حالا که گزارش per-دوره داریم، صفحه‌ی مقایسه‌ی چند دوره (روند رشد ورودی‌ها/رضایت بین دوره‌ها) قدم طبیعی بعدی است.\n\nSource: docs/mizban/ROADMAP.md:29",
+    "status": "Open",
+    "source": "docs/mizban/ROADMAP.md:29"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "چرا یک اپ جدید (onboarding-uzify) لازم است",
+    "description": "چرا یک اپ جدید (onboarding-uzify) لازم است\n\nپیشنهاد اول این بود که مارکتینگ/لندینگ به‌صورت یک route group داخل خود aatilis-panel اضافه بشه. تصمیم نهایی این بود که یک اپ کاملاً جدا بهتره — چرخه‌ی build/release متفاوت، نیاز رندرینگ متفاوت (static/ISR vs client-heavy)، و هم‌خوانی با الگوی موجود مونوریپو (هر app یک surface). جزئیات کامل تصمیم و جایگزین‌های بررسی‌شده در README.md.\n\nSource: docs/onboarding-uzify/ROADMAP.md:11",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:11"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "۱ — MVP",
+    "description": "| ۱ — MVP | UZ-01 … UZ-10 | قیف واقعی: ثبت‌نام از uzify.ir → سایت وردپرس واقعاً نصب‌شده. بدون هیچ وابستگی به AI. دو مسیر دیگر «به‌زودی» + فرم لید |\n\nSource: docs/onboarding-uzify/ROADMAP.md:23",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:23"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "۲ — AI پایه",
+    "description": "| ۲ — AI پایه | UZ-11 … UZ-16 | brief کاربر → ساختار و محتوای فارسی روی همان وردپرس |\n\nSource: docs/onboarding-uzify/ROADMAP.md:24",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:24"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "۳ — ویرایش و دستیار",
+    "description": "| ۳ — ویرایش و دستیار | UZ-17 … UZ-20 | دستیار AI هر سایت در پنل + ویرایش با تایید کاربر |\n\nSource: docs/onboarding-uzify/ROADMAP.md:25",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:25"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "۴ — Migration",
+    "description": "| ۴ — Migration | UZ-21 … UZ-23 | آوردن سایت موجود مشتری به Uzify |\n\nSource: docs/onboarding-uzify/ROADMAP.md:26",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:26"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "۵ — کدنویسی اختصاصی",
+    "description": "| ۵ — کدنویسی اختصاصی | UZ-24 … UZ-26 | هاستینگ container ای (اول PoC معماری، بعد محصول) |\n\nSource: docs/onboarding-uzify/ROADMAP.md:27",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:27"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "۶ — بلوغ تجاری",
+    "description": "| ۶ — بلوغ تجاری | UZ-27 … UZ-30 | handoff با token، پرداخت در قیف، quota ی AI، بلاگ |\n\nSource: docs/onboarding-uzify/ROADMAP.md:28",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:28"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "session handoff نسخه‌ی اول (redirect ساده به /signin) یک قدم اضافه برای کاربره (دوباره پسورد وارد کردن)",
+    "description": "session handoff نسخه‌ی اول (redirect ساده به /signin) یک قدم اضافه برای کاربره (دوباره پسورد وارد کردن) — قابل قبول برای MVP، ولی باید مستند بمونه که یک بهبود بعدی لازم داره (token-based handoff).\n\nSource: docs/onboarding-uzify/ROADMAP.md:34",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:34"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "CORS با allow_credentials",
+    "description": "CORS با allow_credentials: true باید حتماً allowlist صریح باشه — اشتباه رایج استفاده از * هست که با credentials کار نمی‌کنه (مرورگر رد می‌کنه).\n\nSource: docs/onboarding-uzify/ROADMAP.md:35",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:35"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "ثبت site جدید در aaPanel (uzify.ir زیردامنه یا site جدا) باید از طریق مکانیزم رسمی خود aaPanel باشه، نه فایل دستی",
+    "description": "ثبت site جدید در aaPanel (uzify.ir زیردامنه یا site جدا) باید از طریق مکانیزم رسمی خود aaPanel باشه، نه فایل دستی — همون اشتباهی که باعث حذف panel.aatilis.ir شد نباید تکرار بشه.\n\nSource: docs/onboarding-uzify/ROADMAP.md:36",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:36"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "دامنه‌ی سفارشی مشتری (فراتر از زیردامنه‌ی uzify.ir) هنوز طراحی نشده",
+    "description": "دامنه‌ی سفارشی مشتری (فراتر از زیردامنه‌ی uzify.ir) هنوز طراحی نشده — نیاز به یکپارچگی کامل با API آروان‌کلود (ثبت دامنه در CDN، هدایت کاربر برای تنظیم DNS، و پس از فعال‌شدن CDN: تنظیم خودکار origin IP/کش/DDoS/SSL). بررسی فنی اولیه (endpoints، state machine پیشنهادی، سوالات محصولی باز) در architecture/ARVANCLOUD_INTEGRATION.md — فقط تحقیق، هنوز پیاده‌سازی نشده. این تصفیه‌ای روی تصمیم UZ-23 («DNS cutover دستی») است.\n\nSource: docs/onboarding-uzify/ROADMAP.md:38",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:38"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "قیف باید register صدا بزنه نه signup",
+    "description": "قیف باید register صدا بزنه نه signup — فقط register اشتراک BASIC می‌سازه؛ بدونش اولین POST /api/sites با ۴۰۳ رد می‌شه. اشتباه سختی برای دیباگ، چون هر دو endpoint «موفق» جواب می‌دن.\n\nSource: docs/onboarding-uzify/ROADMAP.md:39",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:39"
+  },
+  {
+    "app": "onboarding-uzify",
+    "subject": "مسیر کدنویسی اختصاصی، اجرای کد دلخواه multi-tenant است",
+    "description": "مسیر کدنویسی اختصاصی، اجرای کد دلخواه multi-tenant است — تا isolation و سقف منابع (UZ-26) تست نشده، این مسیر نباید عمومی بشه؛ فقط «به‌زودی» بمونه.\n\nSource: docs/onboarding-uzify/ROADMAP.md:40",
+    "status": "Open",
+    "source": "docs/onboarding-uzify/ROADMAP.md:40"
+  },
+  {
+    "app": "payroll",
+    "subject": "🔲 کار بعدی",
+    "description": "🔲 کار بعدی\n\n\n\nSource: docs/payroll/ROADMAP.md:20",
+    "status": "Open",
+    "source": "docs/payroll/ROADMAP.md:20"
+  },
+  {
+    "app": "payroll",
+    "subject": "UI ستون‌های سفارشی",
+    "description": "UI ستون‌های سفارشی — getCellValue integration + ذخیره‌ی فیلد سفارشی در metadata؛ طبق SESSION3_PROGRESS.md حدود ۱۵٪ کار UI باقی مانده، آماده‌ی تست فاز ۱.\n\nSource: docs/payroll/ROADMAP.md:23",
+    "status": "Open",
+    "source": "docs/payroll/ROADMAP.md:23"
+  },
+  {
+    "app": "payroll",
+    "subject": "اعتبارسنجی تکراری نبودن سال-ماه",
+    "description": "اعتبارسنجی تکراری نبودن سال-ماه — چک API قبل از ایجاد MonthlyPayroll جدید (تسک 4C)\n\nSource: docs/payroll/ROADMAP.md:26",
+    "status": "Open",
+    "source": "docs/payroll/ROADMAP.md:26"
+  },
+  {
+    "app": "payroll",
+    "subject": "نمایش جمع گازکارت",
+    "description": "نمایش جمع گازکارت — هم در فیش پرسنل هم در پنل مدیریت (تسک‌های 5B, 5C)\n\nSource: docs/payroll/ROADMAP.md:27",
+    "status": "Open",
+    "source": "docs/payroll/ROADMAP.md:27"
+  },
+  {
+    "app": "payroll",
+    "subject": "حذف نرم پرسنل (Soft Delete)",
+    "description": "حذف نرم پرسنل (Soft Delete) — فیلد deletedAt، API، دکمه‌ی UI (تسک‌های 6A–6C)\n\nSource: docs/payroll/ROADMAP.md:28",
+    "status": "Open",
+    "source": "docs/payroll/ROADMAP.md:28"
+  },
+  {
+    "app": "payroll",
+    "subject": "گرد کردن مبالغ",
+    "description": "گرد کردن مبالغ — گرد کردن به پایین برای مبالغ زیر هزار ریال در خلاصه‌ی مالی (تسک ۷)\n\nSource: docs/payroll/ROADMAP.md:29",
+    "status": "Open",
+    "source": "docs/payroll/ROADMAP.md:29"
+  },
+  {
+    "app": "payroll",
+    "subject": "رفع خطای SettingsProvider، RTL و Dark Mode، تغییر لاگین پورتال به کد ملی، صفحه‌ی ایجاد پیمان/پرسنل جدید.",
+    "description": "رفع خطای SettingsProvider، RTL و Dark Mode، تغییر لاگین پورتال به کد ملی، صفحه‌ی ایجاد پیمان/پرسنل جدید.\n\nSource: docs/payroll/ROADMAP.md:32",
+    "status": "Open",
+    "source": "docs/payroll/ROADMAP.md:32"
+  },
+  {
+    "app": "payroll",
+    "subject": "tasks/MVP_PLAN.md در برابر tasks/V2.md/todo/*_COMPLETE.md",
+    "description": "tasks/MVP_PLAN.md در برابر tasks/V2.md/todo/*_COMPLETE.md — قبل از فرض «این تسک هنوز باز است»، هر دو رو چک کن (بالا را ببین).\n\nSource: docs/payroll/ROADMAP.md:36",
+    "status": "Open",
+    "source": "docs/payroll/ROADMAP.md:36"
+  },
+  {
+    "app": "shaback",
+    "subject": "components/ui → @atlas/ui",
+    "description": "| A2 | components/ui → @atlas/ui | Sonnet 5 · high | A1 | — | ⏸️ معلق — تصمیم سعید ۱۴۰۵/۰۷/۰۹ | |\n\nSource: docs/shaback/ROADMAP.md:22",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:22"
+  },
+  {
+    "app": "shaback",
+    "subject": "parity: ورود، ایتا، لندینگ، welcome، dashboard",
+    "description": "| A3 | parity: ورود، ایتا، لندینگ، welcome، dashboard | Sonnet 5 · high | A1 | A4 A5 A6 B0 | 🔲 | |\n\nSource: docs/shaback/ROADMAP.md:23",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:23"
+  },
+  {
+    "app": "shaback",
+    "subject": "parity: پست، تقویم، کانال، امکانات",
+    "description": "| A4 | parity: پست، تقویم، کانال، امکانات | Sonnet 5 · high | A1 | A3 A5 A6 B0 | 🔲 | |\n\nSource: docs/shaback/ROADMAP.md:24",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:24"
+  },
+  {
+    "app": "shaback",
+    "subject": "parity: workspace، billing، wallet، other",
+    "description": "| A5 | parity: workspace، billing، wallet، other | Sonnet 5 · high | A1 | A3 A4 A6 B0 | 🔲 | |\n\nSource: docs/shaback/ROADMAP.md:25",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:25"
+  },
+  {
+    "app": "shaback",
+    "subject": "parity: account، admin",
+    "description": "| A6 | parity: account، admin | Sonnet 5 · high | A1 | A3 A4 A5 B0 | 🔲 | |\n\nSource: docs/shaback/ROADMAP.md:26",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:26"
+  },
+  {
+    "app": "shaback",
+    "subject": "هارنس Playwright + data-testid برای همهٔ مسیرها",
+    "description": "| A7 | هارنس Playwright + data-testid برای همهٔ مسیرها | Sonnet 5 · high | A3–A6 | — | 🔲 | |\n\nSource: docs/shaback/ROADMAP.md:27",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:27"
+  },
+  {
+    "app": "shaback",
+    "subject": "پروداکشن از اطلس + بازنشستگی frontend/ قدیم",
+    "description": "| A8 | پروداکشن از اطلس + بازنشستگی frontend/ قدیم | Sonnet 5 · high | A7 | — | 🔲 | |\n\nSource: docs/shaback/ROADMAP.md:28",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:28"
+  },
+  {
+    "app": "shaback",
+    "subject": "⏸️ A2 معلق شد",
+    "description": "⏸️ A2 معلق شد — و A3 تا A6 دیگر به آن وابسته نیستند\n\nتصمیم سعید، ۱۴۰۵/۰۷/۰۹، در پایان A1. «فعلاً خیلی با پلتفرم اطلس مچ نشویم و توکن بیشتری خرجش نکنیم؛ کارهای بعدی را بعداً انجام می‌دهیم.»\n\nSource: docs/shaback/ROADMAP.md:30",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:30"
+  },
+  {
+    "app": "shaback",
+    "subject": "لایه‌ها، check:layers، @atlas/api-shaback",
+    "description": "| B0 | لایه‌ها، check:layers، @atlas/api-shaback | Sonnet 5 · high | A1 | 🔲 | |\n\nSource: docs/shaback/ROADMAP.md:52",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:52"
+  },
+  {
+    "app": "shaback",
+    "subject": "@atlas/metronic-sync + @atlas/ui تولیدی",
+    "description": "| B1 | @atlas/metronic-sync + @atlas/ui تولیدی | Sonnet 5 · high | A8 · B0 | 🔲 | |\n\nSource: docs/shaback/ROADMAP.md:53",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:53"
+  },
+  {
+    "app": "shaback",
+    "subject": "@atlas/app-shell",
+    "description": "| B2 | @atlas/app-shell | Opus 5 (contract) · Sonnet 5 | B1 | 🔲 | |\n\nSource: docs/shaback/ROADMAP.md:54",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:54"
+  },
+  {
+    "app": "shaback",
+    "subject": "B3…B19",
+    "description": "| B3…B19 | ماژول‌ها — PACKAGES.md §۲ به ترتیب؛ رویه: B-package.md | Opus 5 (spec) · Sonnet 5 | B2 | 🔲 | |\n\nSource: docs/shaback/ROADMAP.md:55",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:55"
+  },
+  {
+    "app": "shaback",
+    "subject": "رابط اتصال کانال بله",
+    "description": "| — | رابط اتصال کانال بله | 🔲 فاز مستقل، بعد از A | backend کامل و زنده است (BE2، SHB-M10). تصمیم سعید ۱۴۰۵/۰۷/۱۷: فاز خودش، نه A4 — چون /channels/bale/connect در فرانت قدیم placeholder است و ساختن رابط واقعی روی آن parity نیست. جریان و اندپوینت‌ها در همان سند سنجیده‌اند، دوباره نسنجید. |\n\nSource: docs/shaback/ROADMAP.md:63",
+    "status": "Open",
+    "session_code": "SHB-M10",
+    "source": "docs/shaback/ROADMAP.md:63"
+  },
+  {
+    "app": "shaback",
+    "subject": "session امن",
+    "description": "| H1 | session امن: توکن از localStorage به کوکی httpOnly با BFF در apps/shaback (نیاز به هماهنگی backend) | 🔲 |\n\nSource: docs/shaback/ROADMAP.md:69",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:69"
+  },
+  {
+    "app": "shaback",
+    "subject": "حذف کامل axios خام و types/index.ts به نفع @atlas/api-shaback",
+    "description": "| H2 | حذف کامل axios خام و types/index.ts به نفع @atlas/api-shaback | 🔲 |\n\nSource: docs/shaback/ROADMAP.md:70",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:70"
+  },
+  {
+    "app": "shaback",
+    "subject": "حذف زبان‌های stub (ar/de/es/ch) در صورت تأیید A1",
+    "description": "| H3 | حذف زبان‌های stub (ar/de/es/ch) در صورت تأیید A1 | 🔲 |\n\nSource: docs/shaback/ROADMAP.md:71",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:71"
+  },
+  {
+    "app": "shaback",
+    "subject": "با اتمام هر پکیج B اضافه شود",
+    "description": "| — | با اتمام هر پکیج B اضافه شود | |\n\nSource: docs/shaback/ROADMAP.md:77",
+    "status": "Open",
+    "source": "docs/shaback/ROADMAP.md:77"
+  },
+  {
+    "app": "shaback",
+    "subject": "How much does zod 4 break? Unknown until card 7 runs. The card already says",
+    "description": "How much does zod 4 break? Unknown until card 7 runs. The card already says: fix spelling, never logic, and report every error that needed a logic decision. That report is the real input to A3–A6.\n\nSource: docs/shaback/tasks/A1/HANDOFF.md:43",
+    "status": "Open",
+    "source": "docs/shaback/tasks/A1/HANDOFF.md:43"
+  },
+  {
+    "app": "shaback",
+    "subject": "Does RECONCILE.md §۵-۲ (the i18next 25/26 instance split) actually close? Card 3 unified the version and card 5 unifies the provider; card…",
+    "description": "Does RECONCILE.md §۵-۲ (the i18next 25/26 instance split) actually close? Card 3 unified the version and card 5 unifies the provider; card 5's pass condition 2 is what answers it. A2 is blocked until it does.\n\nSource: docs/shaback/tasks/A1/HANDOFF.md:44",
+    "status": "Open",
+    "source": "docs/shaback/tasks/A1/HANDOFF.md:44"
+  },
+  {
+    "app": "shaback",
+    "subject": "Are extra_hosts and the vendor volume needed by shaback? Kept from the mizban template, never verified. Cheap to test once the app runs.",
+    "description": "Are extra_hosts and the vendor volume needed by shaback? Kept from the mizban template, never verified. Cheap to test once the app runs.\n\nSource: docs/shaback/tasks/A1/HANDOFF.md:45",
+    "status": "Open",
+    "source": "docs/shaback/tasks/A1/HANDOFF.md:45"
+  },
+  {
+    "app": "shaback",
+    "subject": "Dispatch card 5 (docs/shaback/tasks/A1/cards/05.md, impl-build, wave 5). It owns only apps/shaback/providers/i18n-provider.tsx and apps/sha…",
+    "description": "Dispatch card 5 (docs/shaback/tasks/A1/cards/05.md, impl-build, wave 5). It owns only apps/shaback/providers/i18n-provider.tsx and apps/shaback/i18n/. The card's own framing matters: shaback's i18n is the ledger's L3 leader** for that module, so only the init *mechanism* comes from etebar — the resources, the detection block and the guard are shaback's and stay.\n\nSource: docs/shaback/tasks/A1/HANDOFF.md:60",
+    "status": "Open",
+    "source": "docs/shaback/tasks/A1/HANDOFF.md:60"
+  },
+  {
+    "app": "shaback",
+    "subject": "Then card 7 (typecheck + build). Tell it in the dispatch prompt to commit incrementally and to stop at roughly 25 turns on typecheck, commi…",
+    "description": "Then card 7 (typecheck + build). Tell it in the dispatch prompt to commit incrementally and to stop at roughly 25 turns on typecheck, commit what is green, and report the rest. This is the card most likely to exceed its budget.\n\nSource: docs/shaback/tasks/A1/HANDOFF.md:61",
+    "status": "Open",
+    "source": "docs/shaback/tasks/A1/HANDOFF.md:61"
+  },
+  {
+    "app": "shaback",
+    "subject": "Then card 8 (impl-verify). Immediately after the Agent call, send a separate short message with a per-row turn budget, cheapest row first",
+    "description": "Then card 8 (impl-verify). Immediately after the Agent call, send a separate short message with a per-row turn budget, cheapest row first — \"~15 turns, then write ⛔, commit, move on\". Measured on A0: the separate message alone got 2 of 5 rows in 110 turns; with per-row budgets, 3 of 3 in 82.\n\nSource: docs/shaback/tasks/A1/HANDOFF.md:62",
+    "status": "Open",
+    "source": "docs/shaback/tasks/A1/HANDOFF.md:62"
+  },
+  {
+    "app": "shaback",
+    "subject": "Tell Saeed two things that are his, not a card's",
+    "description": "Tell Saeed two things that are his, not a card's: the env_file blast radius above, and that nightly.shaback.ir still proxies to 10.0.0.2:3000 — the *old* frontend — so Eitaa/mini-app testing will keep showing the old app until that aapanel row points at :3015. That is a cloud-server change outside this repo.\n\nSource: docs/shaback/tasks/A1/HANDOFF.md:64",
+    "status": "Open",
+    "source": "docs/shaback/tasks/A1/HANDOFF.md:64"
+  },
+  {
+    "app": "smart-org",
+    "subject": "زیرساخت، اسکلت، هسته",
+    "description": "| ۰ | زیرساخت، اسکلت، هسته | درحال انجام | — |\n\nSource: docs/smart-org/ROADMAP.md:9",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:9"
+  },
+  {
+    "app": "smart-org",
+    "subject": "برش عمودی",
+    "description": "| ۱ | برش عمودی: سرنخ → پروپوزال → قرارداد + داشبورد BI | منتظر شروع | — |\n\nSource: docs/smart-org/ROADMAP.md:10",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:10"
+  },
+  {
+    "app": "smart-org",
+    "subject": "ماژول لندینگ و ویترین per-workspace",
+    "description": "| ۱-ل | ماژول لندینگ و ویترین per-workspace | منتظر شروع | — |\n\nSource: docs/smart-org/ROADMAP.md:11",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:11"
+  },
+  {
+    "app": "smart-org",
+    "subject": "بیشتر",
+    "description": "| بیشتر | اضافه‌شدن واحدها بر اساس مشتری | برنامهٔ سازمانی | — |\n\nSource: docs/smart-org/ROADMAP.md:12",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:12"
+  },
+  {
+    "app": "smart-org",
+    "subject": "ساخت اسکلت اپ (Next.js + Metronic layout demo1)",
+    "description": "ساخت اسکلت اپ (Next.js + Metronic layout demo1)\n\nSource: docs/smart-org/ROADMAP.md:19",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:19"
+  },
+  {
+    "app": "smart-org",
+    "subject": "تنظیم دیتابیس اولیه (Prisma schema)",
+    "description": "تنظیم دیتابیس اولیه (Prisma schema)\n\nSource: docs/smart-org/ROADMAP.md:20",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:20"
+  },
+  {
+    "app": "smart-org",
+    "subject": "احراز هویت و مدل محیط کاری (@atlas/workspace",
+    "description": "احراز هویت و مدل محیط کاری (@atlas/workspace — عضویت و نقش و سوییچر؛ واژهٔ tenant عمداً به کار نمی‌رود، ت۲۶)\n\nSource: docs/smart-org/ROADMAP.md:21",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:21"
+  },
+  {
+    "app": "smart-org",
+    "subject": "/api/health و ورود سعید‌شده",
+    "description": "/api/health و ورود سعید‌شده\n\nSource: docs/smart-org/ROADMAP.md:22",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:22"
+  },
+  {
+    "app": "smart-org",
+    "subject": "بسته‌بندی on-premise",
+    "description": "بسته‌بندی on-premise\n\nSource: docs/smart-org/ROADMAP.md:23",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:23"
+  },
+  {
+    "app": "smart-org",
+    "subject": "اپ بالا می‌آید و تست زنده کار می‌کند",
+    "description": "اپ بالا می‌آید و تست زنده کار می‌کند\n\nSource: docs/smart-org/ROADMAP.md:26",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:26"
+  },
+  {
+    "app": "smart-org",
+    "subject": "یک کاربر seed شده می‌تواند وارد شود",
+    "description": "یک کاربر seed شده می‌تواند وارد شود\n\nSource: docs/smart-org/ROADMAP.md:27",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:27"
+  },
+  {
+    "app": "smart-org",
+    "subject": "سند n‌طرفه با راهبرِ قابل انتقال (PLAN.md ت۳ و §۱.۲)",
+    "description": "سند n‌طرفه با راهبرِ قابل انتقال (PLAN.md ت۳ و §۱.۲) — «دوطرفه» نیست\n\nSource: docs/smart-org/ROADMAP.md:37",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:37"
+  },
+  {
+    "app": "smart-org",
+    "subject": "دادهٔ نمونه و \"به‌زودی\" (سند نمی‌فروشد روی محیط خالی)",
+    "description": "دادهٔ نمونه و \"به‌زودی\" (سند نمی‌فروشد روی محیط خالی)\n\nSource: docs/smart-org/ROADMAP.md:38",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:38"
+  },
+  {
+    "app": "smart-org",
+    "subject": "سنجش و سقف AI به‌عنوان درگاه انحصاری (PLAN.md ت۵)",
+    "description": "سنجش و سقف AI به‌عنوان درگاه انحصاری (PLAN.md ت۵)\n\nSource: docs/smart-org/ROADMAP.md:39",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:39"
+  },
+  {
+    "app": "smart-org",
+    "subject": "مدل هزینه برای حسابداری (PLAN.md ت۲۱)",
+    "description": "مدل هزینه برای حسابداری (PLAN.md ت۲۱)\n\nSource: docs/smart-org/ROADMAP.md:40",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:40"
+  },
+  {
+    "app": "smart-org",
+    "subject": "وارش: تحویل‌گیرنده",
+    "description": "وارش: تحویل‌گیرنده\n\nSource: docs/smart-org/ROADMAP.md:43",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:43"
+  },
+  {
+    "app": "smart-org",
+    "subject": "شریف: خریدار برای فروش",
+    "description": "شریف: خریدار برای فروش\n\nSource: docs/smart-org/ROADMAP.md:44",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:44"
+  },
+  {
+    "app": "smart-org",
+    "subject": "آتیلیس: استفاده‌کننده داخلی",
+    "description": "آتیلیس: استفاده‌کننده داخلی\n\nSource: docs/smart-org/ROADMAP.md:45",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:45"
+  },
+  {
+    "app": "smart-org",
+    "subject": "فاز ۱-ل — ماژول لندینگ و ویترین per-workspace",
+    "description": "فاز ۱-ل — ماژول لندینگ و ویترین per-workspace\n\nوضعیت: منتظر شروع · ۱۳ کارت ⬜ · pack: tasks/landing/PACK.md\n\nSource: docs/smart-org/ROADMAP.md:47",
+    "status": "Open",
+    "source": "docs/smart-org/ROADMAP.md:47"
+  },
+  {
+    "app": "smart-org",
+    "subject": "audit ی ۵۱ و ۵۲ (card-audit.sh --commit جدا برای هر کامیت) ⇒ status ی PACK.",
+    "description": "audit ی ۵۱ و ۵۲ (card-audit.sh --commit جدا برای هر کامیت) ⇒ status ی PACK.\n\nSource: docs/smart-org/tasks/chat/HANDOFF.md:41",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/chat/HANDOFF.md:41"
+  },
+  {
+    "app": "smart-org",
+    "subject": "موج E: ۵۴ (impl-build، سرویس؛ roles.json حالا هست — مسیرش را از کامیت EXC بگیر) + کارت پیگیری Sidebar: breakpoint ی Sidebar در packages/cor…",
+    "description": "موج E: ۵۴ (impl-build، سرویس؛ roles.json حالا هست — مسیرش را از کامیت EXC بگیر) + کارت پیگیری Sidebar: breakpoint ی Sidebar در packages/core/ui پارامتری و اپ به آن برگردد (قاعده‌ی تمرکز؛ مسیر با ۵۴ هم‌پوشانی ندارد). ۵۳ بعد از MVP.\n\nSource: docs/smart-org/tasks/chat/HANDOFF.md:42",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/chat/HANDOFF.md:42"
+  },
+  {
+    "app": "smart-org",
+    "subject": "موج F: ۵۵ + ۵۶ ⇒ موج G: ۵۷. بین موج‌ها فقط audit؛ sync ی 3019 پس از هر موج از مدیر زنده‌ی سرور دفتر (امروز CORE-M34).",
+    "description": "موج F: ۵۵ + ۵۶ ⇒ موج G: ۵۷. بین موج‌ها فقط audit؛ sync ی 3019 پس از هر موج از مدیر زنده‌ی سرور دفتر (امروز CORE-M34).\n\nSource: docs/smart-org/tasks/chat/HANDOFF.md:43",
+    "status": "Open",
+    "session_code": "CORE-M34",
+    "source": "docs/smart-org/tasks/chat/HANDOFF.md:43"
+  },
+  {
+    "app": "smart-org",
+    "subject": "پس از ۵۷: یک تست مرورگری پایانی (impl-tester، روی 3019 پس از sync — Origin مجاز فقط 3019/3919): ۵۰ب (۳۶۰ ⇒ scrollWidth ≤ ۳۶۰، ۷۶۸ سایدبار ک…",
+    "description": "پس از ۵۷: یک تست مرورگری پایانی (impl-tester، روی 3019 پس از sync — Origin مجاز فقط 3019/3919): ۵۰ب (۳۶۰ ⇒ scrollWidth ≤ ۳۶۰، ۷۶۸ سایدبار کنار + toggle)، ۵۱/۵۲، دکمه‌ی «جدید»، و نسنجیده‌های موج C: رشد پاسخ در حباب (۰/۵/۱۵/۳۰s)، «جداکردن» + UsageRecord، جمله‌ی سهمیه‌ی wake. پیش از آن سهمیه‌ی wake (۵/روز) و OTP (۵/ساعت) را با verify های دیگر خرج نکن.\n\nSource: docs/smart-org/tasks/chat/HANDOFF.md:44",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/chat/HANDOFF.md:44"
+  },
+  {
+    "app": "smart-org",
+    "subject": "بعد ۵۳، بعد طراحی «۳۰-ب» (تصمیم ۱۷) با impl-architect دو مرحله‌ای. تصمیم ۱۳ (مستند+نسخه) طرح یک‌پاراگرافی در DESIGN-51.md.",
+    "description": "بعد ۵۳، بعد طراحی «۳۰-ب» (تصمیم ۱۷) با impl-architect دو مرحله‌ای. تصمیم ۱۳ (مستند+نسخه) طرح یک‌پاراگرافی در DESIGN-51.md.\n\nSource: docs/smart-org/tasks/chat/HANDOFF.md:45",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/chat/HANDOFF.md:45"
+  },
+  {
+    "app": "smart-org",
+    "subject": "The actual page copy",
+    "description": "| The actual page copy — the biggest one, and no card substitutes for it. No company intro text exists anywhere in the repo, Saeed has supplied none, and brief §۹ says the brand axis *changed* (to AI and custom software; web design and SEO move to uzify.ir) — so even card ۱'s exported WordPress text is historical record, not a template. Cards ۳/۶/۱۰ render blanks and forbid filler by design | Saeed. Without it the showcase can be built but not shown |\n\nSource: docs/smart-org/tasks/landing/HANDOFF.md:136",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/landing/HANDOFF.md:136"
+  },
+  {
+    "app": "smart-org",
+    "subject": "ArvanCloud's real-client-IP header name. Undocumented in this repo; docs/onboarding-uzify/architecture/ARVANCLOUD_INTEGRATION.md covers DNS…",
+    "description": "| ArvanCloud's real-client-IP header name. Undocumented in this repo; docs/onboarding-uzify/architecture/ARVANCLOUD_INTEGRATION.md covers DNS only. و۶ makes it SMART_ORG_CLIENT_IP_HEADER and degrades safely when unset, but the per-IP cap is not real until it is set | One check against the origin |\n\nSource: docs/smart-org/tasks/landing/HANDOFF.md:137",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/landing/HANDOFF.md:137"
+  },
+  {
+    "app": "smart-org",
+    "subject": "Production confirmation of the root's Site row. Measured on dev only; AAT-M1 holds the production check and it precedes any real root step",
+    "description": "| Production confirmation of the root's Site row. Measured on dev only; AAT-M1 holds the production check and it precedes any real root step | AAT-M1 |\n\nSource: docs/smart-org/tasks/landing/HANDOFF.md:138",
+    "status": "Open",
+    "session_code": "AAT-M1",
+    "source": "docs/smart-org/tasks/landing/HANDOFF.md:138"
+  },
+  {
+    "app": "smart-org",
+    "subject": "E-Namad effect of moving the root (brief و۵). Listed in card ۱۳, not researched. Not cardable",
+    "description": "| E-Namad effect of moving the root (brief و۵). Listed in card ۱۳, not researched. Not cardable | Saeed / ops |\n\nSource: docs/smart-org/tasks/landing/HANDOFF.md:139",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/landing/HANDOFF.md:139"
+  },
+  {
+    "app": "smart-org",
+    "subject": "Whether Site.domain should be filled during the root move. The row has aaPanelSiteName='aatilis.ir' but domain empty, and the schema calls…",
+    "description": "| Whether Site.domain should be filled during the root move. The row has aaPanelSiteName='aatilis.ir' but domain empty, and the schema calls that field «دامنه واقعی پس از migration» — so by the panel's own vocabulary this site was never migrated. @unique, so filling it locks the domain. Raised with AAT-M1; theirs, not ours | AAT-M1 |\n\nSource: docs/smart-org/tasks/landing/HANDOFF.md:140",
+    "status": "Open",
+    "session_code": "AAT-M1",
+    "source": "docs/smart-org/tasks/landing/HANDOFF.md:140"
+  },
+  {
+    "app": "smart-org",
+    "subject": "Does card ۱ have the access it needs at all? The origin host and the WordPress disk path are both genuinely unverified (193.151.145.132 was…",
+    "description": "| Does card ۱ have the access it needs at all? The origin host and the WordPress disk path are both genuinely unverified (193.151.145.132 was a scout guess about mail.aatilis.ir, and CORE-M4 called it unverified). The card makes \"write BLOCKED.md, report, stop\" an explicitly successful outcome | Running card ۱ |\n\nSource: docs/smart-org/tasks/landing/HANDOFF.md:141",
+    "status": "Open",
+    "session_code": "CORE-M4",
+    "source": "docs/smart-org/tasks/landing/HANDOFF.md:141"
+  },
+  {
+    "app": "smart-org",
+    "subject": "Dispatch phase-0 card ۵ (impl-build)",
+    "description": "Dispatch phase-0 card ۵ (impl-build) — the app skeleton. It unblocks 9 of 13\n   cards and nothing else in this module can proceed without it. Read\n   docs/smart-org/tasks/phase-0/PACK.md lines 1–61 (shared header) and 221–268\n   (the card) and dispatch with those ranges, not the whole file. Give the worker: the\n   seed credentials 09120000001 / atlas1234, the transferred ownership of the two\n   seed*.ts files for the dotenv fix, and port 3019 (measured free today against\n   every host port in docker-compose.dev.yml: 3002–3009, 3011, 3913, 4010, 4020, 5432,\n   8090, 9000, 9011). Its acceptance test is three-part and part ۳ is a **real browser\n   login** — \"typecheck is clean\" is not done.\n\nSource: docs/smart-org/tasks/landing/HANDOFF.md:210",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/landing/HANDOFF.md:210"
+  },
+  {
+    "app": "smart-org",
+    "subject": "Re-dispatch landing card ۱ (impl-build)",
+    "description": "Re-dispatch landing card ۱ (impl-build) — clean, nothing on disk. It runs in\n   parallel with card ۵ (no shared path) and is the only irreversibility-removing step.\n   Re-state in the prompt: export only, read-only on a live production host, and\n   BLOCKED.md + stop is a success.\n   *On both ۱ and ۵:* if a worker dies on a 429, check the repo before re-dispatching —\n   and tell every worker to commit each deliverable as it finishes rather than holding one\n   commit for the end. See the 🟡 note in Traps on which model to reach for.\n\nSource: docs/smart-org/tasks/landing/HANDOFF.md:219",
+    "status": "Working",
+    "source": "docs/smart-org/tasks/landing/HANDOFF.md:219"
+  },
+  {
+    "app": "smart-org",
+    "subject": "Then landing card ۲ (schema). Only one card at a time may run pnpm install or",
+    "description": "Then landing card ۲ (schema). Only one card at a time may run pnpm install or\n   the Prisma CLI on this host — pgrep -af 'pnpm install' first (phase-0 PACK.md line\n   ۵۰ records two concurrent installs corrupting a generated client).\n\nSource: docs/smart-org/tasks/landing/HANDOFF.md:226",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/landing/HANDOFF.md:226"
+  },
+  {
+    "app": "smart-org",
+    "subject": "Ask Saeed for the page copy (first row of Open questions) and for a ruling on",
+    "description": "Ask Saeed for the page copy (first row of Open questions) and for a ruling on\n   whether the §۹ deletion needs the approval gate I put in front of it. Both are blocking\n   for later waves and neither is cardable.\n\nSource: docs/smart-org/tasks/landing/HANDOFF.md:229",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/landing/HANDOFF.md:229"
+  },
+  {
+    "app": "smart-org",
+    "subject": "Before any host pnpm",
+    "description": "Before any host pnpm: confirm the nexus container is up — it is not in\n   docker-compose.dev.yml, nothing auto-starts it, and without it pnpm install stalls\n   silently. It was up at handoff.\n\nSource: docs/smart-org/tasks/landing/HANDOFF.md:232",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/landing/HANDOFF.md:232"
+  },
+  {
+    "app": "smart-org",
+    "subject": "🔴 کانتینر nexus را کارگر کارت ۹ روشن کرد (Exited بود) چون هر pnpm روی هاست به آن وابسته است. زیرساخت مستقل هاست است، در docker-compose.dev…",
+    "description": "| 🔴 کانتینر nexus را کارگر کارت ۹ روشن کرد (Exited بود) چون هر pnpm روی هاست به آن وابسته است. زیرساخت مستقل هاست است، در docker-compose.dev.yml نیست، پس بیرون از جدول‌های Rule 1/5 AGENTS.md | فقط سعید. روشن ماند. یک پروسهٔ JVM روی لپ‌تاپ ۲۴GB است؛ اگر باید در پایان فاز خاموش شود، بگویید |\n\nSource: docs/smart-org/tasks/phase-0/HANDOFF.md:57",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/phase-0/HANDOFF.md:57"
+  },
+  {
+    "app": "smart-org",
+    "subject": "پایگاه دادهٔ رهاشدهٔ ai_print_db (۵ migration) حذف شود یا بماند؟",
+    "description": "| پایگاه دادهٔ رهاشدهٔ ai_print_db (۵ migration) حذف شود یا بماند؟ | فقط سعید. کارت ۱۳ صریحاً حذفش نمی‌کند — فقط اشاره‌گر را درست می‌کند |\n\nSource: docs/smart-org/tasks/phase-0/HANDOFF.md:58",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/phase-0/HANDOFF.md:58"
+  },
+  {
+    "app": "smart-org",
+    "subject": "ش۹ — «مشارکت محاسباتی»: سرور مشتری فقط برای خودش یا دریای مشترک؟",
+    "description": "| ش۹ — «مشارکت محاسباتی»: سرور مشتری فقط برای خودش یا دریای مشترک؟ | اثر حقوقی/قراردادی دارد نه فنی. فاز ۱ مدلش نمی‌کند |\n\nSource: docs/smart-org/tasks/phase-0/HANDOFF.md:59",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/phase-0/HANDOFF.md:59"
+  },
+  {
+    "app": "smart-org",
+    "subject": "دامنهٔ دقیق مؤسسه شریف (🔴 بریف §۲) · قیمت‌گذاری محصول (🔴 بریف §۵)",
+    "description": "| دامنهٔ دقیق مؤسسه شریف (🔴 بریف §۲) · قیمت‌گذاری محصول (🔴 بریف §۵) | فقط سعید. هیچ‌کدام فاز ۰ را بلاک نمی‌کند |\n\nSource: docs/smart-org/tasks/phase-0/HANDOFF.md:60",
+    "status": "Open",
+    "source": "docs/smart-org/tasks/phase-0/HANDOFF.md:60"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "زیرساخت هسته + رزومه (نسخه اولیه) + طرح پایه‌ی هر سه نقش",
+    "description": "| ۱ | زیرساخت هسته + رزومه (نسخه اولیه) + طرح پایه‌ی هر سه نقش | 🟡 S1-A..S1-F تحویل شد · دور دوم S1-G..S1-T در جریان — مهلت ۱۴۰۵/۰۶/۲۴ |\n\nSource: docs/vakil-yar/ROADMAP.md:30",
+    "status": "Working",
+    "source": "docs/vakil-yar/ROADMAP.md:30"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "تکمیل رزومه + بخش نخست طرح طلایی + اشتراک و پرداخت + PWA",
+    "description": "| ۲ | تکمیل رزومه + بخش نخست طرح طلایی + اشتراک و پرداخت + PWA | ⚪ شروع نشده |\n\nSource: docs/vakil-yar/ROADMAP.md:31",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:31"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "تکمیل طرح طلایی + لایه‌ی موبایل مونوریپو",
+    "description": "| ۳ | تکمیل طرح طلایی + لایه‌ی موبایل مونوریپو | ⚪ شروع نشده |\n\nSource: docs/vakil-yar/ROADMAP.md:32",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:32"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "مارکت‌پلیس + انتشار اندروید + سخت‌سازی + تحویل",
+    "description": "| ۴ | مارکت‌پلیس + انتشار اندروید + سخت‌سازی + تحویل | ⚪ شروع نشده |\n\nSource: docs/vakil-yar/ROADMAP.md:33",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:33"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "اسپرینت ۱",
+    "description": "اسپرینت ۱ — زیرساخت + رزومه\n\nهدف: فونداسیونی که هر فیچر بعدی رویش سوار شود، به‌علاوه‌ی رزومه‌ی قابل ایندکس.\n\nSource: docs/vakil-yar/ROADMAP.md:35",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:35"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "اسپرینت ۲",
+    "description": "اسپرینت ۲ — تکمیل رزومه + بخش نخست طرح طلایی\n\nبانک قوانین (spec دامنه و منابع: features/laws-bank.md) · دستیار هوشمند (بند ۲-۶ پیوست ۱) · دایرکتوری و جست‌وجوی عمومی وکلا · صفحات فرود تخصص و شهر · تصویر OG · Core Web Vitals · Search Console · فیلتر ترکیبی پرونده‌ها · گزارش نموداری · نوبت‌دهی آنلاین · سربرگ شخصی · تسک و پیگیری · حسابداری دفتر · چت داخلی · اشتراک و پرداخت با Zibal · PWA\n\nSource: docs/vakil-yar/ROADMAP.md:58",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:58"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "اسپرینت ۳",
+    "description": "اسپرینت ۳ — تکمیل طرح طلایی + موبایل\n\nآرشیو مدارک · بارکدخوان · یادداشت صوتی با تبدیل به متن · ویدئوکنفرانس · داشبورد BI · حضور و غیاب · حقوق پایه · نقش STAFF · لایه‌ی packages/mobile/* + build دیباگ اندروید\n\nSource: docs/vakil-yar/ROADMAP.md:62",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:62"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "اسپرینت ۴",
+    "description": "اسپرینت ۴ — مارکت‌پلیس + تحویل\n\nمارکت‌پلیس دیجیتال و فیزیکی · امضا و build ریلیز اندروید · بازبینی مرز تنانت روی همه‌ی endpointها · بازبینی ماتریس دسترسی روی هر ترکیب نقش×طرح · کارایی کوئری‌های پرترافیک · مستندسازی و راهنمای افزودن ماژول\n\nSource: docs/vakil-yar/ROADMAP.md:68",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:68"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "ظرفیت — یک توسعه‌دهنده، هم‌زمان با ۳۰+ سایت وردپرسی و بقیه‌ی محصولات",
+    "description": "| ظرفیت — یک توسعه‌دهنده، هم‌زمان با ۳۰+ سایت وردپرسی و بقیه‌ی محصولات | 🔴 باز — تصمیم نیروی انسانی باید پیش از پایان اسپرینت ۱ گرفته شود |\n\nSource: docs/vakil-yar/ROADMAP.md:76",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:76"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "گسترش دامنه‌ی اسپرینت ۱",
+    "description": "| گسترش دامنه‌ی اسپرینت ۱ — سند جدید کارفرما ۱۲ روز مانده به مهلت رسید | 🟠 مهارشده با استراتژی «موتور برای هسته، پوسته‌ی به‌زودی برای بقیه» (S1-S/S1-T) |\n\nSource: docs/vakil-yar/ROADMAP.md:77",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:77"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "بودجه‌ی توکن و دامنه‌ی دقیق دستیار هوشمند",
+    "description": "| بودجه‌ی توکن و دامنه‌ی دقیق دستیار هوشمند | 🟢 حل شد ۱۴۰۵/۰۶/۳۰ — دامنه در بند ۲-۶ پیوست ۱ تصریح شد (برنامه‌ی روز · یادداشت صوتی · کمک متنی) و در اسپرینت ۲ تحویل می‌شود. هزینه‌ی توکن طبق بند ۸-۳ پیوست و ماده ۴-۳ قرارداد بر عهده‌ی کارفرماست. الزام فنی: در نبود کلید، منطق قاعده‌محور بدون تماس شبکه |\n\nSource: docs/vakil-yar/ROADMAP.md:78",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:78"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "بانک قوانین بدون منبع داده",
+    "description": "| بانک قوانین بدون منبع داده | 🟠 دامنه در ۱۴۰۵/۰۶/۳۰ گسترش یافت (آرای وحدت رویه، بخشنامه، نمونه‌پرونده با نتیجه) و خواسته‌ی «به‌روزرسانی مستمر» آن را از تحویل یک‌باره به تعهد جاری تبدیل می‌کند — features/laws-bank.md. تفکیک ساخت/پشتیبانی در بند ۵-۱ گزارش پایان مرحله‌ی اول به کارفرما اعلام شد |\n\nSource: docs/vakil-yar/ROADMAP.md:79",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:79"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "محدوده‌ی دستیار صوتی و سرویس ویدئو",
+    "description": "| محدوده‌ی دستیار صوتی و سرویس ویدئو | 🟡 در پیوست تعریف شد، بودجه‌اش نه |\n\nSource: docs/vakil-yar/ROADMAP.md:80",
+    "status": "Working",
+    "source": "docs/vakil-yar/ROADMAP.md:80"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "آلودگی پکیج‌های مشترک وب به وابستگی نیتیو",
+    "description": "| آلودگی پکیج‌های مشترک وب به وابستگی نیتیو | 🟢 در معیار پذیرش اسپرینت ۳ چک می‌شود |\n\nSource: docs/vakil-yar/ROADMAP.md:81",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:81"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "انتظار رتبه‌ی گوگل زودتر از موعد",
+    "description": "| انتظار رتبه‌ی گوگل زودتر از موعد | 🟢 در پیوست بند ۴-۶ تصریح شد |\n\nSource: docs/vakil-yar/ROADMAP.md:82",
+    "status": "Open",
+    "source": "docs/vakil-yar/ROADMAP.md:82"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "منتظر سعید / احمدزاده",
+    "description": "منتظر سعید / احمدزاده: چهار کارت مدار (قراردادساز، نوبت‌دهی، وکیل‌شاپ، بیمه) هنوز در محصول کار نمی‌کنند.\n   برچسب «به‌زودی» بخورند یا نه؟ (قاعده‌ی بند ۵ ی landing-and-mobile-nav.md.)\n\nSource: docs/vakil-yar/tasks/landing-redesign/HANDOFF.md:82",
+    "status": "Open",
+    "source": "docs/vakil-yar/tasks/landing-redesign/HANDOFF.md:82"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "منتظر سعید",
+    "description": "منتظر سعید: شماره‌ی واقعی پشتیبانی. ۰۵۱-۳۷۶۰۰۰۰۰ موقت است و ۸ بار در صفحه تکرار شده.\n\nSource: docs/vakil-yar/tasks/landing-redesign/HANDOFF.md:84",
+    "status": "Open",
+    "source": "docs/vakil-yar/tasks/landing-redesign/HANDOFF.md:84"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "بخش رزومه نمونه‌ی منتشرشده ندارد. پیشنهاد",
+    "description": "بخش رزومه نمونه‌ی منتشرشده ندارد. پیشنهاد: pnpm --filter @atlas/database db:seed:demo:vakil-yar با\n   VAKIL_YAR_DATABASE_URL از apps/vakil-yar/.env.development. هنوز اجرا نشده.\n\nSource: docs/vakil-yar/tasks/landing-redesign/HANDOFF.md:86",
+    "status": "Open",
+    "source": "docs/vakil-yar/tasks/landing-redesign/HANDOFF.md:86"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "شبکه‌های اجتماعی فوتر (ایتا، روبیکا، بله) لینک ندارند.",
+    "description": "شبکه‌های اجتماعی فوتر (ایتا، روبیکا، بله) لینک ندارند.\n\nSource: docs/vakil-yar/tasks/landing-redesign/HANDOFF.md:88",
+    "status": "Open",
+    "source": "docs/vakil-yar/tasks/landing-redesign/HANDOFF.md:88"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "محیط‌هایی که NEXT_PUBLIC_BRAND_NAME را با املای «وکالت خانه» دارند (مثلاً استقرار موقت pve1) باید",
+    "description": "محیط‌هایی که NEXT_PUBLIC_BRAND_NAME را با املای «وکالت خانه» دارند (مثلاً استقرار موقت pve1) باید\n   همان‌جا عوض شوند. این کار مال سشن استقرار است، نه این نقش.\n\nSource: docs/vakil-yar/tasks/landing-redesign/HANDOFF.md:89",
+    "status": "Open",
+    "source": "docs/vakil-yar/tasks/landing-redesign/HANDOFF.md:89"
+  },
+  {
+    "app": "vakil-yar",
+    "subject": "موبایل: صفحه حدود ۷۶۰۰px بلند است، چون امکانات و طرح‌ها همه زیر هم می‌چینند. اگر سعید خواست، باید کوتاه شود.",
+    "description": "موبایل: صفحه حدود ۷۶۰۰px بلند است، چون امکانات و طرح‌ها همه زیر هم می‌چینند. اگر سعید خواست، باید کوتاه شود.\n\nSource: docs/vakil-yar/tasks/landing-redesign/HANDOFF.md:91",
+    "status": "Open",
+    "source": "docs/vakil-yar/tasks/landing-redesign/HANDOFF.md:91"
+  },
+  {
+    "app": "barbari-demo",
+    "subject": "فرمول تسویه",
+    "description": "فرمول تسویه: درصد به‌علاوه‌ی مبلغ ثابت، قابل‌تنظیم، با برچسب «نمونه».\n\nSource: docs/barbari-demo/tasks/demo-1/HANDOFF.md:41",
+    "status": "Open",
+    "source": "docs/barbari-demo/tasks/demo-1/HANDOFF.md:41"
+  },
+  {
+    "app": "barbari-demo",
+    "subject": "چاپ: A5 یک‌برگی با برچسب «نمونه — بدون ارزش قانونی».",
+    "description": "چاپ: A5 یک‌برگی با برچسب «نمونه — بدون ارزش قانونی».\n\nSource: docs/barbari-demo/tasks/demo-1/HANDOFF.md:42",
+    "status": "Open",
+    "source": "docs/barbari-demo/tasks/demo-1/HANDOFF.md:42"
+  },
+  {
+    "app": "barbari-demo",
+    "subject": "حجم روزانه",
+    "description": "حجم روزانه: seed ~۲۵۰ در روز کاری است و پارامتر demo.json است.\n\nSource: docs/barbari-demo/tasks/demo-1/HANDOFF.md:43",
+    "status": "Open",
+    "source": "docs/barbari-demo/tasks/demo-1/HANDOFF.md:43"
+  },
+  {
+    "app": "barbari-demo",
+    "subject": "بی ماژول dispatch، «ارسال شد/رسید» یک دکمه‌ی دستی است ⇒ با مشتری تأیید شود.",
+    "description": "بی ماژول dispatch، «ارسال شد/رسید» یک دکمه‌ی دستی است ⇒ با مشتری تأیید شود.\n\nSource: docs/barbari-demo/tasks/demo-1/HANDOFF.md:44",
+    "status": "Open",
+    "source": "docs/barbari-demo/tasks/demo-1/HANDOFF.md:44"
+  },
+  {
+    "app": "barbari-demo",
+    "subject": "شماره‌ی موقت آفلاین موقت-N است و شماره‌ی واقعی هنگام sync داده می‌شود.",
+    "description": "شماره‌ی موقت آفلاین موقت-N است و شماره‌ی واقعی هنگام sync داده می‌شود.\n\nSource: docs/barbari-demo/tasks/demo-1/HANDOFF.md:45",
+    "status": "Open",
+    "source": "docs/barbari-demo/tasks/demo-1/HANDOFF.md:45"
+  }
+]

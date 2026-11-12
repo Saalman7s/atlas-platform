@@ -75,6 +75,21 @@ export function customFields() {
       },
     },
     {
+      // card 18 (SMO-M60): one ERP Project per Atlas app; `atlas_app` holds the
+      // app's short code from `docs/core/ops/ledger/apps.tsv` (e.g. 'SMO', 'BZR').
+      // In list view + standard filter so Saeed and employees can filter the
+      // project list by app without opening each record.
+      dt: 'Project',
+      fieldname: 'atlas_app',
+      fields: {
+        fieldtype: 'Data',
+        label: 'کد اپ اطلس',
+        in_standard_filter: 1,
+        in_list_view: 1,
+        insert_after: 'atlas_workspace_id',
+      },
+    },
+    {
       dt: 'Timesheet',
       fieldname: 'atlas_source',
       fields: {
