@@ -21,10 +21,10 @@ status: **فقط جدول مالکیت همین فایل.** Commit prefix: `fix(
 | [11](cards/11.md) | `@atlas/messenger`: روبیکا (`@AiOrgBot`) | ✅ | impl-build | 5 | `packages/core/messenger/**` | 72323ce4 |
 | [12](cards/12.md) | روبیکا در زنجیره‌ی کد | ✅ | impl-build | 6 | `packages/core/database/prisma/smart-org/**`, `apps/smart-org/{prisma,lib/messenger,lib/console/auth/otp.ts,app/api/auth}/**`, `apps/smart-org/app/api/console/unlock/send/route.ts` | 9d678297 (`20261112002336_messenger_cursor_text`), c6b9f166, 6f270cd6, 50b32f7a |
 | [13](cards/13.md) | `@atlas/sms`: سفیر v3 (`api-access-key`+`bot_id`) | ✅ | impl-build | 6 | `packages/core/sms/src/**` | ee0b421d, b6656cbb |
-| [14](cards/14.md) | اتصال فقط پس از ورود + ترجیح کانال کد کاربر | ⬜ | impl-build | 8 | `packages/core/database/prisma/smart-org/**`, `apps/smart-org/{prisma,lib/messenger,lib/console/auth/otp.ts,app/api/auth,app/api/account/messengers,app/api/account/login-preference}/**`, `apps/smart-org/app/api/console/unlock/send/route.ts`, `apps/smart-org/.env.example` | — |
+| [14](cards/14.md) | اتصال فقط پس از ورود + ترجیح کانال کد کاربر | ✅ | impl-build | 8 | `packages/core/database/prisma/smart-org/**`, `apps/smart-org/{prisma,lib/messenger,lib/console/auth/otp.ts,app/api/auth,app/api/account/messengers,app/api/account/login-preference}/**`, `apps/smart-org/app/api/console/unlock/send/route.ts`, `apps/smart-org/.env.example` | 888951e6 (`20261112012504_user_login_code_preference`), b0ee9283, 6b63a6e6 |
 | [15](cards/15.md) | حساب: امنیت و پیام‌رسان‌ها (از شبک) | ⬜ | impl-metronic | 9 | `apps/smart-org/app/dashboard/account/security/**` | — |
-| [17](cards/17.md) | حساب: پروفایل، تنظیمات، ناوبری (کل account شبک) | ⬜ | impl-metronic | 9 | `apps/smart-org/app/dashboard/account/**` (جز security), `apps/smart-org/app/api/account/profile/**`, `apps/smart-org/components/layouts/sidebar/sidebar-user-menu.tsx`, `apps/smart-org/config/menu.ts` | — |
-| [16](cards/16.md) | ورود: برداشتن کادر اتصال، متن «دستیار سازمان» | ⬜ | impl-chore | 9 | `apps/smart-org/app/login/**` | — |
+| [17](cards/17.md) | حساب: پروفایل، تنظیمات، ناوبری (کل account شبک) | ✅ | impl-metronic | 9 | `apps/smart-org/app/dashboard/account/**` (جز security), `apps/smart-org/app/api/account/profile/**`, `apps/smart-org/components/layouts/sidebar/sidebar-user-menu.tsx`, `apps/smart-org/config/menu.ts` | 626621be, 79b3f677, e71e0225, ad95f933 |
+| [16](cards/16.md) | ورود: برداشتن کادر اتصال، متن «دستیار سازمان» | ✅ | impl-chore | 9 | `apps/smart-org/app/login/**` | c9a85ec9 |
 | [9](cards/9.md) | «به‌زودی» با الگوی Metronic | ✅ | impl-feature | 4 | `apps/smart-org/components/layouts/sidebar/sidebar.tsx` | f3e013ac |
 
 ## قاعده‌های خانه — در هر پرامپت واگذاری تکرار شود
