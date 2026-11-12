@@ -648,3 +648,6 @@
 {"date": "2026-11-12", "code": "CORE-M78", "app": "core", "title": "DVO-M7 ایستگاه‌های Ollama", "status": "closed", "closed_at": "2026-11-12T07:31:48+00:00", "commits": ["aatilis_ops:8936479"], "note": "۵ ایستگاه + درگاه dev :11400؛ pve2 قطع"}
 {"date": "2026-11-12", "code": "SMO-M57", "app": "smart-org", "title": "تست ایستگاه‌های Ollama", "status": "open", "claimed_at": "2026-11-12T07:33:11+00:00", "session": "SMO-M57"}
 {"date": "2026-11-12", "code": "SMO-M57", "app": "smart-org", "title": "تست ایستگاه‌های Ollama", "status": "closed", "closed_at": "2026-11-12T07:40:39+00:00", "commits": ["a140771f"], "note": "adapter چندایستگاهی+Bearer (dev)؛ جدول نقش‌ها در aatilis_ops 2eab8e1، منتظر تأیید سعید"}
+{"date": "2026-11-12", "code": "SMO-M58", "app": "smart-org", "title": "ایستگاه‌های Ollama در سازمان هوشمند", "status": "open", "claimed_at": "2026-11-12T09:18:35+00:00", "session": "SMO-M57"}
+{"date": "2026-11-12", "code": "VKL-M10", "app": "vakil-yar", "title": "دستیار هوشمند برای ارائه", "status": "open", "claimed_at": "2026-11-12T09:19:16+00:00", "session": "VKL-M10"}
+{"date": "2026-11-12", "code": "SMO-M58", "app": "smart-org", "title": "ایستگاه‌های Ollama در سازمان هوشمند", "status": "closed", "closed_at": "2026-11-12T09:19:54+00:00", "commits": ["33ca9dfc"], "note": "تأیید سعید؛ picker dev + gateway مدل انتخابی مسیر ۳"}
