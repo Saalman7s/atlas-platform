@@ -1,7 +1,7 @@
 ---
 app: smart-org
 owner role: impl-tester
-dev url/port: http://localhost:3029
+dev url/port: http://localhost:3019
 updated: ۱۴۰۵/۰۸/۲۱
 ---
 
@@ -13,6 +13,9 @@ updated: ۱۴۰۵/۰۸/۲۱
 
 ## ورود در dev
 
+- ۱۴۰۵/۰۸/۲۱ (کارت ۸الف/۱۲/۱۳/۸ب): ورود حالا واقعاً سه‌مرحله‌ای است: موبایل+رمز ⇒ `getByLabel('موبایل')`/`getByLabel('رمز عبور')`/`getByRole('button',{name:'ادامه'})` (نه `input[name=...]`، گاهی زیر بار میزبان کند/ناموفق) ⇒ صفحه‌ی کد با متن «کد با پیامک فرستاده شد» (via=SMS، نه بله/روبیکا، با وجود env واقعی سفیر/روبیکا) ⇒ ورود موفق به `/dashboard/overview`.
+- ۱۴۰۵/۰۸/۲۱: پورت واقعی dev این موج **3019** است نه 3029 بالای این فایل (سند کهنه بود).
+- ۱۴۰۵/۰۸/۲۱: کادر «پیام‌رسان خود را وصل کنید» دو ردیف دارد: «اتصال به بله» و «اتصال به روبیکا» — هر دو **دکمه**اند نه `<a href>`، پس deepLink بی کلیک از DOM خوانده نمی‌شود (کلیک انجام نشد، طبق محدودیت).
 - ۱۴۰۵/۰۸/۲۱: پنل 3119 بعد از ری‌استارت و ریست ERPNext dev، سشن/کوکی storageState را باطل می‌کند — قبل از هر اجرا دوباره با اسکریپت OTP لاگین کن (بالا)؛ gate را هم دوباره بسنج چون pid/HEAD با ری‌استارت عوض می‌شود.
 - ۱۴۰۵/۰۸/۲۰: چون challenge ی OTP فقط state کلاینت است (نه کوکی)، `flow-check.mjs` نمی‌تواند کد را وسط یک فلو از DB بخواند — ورود را یک‌بار با اسکریپت Playwright مستقیم (goto→fill→fill→click→psql OTP از DB→type→click submit) انجام بده و فقط storageState را نگه دار؛ بقیه‌ی فلو با `flow-check.mjs --flows` و `storageState.load` تمام سبز شد. (سقف ۵ OTP/ساعت هم بود، رفع شد — `lib/console/auth/otp.ts`.)
 - ۱۴۰۵/۰۸/۰۶: `/login` فرم `input[name=mobile]` + `input[name=password]` + `signIn('password',{redirect:false})`؛ موفق ⇒ `/dashboard`. OWNER=۰۹۱۲۰۰۰۰۰۰۱، MEMBER=۰۹۱۲۰۰۹۰۰۰۲، رمز هر دو `atlas1234`.
@@ -28,12 +31,12 @@ updated: ۱۴۰۵/۰۸/۲۱
 
 ## تله‌ها
 
+- ۱۴۰۵/۰۸/۲۱: `flow-check.mjs --gate-only` با `saeed` روی ۳۰۱۹ قطعی exit ۳ می‌دهد («could not parse pid») چون پروسه مال `svc-smart-org` است و `/srv/smart-org` بسته‌است؛ gate را یا مدیر/root بزند یا رد شود، و فقط `--flows`+`--base-url` (بی `--port/--expect`) اجرا شود.
 - ۱۴۰۵/۰۸/۲۱: `pm.json` ی قبلی دو خطا داشت که تا اجرا نشد دیده نشدند: `storageState.load` با `"state/..."` (باید `"../state/..."` باشد، پوشه‌ی state کنار flows نه زیرش) و سلکتور روز مهلت با `[aria-label*=...]` (تقویم فعلی aria-label ندارد؛ روزها `span.sd` ساده‌اند زیر یک div، نه button — با `span.sd:text-is("۲۸")` بزن).
 - ۱۴۰۵/۰۸/۲۱: پروژه‌ی تازه‌ساز بی مهلت فوراً «دیرکرد: ۱» در کارت‌های نمای کلی نشان داد (باید ۰ باشد چون مهلتی ندارد) — دیده شد، کد را درست نکردم، کارت جدا لازم دارد.
 - ۱۴۰۵/۰۸/۲۰: `flow-check.mjs` `click` ندارد drag؛ تغییر وضعیت کانبان dnd-kit (`[data-slot=kanban-item-handle]`) فقط با `page.mouse.move/down/up` مستقیم قابل تست است، نه با runner.
 - ۱۴۰۵/۰۸/۲۰: دکمه‌های Sheet/Dialog را با `role=button` انتخاب کن نه `text=` ساده (در فرم پروژه/تسک تطبیق اشتباه/بی‌اثر می‌داد)؛ بعد از بستن یک Sheet قبل از کلیک بعدی یک `goto` تازه بزن، overlay animation تا ۴۰۰ms کلیک را می‌بلعد.
-- ۱۴۰۵/۰۸/۱۴: «گفتگوی تازه» ابتدا دیالوگ انتخاب ایستگاه باز می‌کند (`text=ایستگاه zeynali` را بزن)؛ بی این کلیک، fill/Enter روی textarea پیام را در همان گفتگوی قبلاً باز شده می‌نویسد نه گفتگوی تازه.
-- ۱۴۰۵/۰۸/۱۴: رمز تصادفی دموِ OWNER را فقط با اسکریپت یک‌بارمصرف بیرون از ریپو (env var، نه فایل) به کار ببر؛ فقط storageState (کوکی، بی رمز) را در `docs/smart-org/testing/state/` ذخیره کن.
+- نکات قدیمی‌تر‌تر (گفتگوی تازه/ایستگاه، رمز دمو OWNER) ⇒ `BROWSER_NOTES-archive.md`.
 - نکات قدیمی‌تر (composer/ارسال، login HMR، xpath ریل، رقم فارسی جدول، console redirect، Origin کنسول، enroll/OTP، sha-gate بی‌pid، کوکی‌های منقضی) ⇒ `BROWSER_NOTES-archive.md`.
 
 ## هشدار نادرست
@@ -50,7 +53,5 @@ updated: ۱۴۰۵/۰۸/۲۱
 ## سابقه‌ی موج‌ها
 
 <!-- یک سطر به ازای هر موج: تاریخ، موج، ok/failed، sha -->
-- ۱۴۰۵/۰۸/۲۱ (دوباره‌سنجی بعد از کارت ۹، HEAD تا `a6725db1`): gate سبز. دستی (Playwright مستقیم، نه runner) کل جریان تأیید شد: پروژه → تسک با ۳ فیلد (عدد/مهلت/خروجی، غیر-پیش‌نویس) + تسک بی‌مهلت (پیش‌نویس) → واگذاری به خودم (ToDo+Notification در DB هر دو تأیید شد، bell گاهی با تأخیر وب‌هوک آپدیت می‌شود) → ثبت ۲ ساعت → نمای‌کلی (ساعت من=۲، تسک باز=۲). `flow-check.mjs --flows pm.json` خودش به‌خاطر بار شدید میزبان (load ~۷-۹، swap پر) چند بار timeout/crash داد — بعد از رفع دو باگ مسیر/سلکتور بالا یک اجرا تا قدم «ساخت پروژه» سبز شد بعد به دلیل بار میزبان قطع شد؛ سبز کامل runner را نسنجیدم، جریان واقعی را با اسکریپت مستقیم بله. داده‌ی آزمون (پروژه/۲تسک/Timesheet بعد از cancel/Notification) پاک شد؛ ToDo یتیم با کلید provisioner قابل حذف نبود (مجوز ناکافی) — بی‌ضرر روی dev.
-- قدیمی‌تر یا مساوی ۱۴۰۵/۰۸/۱۲ (SMO-M25, تست پایانی ۰۸/۰۹) ⇒ `BROWSER_NOTES-archive.md`.
-- ۱۴۰۵/۰۸/۲۰ (اجرای چهارم، گیت را مدیر با root سنجید: ۳۷f3e8b5، شامل f5223594) — SMO-M42 کارت ۱۰: `flow-check.mjs --flows pm.json` (بی `--port/--expect`) سبز: ساخت پروژه، تسک با مهلت/عدد هدف/خروجی (غیر-پیش‌نویس) + تسک بی مهلت (پیش‌نویس)، واگذاری (ToDo+Notification با لینک `/dashboard/projects/<id>/tasks` در DB تأیید شد). کانبان drag و ثبت ساعت جدا با Playwright مستقیم تأیید شد (runner drag ندارد، بالا). همه‌ی داده‌ی آزمون (۲ پروژه، ۸ تسک، ۱ Timesheet، ۳ ToDo، Notification/OTP) پاک شد.
-- ۱۴۰۵/۰۸/۲۰ اجراهای اول تا سوم (نسنجیده) و ۱۴۰۵/۰۸/۱۴ (SMO-M26/M27) و قدیمی‌تر ⇒ `BROWSER_NOTES-archive.md`.
+- ۱۴۰۵/۰۸/۲۱ (fixes-0821، کارت ۸الف/۱۲/۱۳/۸ب، HEAD `6d8575b4`، گیت با `flow-check.mjs` ناممکن بود [بالا]، CORE-M77/root خودش sha را روی 3019 تأیید کرد): ورود کامل (موبایل+رمز ⇒ کد پیامکی از DB ⇒ `/dashboard/overview`) با Playwright مستقیم (نه runner، چون OTP وسط فلو لازم بود) سبز؛ یک درخواست کد از ۲ مجاز مصرف شد.
+- قدیمی‌تر یا مساوی ۱۴۰۵/۰۸/۲۱ (pm.json, SMO-M25/M42) ⇒ `BROWSER_NOTES-archive.md`.
