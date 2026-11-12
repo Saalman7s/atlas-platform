@@ -152,3 +152,18 @@ export function webhookDocs({ webhookUrl, webhookSecret }) {
 
 // Roles are only checked for existence, never created (card's explicit rule).
 export const EXPECTED_ROLES = ['Projects User', 'Projects Manager'];
+
+// Custom DocPerms — idempotent: located by (parent, role, permlevel) match.
+// card 16: Projects User needs read+select on Customer so the per-user ERP
+// client can getList Customer directly (no provisioner fallback needed after this).
+export function customDocPerms() {
+  return [
+    {
+      parent: 'Customer',
+      role: 'Projects User',
+      permlevel: 0,
+      read: 1,
+      select: 1,
+    },
+  ];
+}

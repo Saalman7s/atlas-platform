@@ -31,6 +31,12 @@ export interface MenuItem {
    * آیتم با `action` نه `path` دارد نه `disabled` — فقط در sidebar-menu.tsx رندر خاصی می‌گیرد.
    */
   action?: 'about'
+  /**
+   * کارت ۱۶: آیتم‌هایی که برای OWNER/ADMIN/MANAGER یا pmManager=true نشان داده می‌شوند.
+   * `pm: true` ⇒ sidebar.tsx canSeeChild نقش را با MANAGE_ROLES بررسی می‌کند یا pmManager
+   * از سشن را می‌خواند — بدون نیاز به تعریف `roles` صریح.
+   */
+  pm?: true
 }
 
 export const sidebarMenu: MenuItem[] = [
@@ -73,7 +79,10 @@ export const sidebarMenu: MenuItem[] = [
       { title: 'ساعت‌های من', path: '/dashboard/projects/timesheets', icon: 'calendar' },
       // صفحه‌اش در کارت ۸ ساخته می‌شود؛ تا فرود آن این لینک ۴۰۴ می‌دهد.
       // Next سگمنت ثابت را بر `[id]` اولویت می‌دهد، پس با `projects/[id]` نمی‌جنگد.
-      { title: 'داشبورد پروژه', path: '/dashboard/projects/overview', icon: 'chart-line', roles: ['OWNER', 'ADMIN', 'MANAGER'] },
+      // کارت ۱۶: `pm: true` ⇒ OWNER/ADMIN/MANAGER یا pmManager=true (به‌جای roles صریح).
+      { title: 'داشبورد پروژه', path: '/dashboard/projects/overview', icon: 'chart-line', pm: true },
+      // کارت ۱۶: فهرست مشتریان ERP — read-only DataGrid.
+      { title: 'مشتری‌ها', path: '/dashboard/projects/customers', icon: 'people', pm: true },
     ],
   },
   // SMO-M49 کارت ۵ (ماژول سوم: دستیار جلسه و کلاس). نقش «بیننده» (`VIEWER`)

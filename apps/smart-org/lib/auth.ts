@@ -41,6 +41,8 @@ type SessionUser = {
   role?: WorkspaceRole
   isPlatformAdmin: boolean
   platformRole?: 'SUPER_ADMIN' | 'ADMIN' | 'SUPPORT'
+  // کارت ۱۶: دسترسی PM برای MEMBERها — بدون تغییر نقش workspace.
+  pmManager?: boolean
 }
 
 async function loadSessionUser(mobile: string): Promise<
@@ -71,6 +73,7 @@ async function loadSessionUser(mobile: string): Promise<
       role: membership?.role,
       isPlatformAdmin: !!user.platformAdmin,
       platformRole: user.platformAdmin?.role,
+      pmManager: membership?.pmManager ?? false,
     },
   }
 }
@@ -147,6 +150,7 @@ export const authOptions: NextAuthOptions = {
         token.role = u.role
         token.isPlatformAdmin = u.isPlatformAdmin
         token.platformRole = u.platformRole
+        token.pmManager = u.pmManager ?? false
       }
       return token
     },
@@ -160,6 +164,7 @@ export const authOptions: NextAuthOptions = {
         s.role = token.role as WorkspaceRole | undefined
         s.isPlatformAdmin = !!token.isPlatformAdmin
         s.platformRole = token.platformRole as SessionUser['platformRole']
+        s.pmManager = !!token.pmManager
       }
       return session
     },
