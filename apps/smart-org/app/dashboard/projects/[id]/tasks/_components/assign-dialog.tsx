@@ -9,8 +9,10 @@
 // کاربر سیستمی ی ERPNext و کاربر محیط کاری دیگر نباید مقصد واگذاری باشند.
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
+  AsyncCombobox,
+  type AsyncComboboxOption,
   Badge,
   Button,
   Dialog,
@@ -21,12 +23,6 @@ import {
   DialogHeader,
   DialogTitle,
   KeenIcon,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Skeleton,
 } from '@atlas/ui'
 import { parseAssign, type ErpTaskRow } from '@/lib/pm/types'
 import { useAssignTask, useAssignableUsers, useUnassignTask } from '../_hooks'
@@ -38,7 +34,8 @@ interface Props {
 }
 
 export function AssignDialog({ open, onOpenChange, task }: Props) {
-  const { data, isLoading, error } = useAssignableUsers(open)
+  // useAssignableUsers فقط برای نمایش برچسب مسئول‌های فعلی (badge) نگه می‌داریم.
+  const { data } = useAssignableUsers(open)
   const assignMutation = useAssignTask()
   const unassignMutation = useUnassignTask()
   const [selected, setSelected] = useState('')
@@ -47,8 +44,12 @@ export function AssignDialog({ open, onOpenChange, task }: Props) {
   const current = useMemo(() => parseAssign(task?._assign), [task?._assign])
   const pending = assignMutation.isPending || unassignMutation.isPending
 
-  // کسی که از قبل مسئول است دوباره در فهرست انتخاب نیاید.
-  const candidates = users.filter((u) => !current.includes(u.erpUser))
+  const loadUserOptions = useCallback(async (q: string): Promise<AsyncComboboxOption[]> => {
+    const res = await fetch(`/api/pm/lookup?doctype=user&q=${encodeURIComponent(q)}`)
+    const json = (await res.json()) as { success: boolean; data?: { items: AsyncComboboxOption[] } }
+    if (!json.success) return []
+    return json.data?.items ?? []
+  }, [])
 
   function labelOf(erpUser: string): string {
     const found = users.find((u) => u.erpUser === erpUser)
@@ -110,28 +111,15 @@ export function AssignDialog({ open, onOpenChange, task }: Props) {
 
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-muted-foreground">واگذاری به</p>
-            {isLoading ? (
-              <Skeleton className="h-9 w-full" />
-            ) : error ? (
-              <p className="text-sm text-destructive">{error.message}</p>
-            ) : candidates.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                کاربر دیگری با دسترسی مدیریت پروژه در این محیط کاری نیست.
-              </p>
-            ) : (
-              <Select value={selected} onValueChange={setSelected}>
-                <SelectTrigger>
-                  <SelectValue placeholder="انتخاب کاربر" />
-                </SelectTrigger>
-                <SelectContent>
-                  {candidates.map((u) => (
-                    <SelectItem key={u.erpUser} value={u.erpUser}>
-                      {u.jobTitle ? `${u.fullName} — ${u.jobTitle}` : u.fullName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+            <AsyncCombobox
+              value={selected}
+              onChange={setSelected}
+              loadOptions={loadUserOptions}
+              placeholder="انتخاب کاربر…"
+              searchPlaceholder="نام یا ایمیل کاربر…"
+              emptyText="کاربری پیدا نشد"
+              allowClear
+            />
             <p className="text-[11px] text-muted-foreground">
               واگذاری در ERPNext یک «کار من» (ToDo) برای آن نفر می‌سازد.
             </p>

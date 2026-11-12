@@ -14,7 +14,7 @@
 // تشخیص پیش‌نویس با `isDraftTask` ی کارت ۶ است، نه شرط دست‌ساز این فایل.
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { DictationButton } from '@atlas/voice/client'
 import { JalaliDatePicker } from '@atlas/persian-date'
 import { toast } from 'sonner'
@@ -23,6 +23,8 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
+  AsyncCombobox,
+  type AsyncComboboxOption,
   Badge,
   Button,
   Input,
@@ -84,6 +86,14 @@ export function TaskSheet({ open, onOpenChange, projectId, task }: Props) {
   const [expectedTime, setExpectedTime] = useState('')
   const [parentTask, setParentTask] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
+
+  const loadParentTaskOptions = useCallback(async (q: string): Promise<AsyncComboboxOption[]> => {
+    const params = new URLSearchParams({ doctype: 'task', q, project: projectId })
+    const res = await fetch(`/api/pm/lookup?${params.toString()}`)
+    const json = (await res.json()) as { success: boolean; data?: { items: AsyncComboboxOption[] } }
+    if (!json.success) return []
+    return json.data?.items ?? []
+  }, [projectId])
 
   // باز شدن Sheet فرم را از ردیف پر می‌کند (ویرایش) یا به پیش‌فرض‌های **صریح**
   // می‌برد (ساخت) — پیش‌فرض سرور در فرم دیده می‌شود، نه پنهان بماند.
@@ -305,17 +315,17 @@ export function TaskSheet({ open, onOpenChange, projectId, task }: Props) {
             </div>
 
             <div>
-              <Label htmlFor="pm-task-parent">تسک والد (اختیاری)</Label>
-              <Input
-                id="pm-task-parent"
+              <Label>تسک والد (اختیاری)</Label>
+              <AsyncCombobox
                 value={parentTask}
-                onChange={(e) => setParentTask(e.target.value)}
-                dir="ltr"
-                placeholder="TASK-2026-00001"
+                onChange={setParentTask}
+                loadOptions={loadParentTaskOptions}
+                placeholder="انتخاب تسک والد…"
+                searchPlaceholder="جستجو در تسک‌های این پروژه…"
+                emptyText="تسکی پیدا نشد"
+                allowClear
                 className="mt-1.5"
               />
-              {/* TODO (کارت بعدی): انتخاب از فهرست تسک‌های همین پروژه به‌جای ورودی
-                  آزاد — شناسه‌ی اشتباه را ERPNext رد می‌کند و پیامش فارسی نیست. */}
             </div>
           </div>
         </SheetBody>
