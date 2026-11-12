@@ -40,10 +40,7 @@ export class SMSIRProvider implements SMSProvider {
   private isDevelopment: boolean
 
   constructor(config: SMSConfig) {
-    if (!config.apiKey) {
-      throw new Error('SMS.IR: apiKey لازم است')
-    }
-    this.apiKey = config.apiKey
+    this.apiKey = config.apiKey ?? ''
     this.apiUrl = config.apiUrl || 'https://api.sms.ir/v1'
     this.lineNumber = config.lineNumber
     this.defaultTemplateId = config.templateId ? parseInt(config.templateId) : undefined
