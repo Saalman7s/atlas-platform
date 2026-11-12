@@ -6,6 +6,7 @@ import { currentUser } from '@atlas/auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { getCarrierId, scoped } from '@/lib/server/tenant'
+import { logActivity } from '@/lib/server/activity-log'
 import { FEATURES } from '@/config/features'
 import type { Role } from '@prisma/barname-client'
 import { jalaliToIso, toGregorian } from '@atlas/persian-date'
@@ -98,13 +99,27 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'تاریخ اعزام نامعتبر است' }, { status: 400 })
   }
 
-  const trip = await db.dispatchTrip.create({
-    data: scoped(carrierId, {
-      vehicle: parsed.data.vehicle,
-      driverName: parsed.data.driverName,
-      tripDate,
-    }),
-    select: { id: true, vehicle: true, driverName: true, tripDate: true, createdAt: true },
+  const userEmail = user.phone ?? user.email ?? ''
+
+  const trip = await db.$transaction(async (tx) => {
+    const created = await tx.dispatchTrip.create({
+      data: scoped(carrierId, {
+        vehicle: parsed.data.vehicle,
+        driverName: parsed.data.driverName,
+        tripDate,
+      }),
+      select: { id: true, vehicle: true, driverName: true, tripDate: true, createdAt: true },
+    })
+    await logActivity(tx, {
+      userId: user.id,
+      userEmail,
+      action: 'CREATE',
+      entity: 'DispatchTrip',
+      entityId: created.id,
+      description: `ثبت سفر اعزام: ${created.vehicle} — ${created.driverName}`,
+      carrierId,
+    })
+    return created
   })
 
   return NextResponse.json(trip, { status: 201 })

@@ -7,6 +7,7 @@ import { currentUser } from '@atlas/auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { getCarrierId, scoped } from '@/lib/server/tenant'
+import { logActivity } from '@/lib/server/activity-log'
 import { claimClientUuid, nextWaybillNumber } from '@/lib/server/numbering'
 import { getJalaliYear, getJalaliMonth, jalaliToIso, toGregorian } from '@atlas/persian-date'
 import { importAndValidateExcelData, type ColumnMapping, normalizePersianText } from '@atlas/excel-import'
@@ -249,6 +250,22 @@ export async function POST(req: NextRequest) {
         message: err.message || 'خطا در ثبت بارنامه',
       })
     }
+  }
+
+  // One summary activity-log row for the whole import — written outside per-row transactions
+  // so a single bad row cannot suppress the audit trail for the N that succeeded.
+  if (successCount > 0) {
+    const userEmail = user.phone ?? user.email ?? ''
+    await db.$transaction((tx) =>
+      logActivity(tx, {
+        userId: user.id,
+        userEmail,
+        action: 'WAYBILL_IMPORTED',
+        entity: 'Waybill',
+        description: `ورود ${successCount} بارنامه از فایل ${file.name}`,
+        carrierId,
+      }),
+    )
   }
 
   return NextResponse.json({

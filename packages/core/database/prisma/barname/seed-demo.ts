@@ -522,6 +522,226 @@ async function main() {
   await insertInChunks('delivery', deliveryRows, 1000, (chunk) => db.delivery.createMany({ data: chunk }))
   await insertInChunks('discrepancy', discrepancyRows, 1000, (chunk) => db.discrepancy.createMany({ data: chunk }))
 
+  // ── activity logs ─────────────────────────────────────────────────────────
+  // Build reverse lookup: userId → mobile/phone (used as userEmail in ActivityLog)
+  const userMobileById = new Map<string, string>()
+  for (const [mobile, userId] of userIdByMobile) {
+    userMobileById.set(userId, mobile)
+  }
+
+  // Pick SYSTEM_ADMIN from hq for admin setup rows
+  const adminPerson = usersSpec.hq.find((p) => p.role === 'SYSTEM_ADMIN')!
+  const adminUserId = userIdByMobile.get(adminPerson.mobile)!
+  const adminEmail = adminPerson.mobile
+
+  // Admin setup rows — dated before the demo window (simulates admin configuration)
+  const setupDate = new Date(windowStart)
+  setupDate.setDate(setupDate.getDate() - 7)
+
+  type ActivityLogRow = Prisma.ActivityLogCreateManyInput & { id: string }
+  const activityLogRows: ActivityLogRow[] = []
+
+  // Admin CREATE rows for cities
+  for (const c of cities) {
+    activityLogRows.push({
+      id: randomUUID(),
+      carrierId: carrier.id,
+      userId: adminUserId,
+      userEmail: adminEmail,
+      action: 'CREATE',
+      entity: 'City',
+      description: `افزودن شهر: ${c.name}`,
+      createdAt: new Date(setupDate.getTime() + Math.floor(rng() * 3_600_000)),
+    })
+  }
+
+  // Admin CREATE rows for branches
+  for (const c of cities) {
+    activityLogRows.push({
+      id: randomUUID(),
+      carrierId: carrier.id,
+      userId: adminUserId,
+      userEmail: adminEmail,
+      action: 'CREATE',
+      entity: 'Branch',
+      description: `افزودن شعبه: ${c.branchName} (پیشوند: ${c.numberPrefix})`,
+      createdAt: new Date(setupDate.getTime() + 3_600_000 + Math.floor(rng() * 3_600_000)),
+    })
+  }
+
+  // Admin CREATE rows for all users
+  for (const person of usersSpec.hq) {
+    activityLogRows.push({
+      id: randomUUID(),
+      carrierId: carrier.id,
+      userId: adminUserId,
+      userEmail: adminEmail,
+      action: 'CREATE',
+      entity: 'User',
+      description: `افزودن کاربر: ${person.name} (${person.role})`,
+      createdAt: new Date(setupDate.getTime() + 7_200_000 + Math.floor(rng() * 3_600_000)),
+    })
+  }
+  for (const entry of usersSpec.perCity) {
+    activityLogRows.push({
+      id: randomUUID(),
+      carrierId: carrier.id,
+      userId: adminUserId,
+      userEmail: adminEmail,
+      action: 'CREATE',
+      entity: 'User',
+      description: `افزودن کاربر: ${entry.issuer.name} (ISSUER)`,
+      createdAt: new Date(setupDate.getTime() + 10_800_000 + Math.floor(rng() * 3_600_000)),
+    })
+    activityLogRows.push({
+      id: randomUUID(),
+      carrierId: carrier.id,
+      userId: adminUserId,
+      userEmail: adminEmail,
+      action: 'CREATE',
+      entity: 'User',
+      description: `افزودن کاربر: ${entry.cityAgent.name} (CITY_AGENT)`,
+      createdAt: new Date(setupDate.getTime() + 10_800_000 + Math.floor(rng() * 3_600_000)),
+    })
+  }
+
+  // Admin CREATE rows for a handful of tariffs (simulated — no Tariff table rows in seed)
+  const tariffPairs = cities.slice(0, Math.min(cities.length, 4))
+  for (let i = 0; i < tariffPairs.length; i++) {
+    const orig = tariffPairs[i]
+    const dest = tariffPairs[(i + 1) % tariffPairs.length]
+    if (orig.name === dest.name) continue
+    const perUnitAmount = randomInt(50_000, 300_000)
+    activityLogRows.push({
+      id: randomUUID(),
+      carrierId: carrier.id,
+      userId: adminUserId,
+      userEmail: adminEmail,
+      action: 'CREATE',
+      entity: 'Tariff',
+      description: `افزودن تعرفه: ${orig.name} → ${dest.name} (${perUnitAmount} ریال)`,
+      createdAt: new Date(setupDate.getTime() + 14_400_000 + Math.floor(rng() * 3_600_000)),
+    })
+  }
+
+  // Build delivery info lookup: waybillId → { deliveredAt, deliveredByUserId }
+  const deliveryInfoByWaybillId = new Map<string, { deliveredAt: Date; deliveredByUserId: string }>()
+  for (const del of deliveryRows) {
+    deliveryInfoByWaybillId.set(del.waybillId as string, {
+      deliveredAt: del.deliveredAt as Date,
+      deliveredByUserId: del.deliveredByUserId as string,
+    })
+  }
+
+  // Build discrepancy info lookup: waybillId → reportedById
+  const discrepancyReporterByWaybillId = new Map<string, string>()
+  for (const disc of discrepancyRows) {
+    discrepancyReporterByWaybillId.set(disc.waybillId as string, disc.reportedById as string)
+  }
+
+  // Waybill lifecycle rows (WAYBILL_ISSUED + status-driven transitions)
+  for (const wb of waybillRows) {
+    const issuedByUserId = wb.issuedByUserId as string
+    const issuedByEmail = userMobileById.get(issuedByUserId) ?? ''
+    const issuedAt = wb.issuedAt as Date
+    const destCity = cityByBranchId.get(wb.destBranchId as string)!
+
+    // WAYBILL_ISSUED — always
+    activityLogRows.push({
+      id: randomUUID(),
+      carrierId: carrier.id,
+      userId: issuedByUserId,
+      userEmail: issuedByEmail,
+      action: 'WAYBILL_ISSUED',
+      entity: 'Waybill',
+      entityId: wb.id,
+      description: `بارنامه ${wb.number} صادر شد`,
+      createdAt: issuedAt,
+    })
+
+    // WAYBILL_DISPATCHED for all statuses beyond REGISTERED
+    if (wb.status !== WaybillStatus.REGISTERED) {
+      const dispatchedAt = new Date(issuedAt.getTime() + randomInt(1, 5) * 3_600_000)
+      const cappedDispatchedAt = dispatchedAt > now ? now : dispatchedAt
+
+      activityLogRows.push({
+        id: randomUUID(),
+        carrierId: carrier.id,
+        userId: issuedByUserId,
+        userEmail: issuedByEmail,
+        action: 'WAYBILL_DISPATCHED',
+        entity: 'Waybill',
+        entityId: wb.id,
+        description: `بارنامه ${wb.number} ارسال شد`,
+        createdAt: cappedDispatchedAt,
+      })
+
+      // WAYBILL_ARRIVED for AWAITING_DISTRIBUTION and beyond (not IN_TRANSIT)
+      if (wb.status !== WaybillStatus.IN_TRANSIT) {
+        const arrivedAt = new Date(cappedDispatchedAt.getTime() + randomInt(1, 2) * 86_400_000)
+        const cappedArrivedAt = arrivedAt > now ? now : arrivedAt
+
+        const agentPool = agentIdsByCity.get(destCity.name) ?? agentIdsByCity.get(hqCity.name)!
+        const agentId = pick(agentPool)
+        const agentEmail = userMobileById.get(agentId) ?? ''
+
+        activityLogRows.push({
+          id: randomUUID(),
+          carrierId: carrier.id,
+          userId: agentId,
+          userEmail: agentEmail,
+          action: 'WAYBILL_ARRIVED',
+          entity: 'Waybill',
+          entityId: wb.id,
+          description: `بارنامه ${wb.number} به شعبه رسید`,
+          createdAt: cappedArrivedAt,
+        })
+
+        // DELIVERY_REGISTERED for DELIVERED/CLOSED
+        if (wb.status === WaybillStatus.DELIVERED || wb.status === WaybillStatus.CLOSED) {
+          const info = deliveryInfoByWaybillId.get(wb.id)!
+          const deliveredByEmail = userMobileById.get(info.deliveredByUserId) ?? ''
+          activityLogRows.push({
+            id: randomUUID(),
+            carrierId: carrier.id,
+            userId: info.deliveredByUserId,
+            userEmail: deliveredByEmail,
+            action: 'DELIVERY_REGISTERED',
+            entity: 'Waybill',
+            entityId: wb.id,
+            description: `بارنامه ${wb.number} به ${wb.receiverName} تحویل شد`,
+            createdAt: info.deliveredAt,
+          })
+        }
+
+        // DISCREPANCY_REPORTED for SHORTAGE/LOST
+        if (wb.status === WaybillStatus.SHORTAGE || wb.status === WaybillStatus.LOST) {
+          const reportedById = discrepancyReporterByWaybillId.get(wb.id)!
+          const reporterEmail = userMobileById.get(reportedById) ?? ''
+          const discrepancyAt = new Date(cappedArrivedAt.getTime() + randomInt(0, 1) * 86_400_000)
+          const cappedDiscrepancyAt = discrepancyAt > now ? now : discrepancyAt
+          const kindLabel = wb.status === WaybillStatus.SHORTAGE ? 'کسری' : 'مفقودی'
+          activityLogRows.push({
+            id: randomUUID(),
+            carrierId: carrier.id,
+            userId: reportedById,
+            userEmail: reporterEmail,
+            action: 'DISCREPANCY_REPORTED',
+            entity: 'Waybill',
+            entityId: wb.id,
+            description: `مغایرت (${kindLabel}) برای بارنامه ${wb.number} ثبت شد`,
+            createdAt: cappedDiscrepancyAt,
+          })
+        }
+      }
+    }
+  }
+
+  console.log(`Inserting ${activityLogRows.length} activity log rows...`)
+  await insertInChunks('activityLog', activityLogRows, 1000, (chunk) =>
+    db.activityLog.createMany({ data: chunk }),
+  )
+
   // ── final machine-readable summary ──────────────────────────────────────
   const counts = {
     cities: await db.city.count({ where: { carrierId: carrier.id } }),
@@ -529,9 +749,10 @@ async function main() {
     waybills: await db.waybill.count({ where: { carrierId: carrier.id } }),
     deliveries: await db.delivery.count({ where: { carrierId: carrier.id } }),
     discrepancies: await db.discrepancy.count({ where: { carrierId: carrier.id } }),
+    activityLogs: await db.activityLog.count({ where: { carrierId: carrier.id } }),
   }
   console.log(
-    `cities=${counts.cities} users=${counts.users} waybills=${counts.waybills} deliveries=${counts.deliveries} discrepancies=${counts.discrepancies}`,
+    `cities=${counts.cities} users=${counts.users} waybills=${counts.waybills} deliveries=${counts.deliveries} discrepancies=${counts.discrepancies} activityLogs=${counts.activityLogs}`,
   )
 }
 
