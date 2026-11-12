@@ -153,10 +153,12 @@ export function webhookDocs({ webhookUrl, webhookSecret }) {
 // Roles are only checked for existence, never created (card's explicit rule).
 export const EXPECTED_ROLES = ['Projects User', 'Projects Manager'];
 
-// Custom DocPerms — idempotent: located by (parent, role, permlevel) match.
+// Custom DocPerms (frappe → Role Permissions Manager → "Add a New Rule") —
+// idempotent: located by (document_type, role, permlevel) match.
 // card 16: Projects User needs read+select on Customer so the per-user ERP
 // client can getList Customer directly (no provisioner fallback needed after this).
 export function customDocPerms() {
+  // `parent` is the Frappe field on Custom DocPerm that holds the target DocType name.
   return [
     {
       parent: 'Customer',
