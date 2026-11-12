@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'دستیار هوشمند پیکربندی نشده است' }, { status: 503 })
   }
 
-  const body = (await req.json().catch(() => ({}))) as { messages?: ChatMessage[]; mode?: string }
+  const body = (await req.json().catch(() => ({}))) as { messages?: ChatMessage[]; mode?: string; chatId?: string }
   const history = (body.messages ?? [])
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
     .slice(-12)
@@ -43,14 +43,43 @@ export async function POST(req: NextRequest) {
   }
   const mode = body.mode && MODES[body.mode] ? body.mode : 'chat'
 
+  // VKL-M11/3: گفت‌وگو را ذخیره کن — ادامه‌ی chatId موجود (اگر به همین عضو تعلق دارد) یا یکی تازه.
+  // membershipId نبودن یعنی PlatformAdmin/نقشی بی‌عضویت که اینجا اصلاً نباید برسد (requireTenant رد می‌کرد
+  // اگر tenantId هم نداشت)، ولی هر دو مسیر ممکنند — صریح رد می‌کنیم تا یک گفت‌وگوی بی‌صاحب ساخته نشود.
+  if (!user.membershipId) {
+    return NextResponse.json({ success: false, error: 'عضویت یافت نشد' }, { status: 400 })
+  }
+  let chat = body.chatId
+    ? await db.assistantChat.findFirst({ where: { id: body.chatId, tenantId, membershipId: user.membershipId } })
+    : null
+  if (body.chatId && !chat) {
+    return NextResponse.json({ success: false, error: 'گفت‌وگو یافت نشد' }, { status: 404 })
+  }
+  chat ??= await db.assistantChat.create({ data: { tenantId, membershipId: user.membershipId } })
+  const chatId = chat.id
+
   // زمینه: پرونده‌های قابل‌دید همین کاربر + جلسات دادگاه دو هفته‌ی آینده
   const cases = await listCasesForUser(user, tenantId, {})
   // دستور ساخت اقدام («۲۸ آبان کارشناسی فلان را ثبت کن») ⇒ پیشنهاد ساختاریافته برای تأیید کاربر
   const lastUser = history[history.length - 1]
+
+  // پیام کاربر را همین‌جا ذخیره کن — پیش از هر تغییری که مسیر «mode !== chat» روی
+  // محتوایش می‌دهد (پایین‌تر) و پیش از شاخه‌ی proposal، تا هر دو مسیر آن را ببینند.
+  // عنوان گفت‌وگو فقط بار اول (اولین پیام) از همین متن پر می‌شود.
+  await db.assistantMessage.create({ data: { chatId, role: 'USER', content: lastUser.content } })
+  await db.assistantChat.update({
+    where: { id: chatId },
+    data: chat.title ? { updatedAt: new Date() } : { title: lastUser.content.trim().slice(0, 60) || null, updatedAt: new Date() },
+  })
+
   if (mode === 'chat' && lastUser.role === 'user' && looksLikeAction(lastUser.content)) {
     try {
       const proposal = await extractAction(lastUser.content, cases)
-      if (proposal) return NextResponse.json({ success: true, kind: 'proposal', proposal })
+      if (proposal) {
+        const content = `پیشنهاد ثبت: ${proposal.title}، ${proposal.dateLabel}${proposal.caseLabel ? `، پرونده ${proposal.caseLabel}` : ''}`
+        await db.assistantMessage.create({ data: { chatId, role: 'ASSISTANT', content, proposal } })
+        return NextResponse.json({ success: true, kind: 'proposal', proposal, content, chatId })
+      }
     } catch (e) {
       console.error('assistant action extract error:', e)
     }
@@ -105,8 +134,33 @@ export async function POST(req: NextRequest) {
     const last = history[history.length - 1]
     if (last.role === 'user' && mode !== 'chat') last.content = `${MODES[mode]}\n\n«${last.content}»`
     const stream = await streamChat([{ role: 'system', content: system }, ...history])
-    return new Response(stream, {
-      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' },
+
+    // پاسخ را همین‌طور که به کلاینت می‌رود جمع کن تا پس از پایان استریم به‌عنوان
+    // پیام دستیار ذخیره شود — کلاینت چیزی جز متن خام نمی‌بیند، ذخیره‌سازی موازی و بی‌اثر روی آن است.
+    let acc = ''
+    const decoder = new TextDecoder()
+    const tee = new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        acc += decoder.decode(chunk, { stream: true })
+        controller.enqueue(chunk)
+      },
+      async flush() {
+        if (!acc.trim()) return
+        try {
+          await db.assistantMessage.create({ data: { chatId, role: 'ASSISTANT', content: acc } })
+        } catch (e) {
+          console.error('assistant message persist error:', e)
+        }
+      },
+    })
+
+    return new Response(stream.pipeThrough(tee), {
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Accel-Buffering': 'no',
+        'X-Chat-Id': chatId,
+      },
     })
   } catch (e) {
     console.error('assistant chat error:', e)

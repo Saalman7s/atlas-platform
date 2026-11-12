@@ -238,6 +238,8 @@ export function AiChat({
   placeholder = 'پرسش یا درخواست خود را بنویسید…',
   autoPrompt,
   toolbar,
+  chatId: chatIdProp,
+  onChatIdChange,
 }: {
   title?: string
   subtitle?: string
@@ -247,18 +249,64 @@ export function AiChat({
   autoPrompt?: { prompt: string; mode?: ChatMode }
   /** دکمه‌های اضافه کنار ارسال (مثلاً میکروفون) */
   toolbar?: (append: (t: string) => void, busy: boolean) => ReactNode
+  /** گفت‌وگوی بازشده از سایدبار دوم (VKL-M11/3، `?chat=<id>`) — نبودش یعنی گفت‌وگوی تازه؛
+   * اولین پیام سروری خودش یکی می‌سازد. */
+  chatId?: string | null
+  /** پس از ساخت گفت‌وگوی تازه یا سوئیچ گفت‌وگو، برای همگام‌سازی URL با سایدبار. */
+  onChatIdChange?: (id: string | null) => void
 }) {
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loadingChat, setLoadingChat] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   const started = useRef(false)
+  // چت فعال — ref تا خودِ send() بی‌نیاز از re-render همیشه آخرین مقدار را ببیند
+  const chatIdRef = useRef<string | null>(chatIdProp ?? null)
+  const loadedChatId = useRef<string | null>(null)
 
   useEffect(() => {
     const el = scrollRef.current
     if (el) el.scrollTop = el.scrollHeight
   }, [msgs])
+
+  // سوئیچ گفت‌وگو از سایدبار دوم: پیام‌های آن را بارگذاری کن. `chatIdProp` نبودن
+  // (گفت‌وگوی تازه) فقط وقتی قبلاً گفت‌وگویی باز بوده پاک می‌کند، نه هر رندر.
+  useEffect(() => {
+    chatIdRef.current = chatIdProp ?? null
+    if (!chatIdProp) {
+      if (loadedChatId.current !== null) {
+        loadedChatId.current = null
+        setMsgs([])
+      }
+      return
+    }
+    if (loadedChatId.current === chatIdProp) return
+    let cancelled = false
+    setLoadingChat(true)
+    fetch(`/api/assistant/chats/${chatIdProp}`)
+      .then((r) => r.json())
+      .then((j: { success?: boolean; messages?: { role: 'USER' | 'ASSISTANT'; content: string; proposal: Proposal | null }[] }) => {
+        if (cancelled || !j.success) return
+        loadedChatId.current = chatIdProp
+        setMsgs(
+          (j.messages ?? []).map((m) => ({
+            role: m.role === 'USER' ? 'user' : 'assistant',
+            content: m.content,
+            proposal: m.proposal ?? undefined,
+            status: m.proposal ? 'pending' : undefined,
+          })),
+        )
+      })
+      .catch(() => toast.error('بازکردن گفت‌وگو ممکن نشد'))
+      .finally(() => {
+        if (!cancelled) setLoadingChat(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [chatIdProp])
 
   async function send(text: string, mode: ChatMode = defaultMode) {
     const content = text.trim()
