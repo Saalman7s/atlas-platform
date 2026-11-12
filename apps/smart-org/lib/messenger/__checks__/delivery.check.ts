@@ -1,8 +1,10 @@
-// lib/messenger/__checks__/delivery.check.ts — card 8a's acceptance check.
-// Exercises the scenarios the card's `must:` bullet lists, faking Safir and
-// the Bale bot over a local HTTP server (the `*_BASE_URL` env override room
-// already built into delivery.ts/sync.ts for exactly this, see their own
-// comments — no dependency-injection parameter needed for those three
+// lib/messenger/__checks__/delivery.check.ts — card 8a's acceptance check,
+// extended in card 12 (fixes-0821) for Rubika: a real RUBIKA_BOT send, its
+// `aux_data.start_id` link flow, and the string `cursorText` cursor.
+// Exercises the scenarios the cards' `must:` bullets list, faking Safir, the
+// Bale bot and the Rubika bot over a local HTTP server (the `*_BASE_URL` env
+// override room already built into delivery.ts/sync.ts for exactly this, see
+// their own comments — no dependency-injection parameter needed for those
 // steps) and SMS by swapping `smsConfigManager`'s in-memory app config
 // (a plain Map, safe to mutate between scenarios — see helpers.ts).
 //
@@ -14,7 +16,7 @@
 //
 //   ../../packages/core/database/node_modules/.bin/tsx lib/messenger/__checks__/delivery.check.ts
 //
-// 🔴 security, beyond the card's own scenario list: this check also wraps
+// 🔴 security, beyond the cards' own scenario lists: this check also wraps
 // `console.log` for its whole run and asserts, at the end, that no log line
 // ever contained an OTP code or a fake token/secret used below — the exact
 // thing delivery.ts's and sync.ts's own top comments promise never happens.
@@ -23,7 +25,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http'
 import { smsConfigManager } from '@atlas/sms'
 import { db } from '@/lib/db'
 import { deliverLoginCode } from '../delivery'
-import { syncBaleUpdates } from '../sync'
+import { syncUpdates } from '../sync'
 import { newLoginLinkPayload } from '../link'
 
 let failed = false
@@ -77,12 +79,16 @@ async function main(): Promise<void> {
     originalLog(...args)
   }
 
-  // --- fake Safir / Bale-bot server ---------------------------------------
+  // --- fake Safir / Bale-bot / Rubika-bot server --------------------------
   let safirShouldFail = false
   let baleSendShouldFail = false
   const baleSendCalls: SendCall[] = []
   const baleGetUpdatesOffsets: unknown[] = []
   let baleUpdatesToReturn: unknown[] = []
+  const rubikaSendCalls: SendCall[] = []
+  const rubikaGetUpdatesOffsetIds: unknown[] = []
+  let rubikaUpdatesToReturn: unknown[] = []
+  let rubikaNextOffsetIdToReturn: string | undefined
 
   const server = createServer(async (req, res) => {
     const body = await readBody(req)
@@ -137,6 +143,33 @@ async function main(): Promise<void> {
       }
     }
 
+    // Rubika Bot API v3: `POST /v3/<token>/<method>`, envelope `{ status, data }`
+    // (not Bale's `{ ok, result }`) — packages/core/messenger/src/providers/rubika-bot.ts.
+    const rubikaPrefix = `/v3/${RUBIKA_TOKEN}/`
+    if (url.startsWith(rubikaPrefix)) {
+      const method = url.slice(rubikaPrefix.length)
+      if (method === 'sendMessage') {
+        rubikaSendCalls.push({ chatId: String(parsed.chat_id), text: String(parsed.text) })
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ status: 'OK', data: { message_id: '1' } }))
+        return
+      }
+      if (method === 'getUpdates') {
+        rubikaGetUpdatesOffsetIds.push(parsed.offset_id)
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            status: 'OK',
+            data: {
+              updates: rubikaUpdatesToReturn,
+              ...(rubikaNextOffsetIdToReturn !== undefined ? { next_offset_id: rubikaNextOffsetIdToReturn } : {}),
+            },
+          }),
+        )
+        return
+      }
+    }
+
     res.writeHead(404)
     res.end()
   })
@@ -149,6 +182,7 @@ async function main(): Promise<void> {
   })
   const mobile = '09120000099'
   let origCursor: Awaited<ReturnType<typeof db.messengerCursor.findUnique>> = null
+  let origRubikaCursor: Awaited<ReturnType<typeof db.messengerCursor.findUnique>> = null
 
   try {
     // --- 1) Safir success ⇒ via SAFIR ------------------------------------
@@ -182,6 +216,30 @@ async function main(): Promise<void> {
         baleSendCalls[0].text.includes(codesUsed[1]),
       JSON.stringify(r2),
     )
+
+    // --- 2b) Safir error + Bale bot error + user has a Rubika link ⇒ via
+    //         RUBIKA_BOT (card 12 `افزوده`: "سفیر و بله خطا ⇒ RUBIKA_BOT با پیوند") ---
+    baleSendShouldFail = true
+    process.env.SMART_ORG_RUBIKA_BOT_TOKEN = RUBIKA_TOKEN
+    process.env.SMART_ORG_RUBIKA_BOT_USERNAME = 'delivery_check_rubika_bot'
+    process.env.SMART_ORG_RUBIKA_BOT_BASE_URL = baseUrl
+    await db.messengerLink.create({ data: { userId: user.id, platform: 'RUBIKA', chatId: 'chat-rubika-has-link' } })
+
+    const r2b = await deliverLoginCode({ userId: user.id, mobile, code: 'rr2222', channel: 'BALE' })
+    check(
+      '2b) Safir error + Bale bot error + Rubika link ⇒ via RUBIKA_BOT, sent to the linked chat',
+      r2b.ok === true &&
+        r2b.via === 'RUBIKA_BOT' &&
+        r2b.attempts.find((a) => a.step === 'SAFIR')?.result === 'error' &&
+        r2b.attempts.find((a) => a.step === 'BALE_BOT')?.result === 'error' &&
+        rubikaSendCalls.length === 1 &&
+        rubikaSendCalls[0].chatId === 'chat-rubika-has-link' &&
+        rubikaSendCalls[0].text.includes('rr2222'),
+      JSON.stringify(r2b),
+    )
+
+    baleSendShouldFail = false
+    await db.messengerLink.delete({ where: { userId_platform: { userId: user.id, platform: 'RUBIKA' } } })
 
     // --- 3) Safir error + no link ⇒ Rubika rejected (no env) ⇒ via SMS ---
     await db.messengerLink.delete({ where: { userId_platform: { userId: user.id, platform: 'BALE' } } })
@@ -258,7 +316,7 @@ async function main(): Promise<void> {
     baleSendCalls.length = 0
     baleGetUpdatesOffsets.length = 0
 
-    await syncBaleUpdates()
+    await syncUpdates('BALE')
 
     const linkRow = await db.messengerLink.findUnique({
       where: { userId_platform: { userId: user.id, platform: 'BALE' } },
@@ -278,7 +336,7 @@ async function main(): Promise<void> {
     // updates would — the cursor (not the token's usedAt) must stop this
     // from running twice.
     baleSendCalls.length = 0
-    await syncBaleUpdates()
+    await syncUpdates('BALE')
     check('6f) re-syncing the same batch ⇒ not processed twice (cursor, not just usedAt)', baleSendCalls.length === 0)
 
     // --- 6g/6h) batch ≥ 90 ⇒ ack fires, but only past the stale (>15min)
@@ -296,7 +354,7 @@ async function main(): Promise<void> {
     baleUpdatesToReturn = bigBatch
     baleGetUpdatesOffsets.length = 0
 
-    await syncBaleUpdates()
+    await syncUpdates('BALE')
     check('6g) batch ≥ 90 ⇒ ack call fires with offset = stale update_id + 1', baleGetUpdatesOffsets.includes(base + 4))
     check(
       '6h) ack offset is the stale-only max, not the batch overall max',

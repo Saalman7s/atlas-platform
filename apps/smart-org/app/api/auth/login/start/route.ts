@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyPassword } from '@/lib/auth'
 import { createLoginChallenge } from '@/lib/auth-login-challenge'
 import { sendConsoleOTP } from '@/lib/console/auth/otp'
-import { maybeIssueBaleLoginLink } from '@/lib/messenger/link'
+import { issueLoginLinks } from '@/lib/messenger/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,8 +39,9 @@ export async function POST(req: NextRequest) {
   }
 
   const challenge = await createLoginChallenge({ mobile: user.mobile, userId: user.id })
-  // پیوند اختیاری «اتصال به ربات بله» — فقط کانال BALE، ربات env دارد و کاربر
-  // هنوز پیوند ندارد (کارت ۸الف). شکست/سقف یعنی بی لینک، نه خطای ورود.
-  const link = await maybeIssueBaleLoginLink(user.id, sent.channel)
-  return NextResponse.json({ success: true, challenge, ok: true, via: sent.via, link })
+  // پیوندهای اختیاری «اتصال به ربات» — یک ردیف برای هر پلتفرمی که در زنجیره‌ی
+  // این کانال ربات‌اش واقعاً استفاده می‌شود، env دارد و کاربر هنوز پیوند ندارد
+  // (کارت ۸الف، عمومی‌شده در کارت ۱۲). شکست/سقف یعنی بی آن ردیف، نه خطای ورود.
+  const links = await issueLoginLinks(user.id, sent.channel)
+  return NextResponse.json({ success: true, challenge, ok: true, via: sent.via, links: links.length ? links : undefined })
 }
