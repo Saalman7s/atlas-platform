@@ -1,0 +1,17 @@
+{
+  "flows": [
+    {
+      "name": "card20-flowB-owner-pmmanager-checkbox",
+      "steps": [
+        { "storageState": { "load": "../state/owner-card20.json" } },
+        { "goto": "/dashboard/users" },
+        { "waitForText": { "text": "سیده نرگس رضوی", "timeout": 15000 } },
+        { "click": "tr:has-text(\"سیده نرگس رضوی\") button" },
+        { "waitForText": { "text": "ویرایش اطلاعات", "timeout": 5000 } },
+        { "click": "text=ویرایش اطلاعات" },
+        { "waitForText": { "text": "مدیریت پروژه‌ها (ساخت پروژه، تسک و واگذاری)", "timeout": 15000 } },
+        { "screenshot": "wave-phase2-20-pmmanager-dialog.png" }
+      ]
+    }
+  ]
+}

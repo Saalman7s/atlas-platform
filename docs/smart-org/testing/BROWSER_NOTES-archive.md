@@ -59,3 +59,9 @@
 - ۱۴۰۵/۰۸/۱۲: ریل `/dashboard/chat` دیگر عنوان «سشن‌های کنسول» تنها ندارد — عنوان ترکیبی «گفتگوها و سشن‌ها» است؛ بخش دوم حالا برای هر عضوی با `linuxUser` در دامنه هم رندر می‌شود (نه فقط OWNER)، نه فقط با متنِ قبلی بسنج.
 - ۱۴۰۵/۰۸/۱۲: کلیک روی دکمه‌ی «ارسال»/«گفتگوی تازه» در حالت dev گاهی با `<nextjs-portal>` (overlay توسعه‌ی Next) قفل می‌شود — «element intercepts pointer events»؛ با Playwright خام `{force:true}` رد می‌شود ولی `flow-check.mjs` گزینه‌ی force ندارد، پس آن کلیک‌ها آن‌جا تایم‌اوت می‌خورند هرچند با اسکریپت مستقیم کار می‌کنند.
 - ۱۴۰۵/۰۸/۱۲: ساختن fixture user با `docker exec atlas-postgres-dev psql` محلی (نه ssh/pct) کار می‌کند — `saeed` عضو گروه `docker` است و پروسه همین‌جا سرو می‌شود؛ پاک‌سازی‌اش اما به `ConsoleAuditLog` می‌خورَد (append-only با trigger) ⇒ ردیف User را نمی‌شود DELETE کرد اگر برایش audit log ثبت شده — فقط `isActive=false` + برچسب RETIRED.
+
+## ورود در dev (منتقل‌شده ۱۴۰۵/۰۸/۲۲)
+
+- ۱۴۰۵/۰۸/۰۶: `/login` فرم `input[name=mobile]` + `input[name=password]` + `signIn('password',{redirect:false})`؛ موفق ⇒ `/dashboard`. OWNER=۰۹۱۲۰۰۰۰۰۰۱، MEMBER=۰۹۱۲۰۰۹۰۰۰۲، رمز هر دو `atlas1234`.
+- ۱۴۰۵/۰۸/۲۱: پورت واقعی dev این موج **3019** است نه 3029 بالای این فایل (سند کهنه بود؛ فرانت‌متر این فایل اصلاح شد).
+- ۱۴۰۵/۰۸/۲۱: `pm.json` ی قبلی دو خطا داشت که تا اجرا نشد دیده نشدند: `storageState.load` با `"state/..."` (باید `"../state/..."` باشد، پوشه‌ی state کنار flows نه زیرش) و سلکتور روز مهلت با `[aria-label*=...]` (تقویم فعلی aria-label ندارد؛ روزها `span.sd` ساده‌اند زیر یک div، نه button — با `span.sd:text-is("۲۸")` بزن).
