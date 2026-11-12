@@ -25,8 +25,11 @@ const ACTION_LABELS: Record<
   UPDATE:                 { label: 'ویرایش',              variant: 'secondary' },
   DELETE:                 { label: 'حذف',                 variant: 'destructive' },
   WAYBILL_ISSUED:         { label: 'صدور بارنامه',        variant: 'primary' },
+  WAYBILL_DISPATCHED:     { label: 'ارسال بارنامه',       variant: 'secondary' },
+  WAYBILL_ARRIVED:        { label: 'رسیدن به شعبه',       variant: 'secondary' },
   DELIVERY_REGISTERED:    { label: 'ثبت تحویل',           variant: 'secondary' },
   DISCREPANCY_REPORTED:   { label: 'ثبت کسری/مفقودی',    variant: 'warning' },
+  WAYBILL_IMPORTED:       { label: 'ورود از فایل',        variant: 'primary' },
 }
 
 // card 19: detect offline-replayed rows from the description suffix appended by activity-log.ts

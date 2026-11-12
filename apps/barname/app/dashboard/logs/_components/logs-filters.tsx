@@ -17,8 +17,11 @@ const ACTION_OPTIONS = [
   { value: 'UPDATE', label: 'ویرایش' },
   { value: 'DELETE', label: 'حذف' },
   { value: 'WAYBILL_ISSUED', label: 'صدور بارنامه' },
+  { value: 'WAYBILL_DISPATCHED', label: 'ارسال بارنامه' },
+  { value: 'WAYBILL_ARRIVED', label: 'رسیدن به شعبه' },
   { value: 'DELIVERY_REGISTERED', label: 'ثبت تحویل' },
   { value: 'DISCREPANCY_REPORTED', label: 'ثبت کسری/مفقودی' },
+  { value: 'WAYBILL_IMPORTED', label: 'ورود از فایل' },
 ]
 
 const ENTITY_OPTIONS = [
@@ -27,6 +30,7 @@ const ENTITY_OPTIONS = [
   { value: 'Branch', label: 'شعبه' },
   { value: 'City', label: 'شهر' },
   { value: 'Tariff', label: 'تعرفه' },
+  { value: 'DispatchTrip', label: 'سفر اعزام' },
 ]
 
 // card 19: offline filter — matches rows that contain the «(ثبت آفلاین» suffix in description
