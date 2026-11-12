@@ -1,10 +1,11 @@
-// `syncBaleUpdates()` — کارت ۸الف fixes-0821. هر `/start so…` ی معتبر و
-// منقضی‌نشده را به `MessengerLink` تبدیل می‌کند و در همان چت پاسخ می‌دهد.
+// `syncUpdates(platform)` — کارت ۸الف fixes-0821 (بله)، کارت ۱۲ fixes-0821
+// (عمومی برای بله و روبیکا). هر `/start so…` ی معتبر و منقضی‌نشده را به
+// `MessengerLink` تبدیل می‌کند و در همان چت پاسخ می‌دهد.
 //
-// 🔴 ربات مشترک (پیش‌فرض SHARED=1): بک‌اند شبک همین ربات را با offset ی
+// 🔴 ربات بله مشترک (پیش‌فرض SHARED=1): بک‌اند شبک همین ربات را با offset ی
 // مخرب می‌خواند (shaback/backend/app/services/channel/bale_connect_service.py —
 // تلگرام‌مانند: پاس‌دادن offset یعنی «این و قبل‌ترها را دیگر نده»، یک صفِ
-// مشترک برای هر خواننده‌ای). پس اینجا:
+// مشترک برای هر خواننده‌ای). پس برای بله:
 //   - `getUpdates()` بی offset صدا زده می‌شود — خودش چیزی را ack نمی‌کند.
 //   - `MessengerCursor.offset` فقط محلی است (چه update_idهایی را خودمان
 //     قبلاً دیدیم)، نه چیزی که به بله اعلام شود.
@@ -13,14 +14,22 @@
 //     صرفاً برای سبک‌کردن صفی که دارد پر می‌شود، و فقط چیزهایی که دیگر بعید
 //     است شبک هنوز منتظرشان باشد.
 //   - payload ی بی‌پیشوند `so` (مال شبک) بی‌صدا و بی پاسخ رد می‌شود.
-// `SHARED=0` یعنی ربات مخصوص همین اپ است ⇒ ack عادی (offset همیشه فرستاده می‌شود).
+// `SHARED=0` یعنی ربات بله هم مخصوص همین اپ است ⇒ ack عادی (offset همیشه فرستاده می‌شود).
+//
+// ربات روبیکا (`@AiOrgBot`، کارت ۱۱) اختصاصی است — بی مسئله‌ی صف مشترک —
+// پس cursor اش «عادی»ست: همیشه با آخرین `next_offset_id` (رشته‌ای، نه عددی؛
+// `MessengerCursor.cursorText`) جلو می‌رود، بی batch-threshold و بی ack
+// شرطی. دو تابع داخلی جدا (`syncBale`/`syncRubika`) چون شکل cursor‌شان
+// (BigInt در برابر string) و قاعده‌ی ack‌شان (شرطی در برابر همیشگی) ریشه‌ای
+// فرق دارد؛ `syncUpdates` فقط dispatcher عمومی روی پلتفرم است.
 import { createMessengerBot } from '@atlas/messenger'
-import { db } from '@/lib/db'
+import { db, type MessengerPlatform } from '@/lib/db'
 import { isSmartOrgPayload } from './link'
 
 const SHARED_BOT_ACK_BATCH_THRESHOLD = 90
 const SHARED_BOT_ACK_STALE_MS = 15 * 60 * 1000
-const BALE_LINKED_REPLY = 'حساب شما به سازمان هوشمند وصل شد ✅'
+// پاسخ پیوند موفق — یکسان روی هر دو پلتفرم (کارت ۱۲ `must:`).
+const LINKED_REPLY = 'حساب شما به سازمان هوشمند وصل شد ✅'
 
 interface BaleUpdateShape {
   update_id?: number
@@ -28,7 +37,7 @@ interface BaleUpdateShape {
 }
 
 /** خوانشی که env ندارد یعنی ربات تنظیم نشده — بی crash، فقط هیچ کاری نکن. */
-export async function syncBaleUpdates(): Promise<void> {
+async function syncBale(): Promise<void> {
   const token = process.env.SMART_ORG_BALE_BOT_TOKEN
   const username = process.env.SMART_ORG_BALE_BOT_USERNAME
   if (!token || !username) return
@@ -78,7 +87,7 @@ export async function syncBaleUpdates(): Promise<void> {
       await tx.messengerLinkToken.update({ where: { id: linkToken.id }, data: { usedAt: new Date() } })
 
       try {
-        await bot.sendMessage(start.chatId, BALE_LINKED_REPLY)
+        await bot.sendMessage(start.chatId, LINKED_REPLY)
       } catch (error) {
         // پیوند خودش ثبت شد؛ فقط پاسخ به کاربر نرسید — این دلیلی برای crash یا رول‌بک نیست.
         console.error('[messenger-sync] bale reply failed', { reason: error instanceof Error ? error.message : error })
@@ -110,4 +119,73 @@ export async function syncBaleUpdates(): Promise<void> {
       create: { platform: 'BALE', offset: maxUpdateId },
     })
   })
+}
+
+/** خوانشی که env ندارد یعنی ربات تنظیم نشده — بی crash، فقط هیچ کاری نکن. */
+async function syncRubika(): Promise<void> {
+  const token = process.env.SMART_ORG_RUBIKA_BOT_TOKEN
+  const username = process.env.SMART_ORG_RUBIKA_BOT_USERNAME
+  if (!token || !username) return
+
+  const bot = createMessengerBot('RUBIKA', { token, username, baseUrl: process.env.SMART_ORG_RUBIKA_BOT_BASE_URL })
+
+  await db.$transaction(async (tx) => {
+    // همان قفل سراسری، یک کلید جدا برای روبیکا — دو سنک هم‌زمان روی همین
+    // پلتفرم نباید هر دو تصمیم به cursor تازه بگیرند.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('MessengerSync:RUBIKA'))`
+
+    const cursorRow = await tx.messengerCursor.findUnique({ where: { platform: 'RUBIKA' } })
+    const cursor = cursorRow?.cursorText ?? undefined
+
+    let updates: unknown[]
+    try {
+      updates = await bot.getUpdates(cursor)
+    } catch (error) {
+      console.error('[messenger-sync] rubika getUpdates failed', { reason: error instanceof Error ? error.message : error })
+      return
+    }
+
+    for (const update of updates) {
+      const start = bot.parseStart(update)
+      if (!start) continue
+      if (!isSmartOrgPayload(start.payload)) continue
+
+      const linkToken = await tx.messengerLinkToken.findUnique({ where: { payload: start.payload } })
+      if (!linkToken || linkToken.usedAt || linkToken.expiresAt < new Date()) continue
+
+      await tx.messengerLink.deleteMany({
+        where: { platform: 'RUBIKA', chatId: start.chatId, userId: { not: linkToken.userId } },
+      })
+      await tx.messengerLink.upsert({
+        where: { userId_platform: { userId: linkToken.userId, platform: 'RUBIKA' } },
+        update: { chatId: start.chatId, lastUsedAt: new Date() },
+        create: { userId: linkToken.userId, platform: 'RUBIKA', chatId: start.chatId, lastUsedAt: new Date() },
+      })
+      await tx.messengerLinkToken.update({ where: { id: linkToken.id }, data: { usedAt: new Date() } })
+
+      try {
+        await bot.sendMessage(start.chatId, LINKED_REPLY)
+      } catch (error) {
+        console.error('[messenger-sync] rubika reply failed', { reason: error instanceof Error ? error.message : error })
+      }
+    }
+
+    // ربات اختصاصی، بی صف مشترک ⇒ cursor عادی: همیشه جلو می‌رود (نه فقط
+    // روی دسته‌های بزرگ مثل بله). نبودن `next_offset_id` در پاسخ (دسته‌ی
+    // خالی) یعنی چیزی برای جلو بردن نیست — cursor قبلی همان‌طور می‌ماند.
+    const next = bot.nextCursor?.()
+    if (next !== undefined) {
+      await tx.messengerCursor.upsert({
+        where: { platform: 'RUBIKA' },
+        update: { cursorText: next },
+        create: { platform: 'RUBIKA', offset: BigInt(0), cursorText: next },
+      })
+    }
+  })
+}
+
+/** همگام‌سازی update های این پلتفرم با `MessengerLink` — کارت ۱۲ fixes-0821. */
+export async function syncUpdates(platform: MessengerPlatform): Promise<void> {
+  if (platform === 'BALE') return syncBale()
+  return syncRubika()
 }
