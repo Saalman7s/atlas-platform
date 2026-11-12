@@ -44,5 +44,26 @@
 4. بی ماژول dispatch، «ارسال شد/رسید» یک دکمه‌ی دستی است ⇒ با مشتری تأیید شود.
 5. شماره‌ی موقت آفلاین `موقت-N` است و شماره‌ی واقعی هنگام sync داده می‌شود.
 
+## BRB-M7 — پنج اصلاح سعید پس از دیدن دمو (۱۴۰۵/۰۸/۲۱)
+| # | اصلاح | کامیت |
+|---|---|---|
+| ۱ | نشان کامیون بارنامه (`public/icon.svg` منبع؛ favicon، icon، apple-touch و PWA ی 192/512) جای نشان تعاونی گاز | d1fe79a9 |
+| ۲ | موبایل: `min-w-0` روی `.wrapper` ی layout و `overflow-x-auto` روی جدول‌های گزارش ماهانه و تسویه؛ در ۳۹۰px همه‌ی ۱۴ صفحه عرض ۳۹۰ دارند | cf4abd5f |
+| ۳ | منوی پایین: «خانه» ← «پیشخوان» | fb3297f3 |
+| ۴ | سابقه‌ی تغییرات: seed هیچ ActivityLog نمی‌ساخت ⇒ seed حالا ~۶۶ هزار ردیف هم‌واژه با API می‌سازد؛ dispatch و import هم لاگ می‌نویسند | 36d01443 |
+| ۵ | خودِ دکمه دیده نمی‌شد (سعید): دکمه‌ی «بارنامه جدید» در فهرست برای ISSUER و پیوند «فهرست بارنامه‌ها» در صفحه‌ی چاپ. صدور طبق ت۹ فقط ISSUER است ⇒ پرسش باز: مدیر سامانه هم صادر کند؟ | 02aafddc |
+
+سنجش: tsc صفر؛ `testing/flows/brb-m7-fixes.json` ✅ (ISSUER ← دکمه ← ثبت ← فهرست، و لاگ‌ها برای admin). dev در این نشست روی **3027** بالا بود، چون prod ی `barname-demo.service` پورت 3017 را روی همین ماشین دارد: `docker compose -f docker-compose.dev.yml -f <override با ports: !override 3027:3000 و NEXTAUTH_URL> up -d barname`.
+
+### بسته‌ی prod (برای CORE، اجرا فقط با تأیید سعید)
+مرجع روال: `aatilis_ops/اسناد/فنی/سرور دفتر/scripts/barname-demo-README.md`. نسخه‌ی فعلی تگ `barname-demo-1` (`79b3f677`) است.
+1. تگ `barname-demo-2` روی کامیت HEAD ی این نشست (شامل ۵ کامیت بالا؛ migration ی schema **ندارد**) ⇒ push به mirror ی `/srv/git`.
+2. در `/srv/barname-demo/atlas-platform`: `fetch` + `checkout barname-demo-2` ⇒ همان build ی CORE-M77 (install `--filter '@atlas/barname...'`، `db:generate:barname`، build ی `@atlas/barname^...`، `next build`، کپی `.next/static` و `public` به standalone). **`public` حتماً دوباره کپی شود** (آیکن‌ها).
+3. پشتیبان DB: `pg_dump barname_demo > barname_demo-pre-brb-m7.sql`.
+4. seed ی دمو روی `barname_demo` (`BARNAME_DATABASE_URL=…/barname_demo pnpm --filter @atlas/database db:seed:demo:barname`). ⚠️ seed ردیف‌های عملیاتی همین carrier را پاک و از نو می‌سازد ⇒ هر چه روی prod دستی ثبت شده از بین می‌رود (تا امروز DB بعد از seed ی ۰۸/۲۰ هیچ بارنامه‌ی تازه‌ای نداشت). بی این گام، «سابقه‌ی تغییرات» فقط رویدادهای تازه را نشان می‌دهد.
+5. `systemctl restart barname-demo`.
+6. سنجش: `/icon.svg` ‏200؛ ورود admin ⇒ `/dashboard/logs` ردیف دارد؛ ورود `09120001012` ⇒ `/dashboard/waybills` دکمه‌ی «بارنامه جدید» دارد؛ در گوشی منوی پایین «پیشخوان» دارد و گزارش تسویه افقی بیرون نمی‌زند؛ `psql -d barname_demo -c 'select count(*) from "ActivityLog"'` ≈ ۶۶ هزار.
+7. Rollback: `checkout barname-demo-1` + rebuild + restart؛ DB از `barname_demo-pre-brb-m7.sql`.
+
 ## گام بعد
 با سعید: جلسه‌ی دمو با DEMO_SCRIPT و پاسخ ۵ پرسش بالا. دموساز (DMS) loader را به core می‌برد؛ قرارداد loader در `RUNBOOK.md` است.

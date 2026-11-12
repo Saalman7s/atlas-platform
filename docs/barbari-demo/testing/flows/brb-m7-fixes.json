@@ -1,0 +1,46 @@
+{
+  "flows": [
+    {
+      "name": "issuer-new-waybill-shows-in-list",
+      "steps": [
+        { "goto": "/login" },
+        { "fill": ["#phone", "09120001012"] },
+        { "fill": ["#password", "123456"] },
+        { "click": "button[type=submit]" },
+        { "expectUrl": "/dashboard" },
+        { "goto": "/dashboard/waybills" },
+        { "click": "a[href=\"/dashboard/issue\"] >> text=بارنامه جدید" },
+        { "expectUrl": "/dashboard/issue" },
+        { "expectText": "صدور بارنامه" },
+        { "click": "button[role=combobox] >> nth=0" },
+        { "click": "[role=option]:has-text(\"شعبه مشهد — مشهد\")" },
+        { "fill": ["#cargoDescription", "محموله BRB-M7"] },
+        { "fill": ["#pieces", "3"] },
+        { "fill": ["#amount", "640000"] },
+        { "fill": ["#senderName", "BRBM7RUN"] },
+        { "fill": ["#senderPhone", "09120009201"] },
+        { "fill": ["#receiverName", "گیرنده هفت"] },
+        { "fill": ["#receiverPhone", "09120009202"] },
+        { "click": "button[type=submit]" },
+        { "expectUrl": "/dashboard/issue/.+/print" },
+        { "click": "a[href=\"/dashboard/waybills\"]" },
+        { "expectUrl": "/dashboard/waybills" },
+        { "waitForText": "BRBM7RUN" },
+        { "expectNoConsoleErrors": true }
+      ]
+    },
+    {
+      "name": "admin-logs-not-empty",
+      "steps": [
+        { "goto": "/login" },
+        { "fill": ["#phone", "09120001000"] },
+        { "fill": ["#password", "123456"] },
+        { "click": "button[type=submit]" },
+        { "expectUrl": "/dashboard" },
+        { "goto": "/dashboard/logs" },
+        { "expectText": "صدور بارنامه" },
+        { "expectNoConsoleErrors": true }
+      ]
+    }
+  ]
+}
