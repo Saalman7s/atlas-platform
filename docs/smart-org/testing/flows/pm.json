@@ -3,7 +3,7 @@
     {
       "name": "pm-wave-smo42-card10",
       "steps": [
-        { "storageState": { "load": "state/pm-owner.json" } },
+        { "storageState": { "load": "../state/pm-owner.json" } },
         { "goto": "/dashboard/projects" },
         { "waitForText": { "text": "پروژه‌ی تازه", "timeout": 15000 } },
         { "click": "button:has-text(\"پروژه‌ی تازه\")" },
@@ -20,7 +20,7 @@
         { "fill": ["#pm-task-target", "3"] },
         { "fill": ["#pm-task-output", "سه گزارش تحویل‌شده"] },
         { "click": "text=انتخاب مهلت" },
-        { "click": "[aria-label*=\"آبان ۲۵\"]" },
+        { "click": "span.sd:text-is(\"۲۸\")" },
         { "click": "[role=dialog] button:has-text(\"ساخت تسک\")" },
         { "waitForText": { "text": "تسک ساخته شد", "timeout": 15000 } },
         { "click": "button:has-text(\"تسک تازه\")" },
