@@ -36,7 +36,7 @@
 >   - کل بخش حساب شبک آمد، بی بخش‌های شبکه‌ی اجتماعی.
 >   - به‌جای «ربات»: «دستیار سازمان در بله/روبیکا».
 >   - کارت‌ها: 14 (888951e6، b0ee9283، 6b63a6e6؛ migration `20261112012504_user_login_code_preference` همه‌ی پیوندها را پاک می‌کند)، 15 (9682ccda)، 16 (c9a85ec9)، 17 (626621be، 79b3f677، e71e0225، ad95f933).
->   - استقرار چهارم: c12388e7 / smo-prod-16 از PMO و CORE خواسته شد: اول dev، و prod پس از سنجش سعید.
+>   - ✅ استقرار چهارم: dev و prod روی smo-prod-16 = c12388e7 (CORE-M77، با تأیید سعید). روی prod پیوندها پاک شدند (MessengerLink ۱⇒۰، MessengerLinkToken ۷⇒۰). برگشت: `smo-prod-rollback-19` (= 6d8575b4)، با dump ی `smart_org_prod-pre-smo-prod-16-20261112-1550.sql`. **دامنه‌ی ورود بسته شد.**
 >   - به‌زودی‌ها (نیازمند مدل): نشست‌ها، دستگاه‌ها، لاگ امنیت، تغییر رمز، آواتار، ترجیح اعلان.
 >   - کار Ollama ی PMO به نوبت تازه‌ی SMO سپرده شد.
 > - تله: gate ی `flow-check.mjs` روی 3019 بی دسترسی `svc-smart-org` شکست می‌خورد (`could not parse pid`) ⇒ sha را از CORE بگیر و gate را رد کن. فیلدهای ورود با برچسب «موبایل» و «رمز عبور» پیدا می‌شوند، نه `input[name=mobile]`. چک `delivery.check.ts` به `SMART_ORG_DATABASE_URL` در shell نیاز دارد، وگرنه بی‌صدا هنگ می‌کند.
