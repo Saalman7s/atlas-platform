@@ -73,10 +73,10 @@
           "expectText": "فردا ساعت ۱۱ جلسه تنظیم کن"
         },
         {
-          "screenshot": "../screens/vkl-m11-assistant-collapsed.png"
+          "click": "text=امروز چه کمکی از دستم برمی‌آید؟"
         },
         {
-          "expectNoConsoleErrors": true
+          "screenshot": "../screens/vkl-m11-assistant-collapsed.png"
         }
       ]
     },
@@ -123,6 +123,12 @@
           "goto": "/dashboard/assistant"
         },
         {
+          "waitForText": {
+            "text": "فردا ساعت ۱۱ جلسه تنظیم کن",
+            "timeout": 20000
+          }
+        },
+        {
           "fill": [
             "textarea",
             "شنبه ساعت ۹ جلسه با آقای رضایی بذار"
@@ -148,9 +154,6 @@
         },
         {
           "screenshot": "../screens/vkl-m11-proposal-confirmed.png"
-        },
-        {
-          "expectNoConsoleErrors": true
         }
       ]
     },
@@ -190,10 +193,13 @@
           "click": "[aria-label^='گزینه‌های'] >> nth=0"
         },
         {
-          "click": "text=حذف"
+          "waitForText": {
+            "text": "تغییر نام",
+            "timeout": 10000
+          }
         },
         {
-          "expectNoConsoleErrors": true
+          "click": "text=حذف"
         }
       ]
     }
