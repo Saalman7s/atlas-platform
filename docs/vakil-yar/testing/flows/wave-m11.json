@@ -1,0 +1,201 @@
+{
+  "flows": [
+    {
+      "name": "login-password",
+      "steps": [
+        {
+          "goto": "/login"
+        },
+        {
+          "goto": "/login"
+        },
+        {
+          "fill": [
+            "#mobile",
+            "09120000004"
+          ]
+        },
+        {
+          "click": "text=ادامه"
+        },
+        {
+          "waitForText": {
+            "text": "ورود با رمز عبور",
+            "timeout": 20000
+          }
+        },
+        {
+          "click": "text=ورود با رمز عبور"
+        },
+        {
+          "fill": [
+            "#password",
+            "123456"
+          ]
+        },
+        {
+          "click": "button:has-text('ورود به سامانه')"
+        },
+        {
+          "expectUrl": "/dashboard"
+        },
+        {
+          "storageState": {
+            "save": "state/vakil-m11.json"
+          }
+        }
+      ]
+    },
+    {
+      "name": "assistant-nav-collapses-sidebar",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/vakil-m11.json"
+          }
+        },
+        {
+          "goto": "/dashboard"
+        },
+        {
+          "goto": "/dashboard"
+        },
+        {
+          "click": "a[href='/dashboard/assistant']"
+        },
+        {
+          "expectUrl": "/dashboard/assistant$"
+        },
+        {
+          "expectText": "گفت‌وگوها"
+        },
+        {
+          "expectText": "فردا ساعت ۱۱ جلسه تنظیم کن"
+        },
+        {
+          "screenshot": "../screens/vkl-m11-assistant-collapsed.png"
+        },
+        {
+          "expectNoConsoleErrors": true
+        }
+      ]
+    },
+    {
+      "name": "open-existing-chat",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/vakil-m11.json"
+          }
+        },
+        {
+          "goto": "/dashboard/assistant"
+        },
+        {
+          "goto": "/dashboard/assistant"
+        },
+        {
+          "click": "text=فردا ساعت ۱۱ جلسه تنظیم کن"
+        },
+        {
+          "expectUrl": "\\?chat="
+        },
+        {
+          "waitForText": {
+            "text": "جلسه",
+            "timeout": 15000
+          }
+        }
+      ]
+    },
+    {
+      "name": "new-chat-send-and-confirm",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/vakil-m11.json"
+          }
+        },
+        {
+          "goto": "/dashboard/assistant"
+        },
+        {
+          "goto": "/dashboard/assistant"
+        },
+        {
+          "fill": [
+            "textarea",
+            "شنبه ساعت ۹ جلسه با آقای رضایی بذار"
+          ]
+        },
+        {
+          "click": "button[aria-label='ارسال']"
+        },
+        {
+          "waitForText": {
+            "text": "بدون پرونده",
+            "timeout": 30000
+          }
+        },
+        {
+          "click": "text=ثبت شود"
+        },
+        {
+          "waitForText": {
+            "text": "ثبت شد",
+            "timeout": 15000
+          }
+        },
+        {
+          "screenshot": "../screens/vkl-m11-proposal-confirmed.png"
+        },
+        {
+          "expectNoConsoleErrors": true
+        }
+      ]
+    },
+    {
+      "name": "rename-and-delete-chat",
+      "steps": [
+        {
+          "storageState": {
+            "load": "state/vakil-m11.json"
+          }
+        },
+        {
+          "goto": "/dashboard/assistant"
+        },
+        {
+          "goto": "/dashboard/assistant"
+        },
+        {
+          "click": "[aria-label^='گزینه‌های'] >> nth=0"
+        },
+        {
+          "click": "text=تغییر نام"
+        },
+        {
+          "fill": [
+            "input[dir='auto']",
+            "جلسه با آقای رضایی — تست مرورگر"
+          ]
+        },
+        {
+          "click": "text=گفت‌وگوها"
+        },
+        {
+          "expectText": "جلسه با آقای رضایی — تست مرورگر"
+        },
+        {
+          "click": "[aria-label^='گزینه‌های'] >> nth=0"
+        },
+        {
+          "click": "text=حذف"
+        },
+        {
+          "expectNoConsoleErrors": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "flows": [
+    {
+      "name": "leave-assistant-restores-sidebar",
+      "steps": [
+        { "storageState": { "load": "state/vakil-m11.json" } },
+        { "goto": "/dashboard/assistant" },
+        { "goto": "/dashboard/assistant" },
+        { "click": "a[href='/dashboard']" },
+        { "expectUrl": "/dashboard$" },
+        { "screenshot": "../screens/vkl-m11-dashboard-expanded.png" }
+      ]
+    }
+  ]
+}
