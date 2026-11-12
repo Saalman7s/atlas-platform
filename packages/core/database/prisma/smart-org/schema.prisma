@@ -1651,8 +1651,12 @@ model MessengerLinkToken {
 }
 
 /// آخرین update_id خوانده‌شده‌ی هر پلتفرم پیام‌رسان — polling idempotent (بدون پیام تکراری/جاافتاده).
+/// `offset` (BigInt) مخصوص بله است (کارت ۸الف — update_id عددی تلگرام‌مانند)؛
+/// `cursorText` (کارت ۱۲ fixes-0821) برای روبیکا — `next_offset_id` رشته‌ایِ
+/// غیرقابل‌استخراج از خودِ updates (packages/core/messenger/src/types.ts:۲۷-۳۴).
 model MessengerCursor {
-  platform  MessengerPlatform @id
-  offset    BigInt
-  updatedAt DateTime          @updatedAt
+  platform   MessengerPlatform @id
+  offset     BigInt
+  cursorText String?
+  updatedAt  DateTime          @updatedAt
 }
