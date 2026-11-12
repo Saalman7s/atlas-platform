@@ -99,7 +99,7 @@ export function VoiceNote() {
         <AiChat
           key={run.key}
           title="صورت‌جلسه‌ی هوشمند"
-          defaultMode="chat"
+          subtitle="خلاصه، تصمیم‌ها و اقدامات بعدی از یادداشت شما"
           autoPrompt={{ prompt: run.prompt, mode: 'note' }}
           placeholder="پرسش یا اصلاح درباره‌ی این یادداشت…"
         />
