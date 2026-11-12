@@ -12,6 +12,20 @@
         { "waitForText": { "text": "مدیریت پروژه‌ها (ساخت پروژه، تسک و واگذاری)", "timeout": 15000 } },
         { "screenshot": "wave-phase2-20-pmmanager-dialog.png" }
       ]
+    },
+    {
+      "name": "card20-flowA-member-pmmanager-access",
+      "steps": [
+        { "storageState": { "load": "../state/sec01-member.json" } },
+        { "goto": "/dashboard/overview" },
+        { "waitForText": { "text": "منشی آزمایشی", "timeout": 15000 } },
+        { "goto": "/dashboard/projects" },
+        { "waitForText": { "text": "پروژه‌ی تازه", "timeout": 15000 } },
+        { "waitForText": { "text": "مشتری‌ها", "timeout": 5000 } },
+        { "goto": "/dashboard/projects/customers" },
+        { "waitForText": { "text": "فهرست مشتریان ERP محیط کاری شما", "timeout": 15000 } },
+        { "expectNoConsoleErrors": true }
+      ]
     }
   ]
 }
