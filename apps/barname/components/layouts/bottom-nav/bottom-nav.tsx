@@ -68,7 +68,7 @@ export function BottomNav() {
             <span className={cn(LABEL, 'text-muted-foreground')}>منو</span>
           </button>
 
-          {renderLink('home', 'خانه', '/', 'home-3', true)}
+          {renderLink('home', 'پیشخوان', '/', 'home-3', true)}
 
           {primary && (
             <div className="flex flex-1 items-center justify-center">
