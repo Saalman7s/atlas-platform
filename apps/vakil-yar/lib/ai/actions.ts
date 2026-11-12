@@ -85,6 +85,22 @@ export function explicitCase<T extends CaseLite>(text: string, cases: T[], model
   )
 }
 
+/** «امروز/فردا/پس فردا» یا نام روز هفته (نزدیک‌ترین آینده، ۱ تا ۷ روز) ⇒ Date؛ نبود ⇒ null. ورودی norm شده */
+export function relativeDay(t: string, now = new Date()): Date | null {
+  const at = (n: number) => new Date(now.getTime() + n * 86400_000)
+  if (/پس\s*فردا/.test(t)) return at(2)
+  if (/فردا/.test(t)) return at(1)
+  if (/امروز/.test(t)) return at(0)
+  const names = Array.from({ length: 7 }, (_, i) => ({ n: i + 1, name: norm(weekdayFa(at(i + 1))).trim() }))
+    .sort((a, b) => b.name.length - a.name.length)
+  // «پنج شنبه»/«سه‌شنبه»/«سه شنبه» همه به شکل بی‌فاصله؛ مرز کلمه لازم است («جلسه شنبه» ≠ «سه‌شنبه»)
+  const tt = ` ${t.replace(/\s+/g, ' ').replace(/(^|[^\u0600-\u06FF])(یک|دو|سه|چهار|پنج)\s+شنبه/g, '$1$2شنبه')} `
+  for (const { n, name } of names) {
+    if (new RegExp(`[^\\u0600-\\u06FF]${name.replace(/ /g, '')}[^\\u0600-\\u06FF]`).test(tt)) return at(n)
+  }
+  return null
+}
+
 export async function extractAction(text: string, cases: CaseLite[]): Promise<ActionProposal | null> {
   const now = new Date()
   const days = Array.from({ length: 21 }, (_, i) => new Date(now.getTime() + i * 86400_000))
@@ -130,6 +146,11 @@ export async function extractAction(text: string, cases: CaseLite[]): Promise<Ac
   const md = t.match(new RegExp(`(\\d{1,2})\\s*(${MONTHS.join('|')})(?:\\s*(?:ماه)?\\s*(\\d{4}))?`))
   let dateStr = String(out.date).trim()
   if (md) dateStr = `${md[3] ?? toJalaliYmd(new Date()).slice(0, 4)}/${MONTHS.indexOf(md[2]) + 1}/${md[1]}`
+  // «امروز/فردا/پس‌فردا/شنبه…» را هم قطعی حساب می‌کنیم — gemma3 روز هفته را گاهی یک هفته جابه‌جا می‌گیرد (VKL-M11)
+  else {
+    const rel = relativeDay(t)
+    if (rel) dateStr = toJalaliYmd(rel)
+  }
   const tm = t.match(/ساعت\s*(\d{1,2})(?:[:٫.](\d{2}))?/)
   let timeStr = out.time && /\d{1,2}:\d{2}/.test(out.time) ? out.time : null
   if (tm) timeStr = `${tm[1]}:${tm[2] ?? '00'}`
