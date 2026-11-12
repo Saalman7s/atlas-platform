@@ -261,41 +261,61 @@ async function checkRoles(client, lines) {
 }
 
 /**
- * Idempotent DocPerm ensure — located by (parent, role, permlevel), not by
- * the auto-generated name, because Frappe names DocPerm rows like "Customer-0"
- * and those names are not stable across sites.
- * Only read and select are set (all other perm bits remain 0).
+ * Idempotent Custom DocPerm ensure.
+ *
+ * In Frappe v16 without developer-mode the standard way to add role permissions
+ * is "Custom DocPerm" (frappe → Role Permissions Manager → "Add a New Rule").
+ * Unlike DocPerm (child of DocType), Custom DocPerm is a first-class standalone
+ * doctype that any user with "System Manager" can CRUD via REST.
+ *
+ * Key field: `document_type` (not `parent`).
+ * Idempotency: check by (document_type, role, permlevel); if a matching row
+ * already exists and all bits are correct → 0 changes.
+ *
+ * Card 16 requirement: read=1, select=1, everything else omitted (defaults 0).
  */
 async function ensureDocPerm(client, { parent, role, permlevel, read, select }, dryRun, lines) {
-  const label = `DocPerm ${parent}/${role}/${permlevel}`;
-  const { data } = await client.getList('DocPerm', {
+  const label = `Custom DocPerm ${parent}/${role}/${permlevel}`;
+
+  // `parent` is the Custom DocPerm field that holds the target DocType name.
+  // `document_type` is an alias that is NOT present on the row — use `parent`.
+  const { data: list } = await client.getList('Custom DocPerm', {
     filters: [
       ['parent', '=', parent],
       ['role', '=', role],
       ['permlevel', '=', permlevel],
     ],
-    fields: ['name', 'read', 'select'],
+    fields: ['name', 'parent', 'read', 'select'],
     limit: 5,
   });
-  const existing = Array.isArray(data) ? data[0] : null;
-  if (!existing) {
-    if (!dryRun) {
-      await client.createDoc('DocPerm', { parent, role, permlevel, read, select });
-    }
-    lines.push(`create ${label}`);
-    return 1;
-  }
-  const changed = {};
-  if (existing.read !== read) changed.read = read;
-  if (existing.select !== select) changed.select = select;
-  if (Object.keys(changed).length === 0) {
+  const existing = Array.isArray(list) ? list[0] : null;
+
+  if (
+    existing &&
+    Number(existing.read) === Number(read) &&
+    Number(existing.select) === Number(select)
+  ) {
     lines.push(`ok ${label}`);
     return 0;
   }
+
   if (!dryRun) {
-    await client.updateDoc('DocPerm', existing.name, changed);
+    if (existing) {
+      const changed = {};
+      if (Number(existing.read) !== Number(read)) changed.read = read;
+      if (Number(existing.select) !== Number(select)) changed.select = select;
+      await client.updateDoc('Custom DocPerm', existing.name, changed);
+    } else {
+      await client.createDoc('Custom DocPerm', {
+        parent,
+        role,
+        permlevel,
+        read,
+        select,
+      });
+    }
   }
-  lines.push(`update ${label}`);
+  lines.push(`${existing ? 'update' : 'create'} ${label}`);
   return 1;
 }
 
