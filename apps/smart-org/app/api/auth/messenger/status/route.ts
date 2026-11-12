@@ -1,6 +1,7 @@
-// GET /api/auth/messenger/status?payload=… — کارت ۸الف fixes-0821. پس از
-// `syncBaleUpdates()`، به UI (کارت ۸ب) می‌گوید آیا کاربر هنوز ربات بله را
-// start نکرده یا همین الان وصل شد.
+// GET /api/auth/messenger/status?payload=… — کارت ۸الف fixes-0821 (فقط بله)،
+// عمومی‌شده در کارت ۱۲ (بله و روبیکا). پس از `syncUpdates(token.platform)`، به
+// UI (کارت ۸ب) می‌گوید آیا کاربر هنوز ربات این پلتفرم را start نکرده یا همین
+// الان وصل شد — پلتفرم از خودِ توکن خوانده می‌شود، نه هاردکد.
 //
 // 🔴 مالکیت: این endpoint پیش از سشن کامل هم صدا زده می‌شود (مرحله‌ی رمز،
 // پیش از کد تایید) — پس اثبات مالکیت یا «نشست ورود»ی است که login/start
@@ -10,7 +11,7 @@
 // صاحب لو می‌رود نه نبودش.
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { syncBaleUpdates } from '@/lib/messenger/sync'
+import { syncUpdates } from '@/lib/messenger/sync'
 import { checkMessengerStatusRateLimit } from '@/lib/messenger/rate-limit'
 import { verifyLoginChallenge } from '@/lib/auth-login-challenge'
 import { currentUser } from '@/lib/current-user'
@@ -49,10 +50,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'یافت نشد' }, { status: 404 })
   }
 
-  await syncBaleUpdates()
+  await syncUpdates(token.platform)
 
   const link = await db.messengerLink.findUnique({
-    where: { userId_platform: { userId: ownerUserId, platform: 'BALE' } },
+    where: { userId_platform: { userId: ownerUserId, platform: token.platform } },
   })
   return NextResponse.json({ success: true, linked: !!link })
 }

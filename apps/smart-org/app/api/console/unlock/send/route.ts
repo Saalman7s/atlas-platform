@@ -14,7 +14,7 @@ import {
 } from '@/lib/console/auth'
 import { sendConsoleOTP } from '@/lib/console/auth/otp'
 import { logConsoleAudit } from '@/lib/console/audit'
-import { maybeIssueBaleLoginLink } from '@/lib/messenger/link'
+import { issueLoginLinks } from '@/lib/messenger/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: result.error, ok: false, via: null }, { status: 400 })
   }
 
-  // پیوند اختیاری «اتصال به ربات بله» — همان شرط login/start (کارت ۸الف).
-  const link = await maybeIssueBaleLoginLink(user.id, result.channel)
-  return NextResponse.json({ success: true, ok: true, via: result.via, link })
+  // پیوندهای اختیاری «اتصال به ربات» — همان شرط login/start (کارت ۸الف، عمومی‌شده در کارت ۱۲).
+  const links = await issueLoginLinks(user.id, result.channel)
+  return NextResponse.json({ success: true, ok: true, via: result.via, links: links.length ? links : undefined })
 }
