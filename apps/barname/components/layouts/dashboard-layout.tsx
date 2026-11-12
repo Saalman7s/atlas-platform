@@ -36,7 +36,8 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <>
       {!isMobile && <Sidebar />}
-      <div className="wrapper flex grow flex-col">
+      {/* min-w-0 (BRB-M7): بی آن، این flex item به اندازه‌ی پهن‌ترین جدول کش می‌آمد و صفحه در موبایل از عرض بیرون می‌زد؛ با آن، اسکرول افقی خود جدول کار می‌کند */}
+      <div className="wrapper flex min-w-0 grow flex-col">
         <Header />
         <main className="grow pt-5" role="content">
           {children}
