@@ -400,7 +400,7 @@ async function main(): Promise<void> {
     check('7b) Rubika link token marked used', !!rubikaTokenAfter?.usedAt)
     check(
       '7c) linked reply sent to the Rubika chat',
-      rubikaSendCalls.length === 1 && rubikaSendCalls[0].chatId === 'chat-rubika-sync' && rubikaSendCalls[0].text === 'حساب شما به سازمان هوشمند وصل شد ✅',
+      rubikaSendCalls.length === 1 && rubikaSendCalls[0].chatId === 'chat-rubika-sync' && rubikaSendCalls[0].text === 'حساب شما به دستیار سازمان در روبیکا وصل شد ✅',
       JSON.stringify(rubikaSendCalls),
     )
     check(
