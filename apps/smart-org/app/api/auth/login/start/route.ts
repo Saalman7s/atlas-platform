@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyPassword } from '@/lib/auth'
 import { createLoginChallenge } from '@/lib/auth-login-challenge'
 import { sendConsoleOTP } from '@/lib/console/auth/otp'
+import { maybeIssueBaleLoginLink } from '@/lib/messenger/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,11 +33,14 @@ export async function POST(req: NextRequest) {
   }
 
   // سقف ارسال کد (۵ در ساعت) همان‌جا، روی otp.ts — این‌جا چیزی تکرار نمی‌شود.
-  const sent = await sendConsoleOTP(user.mobile)
+  const sent = await sendConsoleOTP(user.id, user.mobile)
   if (!sent.ok) {
-    return NextResponse.json({ success: false, error: sent.error }, { status: 429 })
+    return NextResponse.json({ success: false, error: sent.error, ok: false, via: null }, { status: 429 })
   }
 
   const challenge = await createLoginChallenge({ mobile: user.mobile, userId: user.id })
-  return NextResponse.json({ success: true, challenge })
+  // پیوند اختیاری «اتصال به ربات بله» — فقط کانال BALE، ربات env دارد و کاربر
+  // هنوز پیوند ندارد (کارت ۸الف). شکست/سقف یعنی بی لینک، نه خطای ورود.
+  const link = await maybeIssueBaleLoginLink(user.id, sent.channel)
+  return NextResponse.json({ success: true, challenge, ok: true, via: sent.via, link })
 }
