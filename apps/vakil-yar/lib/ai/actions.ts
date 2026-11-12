@@ -24,7 +24,7 @@ type CaseLite = {
 
 /** جمله‌ای که «ثبت/اضافه/یادآوری/بگذار» دارد ⇒ احتمالاً دستور ساخت اقدام است */
 export const looksLikeAction = (t: string) =>
-  /(ثبت\s*(کن|کنید|بشه|شود|نما)|اضافه\s*کن|یادآوری\s*(کن|بذار|بگذار)|یادم\s*بنداز|بذار\s*برای|بگذار\s*برای|تو(ی)?\s*تقویم|در\s*تقویم|وقت\s*بگیر)/.test(t)
+  /(ثبت\s*(کن|کنید|بشه|شود|نما)|اضافه\s*کن|تنظیم\s*(کن|کنید)|(جلسه|قرار|ملاقات)\s*(بذار|بگذار|بزار|هماهنگ\s*کن)|یادآوری\s*(کن|بذار|بگذار)|یادم\s*بنداز|بذار\s*برای|بگذار\s*برای|تو(ی)?\s*تقویم|در\s*تقویم|وقت\s*بگیر)/.test(t)
 
 const fmtFa = (d: Date, withTime: boolean) =>
   new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
@@ -67,6 +67,23 @@ export function guessCase<T extends CaseLite>(ref: string, cases: T[]): T | null
   return bestScore > 0 ? best : null
 }
 
+/** پرونده‌ای که کاربر صریحاً نام برده؛ بی «پرونده»/شماره‌ی پرونده در جمله ⇒ null (حدس از کلمات عام نه).
+ *  تطبیق قطعی روی عبارت بعد از «پرونده» اول؛ ردیف انتخابی مدل فقط آخرین چاره (مدل کوچک ردیف را اشتباه می‌گیرد) */
+export function explicitCase<T extends CaseLite>(text: string, cases: T[], modelRef = '', modelIdx = 0): T | null {
+  const t = norm(text)
+  for (const num of t.match(/\d{4,}/g) ?? []) {
+    const hit = cases.find((c) => c.caseNumber === num || c.caseNumber.endsWith(num))
+    if (hit) return hit
+  }
+  const at = t.indexOf('پرونده')
+  if (at < 0) return null
+  return (
+    guessCase(t.slice(at + 'پرونده'.length), cases) ??
+    guessCase(modelRef, cases) ??
+    (modelIdx >= 1 && modelIdx <= cases.length ? cases[modelIdx - 1] : null)
+  )
+}
+
 export async function extractAction(text: string, cases: CaseLite[]): Promise<ActionProposal | null> {
   const now = new Date()
   const days = Array.from({ length: 21 }, (_, i) => new Date(now.getTime() + i * 86400_000))
@@ -80,9 +97,10 @@ export async function extractAction(text: string, cases: CaseLite[]): Promise<Ac
   const system = [
     'تو دستور کاربر (وکیل) را به یک اقدام ساختاریافته تبدیل می‌کنی. فقط JSON بده با این کلیدها:',
     '{"action": "task" | "session" | "none", "title": string, "caseIndex": number, "caseRef": string, "date": "YYYY/MM/DD" شمسی, "time": "HH:MM" یا null}',
-    '- "session" فقط وقتی کاربر جلسه‌ی دادگاه/رسیدگی ثبت می‌کند. بقیه (کارشناسی، تجدیدنظر، لایحه، تماس، پیگیری، مهلت) "task" است.',
+    '- "session" فقط وقتی کاربر صریحاً جلسه‌ی دادگاه/رسیدگی/دادرسی یک پرونده را ثبت می‌کند. بقیه (جلسه/قرار/ملاقات عادی، کارشناسی، تجدیدنظر، لایحه، تماس، پیگیری، مهلت) "task" است.',
+    '- جلسه یا قرار ممکن است هیچ پرونده‌ای نداشته باشد؛ دنبال پرونده نگرد.',
     '- title: عنوان کوتاه فارسی اقدام، مثل «ثبت تجدیدنظرخواهی» یا «جلسه‌ی کارشناسی»، بی تاریخ.',
-    '- caseIndex: شماره‌ی ردیف پرونده از فهرست زیر که کاربر به آن اشاره کرده؛ اگر نبود 0. caseRef: عبارتی که کاربر برای پرونده گفته.',
+    '- caseIndex: فقط اگر کاربر صریحاً کلمه‌ی «پرونده» یا شماره‌ی پرونده را گفته، شماره‌ی ردیف آن از فهرست زیر؛ وگرنه 0. caseRef: عبارتی که کاربر برای پرونده گفته.',
     '- date: تاریخ شمسی کامل. اگر سال نگفته 1405. برای «فردا»، «شنبه» و مانند آن از جدول روزها استفاده کن.',
     '- اگر دستور ساخت اقدام نیست، action را "none" بگذار.',
     '',
@@ -118,15 +136,14 @@ export async function extractAction(text: string, cases: CaseLite[]): Promise<Ac
   const date = parseJalaliDateTime(dateStr, timeStr)
   if (!date) return null
 
-  // تطبیق قطعی روی جمله‌ی خود کاربر اول؛ ردیف انتخابی مدل فقط آخرین چاره (مدل کوچک ردیف را اشتباه می‌گیرد)
-  const idx = Number(out.caseIndex) || 0
-  const c = guessCase(text, cases) ?? guessCase(out.caseRef || '', cases) ?? (idx >= 1 && idx <= cases.length ? cases[idx - 1] : null)
-  const courtWords = /جلسه(‌ی|ی)?\s*(دادگاه|رسیدگی|دادرسی)/.test(text)
+  // پرونده فقط وقتی کاربر صریحاً نام برد (کلمه‌ی «پرونده» یا شماره‌ی آن) — جلسه/قرار ممکن است بی‌پرونده باشد (VKL-M11)
+  const c = explicitCase(text, cases, out.caseRef || '', Number(out.caseIndex) || 0)
+  const courtWords = /(دادگاه|رسیدگی|دادرسی)/.test(text)
   const type: ActionType = (out.action === 'session' || courtWords) && c ? 'session' : 'task'
 
   return {
     type,
-    title: (out.title || '').trim() || (type === 'session' ? 'جلسه‌ی رسیدگی' : 'اقدام'),
+    title: (out.title || '').trim() || (type === 'session' ? 'جلسه‌ی رسیدگی' : /جلسه|قرار|ملاقات/.test(text) ? 'جلسه' : 'اقدام'),
     caseId: c?.id ?? null,
     caseLabel: c ? `${c.caseNumber} — ${c.subject}${c.client ? ` (${c.client.fullName})` : ''}` : null,
     dateIso: date.toISOString(),
