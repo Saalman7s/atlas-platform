@@ -5,7 +5,7 @@
 // - سایدبار اصلی موقع ورود به این صفحه جمع می‌شود، موقع خروج وضعیت قبلی برمی‌گردد
 // - سایدبار دوم (ChatSidebar) در کنار سایدبار اصلی (desktop)
 // - موبایل: دکمه‌ی Sheet برای نمایش فهرست گفت‌وگوها
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   Button,
@@ -34,24 +34,29 @@ export function AssistantClient({ initialChatId }: { initialChatId: string | nul
   const router = useRouter()
   const searchParams = useSearchParams()
   const isMobile = useIsMobile()
-  const { isCollapsed, setCollapsed } = useSidebar()
-  // ذخیره‌ی وضعیت قبل از ورود به صفحه تا موقع خروج برگردد
-  const prevCollapsedRef = useRef(isCollapsed)
+  const { setCollapsed } = useSidebar()
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
 
   // chatId فعال از URL (با تقدم؛ تغییرات از AiChat ⇒ router.replace ⇒ searchParams)
   const activeChatId = searchParams.get('chat') ?? null
 
-  // جمع کردن سایدبار اصلی هنگام ورود به صفحه
+  // جمع کردن سایدبار اصلی هنگام ورود به صفحه و برگرداندن هنگام خروج. isCollapsed در localStorage
+  // persist است ⇒ با reload داخل دستیار «جمع» خوانده می‌شود؛ نشانگر localStorage (کنار همان persist) می‌گوید جمع‌شدن کار
+  // خود دستیار بوده تا خروج باز هم منو را باز کند (VKL-M11، تست مرورگر).
   useEffect(() => {
-    const prev = prevCollapsedRef.current
-    if (!prev) setCollapsed(true)
-    return () => {
-      // بازگشت به وضعیت قبل هنگام خروج از صفحه
-      if (!prev) setCollapsed(false)
+    const KEY = 'vy-assistant-collapsed'
+    const forced = localStorage.getItem(KEY) === '1' || !useSidebar.getState().isCollapsed
+    if (forced) {
+      localStorage.setItem(KEY, '1')
+      setCollapsed(true)
     }
-    // setCollapsed پایدار است (zustand) — fals از dependency بیرون ماند عمداً
+    return () => {
+      if (forced) {
+        localStorage.removeItem(KEY)
+        setCollapsed(false)
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
