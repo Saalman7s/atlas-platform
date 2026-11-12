@@ -17,6 +17,8 @@ declare module 'next-auth' {
       role?: WorkspaceRole
       isPlatformAdmin: boolean
       platformRole?: PlatformRole
+      // کارت ۱۶: دسترسی PM برای MEMBERها (pmManager=true) — بدون تغییر نقش workspace.
+      pmManager?: boolean
     }
   }
 
@@ -29,6 +31,7 @@ declare module 'next-auth' {
     role?: WorkspaceRole
     isPlatformAdmin: boolean
     platformRole?: PlatformRole
+    pmManager?: boolean
   }
 }
 
@@ -41,5 +44,6 @@ declare module 'next-auth/jwt' {
     role?: WorkspaceRole
     isPlatformAdmin?: boolean
     platformRole?: PlatformRole
+    pmManager?: boolean
   }
 }

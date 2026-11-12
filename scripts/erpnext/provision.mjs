@@ -16,6 +16,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   customFields,
+  customDocPerms,
   ACTIVITY_TYPES,
   webhookDocs,
   EXPECTED_ROLES,
@@ -259,6 +260,45 @@ async function checkRoles(client, lines) {
   }
 }
 
+/**
+ * Idempotent DocPerm ensure — located by (parent, role, permlevel), not by
+ * the auto-generated name, because Frappe names DocPerm rows like "Customer-0"
+ * and those names are not stable across sites.
+ * Only read and select are set (all other perm bits remain 0).
+ */
+async function ensureDocPerm(client, { parent, role, permlevel, read, select }, dryRun, lines) {
+  const label = `DocPerm ${parent}/${role}/${permlevel}`;
+  const { data } = await client.getList('DocPerm', {
+    filters: [
+      ['parent', '=', parent],
+      ['role', '=', role],
+      ['permlevel', '=', permlevel],
+    ],
+    fields: ['name', 'read', 'select'],
+    limit: 5,
+  });
+  const existing = Array.isArray(data) ? data[0] : null;
+  if (!existing) {
+    if (!dryRun) {
+      await client.createDoc('DocPerm', { parent, role, permlevel, read, select });
+    }
+    lines.push(`create ${label}`);
+    return 1;
+  }
+  const changed = {};
+  if (existing.read !== read) changed.read = read;
+  if (existing.select !== select) changed.select = select;
+  if (Object.keys(changed).length === 0) {
+    lines.push(`ok ${label}`);
+    return 0;
+  }
+  if (!dryRun) {
+    await client.updateDoc('DocPerm', existing.name, changed);
+  }
+  lines.push(`update ${label}`);
+  return 1;
+}
+
 export async function run(opts) {
   const { site, host, dryRun, webhookUrl, webhookSecret, apiKey, apiSecret } = opts;
   if (isProdTarget(site, host) && !opts.iKnowThisIsProd) {
@@ -275,6 +315,9 @@ export async function run(opts) {
 
   for (const cf of customFields()) {
     changes += await ensureCustomField(client, cf, dryRun, lines);
+  }
+  for (const dp of customDocPerms()) {
+    changes += await ensureDocPerm(client, dp, dryRun, lines);
   }
   for (const activityType of ACTIVITY_TYPES) {
     changes += await ensureActivityType(client, activityType, dryRun, lines);

@@ -131,11 +131,18 @@ const ITEM_ACTIVE = 'bg-background text-primary font-medium'
 const ITEM_HOVER = 'hover:bg-background hover:text-primary'
 const ITEM_DISABLED = 'opacity-50 cursor-not-allowed'
 
-/** اتچ نقش: مشابه canSeeItem در sidebar-menu.tsx */
+const PM_MANAGE_ROLES = ['OWNER', 'ADMIN', 'MANAGER'] as const
+
+/** اتچ نقش: مشابه canSeeItem در sidebar-menu.tsx
+ *  کارت ۱۶: `pm: true` ⇒ نقش OWNER/ADMIN/MANAGER یا pmManager=true از سشن. */
 function canSeeChild(
   item: MenuItem,
-  user: { isPlatformAdmin?: boolean; role?: string } | null | undefined,
+  user: { isPlatformAdmin?: boolean; role?: string; pmManager?: boolean } | null | undefined,
 ): boolean {
+  if (item.pm) {
+    if (user?.isPlatformAdmin) return true
+    return (PM_MANAGE_ROLES as readonly string[]).includes(user?.role ?? '') || !!user?.pmManager
+  }
   if (item.roles?.length) {
     if (user?.isPlatformAdmin) return true
     return item.roles.includes(user?.role ?? '')
