@@ -1,6 +1,6 @@
 # HANDOFF — مدیریت پروژه با ERPNext (SMO-M42 ⇒ جانشین)
 
-> ۱۴۰۵/۰۸/۲۱ · برنامه: `PLAN.md` (§۵.۱ = یافته‌های زنده، بر بقیه مقدم). فاز ۱ dev تمام؛ مانده فقط کارت ۱۱ (prod، منتظر سعید) و sync ی 3019.
+> ۱۴۰۵/۰۸/۲۱ · برنامه: `PLAN.md` (§۵.۱ = یافته‌های زنده، بر بقیه مقدم). فاز ۱ dev تمام (روی 3019)؛ مانده فقط کارت ۱۱ (prod، منتظر سعید).
 
 ## وضعیت
 
@@ -15,13 +15,13 @@
 | ۷ | تسک: DataGrid، Sheet، کانبان، واگذاری | ✅ tsc + اسکریپت زنده ۱۰/۱۰ | 0ed3ab45، a8acb67a |
 | ۸ | Timesheet (insert+submit) + overview | ✅ | 6fb9a22c |
 | ۹ | Webhook ⇒ `/api/public/erp-webhook` ⇒ Notification | ✅ زنده: امضای غلط 401، واگذاری ⇒ اعلان ۴۰۳ms، لینک `/dashboard/projects/<id>/tasks` | fed7b495، f5223594 |
-| ۱۰ | تست مرورگر | ✅ جریان کامل با Playwright مستقیم روی پنل موقت 3119 سبز؛ رانر `flow-check.mjs` زیر بار میزبان کامل سبز نشد (زیرساخت). باگ «دیرکرد» برای بی‌مهلت ⇒ رفع 63557890 | 46adde73 |
+| ۱۰ | تست مرورگر | ✅ جریان کامل با Playwright مستقیم روی پنل موقت 3119 سبز؛ رانر `flow-check.mjs` زیر بار میزبان کامل سبز نشد (زیرساخت). باگ «دیرکرد» برای بی‌مهلت ⇒ رفع 63557890 | 6554b4cb، f28cb4d2، 46adde73 |
 | ۱۱ | 🟢 prod (`erp.aatilis.ir` + deploy ی 3029) | ⏸️ **منتظر سعید** — PMO-M39 همین را ثبت کرده | — |
 
 ## باز
-1. **sync ی پنل 3019** (کلون root `/srv/smart-org/atlas-platform`، نه این checkout): PMO-M39 ⇒ CORE-M77، فقط با تأیید سعید. لازم: ff به origin/main،
-   install (lockfile: `@dnd-kit/*`، `@atlas/erpnext`)، **`pnpm --filter @atlas/erpnext build`** (پنل از `dist/` گیت‌ایگنور می‌خواند)، generate، restart.
-   Webhook های ERP dev از قبل به `http://192.168.2.11:3019/api/public/erp-webhook` اشاره دارند. پس از sync، سعید روی 3019 می‌سنجد.
+1. **3019:** CORE-M73 پنل را تا `37f3e8b5` همگام کرد (webhook ی 3019 زنده 401 می‌دهد) و تست مرورگر نوبت موازی SMO-M42 (`f3ff04b7`)
+   روی 3019 سبز بود (`f28cb4d2`). فقط رفع «دیرکرد» `63557890` در sync ی بعدی می‌رسد — در sync، build ی `packages/core/erpnext` فراموش نشود
+   (dist گیت‌ایگنور). Webhook های ERP dev به `http://192.168.2.11:3019/api/public/erp-webhook` اشاره دارند. سعید روی 3019 می‌سنجد.
 2. کارت ۱۱: Dockerfile ی prod ی smart-org باید `@atlas/erpnext` را build کند؛ `provision.mjs --i-know-this-is-prod` پس از بکاپ؛ provisioner prod نقش
    `Projects User` هم لازم دارد (v16 فقط آن روی Task مجوز دارد)؛ `link-erp-site.ts` برای workspace ی prod.
 3. پس از فاز ۱ (کارت جدا): اعلان «مهلت نزدیک» (زمان‌بندی systemd)، تب «اعضا» ی پروژه (Project User)، انتخاب Customer، drag کانبان در `flow-check.mjs`.
