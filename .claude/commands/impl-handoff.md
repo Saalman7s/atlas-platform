@@ -35,6 +35,7 @@ Everything your successor needs and nothing it can read for itself. Sections:
 # HANDOFF — <app> / phase <N>
 > Written by manager session <short id> at <date>, at <N>% context.
 > Predecessor handoff: <path, or "none — first manager session of this phase">
+> ERP task: <TASK-…> (erp.aatilis.ir/app/task/<TASK-…>) — include if `ledger.sh open --json` has `erp_task`
 
 ## Where the phase stands
 <two or three sentences. Not a card list — the pack has that.>
