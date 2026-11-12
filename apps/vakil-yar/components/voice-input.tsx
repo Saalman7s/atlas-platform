@@ -28,6 +28,8 @@ export interface VoiceInputProps {
   disabled?: boolean
   /** Override transcription endpoint; defaults to vakil-yar's own route. */
   transcribeUrl?: string
+  /** کلاس دکمه (اندازه/گردی) — پیش‌فرض همان DictationButton */
+  className?: string
 }
 
 export function VoiceInput({
@@ -36,6 +38,7 @@ export function VoiceInput({
   textareaRef,
   disabled,
   transcribeUrl = '/api/voice/transcribe',
+  className,
 }: VoiceInputProps) {
   const handleText = useCallback(
     (text: string) => {
@@ -58,6 +61,7 @@ export function VoiceInput({
       onError={handleError}
       transcribeUrl={transcribeUrl}
       disabled={disabled}
+      className={className}
     />
   )
 }
