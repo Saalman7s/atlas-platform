@@ -1,15 +1,22 @@
 // Common types for SMS integrations
 
 export interface SMSConfig {
-  apiKey: string
+  /**
+   * Optional because the Bale Safir v3 mode (apiKey + botId, no OAuth) does
+   * not need it in the shared shape the way sms-ir/melipayamak do — those
+   * two providers still require it at runtime and throw if it is missing.
+   */
+  apiKey?: string
   apiUrl?: string
   lineNumber?: string
   templateId?: string
   devMode?: boolean
-  /** Bale Safir OAuth client id (bale-safir provider only). */
+  /** Bale Safir v2 OAuth client id (bale-safir provider only). */
   clientId?: string
-  /** Bale Safir OAuth client secret (bale-safir provider only). */
+  /** Bale Safir v2 OAuth client secret (bale-safir provider only). */
   clientSecret?: string
+  /** Bale Safir v3 bot id, used together with `apiKey` as the `api-access-key` (bale-safir provider only). */
+  botId?: number | string
   /** Which provider this config targets. Defaults to 'sms-ir' when omitted, for backward compatibility. */
   provider?: 'sms-ir' | 'melipayamak' | 'kavenegar' | 'custom' | 'bale-safir'
 }

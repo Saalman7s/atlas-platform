@@ -33,6 +33,10 @@ async function main(): Promise<void> {
   let lastAuthHeader: string | undefined
   let sendShouldFail = false
 
+  let lastV3ApiAccessKeyHeader: string | undefined
+  let lastV3Body: { bot_id?: unknown; phone_number?: unknown; message_data?: unknown } | undefined
+  let v3SendShouldFail = false
+
   const server = createServer(async (req, res) => {
     const body = await readBody(req)
 
@@ -55,6 +59,19 @@ async function main(): Promise<void> {
       }
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ balance: 1000 }))
+      return
+    }
+
+    if (req.url === '/send_message') {
+      lastV3ApiAccessKeyHeader = req.headers['api-access-key'] as string | undefined
+      lastV3Body = JSON.parse(body) as typeof lastV3Body
+      if (v3SendShouldFail) {
+        res.writeHead(401, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ message: 'کلید نامعتبر است' }))
+        return
+      }
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ balance: 500 }))
       return
     }
 
@@ -111,6 +128,40 @@ async function main(): Promise<void> {
     const bulk = await provider.sendBulk({ mobiles: ['09123456789'], message: 'x' } satisfies BulkSMSParams)
     assert.equal(bulk.success, false, 'sendBulk is not supported by the bale-safir provider')
     assert.equal(bulk.error, 'پشتیبانی نمی‌شود', 'the unsupported-method error message should be the fixed Persian string')
+
+    // (۴) v3 mode — apiKey + botId, no token round-trip ---------------------------
+    const v3Provider = new BaleSafirProvider({
+      apiKey: 'test-api-access-key',
+      botId: 42,
+      apiUrl: baseUrl,
+    })
+
+    const v3First = await v3Provider.sendOTP({ mobile: '09123456789', code: '654321' })
+    assert.equal(v3First.success, true, 'v3 sendOTP against the fake server should succeed')
+    assert.equal(v3First.balance, 500, 'a successful v3 send should surface the balance from the server response')
+    assert.equal(lastV3ApiAccessKeyHeader, 'test-api-access-key', 'v3 must send the key as the api-access-key header, not a Bearer token')
+    assert.equal(lastV3Body?.bot_id, 42, 'v3 body must carry bot_id as a number')
+    assert.equal(lastV3Body?.phone_number, '989123456789', 'v3 body must carry the normalized phone as phone_number')
+    assert.deepEqual(
+      lastV3Body?.message_data,
+      { otp_message: { otp: '654321' } },
+      'v3 body must nest the otp under message_data.otp_message.otp'
+    )
+
+    // (۵) 4xx from v3 send_message -> success:false, Persian message, no key leak
+    v3SendShouldFail = true
+    const v3Failed = await v3Provider.sendOTP({ mobile: '09123456789', code: '111111' })
+    assert.equal(v3Failed.success, false, 'a 4xx from v3 send_message should produce success:false')
+    assert.ok(v3Failed.error?.includes('کلید نامعتبر است'), 'the v3 server error message should be surfaced in Persian')
+    assert.ok(!v3Failed.error?.includes('test-api-access-key'), 'the v3 api-access-key must never appear in the error message')
+    v3SendShouldFail = false
+
+    // (۶) constructor guard — neither v2 nor v3 credentials given
+    assert.throws(
+      () => new BaleSafirProvider({ apiUrl: baseUrl }),
+      /v2|v3|clientId|botId/,
+      'missing credentials for both modes should throw, naming both modes'
+    )
 
     console.log('✅ @atlas/sms: bale-safir provider — all assertions passed')
   }
