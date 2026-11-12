@@ -74,7 +74,7 @@ export const MENU_SECTIONS = {
 export const sidebarMenu: MenuItem[] = [
   { heading: MENU_SECTIONS.dashboard },
   { title: 'داشبورد', path: '/dashboard', icon: 'home-2' },
-  { title: 'دستیار روزانه', path: '/dashboard/assistant', icon: 'flash' },
+  { title: 'دستیار هوشمند', path: '/dashboard/assistant', icon: 'technology-2' },
 
   { heading: MENU_SECTIONS.cases },
   // «پرونده‌ها» از ماژول lib/modules/case می‌آید
@@ -106,7 +106,7 @@ export const sidebarMenu: MenuItem[] = [
 
   { heading: MENU_SECTIONS.tools },
   { title: 'بانک قوانین', path: '/dashboard/laws', icon: 'book', permissions: ['lawreference.search'], comingSoon: true, expectedSprint: '۲' },
-  { title: 'دستیار صوتی', path: '/dashboard/voice', icon: 'microphone-2', permissions: ['voice.assistant.use', 'voice.note.use'], comingSoon: true, expectedSprint: '۳' },
+  { title: 'یادداشت صوتی هوشمند', path: '/dashboard/voice', icon: 'microphone-2' },
   { title: 'داشبورد تحلیلی (BI)', path: '/dashboard/bi', icon: 'chart-simple', roles: ['SUPERVISOR'], permissions: ['bi.dashboard.view'], comingSoon: true, expectedSprint: '۳' },
 
   { heading: MENU_SECTIONS.market },
