@@ -61,3 +61,10 @@ PLAN-PHASE2: (۱) جای چت = خانه‌ی ۴ ستون آیکون (۲) کار
 2. نوشتن `CARD-17-PROD-REQUEST.md` از جدول بالا ⇒ PMO ⇒ CORE-M80.
 3. پس از sync ی 3019: کارت ۲۰ با `impl-tester` (منشی: آیکون ⇒ پروژه ⇒ مشتری از combobox ⇒ تسک ⇒ واگذاری؛ مشتری‌ها؛ ledger task-find).
 4. مرحله‌های بعدی TASK_MANAGEMENT §۵ (Timesheet از ledger، قالب HANDOFF با لینک Task).
+
+## SMO-M65 (۱۴۰۵/۰۸/۲۳، ایستگاه saeed) — ERP task: `TASK-2026-00466` (PROJ-0011)
+
+- گام ۵/۶ کارت ۱۷ خلاصه شد (خروجی‌ها: `~/backups/smart-org/card17-*.txt`): ۴۲ پروژه adopt (پروژه-0001…0043 بی 0014)، بار دوم ۰؛ ۲۲۱ Task در ۱۳ Project ی `PROJ-0001…0013`، بار دوم ۰. 🪤 کیفیت استخراج کارت ۱۸ پایین است: عنوان‌هایی مثل «بیشتر»، «Before any host pnpm»، «The actual page copy» (تکه‌جمله از ROADMAP/HANDOFF). پاک‌سازی/ادغام با سعید.
+- `TASK-2026-00465` به‌روز شد: + ری‌بوت pve2 و بررسی crash های pve2؛ عدد ۱ هارد + ۲ ری‌بوت؛ مهلت هنوز خالی (تاریخ بازدید از سعید).
+- §۵ مرحله‌ی ۶ ✅ (`TOKEN_ECONOMY.md` §۸-ب). 🪤 Comment ی `claim --task` روی prod ۴۰۳ بود ⇒ `ledger.sh` به `add_comment` رفت؛ `ERPNEXT_USER` به `~/.config/atlas/erpnext.env` اضافه شد.
+- **مانده:** پذیرش سعید روی پنل prod (sec01 ⇒ پروژه/تسک/واگذاری)؛ Timesheet ی `add-session` روی prod هنوز سنجیده نشده (بستن همین نوبت اولین بار است).

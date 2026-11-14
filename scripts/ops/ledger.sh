@@ -188,7 +188,8 @@ def read_jsonl(path):
 # shape as apps/smart-org/.env.local's ERPNEXT_* vars, but a separate file
 # because this runs as whichever Linux user invokes ledger.sh, not as the
 # smart-org app): ERPNEXT_BASE_URL, ERPNEXT_HOST (optional, for a dev site
-# behind a shared port), ERPNEXT_TOKEN_KEY, ERPNEXT_TOKEN_SECRET.
+# behind a shared port), ERPNEXT_TOKEN_KEY, ERPNEXT_TOKEN_SECRET, ERPNEXT_USER (optional; saves a
+# get_logged_user call before each Comment).
 ERP_ENV_PATH = os.path.expanduser("~/.config/atlas/erpnext.env")
 
 
@@ -217,7 +218,7 @@ def load_erp_config():
     if not base_url or not key or not secret:
         return None
     return {"base_url": base_url.rstrip("/"), "host": cfg.get("ERPNEXT_HOST"),
-            "key": key, "secret": secret}
+            "key": key, "secret": secret, "user": cfg.get("ERPNEXT_USER")}
 
 
 def erp_request(cfg, method, path, params=None, body=None, timeout=8):
@@ -244,9 +245,16 @@ def erp_request(cfg, method, path, params=None, body=None, timeout=8):
 
 
 def erp_post_comment(cfg, doctype, name, content):
-    body = {"doctype": "Comment", "comment_type": "Comment",
-            "reference_doctype": doctype, "reference_name": name, "content": content}
-    return erp_request(cfg, "POST", "/api/resource/Comment", body=body)
+    # frappe.desk.form.utils.add_comment, not POST /api/resource/Comment: on prod
+    # (v16) the service user atlas-manager (Projects Manager) gets 403 on the
+    # Comment doctype itself; add_comment checks read access on the referenced
+    # doc instead — the same path the desk UI uses (SMO-M65, 1405/08/23).
+    user = cfg.get("user") or erp_request(
+        cfg, "GET", "/api/method/frappe.auth.get_logged_user")["message"]
+    body = {"reference_doctype": doctype, "reference_name": name, "content": content,
+            "comment_email": user, "comment_by": user}
+    return erp_request(cfg, "POST", "/api/method/frappe.desk.form.utils.add_comment",
+                       body=body)
 
 
 def erp_find_open_tasks(cfg, app_prefix, q=None):
