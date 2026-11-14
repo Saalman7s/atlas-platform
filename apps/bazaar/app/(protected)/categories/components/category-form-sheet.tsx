@@ -194,8 +194,9 @@ export function CategoryFormSheet({
     if (parentChanged) {
       await moveMutation.mutateAsync(newParentId)
     }
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { parentId: _parentId, ...patchable } = toCategoryPayload(values)
+    const full = toCategoryPayload(values)
+    // parentId از PATCH حذف می‌شود — جابه‌جایی از طریق /move انجام شد
+    const { parentId: _, ...patchable } = full
     await updateMutation.mutateAsync(patchable)
   }
 
