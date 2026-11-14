@@ -433,6 +433,23 @@ sed -n '/^model Personnel/,/^}/p' packages/core/database/prisma/etebar/schema.pr
   - فاصله‌ی ۱۴٫۷k میان دو حساب tech01 احتمالاً از playwright و فهرست `impl-*` در `~/.claude/agents` است، که هر دو لازم‌اند. این را جدا نسنجیدم.
   - دور سوم (EXC-M7 ⇒ CORE-M61): هر چهار settings کلید `worktree.bgIsolation: none` و deny برای `EnterWorktree`، `ExitWorktree` و `ScheduleWakeup` را گرفت. tech01 هوک `agent-guard` را هم گرفت؛ نسخه‌ای از `shared/main` در `~/.claude/hooks/` است، چون کلون خودش این فایل را ندارد. sec01 این هوک را نگرفت: ایجنت `impl-*`/`doc-writer` ندارد و قاعده‌ی (a) همه‌ی زیرایجنت‌هایش را می‌بست.
 
+## ۸-ب. هزینه‌ی فراخوانی ERPNext از داخل نوبت مدیر (SMO-M65، ۱۴۰۵/۰۸/۲۳)
+
+TASK_MANAGEMENT §۵ مرحله‌ی ۶. روی ERP prod (`erp.aatilis.ir`، کاربر سرویس `atlas-manager`، شبکه‌ی داخلی).
+توکن با ضریب‌های §۷-۱ (فارسی ۱٫۲۶، بقیه ۱٫۹۲ کاراکتر بر توکن) از خروجی واقعی:
+
+| فراخوانی | به context می‌آید | توکن | زمان |
+|---|---|---|---|
+| `ledger.sh task-find --app smart-org` (۳۹ تسک) | ۴۰ سطر، ۳٬۹۴۸ کاراکتر | **~۲٫۳k** | <۰٫۲ ثانیه |
+| `ledger.sh task-find --app core` (۲۱ تسک) | ۲۲ سطر، ۲٬۲۰۳ کاراکتر | ~۱٫۲k | <۰٫۲ ثانیه |
+| `claim --task` / `add-session` (Comment، Timesheet) | فقط کد نوبت یا یک خط هشدار | **~۰** | ۲–۵ درخواست × ~۵۰ms |
+| REST خام: `GET /api/resource/Task/<name>` | ۱٫۵k بایت JSON | ~۶۰۰ | ۵۰ms |
+
+- یک ردیف `task-find` ~۵۵–۶۰ توکن است؛ هزینه با شمار تسک‌های باز اپ خطی بالا می‌رود. یک بار در آغاز نوبت = حدود ۲–۴ برابر میانه‌ی یک `Read` (§۲) — ناچیز در برابر کل نوبت.
+- `claim --task` و `add-session` تقریباً رایگان‌اند، چون پاسخ ERP را چاپ نمی‌کنند. ⇒ همیشه `--task` بده.
+- REST خام (curl یا اسکریپت تکی) را برای خواندن تسک به کار نبر: JSON کامل همه‌ی فیلدها را می‌آورد. از `task-find` استفاده کن، یا `fields` را محدود کن.
+- 🪤 روی prod، `POST /api/resource/Comment` برای `atlas-manager` پاسخ ۴۰۳ می‌دهد (روی dev دیده نشد). از کارت ۱۷ تا این سنجش، Comment ی `claim --task` روی prod نمی‌نشست و فقط هشدار stderr می‌داد. حالا `ledger.sh` از `frappe.desk.form.utils.add_comment` استفاده می‌کند. `ERPNEXT_USER` در `erpnext.env` یک درخواست را کم می‌کند.
+
 ## ۹. مراجع
 
 - [`IMPLEMENTATION_MANAGEMENT.md`](./IMPLEMENTATION_MANAGEMENT.md) — معماری‌ای که این اعداد توجیهش می‌کنند
