@@ -86,6 +86,31 @@ export interface StoreSettings {
   defaultCategoryName: string | null
   defaultSupplierId: string | null
   defaultSupplierName: string | null
+  /**
+   * کارت ۱۷ فاز ۲۷ (Q35=الف) — ماژول ردیابی پارتی/سریال.
+   * خاموش = فقط نمایش پنهان می‌شود؛ داده (ProductBatch، batchId، تاریخچه) دست‌نخورده
+   * می‌ماند — Q37=الف.
+   * پیش‌فرض `false`: سه نصب موجود یک‌شبه صفحه‌ها و صندوق‌شان تغییر نمی‌کند.
+   */
+  featureTracing: boolean
+  /**
+   * کارت ۱۷ / Q30-ب — «سریال در فروش اجباری باشد؟»
+   * فقط وقتی `featureTracing = true` خوانده می‌شود.
+   * پیش‌فرض `true`: سه نصب موجود (پس از روشن‌شدن ماژول) سریال را اجباری می‌بینند.
+   */
+  serialMandatoryAtSale: boolean
+  /**
+   * کارت ۱۷ / Q31-ج=الف — تعداد روز هشدار نزدیک انقضا در صندوق و فهرست کالا.
+   * فقط وقتی `featureTracing = true` خوانده می‌شود.
+   * پیش‌فرض `30` روز.
+   */
+  expiryWarnDays: number
+  /**
+   * کارت ۱۷ / Q18=الف — گروه افزودن سریع هایپرمارکت از تنظیمات سازمان.
+   * باید گروه برگ باشد (Q1). null یعنی fallback به جستجوی slug='hypermarket'.
+   */
+  quickAddCategoryId: string | null
+  quickAddCategoryName: string | null
 }
 
 /** ستون‌هایی که از Organization خوانده می‌شوند — یک جا تعریف شده تا select‌ها از هم درنروند */
@@ -115,6 +140,12 @@ export const STORE_SETTINGS_SELECT = {
   defaultCategory: { select: { name: true } },
   defaultSupplierId: true,
   defaultSupplier: { select: { name: true } },
+  // کارت ۱۷ — چهار کلید جدید (Q35، Q30-ب، Q31-ج، Q18)
+  featureTracing: true,
+  serialMandatoryAtSale: true,
+  expiryWarnDays: true,
+  quickAddCategoryId: true,
+  quickAddCategory: { select: { name: true } },
 } as const
 
 type OrganizationSettingsRow = {
@@ -143,6 +174,11 @@ type OrganizationSettingsRow = {
   defaultCategory: { name: string } | null
   defaultSupplierId: string | null
   defaultSupplier: { name: string } | null
+  featureTracing: boolean
+  serialMandatoryAtSale: boolean
+  expiryWarnDays: number
+  quickAddCategoryId: string | null
+  quickAddCategory: { name: string } | null
 }
 
 export function toStoreSettings(org: OrganizationSettingsRow): StoreSettings {
@@ -172,6 +208,11 @@ export function toStoreSettings(org: OrganizationSettingsRow): StoreSettings {
     defaultCategoryName: org.defaultCategory?.name ?? null,
     defaultSupplierId: org.defaultSupplierId,
     defaultSupplierName: org.defaultSupplier?.name ?? null,
+    featureTracing: org.featureTracing,
+    serialMandatoryAtSale: org.serialMandatoryAtSale,
+    expiryWarnDays: org.expiryWarnDays,
+    quickAddCategoryId: org.quickAddCategoryId,
+    quickAddCategoryName: org.quickAddCategory?.name ?? null,
   }
 }
 
@@ -224,6 +265,15 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   defaultCategoryName: null,
   defaultSupplierId: null,
   defaultSupplierName: null,
+  // ⚠️ پیش‌فرض false = ردیابی خاموش (Q35=الف): سه نصب موجود یک‌شبه صندوق‌شان
+  // «پارتی/سریال» نمی‌بیند. مقدار واقعی به‌محض رسیدن تنظیمات جای این را می‌گیرد.
+  featureTracing: false,
+  // ⚠️ پیش‌فرض true هم‌راستا با پیش‌فرض ستون DB (Q30-ب=۱-الف).
+  serialMandatoryAtSale: true,
+  // ⚠️ پیش‌فرض ۳۰ روز هم‌راستا با پیش‌فرض ستون DB (Q31-ج=الف).
+  expiryWarnDays: 30,
+  quickAddCategoryId: null,
+  quickAddCategoryName: null,
 }
 
 export function storeTitle(settings: StoreSettings): string {

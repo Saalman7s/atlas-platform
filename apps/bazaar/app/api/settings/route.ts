@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
 import { STORE_SETTINGS_SELECT, toStoreSettings } from '@/lib/store-settings'
+import { assertLeafCategory } from '@/lib/categories/leaf.server'
 
 export async function GET() {
   const user = await requireSession()
@@ -103,6 +104,23 @@ const settingsUpdateSchema = z.object({
     .transform((v) => (v === '' ? null : v))
     .nullable()
     .optional(),
+  // ─── کارت ۱۷ فاز ۲۷ — ردیابی، سریال اجباری، هشدار انقضا، گروه افزودن سریع ────
+  // Q37=الف: خاموش‌کردن featureTracing فقط نمایش را تغییر می‌دهد — هیچ داده‌ای پاک نمی‌شود
+  featureTracing: z.boolean().optional(),
+  serialMandatoryAtSale: z.boolean().optional(),
+  expiryWarnDays: z
+    .number()
+    .int('تعداد روز هشدار انقضا باید عدد صحیح باشد')
+    .min(1, 'تعداد روز هشدار انقضا باید حداقل ۱ باشد')
+    .max(365, 'تعداد روز هشدار انقضا نمی‌تواند بیشتر از ۳۶۵ باشد')
+    .optional(),
+  // Q18=الف: گروه باید برگ باشد (Q1) — چک در PATCH handler انجام می‌شود
+  quickAddCategoryId: z
+    .string()
+    .trim()
+    .transform((v) => (v === '' ? null : v))
+    .nullable()
+    .optional(),
 })
 
 export async function PATCH(req: NextRequest) {
@@ -147,6 +165,12 @@ export async function PATCH(req: NextRequest) {
       select: { id: true },
     })
     if (!supplier) return jsonError('تأمین‌کننده یافت نشد', 422)
+  }
+
+  // ⚠️ گروه افزودن سریع هایپرمارکت: باید مال همین سازمان باشد و گروه برگ باشد (Q18+Q1)
+  if (parsed.data.quickAddCategoryId) {
+    const leafError = await assertLeafCategory(organizationId, parsed.data.quickAddCategoryId)
+    if (leafError) return jsonError(leafError, 422)
   }
 
   const org = await db.organization.update({

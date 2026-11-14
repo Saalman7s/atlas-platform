@@ -22,6 +22,7 @@ import {
 } from '@atlas/ui'
 import { SalesPeriodCard } from './components/sales-period-card'
 import { DefaultProductCard } from './components/default-product-card'
+import { QuickAddCategoryCard } from './components/quick-add-category-card'
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import { DEFAULT_RECEIPT_FOOTER, roundCash } from '@/lib/store-settings'
 import { formatToman } from '../products/lib/format'
@@ -54,6 +55,11 @@ interface FormValues {
   activeExhibitionId: string | null
   defaultCategoryId: string | null
   defaultSupplierId: string | null
+  // کارت ۱۷ — ردیابی، سریال اجباری، هشدار انقضا، گروه افزودن سریع
+  featureTracing: boolean
+  serialMandatoryAtSale: boolean
+  expiryWarnDays: string
+  quickAddCategoryId: string | null
 }
 
 const ROUNDING_OPTIONS = [0, 500, 1000, 5000]
@@ -89,6 +95,11 @@ export default function SettingsPage() {
       activeExhibitionId: null,
       defaultCategoryId: null,
       defaultSupplierId: null,
+      // کارت ۱۷ — پیش‌فرض‌ها هم‌تراز با DEFAULT_STORE_SETTINGS و ستون‌های DB
+      featureTracing: false,
+      serialMandatoryAtSale: true,
+      expiryWarnDays: '30',
+      quickAddCategoryId: null,
     },
   })
 
@@ -117,6 +128,10 @@ export default function SettingsPage() {
       activeExhibitionId: settings.activeExhibitionId,
       defaultCategoryId: settings.defaultCategoryId,
       defaultSupplierId: settings.defaultSupplierId,
+      featureTracing: settings.featureTracing,
+      serialMandatoryAtSale: settings.serialMandatoryAtSale,
+      expiryWarnDays: String(settings.expiryWarnDays),
+      quickAddCategoryId: settings.quickAddCategoryId,
     })
   }, [isLoading, settings, reset])
 
@@ -132,6 +147,8 @@ export default function SettingsPage() {
   const defaultCategoryId = watch('defaultCategoryId')
   const defaultSupplierId = watch('defaultSupplierId')
   const roundingStep = parseInt(watch('cashRoundingStep') || '0', 10) || 0
+  const featureTracing = watch('featureTracing')
+  const quickAddCategoryId = watch('quickAddCategoryId')
 
   const onSubmit = (values: FormValues) => {
     const payload: StoreSettingsPayload = {
@@ -161,6 +178,11 @@ export default function SettingsPage() {
       activeExhibitionId: values.activeExhibitionId,
       defaultCategoryId: values.defaultCategoryId,
       defaultSupplierId: values.defaultSupplierId,
+      featureTracing: values.featureTracing,
+      serialMandatoryAtSale: values.serialMandatoryAtSale,
+      // ⚠️ fallback ۱ نه ۰: expiryWarnDays دارای min(1) است و ۰ شمّه‌ای نامعتبر است
+      expiryWarnDays: Math.max(1, parseInt(values.expiryWarnDays || '30', 10) || 30),
+      quickAddCategoryId: values.quickAddCategoryId,
     }
     update.mutate(payload)
   }
@@ -354,11 +376,81 @@ export default function SettingsPage() {
               </div>
             </Card>
 
+            {/* ─── کارت ۱۷: ردیابی کالا (پارتی/سریال) ─── */}
+            <Card className="p-5 space-y-4">
+              <CardHeader className="px-0 pt-0">
+                <CardTitle>ردیابی کالا (پارتی/سریال)</CardTitle>
+              </CardHeader>
+
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label htmlFor="featureTracing" className="cursor-pointer">
+                    ردیابی پارتی و سریال
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    کالاهایی که پارتی یا سریال دارند در صندوق و فهرست ردیابی می‌شوند.
+                    خاموش‌کردن <strong>فقط نمایش را</strong> متوقف می‌کند —
+                    پارتی‌ها و سابقه می‌مانند؛ با روشن‌کردن دوباره همه برمی‌گردند.
+                  </p>
+                </div>
+                <Switch
+                  id="featureTracing"
+                  checked={featureTracing}
+                  onCheckedChange={(v) => setValue('featureTracing', v, { shouldDirty: true })}
+                />
+              </div>
+
+              {featureTracing && (
+                <>
+                  <div className="flex items-start justify-between gap-4 border-t border-border pt-4">
+                    <div>
+                      <Label htmlFor="serialMandatoryAtSale" className="cursor-pointer">
+                        سریال در فروش اجباری باشد؟
+                      </Label>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        روشن = صندوق بدون سریال فروش را تأیید نمی‌کند؛ خاموش = فروش انجام
+                        می‌شود و سریال بعداً قابل تکمیل است.
+                      </p>
+                    </div>
+                    <Switch
+                      id="serialMandatoryAtSale"
+                      checked={watch('serialMandatoryAtSale')}
+                      onCheckedChange={(v) =>
+                        setValue('serialMandatoryAtSale', v, { shouldDirty: true })
+                      }
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 border-t border-border pt-4">
+                    <Label htmlFor="expiryWarnDays">هشدار نزدیک انقضا (روز)</Label>
+                    <Input
+                      id="expiryWarnDays"
+                      type="number"
+                      min="1"
+                      max="365"
+                      dir="ltr"
+                      {...register('expiryWarnDays')}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      پارتی‌هایی که تا این تعداد روز دیگر منقضی می‌شوند در صندوق و فهرست
+                      هشدار می‌دهند. بازهٔ معتبر: ۱ تا ۳۶۵ روز.
+                    </p>
+                  </div>
+                </>
+              )}
+            </Card>
+
             <DefaultProductCard
               categoryId={defaultCategoryId}
               onCategoryChange={(id) => setValue('defaultCategoryId', id, { shouldDirty: true })}
               supplierId={defaultSupplierId}
               onSupplierChange={(id) => setValue('defaultSupplierId', id, { shouldDirty: true })}
+            />
+
+            {/* ─── کارت ۱۷: گروه افزودن سریع هایپرمارکت (Q18=الف) ─── */}
+            <QuickAddCategoryCard
+              categoryId={quickAddCategoryId}
+              onCategoryChange={(id) => setValue('quickAddCategoryId', id, { shouldDirty: true })}
             />
 
             {/* دورهٔ جاری فقط وقتی معنا دارد که ماژول نمایشگاه روشن باشد */}

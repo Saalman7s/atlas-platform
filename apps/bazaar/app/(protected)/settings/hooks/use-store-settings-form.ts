@@ -33,6 +33,14 @@ export interface StoreSettingsPayload {
   /** پیش‌فرض ثبت محصول — null یعنی بدون پیش‌فرض */
   defaultCategoryId: string | null
   defaultSupplierId: string | null
+  /** کارت ۱۷ / Q35=الف — ماژول ردیابی پارتی/سریال (فقط نمایشی، Q37=الف) */
+  featureTracing: boolean
+  /** کارت ۱۷ / Q30-ب — سریال در فروش اجباری (فقط وقتی featureTracing روشن است) */
+  serialMandatoryAtSale: boolean
+  /** کارت ۱۷ / Q31-ج=الف — تعداد روز هشدار نزدیک انقضا */
+  expiryWarnDays: number
+  /** کارت ۱۷ / Q18=الف — گروه افزودن سریع هایپرمارکت (باید برگ باشد) */
+  quickAddCategoryId: string | null
 }
 
 export function useUpdateStoreSettings() {
