@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
       discountPercent: true,
       categoryId: true,
       noBarcode: true,
-      category: { select: { discountPercent: true } },
+      category: { select: { discountPercent: true, path: true } },
       // فقط برای این‌که بدانیم بارکد دارد یا نه — کل ردیف‌ها لازم نیست
       barcodes: { select: { id: true }, take: 1 },
     },
@@ -80,6 +80,7 @@ export async function GET(req: NextRequest) {
       productPrice: item.price,
       productDiscountPercent: item.discountPercent,
       categoryId: item.categoryId,
+      categoryPath: item.category.path,
       categoryDiscountPercent: item.category.discountPercent ?? 0, // card 27: until card 06's fold
       campaigns,
     }).effectivePercent,

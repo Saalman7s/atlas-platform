@@ -18,6 +18,8 @@ import {
 } from '@atlas/ui'
 import { useMoney } from '@/hooks/use-money'
 import { useCategoryList } from '../../categories/hooks/use-categories'
+import { buildCategoryTree } from '../../categories/lib/tree'
+import type { CategoryRow } from '../../categories/types'
 import { computeCampaignPrice } from '@/lib/pricing/campaign-price'
 import { useCreatePriceCampaign, useUpdatePriceCampaign } from '../hooks/use-price-campaigns'
 import type { PriceCampaignRow } from '../types'
@@ -60,11 +62,15 @@ function CampaignForm({ campaign, onDone }: { campaign: PriceCampaignRow | null;
   const [startsAt, setStartsAt] = useState(toDateInput(campaign?.startsAt))
   const [endsAt, setEndsAt] = useState(toDateInput(campaign?.endsAt))
   const [isActive, setIsActive] = useState(campaign?.isActive ?? true)
-  const [categoryIds, setCategoryIds] = useState<string[]>(campaign?.categoryIds ?? [])
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(campaign?.categoryIds ?? [])
 
   const { formatMoney: fmt, unitLabel } = useMoney()
   const { data: categoryData } = useCategoryList()
-  const categories = categoryData?.data?.items ?? []
+  // درخت دسته‌ها با عمق برای نمایش تورفتگی — اگر depth در پاسخ API نباشد، buildCategoryTree محاسبه می‌کند
+  const treeCategories = useMemo(
+    () => buildCategoryTree((categoryData?.data?.items ?? []) as (CategoryRow & { depth?: number })[]),
+    [categoryData],
+  )
 
   const createMutation = useCreatePriceCampaign()
   // بدون شرط صدا زده می‌شود (قاعدهٔ hooks) — id خالی وقتی campaign نیست، که هرگز استفاده
@@ -79,7 +85,7 @@ function CampaignForm({ campaign, onDone }: { campaign: PriceCampaignRow | null;
   )
 
   function toggleCategory(id: string, checked: boolean) {
-    setCategoryIds((prev) => (checked ? [...prev, id] : prev.filter((c) => c !== id)))
+    setSelectedCategoryIds((prev) => (checked ? [...prev, id] : prev.filter((c) => c !== id)))
   }
 
   async function handleSubmit() {
@@ -92,7 +98,7 @@ function CampaignForm({ campaign, onDone }: { campaign: PriceCampaignRow | null;
       startsAt,
       endsAt: endsAt || null,
       isActive,
-      categoryIds,
+      categoryIds: selectedCategoryIds,
     }
     if (campaign) {
       await updateMutation.mutateAsync(payload)
@@ -181,18 +187,26 @@ function CampaignForm({ campaign, onDone }: { campaign: PriceCampaignRow | null;
 
         <div className="space-y-1.5">
           <Label>دامنهٔ دسته‌ها (خالی = همهٔ کالاها)</Label>
+          <p className="text-xs text-muted-foreground">
+            با انتخاب یک گروه، همهٔ زیرگروه‌هایش هم مشمول می‌شوند (Q16)
+          </p>
           <div className="max-h-48 overflow-y-auto rounded-md border border-border p-2 space-y-1.5">
-            {categories.length === 0 && (
+            {treeCategories.length === 0 && (
               <p className="text-xs text-muted-foreground p-1">دسته‌بندی‌ای ثبت نشده</p>
             )}
-            {categories.map((c) => (
-              <div key={c.id} className="flex items-center gap-2">
+            {treeCategories.map((c) => (
+              <div
+                key={c.id}
+                className="flex items-center gap-2"
+                style={{ paddingInlineStart: `${c.depth * 1.25}rem` }}
+              >
                 <Checkbox
                   id={`campaign-category-${c.id}`}
-                  checked={categoryIds.includes(c.id)}
+                  checked={selectedCategoryIds.includes(c.id)}
                   onCheckedChange={(checked) => toggleCategory(c.id, checked === true)}
                 />
                 <Label htmlFor={`campaign-category-${c.id}`} className="cursor-pointer font-normal">
+                  {c.depth > 0 && <span className="text-muted-foreground me-1">›</span>}
                   {c.name}
                 </Label>
               </div>

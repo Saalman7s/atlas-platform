@@ -19,7 +19,7 @@
  * discountPerUnit×qty می‌رسد، پس خطای اعشاری در این بازهٔ اعداد (ریال، تا میلیاردها)
  * هرگز روی round() اثر نمی‌گذارد.
  */
-import { computeCampaignPrice, type CampaignRule } from './campaign-price'
+import { campaignCoversCategory, campaignMatchDepth, computeCampaignPrice, type CampaignRule } from './campaign-price'
 import { resolveItemDiscountPercent } from './compute-sponsor-split'
 
 export interface CampaignForMatching extends CampaignRule {
@@ -49,6 +49,13 @@ export interface EffectiveDiscountInput {
   productDiscountPercent: number | null
   categoryId: string
   /**
+   * فاز ۲۷ کارت ۱۶: مسیر ماتریالیزهٔ دستهٔ کالا (`/idA/idB/.../idSelf/`) — برای تطبیق
+   * زیرشاخه‌ای کمپین (Q16=الف). هر فراخوان‌کننده باید این فیلد را از `category.path`
+   * تأمین کند. اگر داده نشود، از categoryId به‌صورت `/${categoryId}/` ساخته می‌شود
+   * (سازگاری با کدهای قدیمی/تست‌ها — مطابق تطبیق تک‌دسته‌ای قدیم، بدون تغییر رفتار).
+   */
+  categoryPath?: string
+  /**
    * فاز ۲۷ کارت ۰۶: از این پس «تخفیف دستهٔ خودِ کالا» نیست، بلکه عدد ازپیش‌ادغام‌شدهٔ
    * زنجیره — کالا → نزدیک‌ترین نیای دسته که مقدار دارد → سازمان (صفر اگر هیچ‌کدام)،
    * از `resolveInheritedCategorySettings` (`lib/pricing/resolve-pricing.server.ts`).
@@ -72,33 +79,47 @@ function isCampaignActiveNow(c: CampaignForMatching, now: Date): boolean {
 }
 
 /**
- * کمپین مطابق برای یک دسته، از میان کمپین‌های فعال. بیش از یک کمپین هم‌زمان فعال یک
- * استثناست نه حالت عادی؛ قاعدهٔ قطعی برای آن حالت نادر: کمپین محدود به دسته (دامنهٔ
- * مشخص‌تر) بر کمپین عمومی (categoryIds خالی) برتری دارد، و در تساوی، تازه‌ترین
- * (createdAt) برنده است — تا نتیجه هرگز به ترتیب صدازنی وابسته نباشد.
+ * کمپین مطابق برای یک دسته، از میان کمپین‌های فعال.
+ *
+ * کارت ۱۶ — Q16=الف: تطبیق بر پایهٔ path ماتریالیزه (زیرشاخه را می‌گیرد).
+ * پارامتر دوم می‌تواند شناسهٔ ساده (`'cat-food'`) یا مسیر کامل (`'/root/cat-food/'`) باشد —
+ * برای سازگاری با تست‌های قدیمی، شناسهٔ ساده به‌صورت `/${id}/` نرمال می‌شود.
+ * کد جدید باید مسیر کامل (product.category.path) را بدهد.
+ *
+ * قاعدهٔ tie-break — سه شاخه (ترتیب اولویت):
+ *   ① categoryIds خالی (کمپین سراسری) = عمق ‑۱ (کمترین تخصص)
+ *   ② عمق بالاتر (id نزدیک‌تر به کالا در زنجیرهٔ path) برنده است
+ *   ③ تساوی دقیق عمق → تازه‌ترین (createdAt) برنده است
  */
 export function pickMatchingCampaign(
   campaigns: CampaignForMatching[],
-  categoryId: string,
+  categoryIdOrPath: string,
   now: Date = new Date(),
 ): CampaignForMatching | null {
+  // نرمال‌سازی: شناسهٔ ساده → مسیر یک‌سطحی (سازگاری با تست‌های قدیمی و کارت ۰۶)
+  const categoryPath = categoryIdOrPath.startsWith('/') ? categoryIdOrPath : `/${categoryIdOrPath}/`
+
   const matching = campaigns.filter((c) => {
     if (!isCampaignActiveNow(c, now)) return false
-    return c.categoryIds.length === 0 || c.categoryIds.includes(categoryId)
+    return campaignCoversCategory(c.categoryIds, categoryPath)
   })
   if (matching.length === 0) return null
 
+  // — کمپین با id عمیق‌تر در path (نزدیک‌تر به کالا) برنده است؛ categoryIds خالی (همهٔ
+  // دسته‌ها) کمترین تخصص (عمق -۱) را دارد؛ در تساوی عمق، تازه‌ترین (createdAt) برنده است —
   return matching.reduce((best, candidate) => {
-    const bestScoped = best.categoryIds.length > 0
-    const candidateScoped = candidate.categoryIds.length > 0
-    if (candidateScoped !== bestScoped) return candidateScoped ? candidate : best
+    const bestDepth = campaignMatchDepth(best.categoryIds, categoryPath)
+    const candidateDepth = campaignMatchDepth(candidate.categoryIds, categoryPath)
+    if (candidateDepth !== bestDepth) return candidateDepth > bestDepth ? candidate : best
     return new Date(candidate.createdAt) > new Date(best.createdAt) ? candidate : best
   })
 }
 
 export function resolveEffectiveDiscount(input: EffectiveDiscountInput): EffectiveDiscount {
   const now = input.now ?? new Date()
-  const campaign = pickMatchingCampaign(input.campaigns, input.categoryId, now)
+  // categoryPath اگر داده شده → استفاده مستقیم؛ وگرنه از categoryId مسیر یک‌سطحی می‌سازد
+  const categoryPath = input.categoryPath ?? `/${input.categoryId}/`
+  const campaign = pickMatchingCampaign(input.campaigns, categoryPath, now)
 
   if (campaign && input.productPrice != null && input.productPrice > 0) {
     const finalPrice = computeCampaignPrice(input.productPrice, campaign)

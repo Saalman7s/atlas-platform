@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
   const [product, campaigns] = await Promise.all([
     db.product.findFirst({
       where: { id: productId, organizationId },
-      include: { category: { select: { discountPercent: true } } },
+      include: { category: { select: { discountPercent: true, path: true } } },
     }),
     getOrgCampaigns(organizationId),
   ])
@@ -44,6 +44,7 @@ export async function GET(req: NextRequest) {
     productPrice: product.price,
     productDiscountPercent: product.discountPercent,
     categoryId: product.categoryId,
+    categoryPath: product.category.path,
     categoryDiscountPercent: product.category.discountPercent ?? 0, // card 27: until card 06's fold
     campaigns,
     now: new Date(),
