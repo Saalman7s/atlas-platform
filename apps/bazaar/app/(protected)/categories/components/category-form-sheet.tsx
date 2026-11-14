@@ -3,6 +3,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { findNearestAncestorValue, inheritedPlaceholder } from '../lib/inherit'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -68,6 +69,23 @@ export function CategoryFormSheet({
 }) {
   const isNewMode = mode === 'new'
   const formId = `category-form-${mode}`
+
+  // Q2=الف: مقادیر ارثی برای نمایش در placeholder فیلدهای edit — نزدیک‌ترین نیا با مقدار.
+  // فقط در حالت ویرایش (category موجود است) محاسبه می‌شود؛ حالت جدید path ندارد.
+  const inherited = useMemo(() => {
+    if (isNewMode || !category) return null
+    const resolve = (field: Parameters<typeof findNearestAncestorValue>[1]) =>
+      findNearestAncestorValue(category, field, allCategories)
+    return {
+      discountPercent: resolve('discountPercent'),
+      taxRatePercent: resolve('taxRatePercent'),
+      minStockQty: resolve('minStockQty'),
+      pricingMarkupPercent: resolve('pricingMarkupPercent'),
+      pricingThreshold: resolve('pricingThreshold'),
+      pricingStepBelow: resolve('pricingStepBelow'),
+      pricingStepAtOrAbove: resolve('pricingStepAtOrAbove'),
+    }
+  }, [isNewMode, category, allCategories])
   const createMutation = useCreateCategory()
   const updateMutation = useUpdateCategory(category?.id ?? '')
   const moveMutation = useMoveCategory(category?.id ?? '')
@@ -325,7 +343,11 @@ export function CategoryFormSheet({
                       min={0}
                       max={100}
                       dir="ltr"
-                      placeholder="خالی = از گروه/سازمان بالادست"
+                      placeholder={inheritedPlaceholder(
+                        inherited?.discountPercent ?? null,
+                        'خالی = از گروه/سازمان بالادست',
+                        '٪',
+                      )}
                       value={field.value ?? ''}
                       onChange={(e) => field.onChange(parseNullableInt(e.target.value))}
                     />
@@ -352,7 +374,11 @@ export function CategoryFormSheet({
                         min={0}
                         max={1000}
                         dir="ltr"
-                        placeholder="از تنظیمات سازمان"
+                        placeholder={inheritedPlaceholder(
+                          inherited?.pricingMarkupPercent ?? null,
+                          'از تنظیمات سازمان',
+                          '٪',
+                        )}
                         value={field.value ?? ''}
                         onChange={(e) => field.onChange(parseNullableInt(e.target.value))}
                       />
@@ -371,7 +397,10 @@ export function CategoryFormSheet({
                         type="number"
                         min={0}
                         dir="ltr"
-                        placeholder="از تنظیمات سازمان"
+                        placeholder={inheritedPlaceholder(
+                          inherited?.pricingThreshold ?? null,
+                          'از تنظیمات سازمان',
+                        )}
                         value={field.value ?? ''}
                         onChange={(e) => field.onChange(parseNullableInt(e.target.value))}
                       />
@@ -390,7 +419,10 @@ export function CategoryFormSheet({
                         type="number"
                         min={0}
                         dir="ltr"
-                        placeholder="از تنظیمات سازمان"
+                        placeholder={inheritedPlaceholder(
+                          inherited?.pricingStepBelow ?? null,
+                          'از تنظیمات سازمان',
+                        )}
                         value={field.value ?? ''}
                         onChange={(e) => field.onChange(parseNullableInt(e.target.value))}
                       />
@@ -409,7 +441,10 @@ export function CategoryFormSheet({
                         type="number"
                         min={0}
                         dir="ltr"
-                        placeholder="از تنظیمات سازمان"
+                        placeholder={inheritedPlaceholder(
+                          inherited?.pricingStepAtOrAbove ?? null,
+                          'از تنظیمات سازمان',
+                        )}
                         value={field.value ?? ''}
                         onChange={(e) => field.onChange(parseNullableInt(e.target.value))}
                       />

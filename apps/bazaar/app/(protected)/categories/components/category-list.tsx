@@ -2,7 +2,7 @@
 //       + vendor/metronic/.../store-inventory/tables/category-list.tsx (مفهوم لیست دسته‌بندی)
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ColumnDef,
   getCoreRowModel,
@@ -34,7 +34,9 @@ import {
   useDeleteCategory,
   useCategoryList,
   useTransferItems,
+  fetchSubtreeCounts,
 } from '../hooks/use-categories'
+import type { SubtreeCounts } from '../types'
 import { buildCategoryTree } from '../lib/tree'
 import type { CategoryTreeRow } from '../types'
 import { CategoryFormSheet } from './category-form-sheet'
@@ -69,6 +71,28 @@ export function CategoryList() {
   const [editingCategory, setEditingCategory] = useState<CategoryTreeRow | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<CategoryTreeRow | null>(null)
   const [transferSource, setTransferSource] = useState<CategoryTreeRow | null>(null)
+  // شمارش واقعی زیردرخت — واکشی از GET /api/categories/[id]/subtree وقتی دیالوگ باز می‌شود
+  const [transferCounts, setTransferCounts] = useState<SubtreeCounts | null>(null)
+  const [isLoadingTransferCounts, setIsLoadingTransferCounts] = useState(false)
+
+  // Q40=ج: وقتی دیالوگ انتقال باز می‌شود، شمارش واقعی کالاها و زیرگروه‌ها را واکشی کن.
+  // productCount={0} ثابت مشکل اصلی کارت بود — بدون این، submit همیشه فعال بود.
+  useEffect(() => {
+    if (!transferSource) {
+      setTransferCounts(null)
+      setIsLoadingTransferCounts(false)
+      return
+    }
+    setIsLoadingTransferCounts(true)
+    setTransferCounts(null)
+    fetchSubtreeCounts(transferSource.id)
+      .then(setTransferCounts)
+      .catch(() => {
+        // در صورت خطا: با شمارش صفر نمایش می‌دهیم تا کاربر بتواند ادامه دهد
+        setTransferCounts({ categoryCount: 0, productCount: 0 })
+      })
+      .finally(() => setIsLoadingTransferCounts(false))
+  }, [transferSource])
 
   const { data, isLoading } = useCategoryList()
   const deleteCategory = useDeleteCategory()
@@ -273,7 +297,8 @@ export function CategoryList() {
             if (!open) setTransferSource(null)
           }}
           source={transferSource}
-          productCount={0 /* شمارش از API — در Q40 روی subtree count است */}
+          counts={transferCounts}
+          isLoadingCounts={isLoadingTransferCounts}
           allCategories={allItems}
           isPending={transferItems.isPending}
           onConfirm={async (targetCategoryId) => {
