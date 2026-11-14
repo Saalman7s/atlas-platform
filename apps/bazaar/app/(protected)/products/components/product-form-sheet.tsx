@@ -158,6 +158,44 @@ export function ProductFormSheet({
     return allUnits.filter((u) => u.isActive || u.id === current || u.id === secondary)
   }, [allUnits, getValues])
 
+  /**
+   * 🔴 Q1=الف — کالا فقط روی گروه برگ می‌نشیند و کارت ۱۲ هر گروه غیربرگ را با پیام
+   * فارسی رد می‌کند. فهرست انتخاب از همان اول فقط برگ‌ها را نشان می‌دهد تا اپراتور به
+   * آن خطا نخورد: «برگ» یعنی هیچ ردیف دیگری `parentId` ش این گروه نباشد (فهرست گروه‌ها
+   * صفحه‌بندی ندارد، پس این محاسبه کامل است).
+   *
+   * گروه غیرفعال هم کنار گذاشته می‌شود (Q40: گروه غیرفعال برای ثبت تازه استفاده
+   * نمی‌شود) — مگر همان گروهی که این کالا همین حالا رویش است، وگرنه Select مقداری را
+   * نشان می‌داد که در فهرستش نیست و اولین ذخیره گروه کالا را بی‌صدا عوض می‌کرد.
+   *
+   * برچسب هر گزینه مسیر کامل است («نوشیدنی › لبنیات › شیر»)، چون درخت بی‌محدودیت سطح
+   * است و مهاجرت Q22 ده‌ها گروه هم‌نام «— عمومی» می‌سازد که با نام تنها قابل تفکیک
+   * نیستند.
+   */
+  const categoryOptions = useMemo(() => {
+    const all = categories.data?.data.items ?? []
+    const parentIds = new Set(all.map((c) => c.parentId).filter(Boolean) as string[])
+    const byId = new Map(all.map((c) => [c.id, c]))
+    const currentId = product?.categoryId ?? null
+
+    function fullPath(id: string): string {
+      const names: string[] = []
+      let cursor = byId.get(id)
+      // سقف ۲۰ سطح فقط محافظ حلقه است؛ درخت واقعی چند سطح بیشتر ندارد
+      for (let i = 0; cursor && i < 20; i += 1) {
+        names.unshift(cursor.name)
+        cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined
+      }
+      return names.join(' › ')
+    }
+
+    return all
+      .filter((c) => !parentIds.has(c.id))
+      .filter((c) => c.isActive || c.id === currentId)
+      .map((c) => ({ id: c.id, label: fullPath(c.id), isActive: c.isActive }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'fa'))
+  }, [categories.data, product?.categoryId])
+
   const unitsByDimension = useMemo(
     () =>
       UNIT_DIMENSIONS.map((dimension) => ({
@@ -325,15 +363,18 @@ export function ProductFormSheet({
                           <SelectValue placeholder="انتخاب گروه" />
                         </SelectTrigger>
                         <SelectContent>
-                          {(categories.data?.data.items ?? []).map((c) => (
-                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                          {categoryOptions.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.label}
+                              {!c.isActive && ' (غیرفعال)'}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     )}
                   />
-                  {/* Q1=الف — قاعدهٔ برگ سمت سرور است (کارت ۱۲) و پیامش فارسی برمی‌گردد */}
-                  <Hint>کالا فقط روی گروه آخر (برگ) ثبت می‌شود.</Hint>
+                  {/* Q1=الف — قاعدهٔ برگ سمت سرور هم چک می‌شود (کارت ۱۲) */}
+                  <Hint>فهرست فقط گروه‌های آخر (برگ) را نشان می‌دهد — کالا جای دیگری ثبت نمی‌شود.</Hint>
                   <FieldError message={errors.categoryId?.message} />
                 </div>
                 <div className="space-y-1.5">
