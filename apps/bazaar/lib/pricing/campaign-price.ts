@@ -17,6 +17,7 @@
  * تمام‌شده** می‌سازد (ورودی Product.price). این‌جا یک لایهٔ **بعدی** روی همان
  * Product.price است، برای فروش با تخفیف جشنواره.
  */
+import { parsePath } from '@/lib/categories/path'
 
 export interface CampaignRule {
   /** درصد تخفیف پایه */
@@ -39,4 +40,42 @@ export function computeCampaignPrice(basePrice: number, rule: CampaignRule): num
       : raw
 
   return Math.max(0, Math.round(rounded - rule.charmDelta))
+}
+
+/**
+ * آیا یک کمپین با آرایهٔ categoryIds داده‌شده، کالایی با مسیرِ path‌داده‌شده را پوشش می‌دهد؟
+ * کارت ۱۶ — Q16=الف:
+ *   • لیست خالی → همهٔ کالاها (کمپین سراسری)
+ *   • لیست غیرخالی → اگر هر یک از idها در زنجیرهٔ path کالا باشد → پوشش دارد
+ *     (کمپین روی دستهٔ والد، زیرشاخه را هم می‌گیرد — Q2=الف)
+ *
+ * 🔴 path باید مسیر ماتریالیزه باشد (`/idA/idB/.../idSelf/`) — از `lib/categories/path.ts`.
+ */
+export function campaignCoversCategory(campaignCategoryIds: string[], productCategoryPath: string): boolean {
+  if (campaignCategoryIds.length === 0) return true
+  const pathIds = parsePath(productCategoryPath)
+  return campaignCategoryIds.some((id) => pathIds.includes(id))
+}
+
+/**
+ * عمق تطابق کمپین برای مقایسهٔ تخصص (tie-break در pickMatchingCampaign):
+ *
+ *   قاعدهٔ مقایسه (سه شاخه):
+ *   ① categoryIds خالی (کمپین سراسری) → ‑۱ (کمترین تخصص، شکست به هر غیرخالی)
+ *   ② دو کمپین غیرخالی → ماکزیمم جایگاه (index ۰=ریشه) هر id تطابق‌یافته در path؛
+ *      ایندکس بالاتر (نزدیک‌تر به کالا) = تخصص بیشتر → برنده
+ *   ③ تساوی دقیق عمق → تازه‌ترین (createdAt) برنده است
+ *
+ * پیش‌شرط: campaignCoversCategory باید قبل از این تابع true داده باشد؛ وگرنه ممکن است
+ * ‑Infinity برگردد (هیچ id از campaignCategoryIds در path نیست).
+ */
+export function campaignMatchDepth(campaignCategoryIds: string[], productCategoryPath: string): number {
+  if (campaignCategoryIds.length === 0) return -1
+  const pathIds = parsePath(productCategoryPath)
+  let maxDepth = -Infinity as number
+  for (const id of campaignCategoryIds) {
+    const idx = pathIds.indexOf(id)
+    if (idx > maxDepth) maxDepth = idx
+  }
+  return maxDepth
 }

@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
   const [products, campaigns] = await Promise.all([
     db.product.findMany({
       where: { id: { in: productIds }, organizationId },
-      include: { category: { select: { discountPercent: true } } },
+      include: { category: { select: { discountPercent: true, path: true } } },
     }),
     getOrgCampaigns(organizationId),
   ])
@@ -83,6 +83,7 @@ export async function POST(req: NextRequest) {
       productPrice: product.price,
       productDiscountPercent: product.discountPercent,
       categoryId: product.categoryId,
+      categoryPath: product.category.path,
       categoryDiscountPercent: product.category.discountPercent ?? 0, // card 27: until card 06's fold
       campaigns,
       now,
