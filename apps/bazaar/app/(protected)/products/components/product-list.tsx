@@ -33,18 +33,33 @@ import { KeenIcon } from '@atlas/ui'
 import { ListToolbar } from '@atlas/ui'
 import { ScrollArea, ScrollBar } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@atlas/ui'
 import { useMoney } from '@/hooks/use-money'
 import { formatItemQty } from '@/lib/units/format-item-qty'
+import { buildUnitMap, lookupUnitRow, type UnitMap } from '@/lib/units/types'
 import { useDebouncedSearch } from '../hooks/use-debounced-search'
 import { useDeleteProduct, useProductList } from '../hooks/use-products'
+import { useUnitList } from '../../units/hooks/use-units'
+import {
+  ITEM_TYPE_LABEL,
+  isBelowMinStock,
+  showNearExpiryBadge,
+  showUnknownBatchBadge,
+} from '../lib/badges'
+import { unknownBatchBadgeLabel } from '../lib/format'
+import { readFeatureTracing } from '../lib/org-flags'
+import { useStoreSettings } from '@/providers/store-settings-provider'
 import type { ProductRow } from '../types'
 import { ProductFormSheet } from './product-form-sheet'
 
-function ProductStatus({ product }: { product: ProductRow }) {
+function ProductStatus({ product, unitMap }: { product: ProductRow; unitMap?: UnitMap }) {
   if (product.trackInventory) {
     return (
       <span className="text-sm text-foreground">
-        {formatItemQty(product.stockQty ?? 0, product.unitCode, product.unit)}
+        {/* کارت ۰۸: `unitRef` هم `unitId` را می‌شناسد هم `unitCode` قدیمی را — واحد
+            تازهٔ جدول سازمان مقدم است و برچسب آزاد فقط برای ردیف‌های Q39 می‌ماند.
+            قالب‌بندی مقدار هیچ‌وقت دستی نیست. */}
+        {formatItemQty(product.stockQty ?? 0, product.unitId ?? product.unitCode, product.unit, unitMap)}
       </span>
     )
   }
@@ -55,7 +70,93 @@ function ProductStatus({ product }: { product: ProductRow }) {
   )
 }
 
+/**
+ * برچسب واحد کالا. Q8=ب — منبع، جدول واحد سازمان است (`unitId`)؛ ردیف‌هایی که مهاجرت
+ * کارت ۰۳ عمداً دست‌نخورده گذاشت (Q39، `unitId = null`) همان برچسب آزاد قدیمی‌شان را
+ * نشان می‌دهند، چون تا وقتی فروشگاه خودش واحد را عوض نکند حقیقتِ آن ردیف همین است.
+ */
+function ProductUnitLabel({ product, unitMap }: { product: ProductRow; unitMap?: UnitMap }) {
+  const row = unitMap ? lookupUnitRow(product.unitId ?? product.unitCode, unitMap) : undefined
+  const label = row?.name ?? product.unit
+  if (!label) return <span className="text-sm text-muted-foreground">—</span>
+  return <span className="text-sm text-muted-foreground">{label}</span>
+}
+
+/** نشان با راهنمای فارسی — سه نشان Q15/Q31/Q34 همگی همین شکل‌اند */
+function HintBadge({
+  variant,
+  label,
+  tooltip,
+}: {
+  variant: 'destructive' | 'warning' | 'info'
+  label: string
+  tooltip: string
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge variant={variant} appearance="light" size="sm" className="cursor-default">
+          {label}
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent>{tooltip}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/**
+ * سه نشان فهرست کالا. شرط‌ها در `../lib/badges.ts` تست می‌شوند:
+ * - Q15 «کمبود موجودی»: `stockQty < effectiveMinStockQty` (حداقل موجودیِ مؤثر، یعنی
+ *   مقدار خود کالا یا ارثی از گروه — کارت ۱۲ حسابش می‌کند).
+ * - Q31 «نزدیک انقضا» و Q34 «پارتی نامعلوم: N»: فقط با کلید ردیابی سازمان (Q35).
+ */
+function ProductBadges({
+  product,
+  featureTracing,
+}: {
+  product: ProductRow
+  featureTracing: boolean
+}) {
+  const lowStock = isBelowMinStock({
+    trackInventory: product.trackInventory,
+    stockQty: product.stockQty,
+    effectiveMinStockQty: product.effectiveMinStockQty,
+  })
+  const nearExpiry = showNearExpiryBadge(featureTracing, product.nearExpiryBatchCount)
+  const unknownBatch = showUnknownBatchBadge(featureTracing, product.unknownBatchCount)
+
+  if (!lowStock && !nearExpiry && !unknownBatch) return null
+
+  return (
+    <div className="flex items-center gap-1.5 flex-wrap">
+      {lowStock && (
+        <HintBadge
+          variant="destructive"
+          label="کمبود موجودی"
+          tooltip="موجودی این کالا از حداقل موجودی تعیین‌شده (روی کالا یا ارثی از گروه) کمتر است"
+        />
+      )}
+      {nearExpiry && (
+        <HintBadge
+          variant="warning"
+          label="نزدیک انقضا"
+          tooltip="این کالا پارتی‌ای دارد که تا بازهٔ هشدار انقضای سازمان منقضی می‌شود"
+        />
+      )}
+      {unknownBatch && (
+        <HintBadge
+          variant="info"
+          label={unknownBatchBadgeLabel(product.unknownBatchCount ?? 0)}
+          tooltip="موجودی این کالا هنگام روشن‌شدن ردیابی در پارتی «نامعلوم (اولیه)» نشست؛ با صفحهٔ شمارش می‌توان تقسیمش کرد"
+        />
+      )}
+    </div>
+  )
+}
+
 function barcodeSummary(product: ProductRow): string {
+  // Q11=ب — خدمت هیچ‌وقت بارکد نمی‌گیرد، پس «در صف بارکدزنی» برایش بی‌معنی است
+  if (product.type === 'SERVICE') return ITEM_TYPE_LABEL.SERVICE
   if (product.barcodes.length > 0) return `${product.barcodes.length} بارکد`
   if (product.noBarcode) return 'بدون بارکد (عمدی)'
   return 'در صف بارکدزنی'
@@ -88,6 +189,17 @@ export function ProductList() {
   const items: ProductRow[] = data?.data?.items ?? []
   const total = data?.data?.pagination?.total ?? 0
   const { formatMoney: fmt } = useMoney()
+  const { settings } = useStoreSettings()
+  // Q35=الف — بی کلید سازمان، دو نشان ردیابی اصلاً رندر نمی‌شوند
+  const featureTracing = readFeatureTracing(settings)
+  // نقشهٔ واحد سازمان (کارت ۰۸) — یک درخواست کوچک و کش‌شده، تا نام واحد واقعی در ستون
+  // موجودی دیده شود نه برچسب آزاد قدیمی. همان queryKey فرم کالا، پس هم‌زمان دوباره
+  // گرفته نمی‌شود.
+  const unitsQuery = useUnitList()
+  const unitMap = useMemo<UnitMap | undefined>(() => {
+    const rows = unitsQuery.data?.data.items
+    return rows ? buildUnitMap(rows) : undefined
+  }, [unitsQuery.data])
 
   const columns = useMemo<ColumnDef<ProductRow>[]>(
     () => [
@@ -96,11 +208,20 @@ export function ProductList() {
         id: 'name',
         header: ({ column }) => <DataGridColumnHeader title="نام کالا" visibility column={column} />,
         cell: ({ row }) => (
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-1">
             <span className="font-medium text-sm text-foreground">{row.original.name}</span>
-            <span className="text-xs text-muted-foreground font-mono" dir="ltr">
-              {row.original.sku} · {barcodeSummary(row.original)}
+            <span className="text-xs text-muted-foreground">
+              {/* SKU و کد دستی هر دو کد این کالا هستند و هر دو لاتین‌اند — Q6 */}
+              <span className="font-mono" dir="ltr">{row.original.sku}</span>
+              {row.original.itemCode && (
+                <>
+                  {' · کد '}
+                  <span className="font-mono" dir="ltr">{row.original.itemCode}</span>
+                </>
+              )}
+              {` · ${barcodeSummary(row.original)}`}
             </span>
+            <ProductBadges product={row.original} featureTracing={featureTracing} />
           </div>
         ),
         size: 260,
@@ -118,9 +239,7 @@ export function ProductList() {
       {
         id: 'unit',
         header: ({ column }) => <DataGridColumnHeader title="واحد" visibility column={column} />,
-        cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground">{row.original.unit ?? '—'}</span>
-        ),
+        cell: ({ row }) => <ProductUnitLabel product={row.original} unitMap={unitMap} />,
         size: 90,
         meta: { headerTitle: 'واحد', skeleton: <Skeleton className="h-4 w-12" /> },
         enableSorting: false,
@@ -146,7 +265,7 @@ export function ProductList() {
       {
         id: 'status',
         header: ({ column }) => <DataGridColumnHeader title="وضعیت" visibility column={column} />,
-        cell: ({ row }) => <ProductStatus product={row.original} />,
+        cell: ({ row }) => <ProductStatus product={row.original} unitMap={unitMap} />,
         size: 120,
         meta: { headerTitle: 'وضعیت', skeleton: <Skeleton className="h-5 w-16" /> },
         enableSorting: false,
@@ -192,7 +311,7 @@ export function ProductList() {
         enableHiding: false,
       },
     ],
-    [fmt],
+    [fmt, unitMap, featureTracing],
   )
 
   const table = useReactTable({
@@ -294,6 +413,7 @@ export function ProductList() {
                           <span className="text-xs text-muted-foreground font-mono" dir="ltr">
                             {product.sku} · {barcodeSummary(product)}
                           </span>
+                          <ProductBadges product={product} featureTracing={featureTracing} />
                         </div>
                         <Button
                           variant="outline"
@@ -307,10 +427,8 @@ export function ProductList() {
                       </div>
                       <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
                         <span className="text-sm font-mono">{fmt(product.price)}</span>
-                        {product.unit && (
-                          <span className="text-xs text-muted-foreground">{product.unit}</span>
-                        )}
-                        <ProductStatus product={product} />
+                        <ProductUnitLabel product={product} unitMap={unitMap} />
+                        <ProductStatus product={product} unitMap={unitMap} />
                       </div>
                     </Card>
                   )
