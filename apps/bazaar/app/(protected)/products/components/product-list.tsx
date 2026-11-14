@@ -47,7 +47,6 @@ import {
   showUnknownBatchBadge,
 } from '../lib/badges'
 import { unknownBatchBadgeLabel } from '../lib/format'
-import { readFeatureTracing } from '../lib/org-flags'
 import { useStoreSettings } from '@/providers/store-settings-provider'
 import type { ProductRow } from '../types'
 import { ProductFormSheet } from './product-form-sheet'
@@ -191,7 +190,8 @@ export function ProductList() {
   const { formatMoney: fmt } = useMoney()
   const { settings } = useStoreSettings()
   // Q35=الف — بی کلید سازمان، دو نشان ردیابی اصلاً رندر نمی‌شوند
-  const featureTracing = readFeatureTracing(settings)
+  // کارت ۳۲: featureTracing مستقیم از StoreSettings خوانده می‌شود (org-flags.ts حذف شد)
+  const featureTracing = settings.featureTracing
   // نقشهٔ واحد سازمان (کارت ۰۸) — یک درخواست کوچک و کش‌شده، تا نام واحد واقعی در ستون
   // موجودی دیده شود نه برچسب آزاد قدیمی. همان queryKey فرم کالا، پس هم‌زمان دوباره
   // گرفته نمی‌شود.
