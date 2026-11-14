@@ -65,7 +65,6 @@ import {
   inheritedTaxExemptHint,
   legacyUnitHint,
 } from '../lib/format'
-import { readFeatureTracing } from '../lib/org-flags'
 import { ProductImageField } from './product-image-field'
 import { useMoney } from '@/hooks/use-money'
 import type { ItemType, ProductRow } from '../types'
@@ -116,7 +115,8 @@ export function ProductFormSheet({
   const unitsQuery = useUnitList()
   const { settings } = useStoreSettings()
   // Q35=الف — کلید سازمان. خاموش ⟹ بخش «ردیابی» اصلاً رندر نمی‌شود
-  const featureTracing = readFeatureTracing(settings)
+  // کارت ۳۲: featureTracing مستقیم از StoreSettings خوانده می‌شود (org-flags.ts حذف شد)
+  const featureTracing = settings.featureTracing
   const { parseMoneyInput, unitLabel, rialEquivalentHint, moneyInputValue } = useMoney()
 
   const {

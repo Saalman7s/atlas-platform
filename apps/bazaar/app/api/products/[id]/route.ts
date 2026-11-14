@@ -43,7 +43,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   // Q35=الف: tracingMode فقط وقتی featureTracing روشن است قابل تغییر است
-  if (data.tracingMode && data.tracingMode !== 'NONE') {
+  // کارت ۳۲: ارسال همان مقدار فعلی (بدون تغییر) ⟶ بی‌اثر، نه ۴۰۹
+  if (data.tracingMode && data.tracingMode !== 'NONE' && data.tracingMode !== existing.tracingMode) {
     const org = await db.organization.findUnique({
       where: { id: organizationId },
       select: { featureTracing: true },
@@ -144,17 +145,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           // ─── فیلدهای کارت ۱۲ ────────────────────────────────────────────────
           type: data.type,
           itemCode: incomingItemCode,
-          taxRatePercent: data.taxRatePercent ?? null,
-          isTaxExempt: data.isTaxExempt ?? null,
-          moadianItemId: data.moadianItemId || null,
-          imageKey: data.imageKey || null,
-          minStockQty: data.minStockQty ?? null,
-          note: data.note || null,
-          shelfLifeDays: data.shelfLifeDays ?? null,
-          tracingMode: data.tracingMode ?? 'NONE',
-          unitId: data.unitId ?? null,
-          secondaryUnitId: data.secondaryUnitId ?? null,
-          secondaryUnitFactor: data.secondaryUnitFactor ?? null,
+          // کارت ۳۲: فیلدهای nullable/optional — حذف‌نشده (undefined) ⟶ مقدار موجود حفظ می‌شود
+          taxRatePercent: data.taxRatePercent !== undefined ? (data.taxRatePercent ?? null) : existing.taxRatePercent,
+          isTaxExempt: data.isTaxExempt !== undefined ? (data.isTaxExempt ?? null) : existing.isTaxExempt,
+          moadianItemId: data.moadianItemId !== undefined ? (data.moadianItemId || null) : existing.moadianItemId,
+          imageKey: data.imageKey !== undefined ? (data.imageKey || null) : existing.imageKey,
+          minStockQty: data.minStockQty !== undefined ? (data.minStockQty ?? null) : existing.minStockQty,
+          note: data.note !== undefined ? (data.note || null) : existing.note,
+          shelfLifeDays: data.shelfLifeDays !== undefined ? (data.shelfLifeDays ?? null) : existing.shelfLifeDays,
+          // 🔴 کارت ۳۲ — حذف tracingMode ⟶ مقدار موجود حفظ می‌شود (نه 'NONE')
+          tracingMode: data.tracingMode !== undefined ? (data.tracingMode ?? 'NONE') : existing.tracingMode,
+          unitId: data.unitId !== undefined ? (data.unitId ?? null) : existing.unitId,
+          secondaryUnitId: data.secondaryUnitId !== undefined ? (data.secondaryUnitId ?? null) : existing.secondaryUnitId,
+          secondaryUnitFactor: data.secondaryUnitFactor !== undefined ? (data.secondaryUnitFactor ?? null) : existing.secondaryUnitFactor,
           ...(effectiveBarcodes.length > 0
             ? { barcodes: { create: effectiveBarcodes.map((barcode) => ({ organizationId, barcode, kind: 'UNIT' as const })) } }
             : {}),
