@@ -27,15 +27,17 @@ import {
   SelectValue,
 } from '@atlas/ui'
 import { getDescendantIds } from '../lib/tree'
-import type { CategoryRow } from '../types'
+import type { CategoryRow, SubtreeCounts } from '../types'
 
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** گروهی که کالاهایش منتقل و غیرفعال می‌شود */
   source: CategoryRow
-  /** تعداد کالاهای مستقیم روی این گروه (پیش‌شمرده) */
-  productCount: number
+  /** شمارش واقعی از GET /api/categories/[id]/subtree — null یعنی هنوز بارگذاری نشده */
+  counts: SubtreeCounts | null
+  /** آیا fetch شمارش در جریان است؟ */
+  isLoadingCounts?: boolean
   /** همهٔ گروه‌های سازمان — برای picker مقصد */
   allCategories: CategoryRow[]
   isPending: boolean
@@ -46,12 +48,15 @@ export function CategoryTransferDialog({
   open,
   onOpenChange,
   source,
-  productCount,
+  counts,
+  isLoadingCounts = false,
   allCategories,
   isPending,
   onConfirm,
 }: Props) {
   const [targetId, setTargetId] = useState<string>('')
+  const productCount = counts?.productCount ?? 0
+  const categoryCount = counts?.categoryCount ?? 0
 
   // Q40=ج: مقصد باید برگ فعال باشد و زیردرخت منبع نباشد
   const leafActiveTargets = useMemo(() => {
@@ -83,13 +88,30 @@ export function CategoryTransferDialog({
         <DialogHeader>
           <DialogTitle>انتقال کالاها و غیرفعال‌سازی</DialogTitle>
           <DialogDescription>
-            {productCount > 0 ? (
+            {isLoadingCounts || counts === null ? (
+              <>در حال بارگذاری اطلاعات گروه «{source.name}»...</>
+            ) : productCount > 0 || categoryCount > 0 ? (
               <>
-                <span className="font-medium">{productCount} کالا</span> از گروه «{source.name}»
-                به گروه مقصد منتقل می‌شوند.
+                {productCount > 0 && categoryCount > 0 ? (
+                  <>
+                    <span className="font-medium">{productCount} کالا</span> و{' '}
+                    <span className="font-medium">{categoryCount} زیرگروه</span> از گروه «
+                    {source.name}» تحت‌تأثیر قرار می‌گیرند.
+                  </>
+                ) : productCount > 0 ? (
+                  <>
+                    <span className="font-medium">{productCount} کالا</span> از گروه «{source.name}»
+                    به گروه مقصد منتقل می‌شوند.
+                  </>
+                ) : (
+                  <>
+                    گروه «{source.name}» دارای{' '}
+                    <span className="font-medium">{categoryCount} زیرگروه</span> است.
+                  </>
+                )}
               </>
             ) : (
-              <>گروه «{source.name}» بدون کالا غیرفعال می‌شود.</>
+              <>گروه «{source.name}» بدون کالا و زیرگروه غیرفعال می‌شود.</>
             )}
           </DialogDescription>
         </DialogHeader>
@@ -156,7 +178,7 @@ export function CategoryTransferDialog({
           </Button>
           <Button
             variant="destructive"
-            disabled={isPending || (productCount > 0 && !targetId)}
+            disabled={isPending || isLoadingCounts || counts === null || (productCount > 0 && !targetId)}
             onClick={handleConfirm}
           >
             {isPending ? 'در حال انتقال...' : 'تأیید انتقال و غیرفعال‌سازی'}
