@@ -9,6 +9,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import { toJalali } from '@atlas/persian-date'
+import { Badge } from '@atlas/ui'
 import { Button } from '@atlas/ui'
 import { Card, CardHeader, CardTable } from '@atlas/ui'
 import {
@@ -29,16 +30,36 @@ import { KeenIcon } from '@atlas/ui'
 import { ListToolbar } from '@atlas/ui'
 import { ScrollArea, ScrollBar } from '@atlas/ui'
 import { Skeleton } from '@atlas/ui'
-import { useDeleteCategory, useCategoryList } from '../hooks/use-categories'
+import {
+  useDeleteCategory,
+  useCategoryList,
+  useTransferItems,
+} from '../hooks/use-categories'
 import { buildCategoryTree } from '../lib/tree'
 import type { CategoryTreeRow } from '../types'
 import { CategoryFormSheet } from './category-form-sheet'
+import { CategoryTransferDialog } from './category-transfer-dialog'
 
 function CategoryNameCell({ row }: { row: CategoryTreeRow }) {
   return (
-    <div className="flex items-center gap-1.5" style={{ paddingInlineStart: `${row.depth * 1.25}rem` }}>
-      {row.depth > 0 && <KeenIcon icon="arrow-left" className="size-3 text-muted-foreground rotate-180" />}
-      <span className="font-medium text-sm text-foreground">{row.name}</span>
+    <div
+      className="flex items-center gap-1.5"
+      style={{ paddingInlineStart: `${row.depth * 1.25}rem` }}
+    >
+      {row.depth > 0 && (
+        <KeenIcon icon="arrow-left" className="size-3 text-muted-foreground rotate-180" />
+      )}
+      <span
+        className={`font-medium text-sm ${row.isActive ? 'text-foreground' : 'text-muted-foreground line-through'}`}
+      >
+        {row.name}
+      </span>
+      {/* Q17=ج: گروه غیرفعال در لیست می‌ماند — badge نمایش می‌دهد */}
+      {!row.isActive && (
+        <Badge variant="secondary" className="text-xs py-0 px-1.5">
+          غیرفعال
+        </Badge>
+      )}
     </div>
   )
 }
@@ -47,13 +68,15 @@ export function CategoryList() {
   const [search, setSearch] = useState('')
   const [editingCategory, setEditingCategory] = useState<CategoryTreeRow | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<CategoryTreeRow | null>(null)
+  const [transferSource, setTransferSource] = useState<CategoryTreeRow | null>(null)
 
   const { data, isLoading } = useCategoryList()
   const deleteCategory = useDeleteCategory()
+  const transferItems = useTransferItems()
 
   const allItems = useMemo(() => data?.data?.items ?? [], [data])
 
-  // جستجوی سمت کلاینت روی لیست کامل — واکشی این دسته صفحه‌بندی ندارد (بالا در _هوکاش توضیح داده شده)
+  // جستجوی سمت کلاینت روی لیست کامل — واکشی این دسته صفحه‌بندی ندارد
   const treeItems = useMemo(() => {
     const tree = buildCategoryTree(allItems)
     if (!search.trim()) return tree
@@ -66,7 +89,9 @@ export function CategoryList() {
       {
         accessorKey: 'name',
         id: 'name',
-        header: ({ column }) => <DataGridColumnHeader title="نام دسته‌بندی" visibility column={column} />,
+        header: ({ column }) => (
+          <DataGridColumnHeader title="نام دسته‌بندی" visibility column={column} />
+        ),
         cell: ({ row }) => <CategoryNameCell row={row.original} />,
         size: 320,
         meta: { headerTitle: 'نام دسته‌بندی', skeleton: <Skeleton className="h-5 w-40" /> },
@@ -75,12 +100,17 @@ export function CategoryList() {
       {
         accessorKey: 'skuPrefix',
         id: 'skuPrefix',
-        header: ({ column }) => <DataGridColumnHeader title="پیشوند SKU" visibility column={column} />,
-        cell: ({ row }) => (
-          <span className="font-mono text-sm text-muted-foreground" dir="ltr">
-            {row.original.skuPrefix}-00001
-          </span>
+        header: ({ column }) => (
+          <DataGridColumnHeader title="پیشوند SKU" visibility column={column} />
         ),
+        cell: ({ row }) =>
+          row.original.skuPrefix ? (
+            <span className="font-mono text-sm text-muted-foreground" dir="ltr">
+              {row.original.skuPrefix}-00001
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">از بالادست</span>
+          ),
         size: 140,
         meta: { headerTitle: 'پیشوند SKU', skeleton: <Skeleton className="h-4 w-16" /> },
         enableSorting: false,
@@ -88,12 +118,17 @@ export function CategoryList() {
       {
         accessorKey: 'numericCode',
         id: 'numericCode',
-        header: ({ column }) => <DataGridColumnHeader title="کد بارکد" visibility column={column} />,
-        cell: ({ row }) => (
-          <span className="font-mono text-sm text-muted-foreground" dir="ltr">
-            {String(row.original.numericCode).padStart(2, '0')}
-          </span>
+        header: ({ column }) => (
+          <DataGridColumnHeader title="کد بارکد" visibility column={column} />
         ),
+        cell: ({ row }) =>
+          row.original.numericCode != null ? (
+            <span className="font-mono text-sm text-muted-foreground" dir="ltr">
+              {String(row.original.numericCode).padStart(2, '0')}
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">از بالادست</span>
+          ),
         size: 100,
         meta: { headerTitle: 'کد بارکد', skeleton: <Skeleton className="h-4 w-10" /> },
         enableSorting: false,
@@ -101,21 +136,33 @@ export function CategoryList() {
       {
         accessorKey: 'discountPercent',
         id: 'discountPercent',
-        header: ({ column }) => <DataGridColumnHeader title="تخفیف فروشگاهی" visibility column={column} />,
-        cell: ({ row }) => (
-          <span className="font-mono text-sm text-muted-foreground" dir="ltr">
-            {row.original.discountPercent > 0 ? `${row.original.discountPercent}٪` : '—'}
-          </span>
+        header: ({ column }) => (
+          <DataGridColumnHeader title="تخفیف فروشگاهی" visibility column={column} />
         ),
+        cell: ({ row }) =>
+          row.original.discountPercent != null ? (
+            <span className="font-mono text-sm text-muted-foreground" dir="ltr">
+              {row.original.discountPercent > 0 ? `${row.original.discountPercent}٪` : '—'}
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">از بالادست</span>
+          ),
         size: 110,
-        meta: { headerTitle: 'تخفیف فروشگاهی', skeleton: <Skeleton className="h-4 w-10" /> },
+        meta: {
+          headerTitle: 'تخفیف فروشگاهی',
+          skeleton: <Skeleton className="h-4 w-10" />,
+        },
         enableSorting: false,
       },
       {
         id: 'createdAt',
-        header: ({ column }) => <DataGridColumnHeader title="تاریخ ثبت" visibility column={column} />,
+        header: ({ column }) => (
+          <DataGridColumnHeader title="تاریخ ثبت" visibility column={column} />
+        ),
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground">{toJalali(row.original.createdAt)}</span>
+          <span className="text-sm text-muted-foreground">
+            {toJalali(row.original.createdAt)}
+          </span>
         ),
         size: 140,
         meta: { headerTitle: 'تاریخ ثبت', skeleton: <Skeleton className="h-4 w-20" /> },
@@ -124,29 +171,50 @@ export function CategoryList() {
       {
         id: 'actions',
         header: '',
-        cell: ({ row }) => (
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              mode="icon"
-              size="icon"
-              aria-label="ویرایش"
-              onClick={() => setEditingCategory(row.original)}
-            >
-              <KeenIcon icon="pencil" className="size-3.5" />
-            </Button>
-            <Button
-              variant="outline"
-              mode="icon"
-              size="icon"
-              aria-label="حذف"
-              onClick={() => setDeleteTarget(row.original)}
-            >
-              <KeenIcon icon="trash" className="size-3.5" />
-            </Button>
-          </div>
-        ),
-        size: 90,
+        cell: ({ row }) => {
+          const cat = row.original
+          return (
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                mode="icon"
+                size="icon"
+                aria-label="ویرایش"
+                onClick={() => setEditingCategory(cat)}
+                disabled={!cat.isActive}
+                title={!cat.isActive ? 'گروه غیرفعال قابل ویرایش نیست' : undefined}
+              >
+                <KeenIcon icon="pencil" className="size-3.5" />
+              </Button>
+              {/* Q40=ج: انتقال کالاها و غیرفعال‌سازی (فقط برای گروه‌های فعال) */}
+              {cat.isActive && (
+                <Button
+                  variant="outline"
+                  mode="icon"
+                  size="icon"
+                  aria-label="انتقال کالاها و غیرفعال‌سازی"
+                  title="انتقال کالاها و غیرفعال‌سازی"
+                  onClick={() => setTransferSource(cat)}
+                >
+                  <KeenIcon icon="exit-right" className="size-3.5" />
+                </Button>
+              )}
+              {/* حذف فقط برای گروه‌های فاقد کالا/زیرگروه/سابقه — Q17=الف+ج */}
+              {cat.isActive && (
+                <Button
+                  variant="outline"
+                  mode="icon"
+                  size="icon"
+                  aria-label="حذف"
+                  onClick={() => setDeleteTarget(cat)}
+                >
+                  <KeenIcon icon="trash" className="size-3.5" />
+                </Button>
+              )}
+            </div>
+          )
+        },
+        size: 110,
         meta: { skeleton: <Skeleton className="size-7 rounded" /> },
         enableSorting: false,
         enableHiding: false,
@@ -166,15 +234,19 @@ export function CategoryList() {
 
   return (
     <>
+      {/* دیالوگ حذف */}
       <AlertDialog
         open={!!deleteTarget}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>حذف دسته‌بندی</AlertDialogTitle>
             <AlertDialogDescription>
-              آیا از حذف «{deleteTarget?.name}» مطمئن هستید؟
+              آیا از حذف «{deleteTarget?.name}» مطمئن هستید؟ این عملیات در صورت وجود
+              کالا، زیرگروه، یا سابقهٔ فروش/خرید امکان‌پذیر نیست.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -193,10 +265,33 @@ export function CategoryList() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Q40=ج: دیالوگ انتقال کالاها و غیرفعال‌سازی */}
+      {transferSource && (
+        <CategoryTransferDialog
+          open={!!transferSource}
+          onOpenChange={(open) => {
+            if (!open) setTransferSource(null)
+          }}
+          source={transferSource}
+          productCount={0 /* شمارش از API — در Q40 روی subtree count است */}
+          allCategories={allItems}
+          isPending={transferItems.isPending}
+          onConfirm={async (targetCategoryId) => {
+            await transferItems.mutateAsync({
+              sourceId: transferSource.id,
+              targetCategoryId,
+            })
+            setTransferSource(null)
+          }}
+        />
+      )}
+
       <CategoryFormSheet
         mode="edit"
         open={!!editingCategory}
-        onOpenChange={(open) => { if (!open) setEditingCategory(null) }}
+        onOpenChange={(open) => {
+          if (!open) setEditingCategory(null)
+        }}
         category={editingCategory}
         allCategories={allItems}
       />
@@ -207,9 +302,7 @@ export function CategoryList() {
         isLoading={isLoading}
         tableLayout={{ cellBorder: true }}
       >
-        {/* Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/tables/category-list.tsx
-            ساختار Metronic یک کارت واحد است: CardHeader (نوار ابزار) + CardTable + CardFooter.
-            پیش از این نوار جست‌وجو و جدول دو بلوک جدا بودند و کارت فقط دور جدول بود. */}
+        {/* Source: vendor/metronic/metronic-tailwind-react-concepts/app/store-inventory/tables/category-list.tsx */}
         <Card>
           <CardHeader className="py-3.5 flex-nowrap">
             <ListToolbar
@@ -238,33 +331,50 @@ export function CategoryList() {
                 </ScrollArea>
               </CardTable>
 
-              {/* موبایل — گرید کارت (افزودهٔ بازار؛ Metronic فقط جدول اسکرول‌شونده دارد) */}
+              {/* موبایل — گرید کارت */}
               <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-4 p-4">
                 {rows.map((row) => {
                   const category = row.original
                   return (
-                    <Card key={category.id} className="p-4">
+                    <Card
+                      key={category.id}
+                      className={`p-4 ${!category.isActive ? 'opacity-60' : ''}`}
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <CategoryNameCell row={category} />
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1">
                           <Button
                             variant="outline"
                             mode="icon"
                             size="icon"
                             aria-label="ویرایش"
                             onClick={() => setEditingCategory(category)}
+                            disabled={!category.isActive}
                           >
                             <KeenIcon icon="pencil" className="size-3.5" />
                           </Button>
-                          <Button
-                            variant="outline"
-                            mode="icon"
-                            size="icon"
-                            aria-label="حذف"
-                            onClick={() => setDeleteTarget(category)}
-                          >
-                            <KeenIcon icon="trash" className="size-3.5" />
-                          </Button>
+                          {category.isActive && (
+                            <Button
+                              variant="outline"
+                              mode="icon"
+                              size="icon"
+                              aria-label="انتقال کالاها و غیرفعال‌سازی"
+                              onClick={() => setTransferSource(category)}
+                            >
+                              <KeenIcon icon="exit-right" className="size-3.5" />
+                            </Button>
+                          )}
+                          {category.isActive && (
+                            <Button
+                              variant="outline"
+                              mode="icon"
+                              size="icon"
+                              aria-label="حذف"
+                              onClick={() => setDeleteTarget(category)}
+                            >
+                              <KeenIcon icon="trash" className="size-3.5" />
+                            </Button>
+                          )}
                         </div>
                       </div>
                       <div className="mt-3 pt-3 border-t border-border">
