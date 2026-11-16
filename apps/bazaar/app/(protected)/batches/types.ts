@@ -68,30 +68,34 @@ export interface OpenTracingResponse {
 }
 
 /**
- * 🔴 نقطهٔ پایانی «تقسیم پارتی نامعلوم» **مال کارت ۲۲** است و در لحظهٔ نوشتن این
- * کارت هنوز تحویل نشده (کارت ۲۲ در همین موج، موازی، در حال اجراست). کارت ۲۴ صریح
- * است: «The split operation is card 22's named endpoint — this card renders it and
- * must not re-implement it».
+ * نقطهٔ پایانی «تقسیم پارتی نامعلوم» **مال کارت ۲۲** است (`b7875f5e`). کارت ۲۴ صریح
+ * است که این صفحه فقط آن را «رندر می‌کند و دوباره پیاده‌سازی نمی‌کند» — پس این‌جا
+ * نه اعتبارسنجی تجاری هست، نه حساب موجودی: فرم همان چهار فیلدی را می‌گیرد که
+ * `splitBodySchema` آن مسیر می‌خواهد، و جمع قبل/بعد را از پاسخش می‌خواند.
  *
- * پس آدرس حدس زده نمی‌شود. تا وقتی این مقدار `null` است، برگهٔ تقسیم باز می‌شود،
- * پارتی و وضعیتش را نشان می‌دهد و دکمهٔ ثبتش **غیرفعال** است با یک پیام فارسی —
- * یعنی fail-closed، نه یک POST به آدرسی که ۴۰۴ می‌دهد. وصل‌کردنش یک خط است.
+ * 🔴 عمداً زیر `/api/inventory/count/` است و نه زیر `/api/batches/`: تقسیم یک حرکت
+ * انبار است (دو `applyStockMove` در یک تراکنش) و محافظ دورهٔ بسته دارد. کارت ۲۴
+ * اجازهٔ ساخت هیچ مسیر API بیرون `app/api/batches/**` را ندارد و نساخته.
  */
-export const UNKNOWN_BATCH_SPLIT_ENDPOINT: string | null = null
+export const UNKNOWN_BATCH_SPLIT_ENDPOINT = '/api/inventory/count/split-unknown-batch'
 
-/** شکل کمینه‌ای که برگهٔ تقسیم از پاسخ کارت ۲۲ می‌خواند — «جمع قبل/بعد». */
-export interface SplitUnknownBatchResponse {
-  success: boolean
-  data?: {
-    totalBefore?: number
-    totalAfter?: number
-    createdBatchCount?: number
-  }
+/** بدنهٔ درخواست — عیناً `splitBodySchema` کارت ۲۲؛ یک تقسیم در هر درخواست. */
+export interface SplitUnknownBatchRequest {
+  productId: string
+  splitQty: number
+  newBatchNo: string
+  newExpiresAt?: string | null
+  note: string
 }
 
-export interface SplitLineDraft {
-  batchNo: string
-  producedAt: string | null
-  expiresAt: string | null
-  qty: number | null
+/** پاسخ کارت ۲۲ — «جمع قبل/بعد» که برگه نشان می‌دهد، از همین می‌آید. */
+export interface SplitUnknownBatchResponse {
+  success: boolean
+  data: {
+    unknownBatchId: string
+    newBatchId: string
+    splitQty: number
+    unknownBatchQtyAfter: number
+    newBatchQtyAfter: number
+  }
 }

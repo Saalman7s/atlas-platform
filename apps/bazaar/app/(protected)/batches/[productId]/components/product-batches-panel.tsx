@@ -182,6 +182,7 @@ export function ProductBatchesPanel({ productId }: { productId: string }) {
       </Card>
 
       <SplitUnknownBatchSheet
+        productId={productId}
         batch={splitTarget}
         unitCode={product?.unitCode ?? null}
         unit={product?.unit ?? null}

@@ -11,7 +11,7 @@ import {
   type NearExpiryResponse,
   type OpenTracingResponse,
   type ProductBatchesResponse,
-  type SplitLineDraft,
+  type SplitUnknownBatchRequest,
   type SplitUnknownBatchResponse,
 } from '../types'
 
@@ -65,26 +65,28 @@ export function useOpenTracing() {
 }
 
 /**
- * 🔴 تقسیم پارتی نامعلوم: این هوک **هیچ منطقی ندارد** و فقط به نقطهٔ پایانی کارت
- * ۲۲ POST می‌کند. تا وقتی `UNKNOWN_BATCH_SPLIT_ENDPOINT` برابر `null` است
- * (کارت ۲۲ هنوز تحویل نشده)، اصلاً درخواستی نمی‌رود و یک خطای فارسی روشن
- * برمی‌گردد — به جای ۴۰۴ گرفتن از یک آدرس حدسی.
+ * 🔴 تقسیم پارتی نامعلوم: این هوک **هیچ منطقی ندارد** و فقط به نقطهٔ پایانی نام‌دار
+ * کارت ۲۲ POST می‌کند. پیام‌های خطا (دورهٔ بسته، شمارهٔ تکراری، مقدار نامعتبر)
+ * همان‌طور که آن مسیر نوشته نمایش داده می‌شوند — این صفحه هیچ متن فارسی‌ای را
+ * دوباره اختراع نمی‌کند.
  */
 export function useSplitUnknownBatch() {
   const invalidate = useInvalidateBatches()
+  const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (vars: { batchId: string; lines: SplitLineDraft[] }) => {
-      if (!UNKNOWN_BATCH_SPLIT_ENDPOINT) {
-        throw new Error('تقسیم پارتی نامعلوم هنوز در این نسخه فعال نشده است')
-      }
-      return apiFetch<SplitUnknownBatchResponse>(
+    mutationFn: (vars: SplitUnknownBatchRequest) =>
+      apiFetch<SplitUnknownBatchResponse>(
         UNKNOWN_BATCH_SPLIT_ENDPOINT,
         jsonBody('POST', vars),
-      )
-    },
-    onSuccess: () => {
+      ),
+    onSuccess: (res) => {
       invalidate()
-      toast.success('پارتی نامعلوم تقسیم شد')
+      // تقسیم یک حرکت انبار است: کاردکس و موجودی کالا هم کهنه شده‌اند.
+      qc.invalidateQueries({ queryKey: ['inventory'] })
+      qc.invalidateQueries({ queryKey: ['products'] })
+      toast.success(
+        `تقسیم انجام شد — ${res.data.splitQty.toLocaleString('fa-IR')} به پارتی تازه رفت`,
+      )
     },
     onError: (err: Error) => toast.error(err.message),
   })
