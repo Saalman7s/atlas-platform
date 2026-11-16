@@ -63,6 +63,8 @@ export function SidebarPrimaryMenu() {
         capital: 'featureCapital',
         accounting: 'featureAccounting',
         fixedAssets: 'featureFixedAssets',
+        // فاز ۲۷ کارت ۲۴ (Q37=الف) — «پارتی و انقضا» و «سریال‌های ناتمام»
+        tracing: 'featureTracing',
       };
       return Boolean(settings[flags[feature]]);
     };
