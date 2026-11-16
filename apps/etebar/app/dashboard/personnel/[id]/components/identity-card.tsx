@@ -202,12 +202,14 @@ export function IdentityCard({ personnel: p }: Props) {
                       <TableCell>{t(`identity.card.checkOutcome.${c.outcome}`)}</TableCell>
                       <TableCell>{t(`identity.card.checkContext.${c.context}`)}</TableCell>
                       <TableCell dir="ltr">{toJalaliDateTime(c.createdAt)}</TableCell>
-                      <TableCell dir="ltr" className="text-xs text-muted-foreground">
+                      <TableCell dir="ltr" className="text-xs text-muted-foreground max-w-[12rem]">
                         {c.reusedFromId ? (
                           <span className="text-primary" dir="rtl">{t('identity.card.reusedLabel')}</span>
-                        ) : (
-                          c.providerRequestId ?? '—'
-                        )}
+                        ) : c.providerRequestId ? (
+                          /* break-all prevents a UUID/token from stretching the table column;
+                             title keeps the full value accessible on hover */
+                          <span className="break-all" title={c.providerRequestId}>{c.providerRequestId}</span>
+                        ) : '—'}
                       </TableCell>
                     </TableRow>
                   ))}

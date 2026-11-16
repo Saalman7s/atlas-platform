@@ -19,8 +19,10 @@ export default function PersonnelProfilePage() {
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 lg:gap-7.5">
-      <div className="col-span-1">
-        <div className="grid gap-5 lg:gap-7.5">
+      {/* min-w-0: grid children default to min-width:auto which lets content blow
+          out the column; min-w-0 restores the CSS-grid overflow contract */}
+      <div className="col-span-1 min-w-0">
+        <div className="grid gap-5 lg:gap-7.5 min-w-0">
           <RosterCard personnel={personnel as any} />
           <IdentityCard personnel={personnel as any} />
           <AboutCard personnel={personnel as any} />
@@ -28,7 +30,7 @@ export default function PersonnelProfilePage() {
           <BankInfoCard personnel={personnel as any} />
         </div>
       </div>
-      <div className="col-span-2">
+      <div className="col-span-2 min-w-0">
         <div className="flex flex-col gap-5 lg:gap-7.5">
           <CreditSummaryCard personnelId={personnel.id} />
           <IntroductionSummaryCard personnelId={personnel.id} />
