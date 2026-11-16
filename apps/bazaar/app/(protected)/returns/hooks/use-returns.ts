@@ -49,6 +49,12 @@ export interface InvoiceItemRow {
   // مجاز است (app/api/returns/route.ts)، در تسویهٔ هیچ تأمین‌کننده‌ای شمرده نمی‌شود
   supplierId: string | null
   purchaseUnitCost: number
+  // کارت ۲۱ (Q32=الف, Q37=الف): پارتی اصلی — فقط نمایشی (read-only). null یعنی فروش
+  // بدون پارتی (قبل از فاز ۲۷ یا کلید خاموش). فقط وقتی featureTracing روشن است نشان
+  // داده می‌شود (Q35=الف). batchNo از API invoice/[id] در حال حاضر برگشت نمی‌دهد چون
+  // items: true فقط اسکالارها را شامل می‌شود — برای نمایش batchNo، route آن route
+  // باید batch: { select: { batchNo: true, kind: true } } را در include اضافه کند.
+  batchId: string | null
 }
 
 export interface InvoiceDetail {

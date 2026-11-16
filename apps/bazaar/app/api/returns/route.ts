@@ -74,9 +74,10 @@ export async function POST(req: NextRequest) {
   const data = parsed.data
 
   // فاکتور اصلی باید CONFIRMED و متعلق به همین سازمان باشد
+  // کارت ۲۱: batch.kind لازم است تا سریال از پارتی تمیز داده شود (Q28=الف)
   const invoice = await db.invoice.findFirst({
     where: { id: data.invoiceId, organizationId },
-    include: { items: true },
+    include: { items: { include: { batch: { select: { kind: true } } } } },
   })
   if (!invoice) return jsonError('فاکتور یافت نشد', 404)
   if (invoice.status !== 'CONFIRMED') return jsonError('فقط از فاکتور تأییدشده می‌توان مرجوعی زد', 409)
@@ -115,6 +116,15 @@ export async function POST(req: NextRequest) {
         422,
       )
     }
+    // کارت ۲۱ (Q28=الف): «سریال یک پارتی با مقدار یک است» — در مرجوعی هم همین ناوردا
+    // برقرار است؛ بیش از ۱ واحد از یک قلم سریال برگشت‌دادنی نیست. این چک مستقل از
+    // بررسی سقف بالا است تا پیام خطا دقیق‌تر باشد.
+    if (invoiceItem.batch?.kind === 'SERIAL' && ri.qty > 1) {
+      return jsonError(
+        `قلم «${invoiceItem.productName}» سریال است و فقط یک واحد می‌توان برگرداند`,
+        422,
+      )
+    }
   }
 
   // ساخت اقلام برگشتی با اسنپ‌شات از قلم فاکتور اصلی — پیوست ۱ بند ۱-۲: تخفیف این ردیف
@@ -132,6 +142,12 @@ export async function POST(req: NextRequest) {
       // فروشگاه، کارت ۲۴b) و null همین‌جا هم می‌ماند؛ در تسویهٔ هیچ تأمین‌کننده‌ای شمرده نمی‌شود.
       supplierId: inv.supplierId,
       purchaseUnitCost: inv.purchaseUnitCost,
+      // کارت ۲۱ (Q32=الف, Q37=الف): پارتی اصلی — خودکار، نه قابل‌انتخاب.
+      // null یعنی فروش قبل از فاز ۲۷ یا فروش با کلید خاموش — این null همین‌جا هم
+      // می‌ماند و هیچ به‌روزرسانی پارتی انجام نمی‌شود (Q37=الف). این حالت *خطا نیست*؛
+      // برگشت عادی صورت می‌گیرد، فقط بدون بُعد پارتی.
+      batchId: inv.batchId ?? null,
+      // 🔴 کارت ۲۸ categoryIdAtSale را اینجا پر می‌کند — عمداً دست نمی‌زنیم.
     }
   })
 
@@ -218,6 +234,10 @@ export async function POST(req: NextRequest) {
 
         // فاز ۱۰ بند ۳: مرجوعی موجودی را زیاد می‌کند — قیمت خرید اسنپ‌شات همان قلم به‌عنوان
         // unitCost ثبت می‌شود (ورودی است، مثل خرید).
+        // کارت ۲۱ (Q32=الف): batchId — اگر قلم اصلی پارتی داشت، برگشت به همان پارتی
+        // می‌رود؛ اگر null بود (Q37=الف)، applyStockMove بدون بُعد پارتی اجرا می‌شود.
+        // 🔴 پارتی منقضی پذیرفته می‌شود — کالا در انبار هست، Q31 اعتبارسنجی انقضا را
+        // فقط به صندوق فروش و فاکتور خرید محدود کرده و این مسیر شامل آن نمی‌شود.
         for (const ri of created.items) {
           await applyStockMove(tx, {
             organizationId,
@@ -226,6 +246,7 @@ export async function POST(req: NextRequest) {
             qty: ri.qty,
             unitCost: ri.purchaseUnitCost,
             salesReturnId: created.id,
+            batchId: ri.batchId ?? null,
             createdById: user.id,
           })
         }
