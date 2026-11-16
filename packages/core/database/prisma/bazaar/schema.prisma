@@ -320,6 +320,8 @@ model Organization {
   cardReaderTerminals CardReaderTerminal[]
   // فاز ۲۷ کارت ۰۳ — جدول واحد به‌ازای سازمان (Q8=ب)
   units Unit[]
+  // فاز ۲۷ کارت ۳۰ (Q41/Q41-ب) — دفتر تلاش‌های «کد عبور مدیریت» + مجوز یک‌بارمصرف کارت ۳۱
+  managerPinAttempts ManagerPinAttempt[]
 }
 
 // فاز ۱۱: یک ردیف به‌ازای هر دستگاه کارتخوان. چند صندوق در یک فروشگاه یعنی چند ترمینال،
@@ -365,6 +367,16 @@ model User {
   lastLoginAt    DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+  // فاز ۲۷ کارت ۳۰ (Q41=ب+ج، Q41-ب ۱الف ۲الف ۳الف): «کد عبور مدیریت» — اعتبارنامهٔ
+  // سازمانی مدیر، نه اعتبارنامهٔ ورود. این سه ستون با هم یک واحدند: managerPinHash
+  // (bcrypt، نمک‌دار — همین است که @@unique را ناممکن می‌کند و یکتایی را به حلقهٔ
+  // اپ در route می‌سپارد)، managerPinLength (فقط ۴ یا ۶ — از هش قابل استخراج نیست و
+  // UI برای تعداد خانهٔ ورودی لازمش دارد)، managerPinSetAt (برای نمایش «تعیین‌شده در
+  // <تاریخ>»). دامنهٔ یکتایی همان organizationId همین کاربر است (Q41-ب «یکتا در
+  // سازمان»، نه سراسری).
+  managerPinHash   String?
+  managerPinLength Int?
+  managerPinSetAt  DateTime?
 
   organization   Organization? @relation(fields: [organizationId], references: [id])
   createdInvoices Invoice[]
@@ -1081,6 +1093,13 @@ enum SponsorMemberGroup {
   CONTRACTOR     // شاغلين پیمانکاری
 }
 
+// فاز ۲۷ کارت ۳۰ (Q41-ب): روش عبور از انقضا در لحظهٔ فروش. امروز فقط یک روش (کد عبور
+// مدیریت)؛ enum به‌جای Boolean تا روش تازه (مثلاً تأیید از راه دور) migration ستون
+// نخواهد، فقط مقدار enum تازه.
+enum ExpiryOverrideMethod {
+  MANAGER_PIN
+}
+
 model InvoiceItem {
   id              String  @id @default(uuid())
   invoiceId       String
@@ -1119,6 +1138,15 @@ model InvoiceItem {
   // این کارت فقط ستون می‌سازد؛ کنترل دسترسی «کی اجازه دارد بنویسد» کارت ۲۰ است (Q41).
   expiryOverrideReason String?
   expiryOverrideById   String?
+  // فاز ۲۷ کارت ۳۰ (Q41-ب): چهارگانهٔ ردپای عبور از انقضا تکمیل شد — expiryOverrideMethod
+  // (امروز همیشه MANAGER_PIN، enum برای روش بعدی بدون migration) و expiryOverrideAt
+  // (لحظهٔ تأیید، نه لحظهٔ فروش؛ ممکن است با invoice.createdAt یکی نباشد اگر فروش batch
+  // باشد). 🔴 ستون «صندوق‌دار» عمداً این‌جا نیست — تصمیم گرفته شده، بازش نکن: صندوق‌دار
+  // همان Invoice.createdById است (قلم همیشه زیر یک فاکتور است) و expiryOverrideById بالا
+  // **همان مدیر تأییدکننده** است (کامنت کارت ۰۵ روی همان ستون صریح است)؛ یک ستون
+  // expiryOverrideCashierId تکراری دو منبع حقیقت برای یک چیز می‌ساخت.
+  expiryOverrideMethod ExpiryOverrideMethod?
+  expiryOverrideAt     DateTime?
   // فاز ۲۷ کارت ۲۸ (Q40=ج + Q40-ب ۱الف): اسنپ‌شات گروه کالا در لحظهٔ فروش — بدون این،
   // جابه‌جایی بعدیِ کالا بین گروه‌ها یا تغییر گروهِ خودِ کالا، «فروش به تفکیک گروه» را
   // برای فاکتورهای گذشته هم عوض می‌کرد. بک‌فیل از Product.categoryId امروز (کارت ۲۸)؛
@@ -2836,4 +2864,28 @@ model InventoryDiscrepancy {
   @@index([organizationId, productId])
   @@index([productionInputId])
   @@index([batchId])
+}
+
+// فاز ۲۷ کارت ۳۰ (Q41/Q41-ب) — دفتر هر تلاش «کد عبور مدیریت» سر صندوق، هم مجوز
+// یک‌بارمصرف عبور از انقضا برای کارت ۳۱ (consumedAt NULL ⟺ هنوز مصرف نشده).
+model ManagerPinAttempt {
+  id             String   @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  // 🔴 attemptedById/matchedUserId/productId/batchId عمداً بی @relation — ارجاع سبک
+  // ممیزی، همان قراردادی که StockMove بالا توضیح داده و expiryOverrideById کارت ۰۵
+  // از آن پیروی کرد. User امروز ۲۵ رابطهٔ معکوس دارد؛ دو رابطهٔ نام‌دار تازه فقط نوفه است.
+  attemptedById  String   // کاربر لاگین‌کرده‌ای که PIN را تایپ کرد = صندوق‌دار
+  matchedUserId  String?  // مدیری که PIN او خواند؛ NULL = تلاش ناموفق
+  success        Boolean
+  productId      String?
+  batchId        String?
+  consumedAt     DateTime?
+  createdAt      DateTime @default(now())
+
+  // 🔴 دو index، نه یکی — عمدی: کلید گروه‌بندی قفل ۵ تلاشی Q45 است و هنوز باز
+  // (به‌ازای صندوق‌دار یا به‌ازای سازمان). هر دو index از حالا هست تا پاسخ Q45 فقط
+  // یک خط query را در کارت ۳۱ عوض کند، نه یک migration تازه.
+  @@index([organizationId, attemptedById, createdAt])
+  @@index([organizationId, createdAt])
 }
