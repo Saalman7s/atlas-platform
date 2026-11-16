@@ -5,6 +5,7 @@ import { Button, Card, Input, Badge } from '@atlas/ui'
 import { KeenIcon } from '@atlas/ui'
 import { useMoney } from '@/hooks/use-money'
 import { computeReturnSplit } from '@/lib/returns/compute-return-split'
+import { useStoreSettings } from '@/providers/store-settings-provider'
 import { useCreateReturn, useInvoiceDetail, useInvoiceSearch, type InvoiceDetail, type SalesReturnRow } from '../hooks/use-returns'
 
 function getReturnedQty(invoice: InvoiceDetail, invoiceItemId: string): number {
@@ -32,6 +33,9 @@ interface ReturnFormProps {
 
 export function ReturnForm({ onSuccess }: ReturnFormProps) {
   const { formatMoney: fmt } = useMoney()
+  // کارت ۲۱ (Q35=الف): نشانگر پارتی فقط وقتی featureTracing روشن است نمایش داده می‌شود
+  const { settings } = useStoreSettings()
+  const featureTracing = settings.featureTracing
   const [invoiceSearch, setInvoiceSearch] = useState('')
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null)
   const [qtys, setQtys] = useState<Record<string, number>>({})
@@ -163,6 +167,7 @@ export function ReturnForm({ onSuccess }: ReturnFormProps) {
                   <thead>
                     <tr className="border-b text-muted-foreground">
                       <th className="pb-2 text-start font-medium">کالا</th>
+                      {featureTracing && <th className="pb-2 text-center font-medium">پارتی/سریال</th>}
                       <th className="pb-2 text-center font-medium">فروخته‌شده</th>
                       <th className="pb-2 text-center font-medium">قبلاً برگشتی</th>
                       <th className="pb-2 text-center font-medium">قابل‌برگشت</th>
@@ -176,6 +181,15 @@ export function ReturnForm({ onSuccess }: ReturnFormProps) {
                       return (
                         <tr key={item.id}>
                           <td className="py-2">{item.productName}</td>
+                          {featureTracing && (
+                            <td className="py-2 text-center">
+                              {item.batchId ? (
+                                <Badge variant="outline" className="text-xs font-mono">پارتی</Badge>
+                              ) : (
+                                <span className="text-muted-foreground text-xs">—</span>
+                              )}
+                            </td>
+                          )}
                           <td className="py-2 text-center">{item.qty}</td>
                           <td className="py-2 text-center">{item.returned}</td>
                           <td className="py-2 text-center">{item.available}</td>
@@ -210,7 +224,12 @@ export function ReturnForm({ onSuccess }: ReturnFormProps) {
                   const q = qtys[item.id] ?? 0
                   return (
                     <div key={item.id} className="border rounded-md p-3 space-y-2">
-                      <p className="font-medium text-sm">{item.productName}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-sm">{item.productName}</p>
+                        {featureTracing && item.batchId && (
+                          <Badge variant="outline" className="text-xs font-mono">پارتی</Badge>
+                        )}
+                      </div>
                       <div className="flex items-center justify-between text-xs text-muted-foreground">
                         <span>قابل‌برگشت: {item.available}</span>
                         <span>{q > 0 ? fmt(item.unitPrice * q) : ''}</span>
