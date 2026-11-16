@@ -9,6 +9,7 @@ import { Toolbar, ToolbarHeading, ToolbarTitle } from '@atlas/ui'
 import { Card, CardHeader, CardTable } from '@atlas/ui'
 import { Button, Input, Label } from '@atlas/ui'
 import { toast } from 'sonner'
+import { ManagerPinCard } from './components/manager-pin-card'
 
 const schema = z
   .object({
@@ -100,6 +101,10 @@ export default function ProfilePage() {
               </form>
             </CardTable>
           </Card>
+          {/* فاز ۲۷ کارت ۳۰ (Q41=ب+ج، Q41-ب) — کارت دوم؛ کارت رمز حساب بالا دست‌نخورده. */}
+          <div className="mt-5">
+            <ManagerPinCard />
+          </div>
         </div>
       </Container>
     </>
