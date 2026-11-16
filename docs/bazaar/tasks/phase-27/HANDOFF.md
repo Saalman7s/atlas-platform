@@ -1,5 +1,12 @@
 # HANDOFF — bazaar / phase 27 «اطلاعات پایه»
 
+## BZR-M32 status (1405/08/25, usage limit hit — not a context handoff)
+
+**Done:** Q42–Q46-ج answered (table end of `features/base-data.md`; Q46-ج = ج against recommendation, manager = ADMIN/SUPER_ADMIN). Cards 30 `d32b04fb` · 31 `5ba2b0ec` · 32 `386374f1` · 18 `1f1d5a5c` · 21 `565d4bbd`+`22f2a50e` (deviation: invoice detail route lacks batch include — UI shows only a «پارتی» badge).
+**Stopped at turn limit, uncommitted work in the worktree — resume, do not restart:** 19, 20 (useCart wiring), 22 (was at diff-stat check), 23 (production-detail). Check `git status` per card's paths and re-dispatch with "continue from the uncommitted state".
+**Still running at stop:** 24 (impl-metronic), 33 (brand link). Then 29, then 25 (browser test; + sidebar, MinIO, card-31 concurrent-lockout note in PACK).
+**For ۰۴ before live installs:** card-02 leaf report, card-03 Q39 count, card-33 brand backfill dry-run report.
+
 ## BZR-M31 → BZR-M32 (1405/08/23, written at ~201k context)
 
 **Worktree `.claude/worktrees/bzr-base-data`, branch `bazaar/bzr-m30-base-data`**, pushed to `shared` (HEAD `2f528089` + this doc). No PR yet. Card status: `python3 scripts/ops/pack.py docs/bazaar/tasks/phase-27/PACK.md status` — PACK rows may lag; `git log --oneline` is truth.
