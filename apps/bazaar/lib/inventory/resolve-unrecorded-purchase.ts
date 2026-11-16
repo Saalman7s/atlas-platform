@@ -253,6 +253,8 @@ export const resolveUnrecordedPurchase: ResolutionKindHandler<UnrecordedPurchase
     purchaseInvoiceId: invoice.id,
     note: `نتیجهٔ مغایرت — خرید ثبت‌نشده (فاکتور #${invoice.number})`,
     createdById: actorId,
+    // فاز ۲۷ کارت ۲۲: همان پارتیِ ردیف مغایرت.
+    batchId: discrepancy.batchId ?? null,
   })
 
   // «آخرین قیمت خرید» و تمام‌شدهٔ جاری — همان دو ستونی که confirm/route.ts روی هر قلم
@@ -310,6 +312,8 @@ export const resolveUnrecordedPurchase: ResolutionKindHandler<UnrecordedPurchase
       qty: -item.qty,
       note: offsetNote,
       createdById: actorId,
+      // همان پارتی — خنثی‌کننده روی همان پارتی ردیف مغایرت، نه بدون پارتی.
+      batchId: discrepancy.batchId ?? null,
     })
     const offsetMove = await tx.stockMove.findFirstOrThrow({
       where: { organizationId, productId: discrepancy.productId, note: offsetNote },

@@ -39,6 +39,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       purchaseInvoiceId: true,
       createdById: true,
       createdAt: true,
+      // فاز ۲۷ کارت ۲۲ (Q32=الف): پارتیِ همین ردیف مغایرت.
+      batchId: true,
+      batch: { select: { id: true, batchNo: true, isUnknown: true, expiresAt: true } },
       product: { select: { id: true, name: true, unit: true, unitCode: true } },
       resolvedBy: { select: { name: true } },
     },
@@ -69,6 +72,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       resolutionNote: row.resolutionNote,
       resolvedAt: row.resolvedAt,
       resolverName: row.resolvedBy?.name ?? null,
+      batchId: row.batchId ?? null,
+      batch: row.batch
+        ? { id: row.batch.id, batchNo: row.batch.batchNo, isUnknown: row.batch.isUnknown, expiresAt: row.batch.expiresAt }
+        : null,
       productionInputId: row.productionInputId ?? null,
       productionOrderId,
       stockMoveId: row.stockMoveId ?? null,

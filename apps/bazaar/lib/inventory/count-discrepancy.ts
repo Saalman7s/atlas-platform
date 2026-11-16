@@ -62,6 +62,14 @@ export interface OpenStockCountDiscrepancyInput {
    * (پایین‌تر در فایل توضیح داده شده چرا اینجا همیشه null می‌رسد) */
   stockMoveId: string | null
   createdById: string
+  /**
+   * فاز ۲۷ کارت ۲۲ (Q32=الف): پارتی‌ای که این ردیف مغایرت به آن اشاره دارد — یک شمارش
+   * به‌ازای پارتی هر خط را با `batchId` خودش می‌بندد. اختیاری و `null` حالت رایج باقی
+   * می‌ماند: شمارش سطح‌کالا (کالای ردیابی‌شده‌ای که به‌جای پارتی‌ها، کل قفسه شمرده شده)
+   * و هر کالای بدون ردیابی هر دو `batchId=null` می‌دهند — «مغایرت را نشد به پارتی نسبت
+   * داد»، نه یک پیش‌فرض حدسی.
+   */
+  batchId?: string | null
 }
 
 /**
@@ -93,6 +101,7 @@ export async function openStockCountDiscrepancy(
       status: 'OPEN',
       stockMoveId: input.stockMoveId,
       createdById: input.createdById,
+      batchId: input.batchId ?? null,
     },
     select: { id: true },
   })

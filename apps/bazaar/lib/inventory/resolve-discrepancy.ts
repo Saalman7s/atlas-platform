@@ -159,6 +159,17 @@ export interface DiscrepancyRecordSnapshot {
   source: $Enums.DiscrepancySource
   systemQtyAtDiscovery: number | null
   productionInputId: string | null
+  /**
+   * فاز ۲۷ کارت ۲۲ (Q32=الف): پارتی‌ای که این ردیف مغایرت نام می‌برد (کارت ۰۵ ستون،
+   * کارت ۲۲ نویسنده). اختیاری — همان قاعدهٔ `../PACK.md` §۴: ردیفی که این فیلد را
+   * select نکرده (تست‌های پیش از این کارت) باید دقیقاً مثل `batchId=null` رفتار کند، نه
+   * خطای کامپایل بدهد؛ هر ماژول نوع نتیجه با `discrepancy.batchId ?? null` می‌خواندش.
+   * `null`/نبودن یعنی مغایرت سطح‌کالا یا کالای بدون ردیابی — هیچ ماژولی پارتی دیگری را
+   * حدس نمی‌زند؛ اگر کالا پارتی/سریال با کلید روشن داشته باشد، `applyStockMove` خودش
+   * رد می‌کند (ناوردای کارت ۱۸) — یعنی «کدام پارتی» واقعاً معلوم نیست، نه این‌که این‌جا
+   * پیش‌فرضی ساخته شود.
+   */
+  batchId?: string | null
 }
 
 export interface ResolutionContext<P> {
@@ -276,6 +287,7 @@ export async function resolveDiscrepancy(tx: Tx, input: ResolveDiscrepancyInput)
       source: true,
       systemQtyAtDiscovery: true,
       productionInputId: true,
+      batchId: true,
     },
   })
   if (!discrepancy) throw new DiscrepancyNotFoundError(input.discrepancyId)

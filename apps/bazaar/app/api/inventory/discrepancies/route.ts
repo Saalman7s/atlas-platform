@@ -72,6 +72,10 @@ export async function GET(req: NextRequest) {
         resolvedAt: true,
         productionInputId: true,
         createdAt: true,
+        // فاز ۲۷ کارت ۲۲ (Q32=الف): دفتر مغایرت پارتیِ هر ردیف را نشان می‌دهد —
+        // `batch: null` یعنی مغایرت سطح‌کالا/بدون ردیابی (کامنت schema.prisma، ستون کارت ۰۵).
+        batchId: true,
+        batch: { select: { id: true, batchNo: true, isUnknown: true } },
         product: { select: { id: true, name: true, unit: true, unitCode: true } },
         resolvedBy: { select: { name: true } },
       },
@@ -111,6 +115,8 @@ export async function GET(req: NextRequest) {
     resolvedAt: r.resolvedAt,
     createdAt: r.createdAt,
     product: r.product,
+    batchId: r.batchId ?? null,
+    batch: r.batch ? { id: r.batch.id, batchNo: r.batch.batchNo, isUnknown: r.batch.isUnknown } : null,
     productionInputId: r.productionInputId ?? null,
     productionOrderId:
       r.productionInputId != null ? (inputToOrderMap[r.productionInputId] ?? null) : null,

@@ -111,6 +111,10 @@ export const resolveWastage: ResolutionKindHandler<WastagePayload> = async (
       unitCost,
       note: moveNote,
       createdById: actorId,
+      // فاز ۲۷ کارت ۲۲: همیشه از خودِ ردیف مغایرت — هیچ ماژول نوع نتیجه پارتی دیگری
+      // حدس نمی‌زند. `null` یعنی مغایرت سطح‌کالا بود؛ اگر کالا پارتی/سریال با کلید
+      // روشن داشته باشد، applyStockMove خودش همین‌جا رد می‌کند (کارت ۱۸).
+      batchId: discrepancy.batchId ?? null,
     })
 
     // applyStockMove شناسهٔ حرکتِ تازه‌ساخته را برنمی‌گرداند (فقط stockQty تازه) —

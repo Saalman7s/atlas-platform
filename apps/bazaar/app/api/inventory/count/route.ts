@@ -1,14 +1,24 @@
 // فاز ۱۰ بند ۵ (docs/bazaar/features/inventory.md): شمارش و اصلاح موجودی.
 // الگو: apps/bazaar/app/api/returns/route.ts (GET صفحه‌بندی‌شده + POST تراکنشی، همان
 // سطح دسترسی ADMIN/SUPER_ADMIN — فاز ۶ هنوز نیامده).
+//
+// فاز ۲۷ کارت ۲۲ (Q32=الف/Q35،Q37=الف؛ docs/bazaar/tasks/phase-27/cards/22.md): بُعد
+// پارتی روی شمارش. منطق تراکنشی POST به app/api/inventory/count.server.ts منتقل شد
+// (کامنت سر آن فایل: بدون session واقعی تست‌پذیر بماند). GET برای کالای ردیابی‌شده با
+// کلید featureTracing روشن یک ردیف به‌ازای هر پارتی برمی‌گرداند؛ کالای بدون ردیابی (یا
+// ردیابی با کلید خاموش، Q37) دقیقاً همان یک ردیف امروز را می‌گیرد — شکلش عوض نمی‌شود.
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireAdmin, requireOrgId, requireSession } from '@/lib/api-helpers'
-import { applyStockMove } from '@/lib/inventory/apply-stock-move'
-import { computeAdjustment } from '@/lib/inventory/compute-adjustment'
-import { openStockCountDiscrepancy, resolveCountAdjustmentUnitCost } from '@/lib/inventory/count-discrepancy'
 import { assertPeriodOpen, ClosedPeriodError, closedPeriodMessage } from '@/lib/periods/closed-period-guard'
+import {
+  CountBatchLevelOnUntrackedProductError,
+  CountBatchNotFoundError,
+  CountProductNotFoundError,
+  submitCount,
+  type CountSubmissionItem,
+} from '../count.server'
 
 export async function GET(req: NextRequest) {
   const user = await requireSession()
@@ -37,7 +47,7 @@ export async function GET(req: NextRequest) {
     ...(search ? { name: { contains: search, mode: 'insensitive' as const } } : {}),
   }
 
-  const [items, total] = await Promise.all([
+  const [rows, total, organization] = await Promise.all([
     db.product.findMany({
       where,
       select: {
@@ -47,6 +57,7 @@ export async function GET(req: NextRequest) {
         unit: true,
         stockQty: true,
         trackInventory: true,
+        tracingMode: true,
         category: { select: { id: true, name: true } },
         supplier: { select: { id: true, name: true } },
       },
@@ -55,7 +66,50 @@ export async function GET(req: NextRequest) {
       take: limit,
     }),
     db.product.count({ where }),
+    db.organization.findUnique({ where: { id: organizationId }, select: { featureTracing: true } }),
   ])
+
+  // کارت ۲۲ (Q32=الف/Q37=الف): فقط وقتی کلید سراسری روشن است بُعد پارتی اضافه می‌شود —
+  // خاموش‌بودنش یعنی دقیقاً همان صفحهٔ سطح‌کالای امروز (Q37)، شکل ردیف‌ها عوض نمی‌شود.
+  const featureTracing = organization?.featureTracing ?? false
+  const trackedProductIds = featureTracing
+    ? rows.filter((p) => p.tracingMode !== 'NONE').map((p) => p.id)
+    : []
+
+  const batches = trackedProductIds.length > 0
+    ? await db.productBatch.findMany({
+        where: { organizationId, productId: { in: trackedProductIds } },
+        select: { id: true, productId: true, batchNo: true, expiresAt: true, qty: true, isUnknown: true },
+        orderBy: [{ expiresAt: 'asc' }, { createdAt: 'asc' }],
+      })
+    : []
+
+  const batchesByProduct = new Map<string, typeof batches>()
+  for (const b of batches) {
+    const arr = batchesByProduct.get(b.productId)
+    if (arr) arr.push(b)
+    else batchesByProduct.set(b.productId, [b])
+  }
+
+  // 🔴 کالای بدون ردیابی (یا ردیابی با کلید خاموش) دقیقاً همان شکل امروز می‌گیرد — کلید
+  // `batches` اصلاً روی این ردیف‌ها نیست، نه آرایهٔ خالی، تا هیچ مصرف‌کننده‌ای که فقط
+  // فیلدهای قدیمی را می‌خواند رفتارش عوض نشود.
+  const items = rows.map((p) => {
+    const { tracingMode, ...rest } = p
+    if (featureTracing && tracingMode !== 'NONE') {
+      return {
+        ...rest,
+        batches: (batchesByProduct.get(p.id) ?? []).map((b) => ({
+          batchId: b.id,
+          batchNo: b.batchNo,
+          expiresAt: b.expiresAt,
+          qty: b.qty,
+          isUnknown: b.isUnknown,
+        })),
+      }
+    }
+    return rest
+  })
 
   return NextResponse.json({
     success: true,
@@ -63,10 +117,22 @@ export async function GET(req: NextRequest) {
   })
 }
 
-const adjustmentItemSchema = z.object({
-  productId: z.string().min(1),
-  countedQty: z.int().min(0, 'موجودی شمرده‌شده نمی‌تواند منفی باشد'),
+// فاز ۲۷ کارت ۲۲ (Q32=الف): هر قلم یا سطح‌کالا (countedQty، دقیقاً شکل امروز) یا
+// به‌ازای پارتی (batches) است — هر دو هم‌زمان یا هیچ‌کدام رد می‌شود (refine پایین).
+const batchCountLineSchema = z.object({
+  batchId: z.string().min(1),
+  countedQty: z.int().min(0, 'موجودی شمرده‌شدهٔ پارتی نمی‌تواند منفی باشد'),
 })
+
+const adjustmentItemSchema = z
+  .object({
+    productId: z.string().min(1),
+    countedQty: z.int().min(0, 'موجودی شمرده‌شده نمی‌تواند منفی باشد').optional(),
+    batches: z.array(batchCountLineSchema).min(1, 'فهرست پارتی‌ها نمی‌تواند خالی باشد').optional(),
+  })
+  .refine((v) => (v.countedQty !== undefined) !== (v.batches !== undefined), {
+    message: 'هر قلم شمارش باید یا مقدار کل کالا یا فهرست پارتی‌ها را بدهد، نه هر دو یا هیچ‌کدام',
+  })
 
 const adjustmentSubmitSchema = z.object({
   note: z.string().trim().min(1, 'توضیح اصلاح اجباری است'),
@@ -100,58 +166,15 @@ export async function POST(req: NextRequest) {
       // محافظ دورهٔ بسته، اولین دستور داخل تراکنش و پیش از هر خوانش/نوشتن (ق۱۲ پک).
       await assertPeriodOpen(tx, organizationId, now)
 
-      const applied: { productId: string; from: number; to: number; qty: number }[] = []
-
-      for (const item of data.items) {
-        // موجودی سیستمی همین لحظه (نه مقداری که کاربر موقع بازکردن صفحه دید) —
-        // بین باز کردن صفحه و ثبت ممکن است فروش دیگری موجودی را عوض کرده باشد.
-        const product = await tx.product.findFirst({
-          where: { id: item.productId, organizationId },
-          select: { stockQty: true },
-        })
-        if (!product) throw new Error(`کالا با شناسهٔ ${item.productId} یافت نشد`)
-
-        const systemQty = product.stockQty ?? 0
-        const diff = computeAdjustment(systemQty, item.countedQty)
-        if (!diff.hasDifference) continue
-
-        // فقط جهت ورودی (شمارش بیشتر از سیستم، diff.qty > 0) بها می‌گیرد — OQ-2 الف
-        // (PACK.md ۱۴۰۵/۰۸/۰۱): میانگین موزون متحرک همان کالا در همین لحظه (کارت ۰۴).
-        // جهت خروج همیشه null می‌ماند و کامنت دلیلش را می‌گوید، نه این‌جا: valueStockAt
-        // فقط حرکت‌های qty>0 را در میانگین می‌خواند، پس عددی روی خروج گذاشتن تزئینی
-        // می‌شد که یک خوانندهٔ بعدی اشتباه آن را مبنای بها می‌گرفت (سند کارت ۰۶).
-        const unitCost = diff.qty > 0
-          ? await resolveCountAdjustmentUnitCost(tx, organizationId, item.productId, now)
-          : null
-
-        const newQty = await applyStockMove(tx, {
-          organizationId,
-          productId: item.productId,
-          type: 'ADJUSTMENT',
-          qty: diff.qty,
-          unitCost,
-          note: data.note,
-          createdById: user.id,
-        })
-
-        // ردیف دفتر مغایرت — علامت طبق قرارداد ق۲ پک: مثبت = کسری، منفی = اضافه، یعنی
-        // دقیقاً عکسِ diff.qty (که «ورودی اصلاحی چقدر» را علامت می‌زند، نه «کسری چقدر»).
-        // stockMoveId=null: applyStockMove فقط stockQty را برمی‌گرداند، نه شناسهٔ حرکت —
-        // apply-stock-move.ts مال این کارت نیست (جدول مالکیت PACK)، پس لینک را کارت ۰۷
-        // (resolver) بعداً پر می‌کند (count-discrepancy.ts، کامنت بالای openStockCountDiscrepancy).
-        await openStockCountDiscrepancy(tx, {
-          organizationId,
-          productId: item.productId,
-          qty: -diff.qty,
-          systemQtyAtDiscovery: systemQty,
-          stockMoveId: null,
-          createdById: user.id,
-        })
-
-        applied.push({ productId: item.productId, from: systemQty, to: newQty, qty: diff.qty })
-      }
-
-      return applied
+      // هستهٔ واقعی — count.server.ts (کارت ۲۲): سه مسیر سطح‌کالا/به‌ازای پارتی/
+      // سطح‌کالای بدون‌پارتیِ کالای ردیابی‌شده (کامنت سر آن فایل).
+      return submitCount(tx, {
+        organizationId,
+        actorId: user.id,
+        note: data.note,
+        items: data.items as CountSubmissionItem[],
+        now,
+      })
     })
 
     return NextResponse.json({ success: true, data: { applied: result } })
@@ -159,6 +182,9 @@ export async function POST(req: NextRequest) {
     if (err instanceof ClosedPeriodError) {
       return jsonError(closedPeriodMessage(err.jalaliYear, err.quarter, 'اصلاح'), 409)
     }
+    if (err instanceof CountProductNotFoundError) return jsonError(err.message, 404)
+    if (err instanceof CountBatchNotFoundError) return jsonError(err.message, 404)
+    if (err instanceof CountBatchLevelOnUntrackedProductError) return jsonError(err.message, 422)
     throw err
   }
 }
