@@ -109,7 +109,14 @@ export async function POST(req: NextRequest) {
       // ETB-M15-06 تصمیم ۱ — موبایلِ تازه‌تأییدشده ممکن است هنوز به‌عنوان پیش‌پر روی رکورد دیگری
       // در همین سازمان نشسته باشد (مثلاً شماره‌ی همسر که ادمین برای یک نفر دیگر هم زده)؛ قبل از
       // نوشتن مقدار جدید حل می‌شود (پاک می‌شود اگر آن یکی تأییدنشده، وگرنه خطای واقعی)
-      await resolveMobileConflicts(tx, { organizationId: personnel.organizationId, mobile, excludePersonnelId: personnel.id })
+      await resolveMobileConflicts(tx, {
+        organizationId: personnel.organizationId,
+        mobile,
+        excludePersonnelId: personnel.id,
+        registrantFirstName: personnel.firstName,
+        registrantLastName: personnel.lastName,
+        registrantBirthDate: personnel.birthDate,
+      })
 
       if (isAccountTransfer) {
         // انتقال حساب (تصمیم ۴) — همان User موجود (همان سهام/سابقه)، نه کاربر تازه؛ شماره‌ی

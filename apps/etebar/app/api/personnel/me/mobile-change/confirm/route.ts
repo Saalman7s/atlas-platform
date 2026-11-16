@@ -52,6 +52,9 @@ export async function POST(req: NextRequest) {
         mobile: newMobile,
         excludePersonnelId: personnel.id,
         excludeUserId: personnel.userId ?? undefined,
+        registrantFirstName: personnel.firstName,
+        registrantLastName: personnel.lastName,
+        registrantBirthDate: personnel.birthDate,
       })
       if (personnel.userId) await tx.user.update({ where: { id: personnel.userId }, data: { phone: newMobile } })
       await tx.personnel.update({
