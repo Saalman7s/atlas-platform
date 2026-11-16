@@ -5,7 +5,7 @@ import { identitySelfVerifySchema } from '@/lib/validations/personnel-auth'
 import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
 import { getTenantName } from '@/lib/organization/tenant-name'
-import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
+import { isIdentityCurrent, isMobileCurrent, isNationalCodeLocked } from '@/lib/identity/status'
 import { normalizeNationalCode } from '@atlas/kyc/utils'
 import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
 import { getSabtAhvalLockStatus, SABT_AHVAL_LOCK_MESSAGE } from '@/lib/identity/sabt-ahval-lock'
@@ -37,8 +37,10 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'داده نامعتبر', 422)
   const { nationalCode, birthDate, mobile, consent } = parsed.data
 
-  // my-shares-v2 §۱.۶: کد ملی احرازشده را فقط مدیر عوض می‌کند — عضو فقط وقتی `!isIdentityCurrent` اصلاحش می‌کند
-  if (isIdentityCurrent(personnel) && normalizeNationalCode(nationalCode) !== personnel.identityVerifiedNationalCode) {
+  // my-shares-v2 §۱.۶ + ETB-M24: کد ملی احرازشده را فقط مدیر عوض می‌کند — به‌محض تأیید **هرکدام**
+  // از شاهکار/ثبت احوال قفل است (کد ملی بین دو چک مشترک است)، نه فقط ثبت احوال؛ وگرنه کسی که
+  // سیم‌کارتش را از دست داده و فقط ثبت احوالش تأیید شده بود می‌توانست کد ملیِ تأییدشده را عوض کند
+  if (isNationalCodeLocked(personnel) && normalizeNationalCode(nationalCode) !== normalizeNationalCode(personnel.nationalCode ?? '')) {
     return jsonError('کد ملی احرازشده را فقط مدیر می‌تواند تغییر دهد', 409)
   }
 

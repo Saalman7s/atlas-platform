@@ -8,6 +8,7 @@ import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
 import type { AtlasRole } from '@atlas/auth'
 import { syncUserPhone, PhoneConflictError } from '@/lib/personnel/sync-user-phone'
 import { normalizeNationalCode, normalizeIranMobile, toLatinDigits } from '@atlas/kyc/utils'
+import { getSabtAhvalLockStatus } from '@/lib/identity/sabt-ahval-lock'
 
 /** پیام فارسی برای P2002 روی فیلدهای unique پرسنل (ETB-M15-03) */
 function personnelP2002Message(err: unknown): string {
@@ -71,6 +72,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   // نه ستون منسوخ `Personnel.membershipNumber/serialNumber` (فقط از ورود دسته‌ای قدیمی، هرگز روی تأیید جدید به‌روز نمی‌شد)
   const membershipNumber = share?.membershipNumber != null ? formatMembershipNumber(share.membershipNumber) : null
   const serialNumber = share?.membershipNumber != null ? deriveSerialNumber(share.membershipNumber) : null
+  // ETB-M24: وضعیت قفل تلاش‌های self-service ثبت احوال — کارت «احراز هویت» پنل مدیر نشانش می‌دهد
+  const sabtAhvalLock = item.nationalCode
+    ? await getSabtAhvalLockStatus({ nationalCode: item.nationalCode, personnelId: item.id })
+    : null
   return NextResponse.json({
     success: true,
     data: {
@@ -82,6 +87,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       identityStatus,
       membershipNumber,
       serialNumber,
+      sabtAhvalLock,
     },
   })
 }

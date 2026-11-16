@@ -28,6 +28,11 @@ interface ProfileData {
   lastName: string
   nationalCode: string | null
   nationalCodeLocked: boolean
+  // ETB-M24: از سرور می‌آید (`isIdentityCurrent`/`isFatherNameLocked` واقعی روی snapshot کامل) —
+  // `identityStatus === 'VERIFIED'` کافی نیست چون شاهکار را هم لازم دارد و این دو فیلد فقط به
+  // ثبت احوال وابسته‌اند
+  birthDateLocked: boolean
+  fatherNameLocked: boolean
   mobile: string | null
   fatherName: string | null
   birthDate: string | null
@@ -102,9 +107,11 @@ export default function CompleteProfilePage() {
     loadProfile().finally(() => setLoading(false))
   }, [])
 
-  const birthDateLocked = profile?.identityStatus === 'VERIFIED'
-  // SHAREHOLDER_REGISTER.md §۵.۳: نام پدر هم مثل تاریخ تولد از ثبت احوال می‌آید — بعد از احراز فقط‌خواندنی
-  const fatherNameLocked = profile?.identityStatus === 'VERIFIED' && !!profile.fatherName?.trim()
+  // ETB-M24: از سرور می‌آید — فقط به تأیید ثبت احوال وابسته‌اند، نه به وضعیت کلی `VERIFIED`
+  // (که شاهکار را هم لازم دارد؛ کسی که سیم‌کارتش را از دست داده نباید تاریخ تولد/نام پدرِ
+  // از قبل تأییدشده را دوباره قابل‌ویرایش ببیند)
+  const birthDateLocked = profile?.birthDateLocked ?? false
+  const fatherNameLocked = profile?.fatherNameLocked ?? false
 
   const provinceOptions = withCurrent(IRAN_PROVINCES, profile?.province)
   const cityOptions = withCurrent(citiesOfProvince(province), profile?.province === province ? profile?.city : null)

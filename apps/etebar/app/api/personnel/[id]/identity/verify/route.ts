@@ -11,7 +11,16 @@ import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
 
 /**
  * POST /api/personnel/[id]/identity/verify — دکمهٔ «استعلام مجدد» پنل مدیر (IDENTITY_VERIFICATION.md §۷.۷).
- * فقط وقتی رکورد تأییدنشده یا خطا خورده — روی رکورد تأییدشده رد می‌شود (دکمه در UI غیرفعال است).
+ *
+ * بدون `force` (رفتار پیشین، بدون تغییر): روی رکورد **کاملاً** تأییدشده رد می‌شود؛ وگرنه
+ * `verifyPersonnel` خودش چکِ از قبل تأییدشده را رایگان دوباره استفاده می‌کند (تصمیم ۵) و فقط چکِ
+ * ناموفق را واقعاً از provider می‌پرسد — پس تماس اینجا هیچ‌وقت یک چکِ تأییدشده را دوباره پولی
+ * نمی‌کند، حتی روی رکوردهای نیمه‌تأییدشده.
+ *
+ * با `{ force: true }` (ETB-M24 — بعد از دیالوگ تأیید صریح در UI): حتی رکورد کاملاً تأییدشده هم
+ * رد نمی‌شود و استفادهٔ دوبارهٔ رایگان هم خاموش می‌شود — یعنی واقعاً دوباره هزینه می‌شود. این تنها
+ * مسیری است که اجازهٔ دوباره‌پرس‌کردن یک چکِ قفل‌شده را می‌دهد؛ خودِ دکمه بدون دیالوگ این را
+ * نمی‌فرستد.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireSession()
@@ -23,7 +32,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const personnel = await db.personnel.findFirst({ where: { id, organizationId: organizationId ?? undefined, deletedAt: null } })
   if (!personnel) return jsonError('پرسنل یافت نشد', 404)
 
-  if (getIdentityStatus(personnel) === 'VERIFIED') {
+  const body = await req.json().catch(() => ({}))
+  const force = (body as { force?: unknown })?.force === true
+
+  if (getIdentityStatus(personnel) === 'VERIFIED' && !force) {
     return jsonError('این رکورد قبلاً تأیید شده است', 409)
   }
   if (!personnel.nationalCode || !personnel.birthDate || !personnel.mobile) {
@@ -47,6 +59,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // وقتی شاهکار رد می‌شود (سیم‌کارت منتقل‌شده) — بعد isIdentityCurrent باز می‌شود و «تغییر
     // موبایل» خود فرد در دسترس قرار می‌گیرد.
     continueAfterMobileFailure: true,
+    force,
   })
 
   if (outcome.identityCheck.status === 'FAILED' && outcome.code === 'NAME_MISMATCH') {

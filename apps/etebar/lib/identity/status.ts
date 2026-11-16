@@ -44,6 +44,16 @@ export function isFatherNameLocked(p: IdentitySnapshotPersonnel & { fatherName: 
   return isIdentityCurrent(p) && !!p.fatherName?.trim()
 }
 
+/**
+ * قفل فیلد کد ملی (ETB-M24 — قفل مستقل شاهکار/ثبت احوال، درخواست سعید): کد ملی بین دو چک
+ * مشترک است (شاهکار = موبایل+کد ملی، ثبت احوال = کد ملی+تاریخ تولد)، پس به‌محض تأیید **هرکدام**
+ * قفل می‌شود، نه فقط ثبت احوال. فیلد غیرمشترکِ چکِ هنوز ناموفق (موبایل یا تاریخ تولد) باز می‌ماند
+ * تا کاربر بتواند دوباره تلاش کند — یک چکِ تأییدشده هرگز به‌خاطر شکست چک دیگر دوباره اجرا نمی‌شود.
+ */
+export function isNationalCodeLocked(p: IdentitySnapshotPersonnel): boolean {
+  return isIdentityCurrent(p) || isMobileCurrent(p)
+}
+
 export type IdentityStatus = 'VERIFIED' | 'UNVERIFIED' | 'NEEDS_REVIEW'
 
 /** `NEEDS_REVIEW` مقدم است — حتی اگر snapshot موبایل/کد ملی هم‌خوان باشد */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getIdentityStatus, isFatherNameLocked, isIdentityCurrent, isMobileCurrent, type IdentitySnapshotPersonnel } from './status'
+import { getIdentityStatus, isFatherNameLocked, isIdentityCurrent, isMobileCurrent, isNationalCodeLocked, type IdentitySnapshotPersonnel } from './status'
 
 function base(overrides: Partial<IdentitySnapshotPersonnel> = {}): IdentitySnapshotPersonnel {
   return {
@@ -85,5 +85,23 @@ describe('isFatherNameLocked', () => {
 
   it('بی احراز → باز', () => {
     expect(isFatherNameLocked({ ...base({ identityVerifiedAt: null }), fatherName: 'علی' })).toBe(false)
+  })
+})
+
+describe('isNationalCodeLocked — کد ملی بین شاهکار و ثبت احوال مشترک است (ETB-M24)', () => {
+  it('هر دو تأییدشده → قفل', () => {
+    expect(isNationalCodeLocked(base())).toBe(true)
+  })
+
+  it('فقط ثبت احوال تأییدشده (شاهکار رد خورده روی موبایل دیگر) → باز هم قفل، چون کد ملی خودش تأیید شده', () => {
+    expect(isNationalCodeLocked(base({ mobileVerifiedAt: null }))).toBe(true)
+  })
+
+  it('فقط شاهکار تأییدشده (ثبت احوال هنوز نیامده/رد شده) → باز هم قفل', () => {
+    expect(isNationalCodeLocked(base({ identityVerifiedAt: null }))).toBe(true)
+  })
+
+  it('هیچ‌کدام تأییدنشده → باز', () => {
+    expect(isNationalCodeLocked(base({ identityVerifiedAt: null, mobileVerifiedAt: null }))).toBe(false)
   })
 })
