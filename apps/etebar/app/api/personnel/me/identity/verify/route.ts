@@ -8,6 +8,7 @@ import { getTenantName } from '@/lib/organization/tenant-name'
 import { isIdentityCurrent, isMobileCurrent } from '@/lib/identity/status'
 import { normalizeNationalCode } from '@atlas/kyc/utils'
 import { applyVerifiedIdentity } from '@/lib/identity/apply-verification-db'
+import { getSabtAhvalLockStatus, SABT_AHVAL_LOCK_MESSAGE } from '@/lib/identity/sabt-ahval-lock'
 
 /**
  * POST /api/personnel/me/identity/verify (IDENTITY_VERIFICATION.md §۷.۵)
@@ -48,6 +49,13 @@ export async function POST(req: NextRequest) {
   if (attempts >= MAX_ATTEMPTS_PER_DAY * 2) {
     // هر تلاش تا دو ردیف (شاهکار + ثبت احوال) ثبت می‌کند
     return jsonError('تعداد تلاش‌های مجاز امروز تمام شده — فردا دوباره تلاش کنید', 429)
+  }
+
+  // قفل تلاش‌های self-service ثبت احوال (درخواست سعید) — دائمی، جدا از سقف روزانهٔ بالا؛ فقط
+  // مدیر با دکمهٔ «ریست شمارنده» در پنل جزئیات پرسنل بازش می‌کند
+  const sabtAhvalLock = await getSabtAhvalLockStatus({ nationalCode, personnelId: personnel.id })
+  if (sabtAhvalLock.locked) {
+    return NextResponse.json({ success: false, error: 'SABT_AHVAL_LOCKED', message: SABT_AHVAL_LOCK_MESSAGE }, { status: 423 })
   }
 
   const outcome = await verifyPersonnel({
