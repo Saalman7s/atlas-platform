@@ -420,5 +420,16 @@ describe.skipIf(!DATABASE_URL)('پارتی DB-backed کارت ۲۴', () => {
     expect(ids).not.toContain(made.dm1)
     expect(ids).not.toContain(made.null)
     expect(ids).toHaveLength(3)
+
+    // ── ۵. ترتیب FEFO مسیر `/api/batches` — پارتی بی‌انقضا آخر ──────────────
+    // `orderBy: { expiresAt: { sort: 'asc', nulls: 'last' } }` فقط تایپ‌چک نمی‌خواهد،
+    // باید واقعاً روی Postgres اجرا شود؛ همان ترتیبی که صندوق مصرف می‌کند.
+    const fefo = await db.productBatch.findMany({
+      where: { organizationId, productId: product.id },
+      select: { batchNo: true, expiresAt: true },
+      orderBy: [{ expiresAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
+    })
+    expect(fefo[0].batchNo).toBe(`${tag}-dm1`) // زودترین (منقضی) اول
+    expect(fefo[fefo.length - 1].expiresAt).toBeNull() // بی‌انقضا آخر
   })
 })
