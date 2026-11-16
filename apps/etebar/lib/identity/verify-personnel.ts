@@ -63,6 +63,15 @@ export interface VerifyPersonnelInput {
    * `mobileCheck` خروجی).
    */
   continueAfterMobileFailure?: boolean
+  /**
+   * ETB-M24 — دکمهٔ «استعلام مجدد» پنل مدیر، بعد از دیالوگ تأیید صریح: استفادهٔ دوباره از نتیجهٔ
+   * قبلی (بالا، «تصمیم ۵») را برای **این فراخوانی** خاموش می‌کند تا هر دو چکی که `caller` می‌خواهد
+   * واقعاً دوباره از provider پرسیده شوند، حتی اگر قبلاً همین کد ملی/موبایل/تاریخ تولد `MATCHED`
+   * بود. فقط مسیر مدیر این را پاس می‌دهد؛ بقیهٔ callerها آن را نمی‌فرستند، پس استفادهٔ دوبارهٔ
+   * خودکار (رایگان) برایشان بدون تغییر می‌ماند — یک چکِ تأییدشده هرگز به این شکل دوباره پولی
+   * نمی‌شود مگر با همین کلید و تأیید صریح مدیر.
+   */
+  force?: boolean
 }
 
 /** نتیجهٔ مستقل هر نیمه — برای نوشتن snapshot هویت جدا از snapshot موبایل (§۵.۱) */
@@ -162,13 +171,15 @@ export async function verifyPersonnel(input: VerifyPersonnelInput): Promise<Veri
   const jalaliBirthDate = toJalaliBirthDate(input.birthDate)
 
   const provider = getKycProvider()
-  const priorMobileMatch = wantMobile && !input.mobileAlreadyCurrent
+  // ETB-M24: `force` هم همین جستجو را خاموش می‌کند — نه از نتیجهٔ قبلی استفاده می‌شود، نه از
+  // mobileAlreadyCurrent/identityAlreadyCurrent؛ provider واقعاً دوباره صدا زده می‌شود (پایین‌تر)
+  const priorMobileMatch = wantMobile && !input.mobileAlreadyCurrent && !input.force
     ? await db.identityCheck.findFirst({
         where: { type: 'MOBILE_OWNERSHIP', outcome: 'MATCHED', reusedFromId: null, provider: provider.name, nationalCode, mobile: input.mobile },
         orderBy: { createdAt: 'desc' },
       })
     : null
-  const priorIdentityMatch = wantIdentity && !input.identityAlreadyCurrent
+  const priorIdentityMatch = wantIdentity && !input.identityAlreadyCurrent && !input.force
     ? await db.identityCheck.findFirst({
         where: {
           type: 'NATIONAL_IDENTITY', outcome: 'MATCHED', reusedFromId: null, provider: provider.name, nationalCode,

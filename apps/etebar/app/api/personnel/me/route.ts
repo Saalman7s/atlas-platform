@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { jsonError, requireSession } from '@/lib/api-helpers'
 import { PROFILE_REQUIRED_FIELDS, getMissingProfileFields, isProfileComplete, type ProfileRequiredField } from '@/lib/utils/personnel-profile'
-import { getIdentityStatus, isFatherNameLocked, isIdentityCurrent } from '@/lib/identity/status'
+import { getIdentityStatus, isFatherNameLocked, isIdentityCurrent, isNationalCodeLocked } from '@/lib/identity/status'
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
 import { getIdentityProblems } from '@/lib/identity/identity-problems'
 import { getLastCheckOutcomes } from '@/lib/identity/last-check-outcomes'
@@ -61,8 +61,14 @@ export async function GET() {
       nationalCardImageUrl: personnel.nationalCardImageUrl,
       profileComplete: isProfileComplete(personnel),
       missingFields: getMissingProfileFields(personnel),
-      // my-shares-v2 §۱.۶: کد ملی احرازشده فقط با مدیر عوض می‌شود
-      nationalCodeLocked: isIdentityCurrent(personnel),
+      // my-shares-v2 §۱.۶ + ETB-M24: کد ملی بین شاهکار و ثبت احوال مشترک است — به‌محض تأیید
+      // هرکدام قفل می‌شود (نه فقط ثبت احوال؛ `isNationalCodeLocked` بخش «رفتار/مرزها» ۳.ts)
+      nationalCodeLocked: isNationalCodeLocked(personnel),
+      // ETB-M24: تاریخ تولد/نام پدر فقط با ثبت احوال خودشان قفل می‌شوند، نه با وضعیت کلی
+      // `VERIFIED` (که شاهکار را هم لازم دارد) — کسی که سیم‌کارتش را از دست داده نباید به‌خاطر
+      // شاهکار ناموفق، تاریخ تولدِ از قبل تأییدشده را دوباره قابل ویرایش ببیند
+      birthDateLocked: isIdentityCurrent(personnel),
+      fatherNameLocked: isFatherNameLocked(personnel),
       identityStatus: getIdentityStatus(personnel),
       identityVerifiedAt: personnel.identityVerifiedAt,
       mobileVerifiedAt: personnel.mobileVerifiedAt,

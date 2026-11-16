@@ -45,6 +45,8 @@ interface Props {
     registryLastName: string | null
     registryFatherName: string | null
     identityChecks: IdentityCheckRow[]
+    /** `GET /api/personnel/[id]` — null اگر این پرسنل کد ملی ندارد */
+    sabtAhvalLock: { locked: boolean; failedAttempts: number; threshold: number } | null
   }
 }
 
@@ -54,6 +56,7 @@ export function IdentityCard({ personnel: p }: Props) {
   const qc = useQueryClient()
   const [showReject, setShowReject] = useState(false)
   const [note, setNote] = useState('')
+  const [showForceConfirm, setShowForceConfirm] = useState(false)
 
   const status = p.identityStatus
   const lastIdentityMatch = p.identityChecks.find((c) => c.type === 'NATIONAL_IDENTITY' && c.outcome === 'MATCHED')
@@ -66,13 +69,31 @@ export function IdentityCard({ personnel: p }: Props) {
   }
 
   const reVerify = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(`/api/personnel/${p.id}/identity/verify`, { method: 'POST' })
+    // ETB-M24: `force` فقط بعد از دیالوگ تأیید صریح (پایین‌تر) و فقط وقتی رکورد از قبل کاملاً
+    // تأییدشده بود فرستاده می‌شود — بدون آن، سرور خودش چکِ تأییدشده را رایگان دوباره استفاده
+    // می‌کند و فقط چکِ ناموفق را واقعاً از provider می‌پرسد
+    mutationFn: async (force: boolean) => {
+      const res = await fetch(`/api/personnel/${p.id}/identity/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force }),
+      })
       const data = await res.json()
       if (!res.ok || !data.success) throw new Error(data.message || data.error || t('identity.outcomes.GENERIC'))
       return data
     },
     onSuccess: () => { toast.success(t('identity.card.verifySuccess')); invalidate() },
+    onError: (e: Error) => toast.error(e.message),
+  })
+
+  const resetSabtLock = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/personnel/${p.id}/identity/reset-sabt-lock`, { method: 'POST' })
+      const data = await res.json()
+      if (!res.ok || !data.success) throw new Error(data.message || data.error || t('identity.outcomes.GENERIC'))
+      return data
+    },
+    onSuccess: () => { toast.success(t('identity.card.resetSabtLockSuccess')); invalidate() },
     onError: (e: Error) => toast.error(e.message),
   })
 
@@ -102,7 +123,13 @@ export function IdentityCard({ personnel: p }: Props) {
     onError: (e: Error) => toast.error(e.message),
   })
 
-  const canReVerify = status !== 'VERIFIED'
+  // ETB-M24: دکمه دیگر روی رکورد تأییدشده غیرفعال نمی‌شود — کلیک باز می‌کند یک دیالوگ تأیید
+  // (پایین‌تر) که با `force: true` واقعاً دوباره هزینه می‌کند؛ روی رکورد نیمه‌تأییدشده هنوز
+  // مستقیم اجرا می‌شود چون سرور خودش فقط چکِ ناموفق را واقعاً می‌پرسد
+  function handleReVerifyClick() {
+    if (status === 'VERIFIED') setShowForceConfirm(true)
+    else reVerify.mutate(false)
+  }
 
   return (
     <Card data-testid="identity-card">
@@ -171,13 +198,43 @@ export function IdentityCard({ personnel: p }: Props) {
         <Button
           size="sm"
           variant="outline"
-          disabled={!canReVerify || reVerify.isPending}
-          title={!canReVerify ? t('identity.card.alreadyVerifiedTooltip') : undefined}
-          onClick={() => reVerify.mutate()}
+          disabled={reVerify.isPending}
+          title={status === 'VERIFIED' ? t('identity.card.alreadyVerifiedTooltip') : undefined}
+          onClick={handleReVerifyClick}
           data-testid="identity-reverify-button"
         >
           {reVerify.isPending ? t('identity.card.verifying') : t('identity.card.reVerifyButton')}
         </Button>
+
+        {p.sabtAhvalLock && (
+          <div
+            className={`rounded-lg border p-3 flex items-center justify-between gap-3 ${p.sabtAhvalLock.locked ? 'border-destructive/30 bg-destructive/5' : 'border-border'}`}
+            data-testid="identity-sabt-lock-status"
+          >
+            <div className="text-sm">
+              <p className="font-medium">
+                {t('identity.card.sabtLockTitle')}
+                {p.sabtAhvalLock.locked && (
+                  <span className="ms-2 text-destructive text-xs" data-testid="identity-sabt-lock-locked-badge">
+                    {t('identity.card.sabtLockLockedBadge')}
+                  </span>
+                )}
+              </p>
+              <p className="text-muted-foreground text-xs">
+                {t('identity.card.sabtLockStatus', { count: p.sabtAhvalLock.failedAttempts, threshold: p.sabtAhvalLock.threshold })}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!p.sabtAhvalLock.locked || resetSabtLock.isPending}
+              onClick={() => resetSabtLock.mutate()}
+              data-testid="identity-reset-sabt-lock-button"
+            >
+              {t('identity.card.resetSabtLockButton')}
+            </Button>
+          </div>
+        )}
 
         <div>
           <p className="text-sm font-medium mb-2">{t('identity.card.checksTableTitle')}</p>
@@ -219,6 +276,30 @@ export function IdentityCard({ personnel: p }: Props) {
           )}
         </div>
       </CardContent>
+
+      {showForceConfirm && (
+        <Dialog open onOpenChange={(v) => { if (!v) setShowForceConfirm(false) }}>
+          <DialogContent data-testid="identity-force-reverify-dialog">
+            <DialogHeader>
+              <DialogTitle>{t('identity.card.forceReVerifyDialogTitle')}</DialogTitle>
+            </DialogHeader>
+            <DialogBody>
+              <p className="text-sm text-muted-foreground">{t('identity.card.forceReVerifyDialogDescription')}</p>
+            </DialogBody>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowForceConfirm(false)}>انصراف</Button>
+              <Button
+                variant="primary"
+                disabled={reVerify.isPending}
+                onClick={() => { setShowForceConfirm(false); reVerify.mutate(true) }}
+                data-testid="identity-force-reverify-confirm"
+              >
+                {t('identity.card.forceReVerifyConfirm')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {showReject && (
         <Dialog open onOpenChange={(v) => { if (!v) setShowReject(false) }}>
