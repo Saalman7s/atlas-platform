@@ -690,3 +690,4 @@
 {"date": "2026-11-14", "code": "SMO-M65", "app": "smart-org", "title": "ادامه فاز ۲ پروژه‌ها", "status": "open", "claimed_at": "2026-11-14T08:03:11+00:00", "session": "SMO-M65"}
 {"date": "2026-11-14", "code": "PMO-M42", "app": "pmo", "title": "کارسپاری", "status": "open", "claimed_at": "2026-11-14T08:03:32+00:00", "session": "PMO-M42"}
 {"date": "2026-11-14", "code": "PMO-M41", "app": "pmo", "title": "کارسپاری", "status": "closed", "closed_at": "2026-11-14T08:03:40+00:00", "commits": ["aatilis_ops:874112f", "aatilis_ops:76a7aec"], "note": "تحویل به PMO-M42 (saeed)؛ CORE-M83 و SMO-M65 ساخته شدند"}
+{"date": "2026-11-16", "code": "ORG-M8", "app": "org", "title": "تعریف نقش ARC", "status": "open", "claimed_at": "2026-11-16T15:26:59+00:00", "session": "ORG-M8"}
