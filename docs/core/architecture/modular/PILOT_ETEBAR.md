@@ -8,13 +8,15 @@
 ## ۱. مقصد
 
 ```
-apps/etebar  (پوسته‌ی «تعاونی گاز»: تم، دامنه، config/modules، adapterها)
+apps/tavonigas  «تعاونی گاز» — پوسته: تم، دامنه، config/modules، adapterها   (امروز: apps/etebar)
  ├─ @atlas/landing   packages/features/landing   ← app/(landing)/**، config/landing.ts (فقط محتوا می‌ماند)
  ├─ @atlas/shares    packages/features/shares    ← lib/shares، lib/personnel/share-*، lib/utils/shares.ts، UI سهام
- └─ @atlas/api-deduction ─HTTP─► services/deduction   ← CreditRequest…Installment، PayrollExport، تسویه‌ها
+ └─ کسر از حقوق: lib/deduction (local) یا @atlas/api-deduction ─HTTP─► services/deduction   ← CreditRequest…Installment، PayrollExport، تسویه‌ها
 ```
 
-**پیشنهاد:** نام پوشه‌ی اپ `apps/etebar` عوض نمی‌شود (compose، Dockerfile، دامنه و دفتر به آن بسته‌اند)؛ «تعاونی گاز» برند است، نه نام پوشه.
+**نام** (سعید ۱۴۰۵/۰۸/۲۵): پوسته به نام پروژه‌ی مشتری، «تعاونی گاز»، خوانده می‌شود. etebar اپی است که به پکیج تجزیه می‌شود و نام محصولی مستقل نمی‌ماند. slug ی ASCII پیشنهادی `tavonigas` است (MODULES §ج).
+
+**استقرار:** تعاونی گاز روی **سرور فیزیکی خودش** است (`etebar.tavonigas.ir`). پس نمونه‌ی آن تک‌سازمانه است و هیچ مشتری دیگری tenant آن نمی‌شود (MODULES §الف). سرویس کسر از حقوق هم برای این مشتری یا کنار پوسته روی همان سرور می‌نشیند، یا در حالت `local` می‌ماند.
 
 ## ۲. شرط‌های همه‌ی موج‌ها
 
@@ -32,8 +34,8 @@ apps/etebar  (پوسته‌ی «تعاونی گاز»: تم، دامنه، confi
 | **۲ — سهام** | `SharePurchase.organizationId` (افزایشی) ← هسته‌ی `@atlas/shares` (منطق خالص، بی Prisma) | [ETB-04](./cards/ETB-04.md) · [ETB-05](./cards/ETB-05.md) | متوسط (پول زیبال) | revert؛ ستون nullable می‌ماند |
 | **۳ — مرز کسر درون etebar** | ماژول `apps/etebar/lib/deduction/` با همان عملیات قرارداد MODULES §د؛ ۴۶ فایلی که امروز مستقیم به جدول‌های کسر دست می‌زنند از آن عبور کنند | [ETB-06](./cards/ETB-06.md) · ETB-07/08 (پس از ۰۶ نوشته می‌شوند) | متوسط | revert؛ رفتار عوض نمی‌شود |
 | **۴ — قرارداد HTTP** | `/api/deduction/v1/*` در خود etebar + `ApiKey` و `WebhookOutbox` (جدول تازه) + `packages/api/deduction` | پس از موج ۳ | متوسط | خاموش با env؛ UI ی etebar هنوز درون‌فرایندی |
-| **۵ — سرویس جدا** | `services/deduction` + `deduction_db`؛ etebar با `DEDUCTION_MODE=local\|remote` سوییچ می‌کند | **فقط با تصمیم سعید** و درخواست CORE (§۵) | بالا (داده‌ی پولی) | `DEDUCTION_MODE=local` |
-| **۶ — پوسته** | آنچه در etebar می‌ماند با آزمون «صفر منطق» (MODULES §ج) سنجیده می‌شود | پس از ۵ | — | — |
+| **۵ — سرویس جدا** | `services/deduction` + `deduction_db`؛ etebar با `DEDUCTION_MODE=local\|remote` سوییچ می‌کند. برای تعاونی گاز روی سرور خودش و تک‌tenant | **تصمیم سعید پس از بستن موج ۴** (تأیید ۱۴۰۵/۰۸/۲۵) و درخواست CORE (§۵) | بالا (داده‌ی پولی) | `DEDUCTION_MODE=local` |
+| **۶ — پوسته‌ی «تعاونی گاز»** | `git mv apps/etebar apps/tavonigas` و هم‌گام کردن compose، Dockerfile و مسیر استقرار روی سرور تعاونی. بعد آنچه در اپ مانده با آزمون «صفر منطق» (MODULES §ج) سنجیده می‌شود. **پیشنهاد:** تغییر نام مکانیکی است و می‌تواند زودتر، پس از موج ۱، بیاید تا تجزیه از همان ابتدا زیر نام فارسی پیش برود. هزینه‌اش یک deploy ی هماهنگ ETB و CORE روی سرور تعاونی است | پس از ۵، یا زودتر با تصمیم سعید | متوسط (مسیرهای استقرار) | `git mv` برعکس |
 
 **باقی‌مانده‌ی منطق پس از موج ۵ (تصمیم بعدی ARC):** ثبت پرسنل/عضویت و احراز هویت (`lib/identity`، `IdentityCheck`، `IdentityBatch`)، سود و زیان (`app/api/profit-loss`، `Revenue`)، ترازنامه (`lib/finance`). نامزد: پکیج «عضویت» (پرسنل + احراز) که سهام و کسر هر دو مصرف می‌کنند. تا آن تصمیم این‌ها در etebar می‌مانند و پوسته «نازک» نیست — صریح، نه پنهان.
 
@@ -50,7 +52,8 @@ apps/etebar  (پوسته‌ی «تعاونی گاز»: تم، دامنه، confi
 
 | نیاز | مقدار پیشنهادی |
 |---|---|
-| سرویس dev | `deduction` در `docker-compose.dev.yml`، NestJS، پورت آزاد را CORE انتخاب کند |
+| سرویس dev | `deduction` در `docker-compose.dev.yml`، NestJS؛ پورت آزاد را CORE انتخاب کند |
+| استقرار تعاونی گاز | روی سرور فیزیکی تعاونی (`etebar-onprem`) کنار پوسته، تک‌tenant؛ نه روی سرور ما |
 | DB | `deduction_db` روی همان Postgres ی `db`؛ env `DEDUCTION_DATABASE_URL` |
 | دامنه | prod: زیردامنه‌ی داخلی (فقط سرور-به-سرور)؛ تصمیم با سعید |
 | راز | `DEDUCTION_WEBHOOK_SECRET` و کلیدهای API به ازای محیط کاری |
@@ -65,7 +68,7 @@ apps/etebar  (پوسته‌ی «تعاونی گاز»: تم، دامنه، confi
 
 payroll **اپ فیش حقوقی** است، نه کسر از حقوق: کسورات را از Excel ی کارفرما می‌خواند و نشان می‌دهد؛ دستور کسر تولید نمی‌کند و `Organization` ندارد (tenant = `PayrollContract`).
 
-1. **فیش حقوقی ⇒ پکیج** `@atlas/payslip` (پیشنهاد نام): `lib/excel-parser.ts`، `lib/payslip.ts`، `lib/excel-exporter.ts` و UI فیش. پوسته‌ی «پارس هونام» = `apps/payroll` با تم و تنظیمات.
+1. **فیش حقوقی ⇒ پکیج** `@atlas/payslip` (پیشنهاد نام): `lib/excel-parser.ts`، `lib/payslip.ts`، `lib/excel-exporter.ts` و UI فیش. پوسته‌ی «پارس هونام» همان `apps/payroll` است که با تم و تنظیمات خودش و با نام فارسی پروژه (MODULES §ج) خوانده می‌شود. اگر این مشتری روی سرور خودش باشد، نمونه‌ی آن تک‌سازمانه است.
 2. **کپی‌های واگرا** (`lib/{db,sms,sms-config,utils,helpers}.ts` در payroll و etebar) ⇒ کارت حذف کپی روی `@atlas/sms` و هسته.
 3. **پل آینده (پیشنهاد):** وقتی سرویس کسر زنده شد، فهرست کسر ماهانه‌ی یک محیط کاری می‌تواند مستقیم ستونی در فیش payroll شود — مصرف‌کننده‌ی دوم واقعی سرویس. بدون درخواست مشتری ساخته نمی‌شود.
 
@@ -74,7 +77,7 @@ payroll **اپ فیش حقوقی** است، نه کسر از حقوق: کسور�
 همان «خطای اول» سعید: دو نیمه‌ی یک محصول. aatilis-panel سرویس هاستینگ است؛ `onboarding-uzify` و `aatilis-panel/app/(public)/landing` هر دو لندینگ همان محصول‌اند.
 
 1. لندینگ هر دو روی `@atlas/landing` (پس از موج ۱ پایلوت = مصرف‌کننده‌ی دوم ⇒ پکیج از `experimental` بیرون می‌آید).
-2. پوسته‌ی «یوزیفای» = یک اپ (پیشنهاد: `apps/aatilis-panel` با دامنه و تم یوزیفای)؛ `apps/onboarding-uzify` پس از انتقال بازنشسته می‌شود (الگوی `project_kalapix_retirement`).
+2. پوسته‌ی «یوزیفای» یک اپ است. حالت استقرارش (MODULES §الف) پیش از کارت سنجیده شود. **پیشنهاد:** `aatilis-panel` به سرویس هاستینگ + پکیج تبدیل شود و پوسته‌ی «یوزیفای» (slug ی `uzify`) آن‌ها را با لندینگ سوار کند. `apps/onboarding-uzify` پس از انتقال بازنشسته می‌شود (الگوی `project_kalapix_retirement`).
 3. `AGENTS.md` دیگر `onboarding-uzify` را «مرجع صفحه‌های عمومی SEO» نخواند؛ مرجع `@atlas/landing` شود.
 
 کارت‌های این دو پس از بستن موج ۲ پایلوت نوشته می‌شوند.
