@@ -100,6 +100,12 @@ export interface CorrectPurchaseInvoiceLineInput {
   note: string
   /** اگر این اصلاح از دفتر مغایرت می‌آید، حرکت تازه به همان ردیف لینک می‌شود. */
   discrepancyId?: string | null
+  /**
+   * فاز ۲۷ کارت ۲۲ (Q32=الف): پارتیِ ردیف مغایرتی که این اصلاح از آن می‌آید، اگر مغایرت
+   * یکی داشت. مسیر مستقل `.../purchase-invoices/[id]/correct/route.ts` (بدون دفتر
+   * مغایرت) این را نمی‌دهد و `null` می‌ماند — همان رفتار امروزِ آن مسیر، دست‌نخورده.
+   */
+  batchId?: string | null
 }
 
 export interface CorrectPurchaseInvoiceLineResult {
@@ -256,6 +262,7 @@ export async function correctPurchaseInvoiceLine(
       purchaseInvoiceId: invoice.id,
       note: moveNote,
       createdById: input.actorId,
+      batchId: input.batchId ?? null,
     })
     const move = await tx.stockMove.findFirstOrThrow({
       where: { organizationId: input.organizationId, productId: item.productId, note: moveNote },
@@ -305,6 +312,7 @@ export const resolveInvoiceError: ResolutionKindHandler<PurchaseInvoiceErrorPayl
     now,
     note,
     discrepancyId: discrepancy.id,
+    batchId: discrepancy.batchId,
   })
 
   const excludedSummary = summarizeExcludedDownstream(result.excludedDownstream)

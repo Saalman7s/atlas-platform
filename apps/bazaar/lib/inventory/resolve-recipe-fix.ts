@@ -173,6 +173,8 @@ export const resolveRecipeFix: ResolutionKindHandler<RecipeInaccuratePayload> = 
     unitCost,
     note: ctx.note,
     createdById: ctx.actorId,
+    // فاز ۲۷ کارت ۲۲: همان پارتیِ خودِ ردیف مغایرت — هیچ حدسی.
+    batchId: discrepancy.batchId ?? null,
   })
 
   const move = await tx.stockMove.findFirstOrThrow({

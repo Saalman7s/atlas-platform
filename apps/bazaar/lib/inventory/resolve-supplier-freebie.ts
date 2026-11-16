@@ -164,6 +164,9 @@ export const resolveSupplierFreebie: ResolutionKindHandler<SupplierFreebiePayloa
     purchaseInvoiceId: invoice.id,
     note: freebieNote,
     createdById: actorId,
+    // فاز ۲۷ کارت ۲۲: همان پارتیِ ردیف مغایرت — هیچ ماژول نوع نتیجه پارتی دیگری انتخاب
+    // نمی‌کند.
+    batchId: discrepancy.batchId ?? null,
   })
 
   // apply-stock-move.ts شناسهٔ ردیف تازه را برنمی‌گرداند و `inventoryDiscrepancyId` هم
@@ -196,6 +199,9 @@ export const resolveSupplierFreebie: ResolutionKindHandler<SupplierFreebiePayloa
       qty: -freebieQty,
       note: offsetNote,
       createdById: actorId,
+      // همان پارتی — این حرکت خنثی‌کننده هم روی همان پارتیِ ردیف مغایرت می‌نشیند، نه
+      // «بدون پارتی»، وگرنه Σqty همان پارتی دیگر صفر نمی‌شد.
+      batchId: discrepancy.batchId ?? null,
     })
     const offsetMove = await tx.stockMove.findFirstOrThrow({
       where: { organizationId: discrepancy.organizationId, productId: discrepancy.productId, note: offsetNote },

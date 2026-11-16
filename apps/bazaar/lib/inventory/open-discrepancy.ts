@@ -20,6 +20,13 @@ export interface OpenProductionShortageDiscrepancyInput {
   /** `fresh.stockQtyAtProduction` — null یعنی trackInventory=false، نه صفر (ق۱۰ پک) */
   stockQtyAtProduction: number | null
   createdById: string
+  /**
+   * فاز ۲۷ کارت ۲۲ (Q32=الف، ../PACK.md §۴): اختیاری، همان ستون `batchId` کارت ۰۵ —
+   * نبودنش (`undefined`/`null`) دقیقاً حالت امروز است. این کارت هیچ صدازنندهٔ این تابع
+   * را به یک پارتی واقعی وصل نمی‌کند (کمبود تولید از مسیر دیگری می‌آید، خارج از این
+   * کارت) — فقط امضا را آماده نگه می‌دارد تا صدازنندهٔ بعدی بدون تغییر امضا اضافه‌اش کند.
+   */
+  batchId?: string | null
 }
 
 /**
@@ -54,6 +61,7 @@ export async function openProductionShortageDiscrepancy(
           systemQtyAtDiscovery: input.stockQtyAtProduction,
           status: 'OPEN',
           createdById: input.createdById,
+          batchId: input.batchId ?? null,
         },
         select: { id: true },
       }),
