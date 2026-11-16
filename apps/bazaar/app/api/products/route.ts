@@ -8,6 +8,7 @@ import { resolveCodingAncestor } from '@/lib/products/resolve-coding-ancestor.se
 import { validateItemCode } from '@/lib/products/validate-item-code'
 import { assertLeafCategory } from '@/lib/categories/leaf.server'
 import { resolveInheritedCategorySettings } from '@/lib/pricing/resolve-pricing.server'
+import { classifyBatch } from '@/lib/tracking/expiry'
 import { extendedProductApiSchema } from './extended-schema'
 import { getOrgFilter, jsonError, requireOrgId, requireSession, requireStaff } from '@/lib/api-helpers'
 
@@ -64,12 +65,47 @@ export async function GET(req: NextRequest) {
   )
   const inheritedMap = new Map(inheritedEntries)
 
+  // فاز ۲۷ کارت ۱۸ addendum (BZR-M32): دو شمارش نشان ردیابی کارت ۱۳ —
+  // nearExpiryBatchCount و unknownBatchCount. Q35=الف: کلید خاموش ⟹ هر دو صفر و
+  // حتی یک کوئری روی ProductBatch هم زده نمی‌شود. کلید روشن ⟹ یک SELECT سبک برای
+  // تنظیمات سازمان + یک کوئری تخت روی ProductBatch برای کل صفحه (نه per-کالا، بدون
+  // N+1)، گروه‌بندی در حافظه با همان `classifyBatch` خالصی که کارت ۰۹ تست کرده —
+  // عمداً بدون بازنویسی حساب روز-تقویمی تهران به SQL، که یک راه تازه برای غلط‌کردن
+  // همان مرز می‌بود.
+  const org = await db.organization.findUnique({
+    where: { id: organizationId },
+    select: { featureTracing: true, expiryWarnDays: true },
+  })
+  const featureTracing = org?.featureTracing ?? false
+
+  const nearExpiryCountByProduct = new Map<string, number>()
+  const unknownCountByProduct = new Map<string, number>()
+
+  if (featureTracing && items.length > 0) {
+    const expiryWarnDays = org?.expiryWarnDays ?? 30
+    const now = new Date()
+    const batches = await db.productBatch.findMany({
+      where: { organizationId, productId: { in: items.map((i) => i.id) }, qty: { gt: 0 } },
+      select: { productId: true, expiresAt: true, isUnknown: true },
+    })
+    for (const batch of batches) {
+      if (batch.isUnknown) {
+        unknownCountByProduct.set(batch.productId, (unknownCountByProduct.get(batch.productId) ?? 0) + 1)
+      }
+      if (classifyBatch({ expiresAt: batch.expiresAt, now, warnDays: expiryWarnDays }) === 'NEAR_EXPIRY') {
+        nearExpiryCountByProduct.set(batch.productId, (nearExpiryCountByProduct.get(batch.productId) ?? 0) + 1)
+      }
+    }
+  }
+
   const enrichedItems = items.map((item) => {
     const inherited = inheritedMap.get(item.categoryId) ?? null
     return {
       ...item,
       inherited,
       effectiveMinStockQty: item.minStockQty ?? inherited?.minStockQty ?? null,
+      nearExpiryBatchCount: featureTracing ? (nearExpiryCountByProduct.get(item.id) ?? 0) : 0,
+      unknownBatchCount: featureTracing ? (unknownCountByProduct.get(item.id) ?? 0) : 0,
     }
   })
 
