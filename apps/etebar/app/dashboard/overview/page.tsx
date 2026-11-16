@@ -10,9 +10,7 @@ import { getPersonnelDashboardData } from '@/lib/dashboard/get-personnel-dashboa
 import { db } from '@/lib/db'
 import { isCreditLocked } from '@/lib/credit-module'
 import { SHARE_UNIT_PRICE_RIAL } from '@/lib/utils/shares'
-import { FINANCE_ADMIN_ROLES } from '@/lib/authz/roles'
 import { getBalanceSheetGrowth, type BalanceSheetGrowthDataset } from '@/lib/finance/balance-sheet-growth'
-import type { AtlasRole } from '@atlas/auth'
 import {
   ChannelStats,
   EarningsChart,
@@ -57,9 +55,10 @@ export default async function DashboardPage() {
   // می‌شه؛ بقیه یک کاور با پیام «مخصوص سهامداران» می‌بینن. برای مدیر (دید
   // سازمانی) همیشه باز است.
   let identityProblems: IdentityProblem[] = []
-  // ETB-M20 card 1 — فقط مدیریت مالی تعاونی (SUPER_ADMIN/ADMIN)، نه پرسنل/سهام‌دار و نه
-  // OPERATOR/ORGANIZATION_ADMIN؛ کارت اصلاً رندر نمی‌شود، نه صرفاً پیام ۴۰۳.
-  const canSeeBalanceSheetGrowth = !personnelRecord && FINANCE_ADMIN_ROLES.includes(user.role as AtlasRole)
+  // سعید ۱۴۰۵/۰۸/۲۵ — همه‌ی اعضای لاگین‌کرده (PERSONNEL، OPERATOR، ORGANIZATION_ADMIN،
+  // SUPER_ADMIN/ADMIN) کارت رشد ترازنامه را می‌بینند. اگر داده بارگذاری نشده باشد کارت
+  // پیام «داده‌ی ترازنامه بارگذاری نشده» نشان می‌دهد و مشکلی پیش نمی‌آید.
+  const canSeeBalanceSheetGrowth = true
   let balanceSheetGrowth: BalanceSheetGrowthDataset | null = null
 
   if (personnelRecord) {
@@ -170,10 +169,10 @@ export default async function DashboardPage() {
     installmentsCount = data.kpis.installments.count
     remainingAmount = data.kpis.installments.remainingAmount
 
-    if (canSeeBalanceSheetGrowth) {
-      balanceSheetGrowth = await getBalanceSheetGrowth()
-    }
   }
+
+  // سعید ۱۴۰۵/۰۸/۲۵ — همه‌ی اعضا این داده را می‌خوانند؛ قبلاً فقط در شاخه‌ی غیر-پرسنل بود.
+  balanceSheetGrowth = await getBalanceSheetGrowth()
 
   return (
     <Fragment>
