@@ -12,7 +12,9 @@
 
 ## نقش‌ها
 
-فقط نقش‌های `FINANCE_ADMIN_ROLES` (در `apps/etebar/lib/authz/roles.ts`: `SUPER_ADMIN` و `ADMIN`) مجاز به اجرای اسکریپت یا SQL هستند.
+**مشاهده‌ی کارت داشبورد:** از ۱۴۰۵/۰۸/۲۵ (تصمیم سعید، ETB-M24) همه‌ی اعضای لاگین‌کرده — از جمله `PERSONNEL`، `OPERATOR`، `ORGANIZATION_ADMIN`، `SUPER_ADMIN` و `ADMIN` — کارت رشد ترازنامه را می‌بینند. دسترسی ناشناس (`401`) هنوز مسدود است.
+
+**ویرایش داده:** فقط نقش‌های `FINANCE_ADMIN_ROLES` (در `apps/etebar/lib/authz/roles.ts`: `SUPER_ADMIN` و `ADMIN`) مجاز به اجرای اسکریپت import یا SQL هستند.
 
 ## به‌روزرسانی روی dev
 
