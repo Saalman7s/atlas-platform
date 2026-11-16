@@ -10,6 +10,7 @@ import { verifyPersonnel } from '@/lib/identity/verify-personnel'
 import { identityOutcomeMessage } from '@/lib/identity/messages'
 import { getTenantName } from '@/lib/organization/tenant-name'
 import { verifiedPersonnelData, normalizedRegistryNames, type RegistryNames } from '@/lib/identity/apply-verification'
+import { jalaliBirthDateToGregorian } from '@/lib/identity/jalali-birth-date'
 import { resolveMobileConflicts, IdentityMobileConflictError } from '@/lib/identity/mobile-conflict'
 import type { Prisma } from '@prisma/etebar-client'
 
@@ -191,7 +192,13 @@ async function registerOffRosterPersonnel(
     const created = await db.$transaction(async (tx) => {
       // ETB-M15-06 تصمیم ۱ — موبایل تازه‌تأییدشده ممکن است به‌عنوان پیش‌پر روی رکورد دیگری در
       // همین سازمان نشسته باشد؛ قبل از `create` حل می‌شود (پاک می‌شود اگر تأییدنشده، وگرنه خطا)
-      await resolveMobileConflicts(tx, { organizationId: organization.id, mobile })
+      await resolveMobileConflicts(tx, {
+        organizationId: organization.id,
+        mobile,
+        registrantFirstName: normalizedName.firstName,
+        registrantLastName: normalizedName.lastName,
+        registrantBirthDate: jalaliBirthDateToGregorian(birthDate),
+      })
       return tx.personnel.create({
         data: {
           ...verifiedData,
