@@ -2,7 +2,7 @@
 // — مرجوعی قلم دارای پارتی: batch.qty به عقب برمی‌گردد و SalesReturnItem.batchId = InvoiceItem.batchId
 // — مرجوعی قلم بدون پارتی (Q37=الف): موفق می‌شود، تعداد ProductBatch تغییر نمی‌کند
 // — مرجوعی سریال: batch.qty از ۰ به ۱ برمی‌گردد
-// — برگشت بیش از حد مجاز: پیام فارسی امروزی (بررسی پیام نه وضعیت)
+// — برگشت بیش از حد مجاز: پیام فارسی امروزی (بررسی پیام)
 //
 // بدون BAZAAR_DATABASE_URL: تست‌های DB-backed skip می‌شوند — همان الگوی
 // app/api/categories/tree.server.test.ts.
@@ -11,6 +11,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bazaar-client'
 import { applyMoneyExtension } from '@/lib/db'
 import { applyStockMove } from '@/lib/inventory/apply-stock-move'
+import { computeCategoryPath } from '@/app/api/categories/path'
 
 const DATABASE_URL = process.env.BAZAAR_DATABASE_URL
 
@@ -21,6 +22,7 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
 
   let organizationId: string
   let userId: string
+  let categoryId: string
 
   // کالای دارای ردیابی BATCH
   let productBatchId: string
@@ -39,35 +41,51 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
   let invoiceSerialId: string
   let invoiceItemSerialId: string
 
+  const ts = Date.now()
+
   beforeAll(async () => {
     const org = await db.organization.create({
-      data: { name: `سازمان تست کارت ۲۱ ${Date.now()}`, slug: `c21-${Date.now()}` },
+      data: { name: `سازمان تست کارت ۲۱ ${ts}`, slug: `c21-${ts}` },
     })
     organizationId = org.id
 
     const user = await db.user.create({
       data: {
         organizationId,
-        email: `c21-${Date.now()}@test.invalid`,
+        email: `c21-${ts}@test.invalid`,
         name: 'تست',
         role: 'ADMIN',
-        passwordHash: 'x',
+        password: 'x',
       },
     })
     userId = user.id
+
+    // یک گروه ساده — برگ (بدون فرزند). path باید شامل id خود گروه باشد (CHECK constraint)
+    const catPath = await computeCategoryPath(db, null)
+    const cat = await db.category.create({
+      data: {
+        ...catPath,
+        organizationId,
+        name: `گروه کارت ۲۱ ${ts}`,
+        slug: `c21-cat-${ts}`,
+      },
+    })
+    categoryId = cat.id
 
     // ─── کالا/پارتی BATCH ───────────────────────────────────────────────
     const pBatch = await db.product.create({
       data: {
         organizationId,
-        name: `کالای BATCH ${Date.now()}`,
-        slug: `c21-batch-${Date.now()}`,
-        unitPrice: 10000,
+        categoryId,
+        name: `کالای BATCH ${ts}`,
+        nameNormalized: `c21-batch-${ts}`,
+        sku: `C21B-${ts}`,
+        skuSeq: 1,
+        price: 10000,
         purchasePrice: 8000,
         stockQty: 5,
         tracingMode: 'BATCH',
-        type: 'GOOD',
-        createdById: userId,
+        noBarcode: true,
       },
     })
     productBatchId = pBatch.id
@@ -76,7 +94,7 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
       data: {
         organizationId,
         productId: productBatchId,
-        batchNo: `B-${Date.now()}`,
+        batchNo: `B-${ts}`,
         kind: 'BATCH',
         qty: 5,
         createdById: userId,
@@ -88,7 +106,7 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
     const invBatch = await db.invoice.create({
       data: {
         organizationId,
-        number: `C21-B-${Date.now()}`,
+        number: `C21-B-${ts}`,
         status: 'CONFIRMED',
         subtotal: 50000,
         discount: 0,
@@ -133,14 +151,16 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
     const pNone = await db.product.create({
       data: {
         organizationId,
-        name: `کالای NONE ${Date.now()}`,
-        slug: `c21-none-${Date.now()}`,
-        unitPrice: 5000,
+        categoryId,
+        name: `کالای NONE ${ts}`,
+        nameNormalized: `c21-none-${ts}`,
+        sku: `C21N-${ts}`,
+        skuSeq: 2,
+        price: 5000,
         purchasePrice: 4000,
         stockQty: 3,
         tracingMode: 'NONE',
-        type: 'GOOD',
-        createdById: userId,
+        noBarcode: true,
       },
     })
     productNoneId = pNone.id
@@ -148,7 +168,7 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
     const invNone = await db.invoice.create({
       data: {
         organizationId,
-        number: `C21-N-${Date.now()}`,
+        number: `C21-N-${ts}`,
         status: 'CONFIRMED',
         subtotal: 15000,
         discount: 0,
@@ -192,14 +212,16 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
     const pSerial = await db.product.create({
       data: {
         organizationId,
-        name: `کالای SERIAL ${Date.now()}`,
-        slug: `c21-serial-${Date.now()}`,
-        unitPrice: 20000,
+        categoryId,
+        name: `کالای SERIAL ${ts}`,
+        nameNormalized: `c21-serial-${ts}`,
+        sku: `C21S-${ts}`,
+        skuSeq: 3,
+        price: 20000,
         purchasePrice: 15000,
         stockQty: 1,
         tracingMode: 'SERIAL',
-        type: 'GOOD',
-        createdById: userId,
+        noBarcode: true,
       },
     })
     productSerialId = pSerial.id
@@ -208,7 +230,7 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
       data: {
         organizationId,
         productId: productSerialId,
-        batchNo: `S-${Date.now()}`,
+        batchNo: `S-${ts}`,
         kind: 'SERIAL',
         qty: 1,
         createdById: userId,
@@ -219,7 +241,7 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
     const invSerial = await db.invoice.create({
       data: {
         organizationId,
-        number: `C21-S-${Date.now()}`,
+        number: `C21-S-${ts}`,
         status: 'CONFIRMED',
         subtotal: 20000,
         discount: 0,
@@ -272,6 +294,7 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
     await db.invoice.deleteMany({ where: { organizationId } })
     await db.productBatch.deleteMany({ where: { organizationId } })
     await db.product.deleteMany({ where: { organizationId } })
+    await db.category.deleteMany({ where: { organizationId } })
     await db.user.deleteMany({ where: { organizationId } })
     await db.organization.delete({ where: { id: organizationId } })
     await db.$disconnect()
@@ -286,7 +309,7 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
     const salesReturn = await db.salesReturn.create({
       data: {
         organizationId,
-        number: `RET-B-${Date.now()}`,
+        number: `RET-B-${ts}`,
         invoiceId: invoiceBatchId,
         status: 'CONFIRMED',
         refundCustomer: 20000,
@@ -342,7 +365,7 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
     const salesReturn = await db.salesReturn.create({
       data: {
         organizationId,
-        number: `RET-N-${Date.now()}`,
+        number: `RET-N-${ts}`,
         invoiceId: invoiceNoneId,
         status: 'CONFIRMED',
         refundCustomer: 10000,
@@ -394,7 +417,7 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
     const salesReturn = await db.salesReturn.create({
       data: {
         organizationId,
-        number: `RET-S-${Date.now()}`,
+        number: `RET-S-${ts}`,
         invoiceId: invoiceSerialId,
         status: 'CONFIRMED',
         refundCustomer: 20000,
@@ -438,7 +461,7 @@ describe.skipIf(!DATABASE_URL)('مرجوعی پارتی — کارت ۲۱ DB-bac
     expect(afterBatch.qty).toBe(1)
   })
 
-  it('برگشت بیش از موجودی: پیام فارسی «بیشتر از موجودی قابل‌برگشت» برمی‌گردد', () => {
+  it('برگشت بیش از موجودی: پیام فارسی «بیشتر از موجودی قابل‌برگشت» (قاعدهٔ route.ts)', () => {
     // این بررسی در route.ts انجام می‌شود — منطق خالص آن را اینجا بازسازی می‌کنیم
     // تا پیام دقیقاً همان امروزی بماند (کارت ۲۱ تأکید دارد «keep its message»)
     function checkOverQty(invoiceQty: number, alreadyReturned: number, returnQty: number, productName: string): string | null {
