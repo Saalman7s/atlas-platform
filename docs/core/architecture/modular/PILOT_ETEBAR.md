@@ -8,13 +8,13 @@
 ## ۱. مقصد
 
 ```
-apps/tavonigas  «تعاونی گاز» — پوسته: تم، دامنه، config/modules، adapterها   (امروز: apps/etebar)
+apps/تعاونی-گاز  — پوسته: تم، دامنه، config/modules، adapterها   (امروز: apps/etebar)
  ├─ @atlas/landing   packages/features/landing   ← app/(landing)/**، config/landing.ts (فقط محتوا می‌ماند)
  ├─ @atlas/shares    packages/features/shares    ← lib/shares، lib/personnel/share-*، lib/utils/shares.ts، UI سهام
  └─ کسر از حقوق: lib/deduction (local) یا @atlas/api-deduction ─HTTP─► services/deduction   ← CreditRequest…Installment، PayrollExport، تسویه‌ها
 ```
 
-**نام** (سعید ۱۴۰۵/۰۸/۲۵): پوسته به نام پروژه‌ی مشتری، «تعاونی گاز»، خوانده می‌شود. etebar اپی است که به پکیج تجزیه می‌شود و نام محصولی مستقل نمی‌ماند. slug ی ASCII پیشنهادی `tavonigas` است (MODULES §ج).
+**نام** (سعید ۱۴۰۵/۰۸/۲۵): پوسته به نام پروژه‌ی مشتری، «تعاونی گاز»، خوانده می‌شود. etebar اپی است که به پکیج تجزیه می‌شود و نام محصولی مستقل نمی‌ماند. پوشه و پکیج آن `apps/تعاونی-گاز` است. سرویس compose، ایمیج، DB و env همان `etebar` می‌مانند (MODULES §ج). تغییر نام **پس از موج ۱** انجام می‌شود (تأیید سعید ۱۴۰۵/۰۸/۲۵).
 
 **استقرار:** تعاونی گاز روی **سرور فیزیکی خودش** است (`etebar.tavonigas.ir`). پس نمونه‌ی آن تک‌سازمانه است و هیچ مشتری دیگری tenant آن نمی‌شود (MODULES §الف). سرویس کسر از حقوق هم برای این مشتری یا کنار پوسته روی همان سرور می‌نشیند، یا در حالت `local` می‌ماند.
 
@@ -31,11 +31,12 @@ apps/tavonigas  «تعاونی گاز» — پوسته: تم، دامنه، conf
 |---|---|---|---|---|
 | **۰ — پاک‌سازی** | حذف درخت سرگردان `apps/etebar/apps/`؛ زیبال etebar روی `@aatilis/zibal` | [ETB-01](./cards/ETB-01.md) · [ETB-02](./cards/ETB-02.md) | کم | revert |
 | **۱ — لندینگ** | پکیج اول لایه‌ی features: `@atlas/landing` از `app/(landing)` ی etebar؛ بخش‌های ویژه (سهام، نشست) slot می‌شوند | [ETB-03](./cards/ETB-03.md) | کم (لندینگ DB نمی‌خواند) | revert؛ اپ کپی قبلی را در تاریخچه دارد |
+| **۱ب — نام «تعاونی گاز»** | `git mv apps/etebar apps/تعاونی-گاز`، نام پکیج `تعاونی-گاز`، و `APP_DIR` جدا از `APP_NAME` در Dockerfile و entrypoint ی dev. سرویس compose، ایمیج، DB و env همان `etebar` می‌مانند. مسیر استقرار روی سرور تعاونی را CORE به‌روز می‌کند | [ETB-03b](./cards/ETB-03b.md) + درخواست CORE | متوسط (مسیرهای استقرار) | `git mv` برعکس |
 | **۲ — سهام** | `SharePurchase.organizationId` (افزایشی) ← هسته‌ی `@atlas/shares` (منطق خالص، بی Prisma) | [ETB-04](./cards/ETB-04.md) · [ETB-05](./cards/ETB-05.md) | متوسط (پول زیبال) | revert؛ ستون nullable می‌ماند |
 | **۳ — مرز کسر درون etebar** | ماژول `apps/etebar/lib/deduction/` با همان عملیات قرارداد MODULES §د؛ ۴۶ فایلی که امروز مستقیم به جدول‌های کسر دست می‌زنند از آن عبور کنند | [ETB-06](./cards/ETB-06.md) · ETB-07/08 (پس از ۰۶ نوشته می‌شوند) | متوسط | revert؛ رفتار عوض نمی‌شود |
 | **۴ — قرارداد HTTP** | `/api/deduction/v1/*` در خود etebar + `ApiKey` و `WebhookOutbox` (جدول تازه) + `packages/api/deduction` | پس از موج ۳ | متوسط | خاموش با env؛ UI ی etebar هنوز درون‌فرایندی |
 | **۵ — سرویس جدا** | `services/deduction` + `deduction_db`؛ etebar با `DEDUCTION_MODE=local\|remote` سوییچ می‌کند. برای تعاونی گاز روی سرور خودش و تک‌tenant | **تصمیم سعید پس از بستن موج ۴** (تأیید ۱۴۰۵/۰۸/۲۵) و درخواست CORE (§۵) | بالا (داده‌ی پولی) | `DEDUCTION_MODE=local` |
-| **۶ — پوسته‌ی «تعاونی گاز»** | `git mv apps/etebar apps/tavonigas` و هم‌گام کردن compose، Dockerfile و مسیر استقرار روی سرور تعاونی. بعد آنچه در اپ مانده با آزمون «صفر منطق» (MODULES §ج) سنجیده می‌شود. **پیشنهاد:** تغییر نام مکانیکی است و می‌تواند زودتر، پس از موج ۱، بیاید تا تجزیه از همان ابتدا زیر نام فارسی پیش برود. هزینه‌اش یک deploy ی هماهنگ ETB و CORE روی سرور تعاونی است | پس از ۵، یا زودتر با تصمیم سعید | متوسط (مسیرهای استقرار) | `git mv` برعکس |
+| **۶ — پوسته** | آنچه در `apps/تعاونی-گاز` مانده با آزمون «صفر منطق» (MODULES §ج) سنجیده می‌شود | پس از ۵ | — | — |
 
 **باقی‌مانده‌ی منطق پس از موج ۵ (تصمیم بعدی ARC):** ثبت پرسنل/عضویت و احراز هویت (`lib/identity`، `IdentityCheck`، `IdentityBatch`)، سود و زیان (`app/api/profit-loss`، `Revenue`)، ترازنامه (`lib/finance`). نامزد: پکیج «عضویت» (پرسنل + احراز) که سهام و کسر هر دو مصرف می‌کنند. تا آن تصمیم این‌ها در etebar می‌مانند و پوسته «نازک» نیست — صریح، نه پنهان.
 
@@ -77,7 +78,7 @@ payroll **اپ فیش حقوقی** است، نه کسر از حقوق: کسور�
 همان «خطای اول» سعید: دو نیمه‌ی یک محصول. aatilis-panel سرویس هاستینگ است؛ `onboarding-uzify` و `aatilis-panel/app/(public)/landing` هر دو لندینگ همان محصول‌اند.
 
 1. لندینگ هر دو روی `@atlas/landing` (پس از موج ۱ پایلوت = مصرف‌کننده‌ی دوم ⇒ پکیج از `experimental` بیرون می‌آید).
-2. پوسته‌ی «یوزیفای» یک اپ است. حالت استقرارش (MODULES §الف) پیش از کارت سنجیده شود. **پیشنهاد:** `aatilis-panel` به سرویس هاستینگ + پکیج تبدیل شود و پوسته‌ی «یوزیفای» (slug ی `uzify`) آن‌ها را با لندینگ سوار کند. `apps/onboarding-uzify` پس از انتقال بازنشسته می‌شود (الگوی `project_kalapix_retirement`).
+2. پوسته‌ی «یوزیفای» یک اپ است. حالت استقرارش (MODULES §الف) پیش از کارت سنجیده شود. **پیشنهاد:** `aatilis-panel` به سرویس هاستینگ + پکیج تبدیل شود و پوسته‌ی «یوزیفای» (پوشه‌ی `apps/یوزیفای`) آن‌ها را با لندینگ سوار کند. `apps/onboarding-uzify` پس از انتقال بازنشسته می‌شود (الگوی `project_kalapix_retirement`).
 3. `AGENTS.md` دیگر `onboarding-uzify` را «مرجع صفحه‌های عمومی SEO» نخواند؛ مرجع `@atlas/landing` شود.
 
 کارت‌های این دو پس از بستن موج ۲ پایلوت نوشته می‌شوند.
