@@ -7,6 +7,7 @@ import { getIdentityStatus, isFatherNameLocked, isIdentityCurrent } from '@/lib/
 import { getShareEligibility } from '@/lib/personnel/share-eligibility'
 import { getIdentityProblems } from '@/lib/identity/identity-problems'
 import { getLastCheckOutcomes } from '@/lib/identity/last-check-outcomes'
+import { getSabtAhvalLockStatus } from '@/lib/identity/sabt-ahval-lock'
 import { normalizePersianText } from '@atlas/excel-import'
 import { toJalaliBirthDate } from '@atlas/kyc/utils'
 import { IRAN_GEO, citiesOfProvince } from '@/lib/constants/iran-geo'
@@ -32,6 +33,9 @@ export async function GET() {
   if (!personnel) return jsonError('اطلاعات پرسنلی شما یافت نشد', 404)
 
   const lastOutcomes = await getLastCheckOutcomes(personnel.id)
+  const sabtAhvalLock = personnel.nationalCode
+    ? await getSabtAhvalLockStatus({ nationalCode: personnel.nationalCode, personnelId: personnel.id })
+    : null
 
   return NextResponse.json({
     success: true,
@@ -67,7 +71,7 @@ export async function GET() {
       attendanceStatus: personnel.attendanceStatus,
       shareEligibility: await getShareEligibility(personnel),
       // SHAREHOLDER_REGISTER.md §۵.۲: بنر مشکلات پروفایل/احراز — برای هر سهامدار حتی بدون نیاز به خرید
-      identityProblems: getIdentityProblems({ ...personnel, ...lastOutcomes }),
+      identityProblems: getIdentityProblems({ ...personnel, ...lastOutcomes, sabtAhvalLocked: sabtAhvalLock?.locked ?? false }),
     },
   })
 }

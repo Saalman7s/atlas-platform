@@ -12,6 +12,7 @@ import { getTenantName } from '@/lib/organization/tenant-name'
 import { verifiedPersonnelData, normalizedRegistryNames, type RegistryNames } from '@/lib/identity/apply-verification'
 import { jalaliBirthDateToGregorian } from '@/lib/identity/jalali-birth-date'
 import { resolveMobileConflicts, IdentityMobileConflictError } from '@/lib/identity/mobile-conflict'
+import { getSabtAhvalLockStatus, SABT_AHVAL_LOCK_MESSAGE } from '@/lib/identity/sabt-ahval-lock'
 import type { Prisma } from '@prisma/etebar-client'
 
 /**
@@ -87,6 +88,14 @@ export async function POST(req: NextRequest) {
   // بر اساس `personnel.userId` تصمیم می‌گیرد رکورد تازه بسازد یا حساب موجود را منتقل کند.
   const isAccountRecovery = !!personnel.userId
 
+  // قفل تلاش‌های self-service ثبت احوال (درخواست سعید) — بعد از ۳ شکست NOT_MATCHED برای این
+  // کد ملی، تلاش بعدی مسدود است تا مدیر ریست کند؛ جدا از rate-limit.ts (آن ۲۴ساعته و هر دو چک را
+  // می‌بیند، این یکی دائمی و فقط ثبت احوال)
+  const sabtAhvalLock = await getSabtAhvalLockStatus({ nationalCode, personnelId: personnel.id })
+  if (sabtAhvalLock.locked) {
+    return NextResponse.json({ success: false, error: 'SABT_AHVAL_LOCKED', message: SABT_AHVAL_LOCK_MESSAGE }, { status: 423 })
+  }
+
   // احراز هویت در ثبت‌نام همیشه enforce است (PACK.md تصمیم ۵) — getIdentityModeRegistration
   // دیگر 'off' برنمی‌گرداند، پس شرط‌های قبلی به فراخوانی بی‌قیدوشرط تبدیل شدند.
   const mode = await getIdentityModeRegistration()
@@ -144,6 +153,12 @@ async function registerOffRosterPersonnel(
 
   const organization = await db.organization.findFirst({ select: { id: true, name: true } })
   if (!organization) return jsonError('سازمانی در سامانه یافت نشد — با پشتیبانی تماس بگیرید', 500)
+
+  // قفل تلاش‌های self-service ثبت احوال — بدون رکورد `Personnel`، فقط با کد ملی شمرده می‌شود
+  const sabtAhvalLock = await getSabtAhvalLockStatus({ nationalCode })
+  if (sabtAhvalLock.locked) {
+    return NextResponse.json({ success: false, error: 'SABT_AHVAL_LOCKED', message: SABT_AHVAL_LOCK_MESSAGE }, { status: 423 })
+  }
 
   // احراز هویت در ثبت‌نام همیشه enforce است (PACK.md تصمیم ۵) — همان mode پرسنل فهرستی
   const mode = await getIdentityModeRegistration()

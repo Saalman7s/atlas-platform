@@ -9,11 +9,13 @@
 import { isValidNationalCode } from '@atlas/kyc/utils'
 import { isIdentityCurrent, isMobileCurrent, type IdentitySnapshotPersonnel } from './status'
 import { isProfileComplete, type ProfileSubset } from '../utils/personnel-profile'
+import { SABT_AHVAL_LOCK_MESSAGE } from './sabt-ahval-lock'
 
 export type IdentityProblemCode =
   | 'NATIONAL_CODE_INVALID'
   | 'IDENTITY_NOT_VERIFIED'
   | 'IDENTITY_NOT_MATCHED'
+  | 'SABT_AHVAL_LOCKED'
   | 'MOBILE_NOT_OWNED'
   | 'PROFILE_FIELDS_MISSING'
   | 'NEEDS_REVIEW'
@@ -33,6 +35,8 @@ export type IdentityProblemsPersonnel = IdentitySnapshotPersonnel &
     lastIdentityOutcome?: LastCheckOutcome
     /** نتیجهٔ آخرین ردیف `IdentityCheck` نوع MOBILE_OWNERSHIP این پرسنل */
     lastMobileOutcome?: LastCheckOutcome
+    /** `sabt-ahval-lock.ts` — بعد از ۳ شکست ثبت احوال، تلاش self-service مسدود است */
+    sabtAhvalLocked?: boolean
   }
 
 const MESSAGES: Record<IdentityProblemCode, { message: string; action: string }> = {
@@ -47,6 +51,10 @@ const MESSAGES: Record<IdentityProblemCode, { message: string; action: string }>
   IDENTITY_NOT_MATCHED: {
     message: 'کد ملی و تاریخ تولد با اطلاعات ثبت احوال مطابقت ندارد.',
     action: 'اصلاح تاریخ تولد یا استعلام مجدد',
+  },
+  SABT_AHVAL_LOCKED: {
+    message: SABT_AHVAL_LOCK_MESSAGE,
+    action: 'تماس با پشتیبانی',
   },
   IDENTITY_NOT_VERIFIED: {
     message: 'هویت این فرد هنوز با ثبت احوال تأیید نشده است.',
@@ -74,6 +82,9 @@ export function getIdentityProblems(p: IdentityProblemsPersonnel): IdentityProbl
 
   if (!p.nationalCode || !isValidNationalCode(p.nationalCode)) {
     problems.push(problem('NATIONAL_CODE_INVALID'))
+  } else if (p.sabtAhvalLocked) {
+    // قفل مقدم بر پیام عمومی «عدم تطابق» است — به کاربر می‌گوید چرا تلاش دوباره هم جواب نمی‌دهد
+    problems.push(problem('SABT_AHVAL_LOCKED'))
   } else if (!isIdentityCurrent(p)) {
     problems.push(problem(p.lastIdentityOutcome === 'NOT_MATCHED' ? 'IDENTITY_NOT_MATCHED' : 'IDENTITY_NOT_VERIFIED'))
   }

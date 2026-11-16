@@ -209,6 +209,7 @@ export default function CompleteProfilePage() {
               birthDate={birthDate}
               mobile={profile.mobile}
               nationalCodeLocked={profile.nationalCodeLocked}
+              sabtAhvalLocked={profile.identityProblems.some((p) => p.code === 'SABT_AHVAL_LOCKED')}
               onVerified={loadProfile}
             />
 

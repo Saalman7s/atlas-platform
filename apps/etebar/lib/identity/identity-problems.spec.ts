@@ -50,6 +50,13 @@ describe('getIdentityProblems', () => {
     expect(problems.map((p) => p.code)).toContain('IDENTITY_NOT_VERIFIED')
   })
 
+  it('sabtAhvalLocked=true → SABT_AHVAL_LOCKED به‌جای IDENTITY_NOT_MATCHED', () => {
+    const problems = getIdentityProblems(
+      personnel({ identityVerifiedAt: null, lastIdentityOutcome: 'NOT_MATCHED', sabtAhvalLocked: true }),
+    )
+    expect(problems.map((p) => p.code)).toEqual(['SABT_AHVAL_LOCKED'])
+  })
+
   it('موبایل تأییدنشده و آخرین شاهکار NOT_MATCHED → MOBILE_NOT_OWNED', () => {
     const problems = getIdentityProblems(personnel({ mobileVerifiedAt: null, lastMobileOutcome: 'NOT_MATCHED' }))
     expect(problems.map((p) => p.code)).toContain('MOBILE_NOT_OWNED')

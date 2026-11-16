@@ -25,10 +25,12 @@ interface Props {
   mobile: string | null
   /** true ⇒ کد ملی احرازشده، فقط مدیر عوضش می‌کند */
   nationalCodeLocked: boolean
+  /** true ⇒ ۳ شکست ثبت احوال برای این کد ملی — دکمهٔ استعلام غیرفعال؛ بنر بالای فرم پیام و راه تماس را نشان می‌دهد */
+  sabtAhvalLocked?: boolean
   onVerified: () => void
 }
 
-export function IdentityVerificationCard({ identityStatus, identityVerifiedAt, nationalCode, birthDate, mobile, nationalCodeLocked, onVerified }: Props) {
+export function IdentityVerificationCard({ identityStatus, identityVerifiedAt, nationalCode, birthDate, mobile, nationalCodeLocked, sabtAhvalLocked, onVerified }: Props) {
   const { t } = useTranslation()
   const org = useTenantName()
   const [consent, setConsent] = useState(false)
@@ -59,7 +61,7 @@ export function IdentityVerificationCard({ identityStatus, identityVerifiedAt, n
     onError: (e: Error) => toast.error(e.message),
   })
 
-  const canVerify = /^\d{10}$/.test(currentCode) && !!birthDate && !!mobile && consent
+  const canVerify = /^\d{10}$/.test(currentCode) && !!birthDate && !!mobile && consent && !sabtAhvalLocked
 
   return (
     <Card data-testid="identity-verification-card">
