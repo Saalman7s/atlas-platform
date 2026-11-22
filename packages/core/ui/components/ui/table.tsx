@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils';
 
 function Table({ className, ...props }: React.HTMLAttributes<HTMLTableElement>) {
   return (
-    <div data-slot="table-wrapper" className="relative w-full overflow-auto">
+    <div data-slot="table-wrapper" className="relative w-full overflow-auto min-w-0">
       <table data-slot="table" className={cn('w-full caption-bottom text-foreground text-sm', className)} {...props} />
     </div>
   );

@@ -30,7 +30,7 @@ export function DashboardLayout({ children, creditModuleEnabled = true }: { chil
   return (
     <CreditModuleProvider enabled={creditModuleEnabled}>
       {!isMobile && <Sidebar />}
-      <div className="wrapper flex grow flex-col">
+      <div className="wrapper flex grow flex-col min-w-0">
         <Header />
         <main className="grow pt-5" role="content">
           {children}

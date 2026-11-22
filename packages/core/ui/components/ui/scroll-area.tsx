@@ -15,7 +15,7 @@ function ScrollArea({
   viewportClassName?: string;
 }) {
   return (
-    <ScrollAreaPrimitive.Root data-slot="scroll-area" className={cn('relative overflow-hidden', className)} {...props}>
+    <ScrollAreaPrimitive.Root data-slot="scroll-area" className={cn('relative overflow-hidden min-w-0', className)} {...props}>
       <ScrollAreaPrimitive.Viewport
         ref={viewportRef}
         className={cn('h-full w-full rounded-[inherit]', viewportClassName)}
