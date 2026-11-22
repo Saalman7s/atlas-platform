@@ -9,7 +9,7 @@ import { Tabs as TabsPrimitive } from 'radix-ui';
 const tabsListVariants = cva('flex items-center', {
   variants: {
     variant: {
-      default: 'bg-accent p-1 overflow-x-auto',
+      default: 'bg-accent p-1 overflow-x-auto max-w-full min-w-0',
       button: 'flex-wrap',
       line: 'border-b border-border flex-wrap',
     },
@@ -146,7 +146,7 @@ const TabsContext = React.createContext<TabsContextType>({
 
 // Components
 function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Root>) {
-  return <TabsPrimitive.Root data-slot="tabs" className={cn('', className)} {...props} />;
+  return <TabsPrimitive.Root data-slot="tabs" className={cn('min-w-0 max-w-full', className)} {...props} />;
 }
 
 function TabsList({

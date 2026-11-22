@@ -69,10 +69,10 @@ export default async function OrganizationsPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {orgs.map((org) => (
-              <Card key={org.id} className="flex flex-col">
+              <Card key={org.id} className="flex flex-col min-w-0">
                 <CardContent className="pt-6 pb-4 px-5 flex flex-col gap-4 grow">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div className={`size-12 rounded-lg flex items-center justify-center shrink-0 ${typeBg[org.type] ?? 'bg-muted text-muted-foreground'}`}>
                         <Building2 className="size-6" />
                       </div>
