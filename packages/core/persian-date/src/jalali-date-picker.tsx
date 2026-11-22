@@ -124,9 +124,12 @@ export function JalaliDatePicker({
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          {/* end-0 (= right:0 in RTL) anchors the popup's inline-end to the containing block's
-              inline-end, so it always grows leftward and never overflows the viewport right edge.
-              max-w-[calc(100vw-16px)] is a safety net for very narrow containing blocks (ETB-M25). */}
+          {/* `end-0` (inset-inline-end:0) anchors the popup's inline-end edge to the containing
+              block's inline-end edge. Because the popup itself carries `dir="rtl"`, `end-0`
+              resolves to the physical `right` property regardless of the page's direction, so
+              the popup always grows toward the inline-start (left in RTL/Persian) and never
+              overflows the viewport's inline-end edge. max-w-[calc(100vw-16px)] is a safety
+              net for very narrow containing blocks (ETB-M25). */}
           <div className="absolute z-50 mt-1 end-0 max-w-[calc(100vw-16px)] rounded-md border border-border bg-popover shadow-md" dir="rtl">
             <Calendar
               value={selectedDate}
