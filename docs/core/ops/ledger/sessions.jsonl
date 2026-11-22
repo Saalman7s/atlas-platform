@@ -735,3 +735,8 @@
 {"date": "2026-11-22", "code": "CORE-M85", "app": "core", "status": "closed", "closed_at": "2026-11-22T18:05:27+00:00", "note": "STALE — بسته به دستور سعید (PMO-M44، 1405-09-01)"}
 {"date": "2026-11-22", "code": "ETB-M24", "app": "etebar", "status": "closed", "closed_at": "2026-11-22T18:05:27+00:00", "note": "STALE — بسته به دستور سعید (PMO-M44، 1405-09-01)"}
 {"date": "2026-11-22", "code": "PMO-M43", "app": "pmo", "status": "closed", "closed_at": "2026-11-22T18:05:27+00:00", "note": "STALE — بسته به دستور سعید (PMO-M44، 1405-09-01)"}
+{"date": "2026-11-22", "code": "CORE-M89", "app": "core", "title": "رفع مشکلات بنیاد در حضور سعید (DVO-M13)", "status": "closed", "closed_at": "2026-11-22T21:27:59+00:00", "commits": ["aatilis_ops:f0a0651"], "note": "pve1 برگشت (کابل)؛ VM103 تعمیر ارتقای 26.04؛ VM102 MSI+balloon0؛ مانده: sda pve3، IP ثابت"}
+{"date": "2026-11-22", "code": "ETB-M25", "app": "etebar", "title": "مدیر — اعتبار / deploy اصلاحات ETB-M24 روی سرور تعاونی (ETB-M25)", "status": "open", "claimed_at": "2026-11-22T21:36:24+00:00"}
+{"date": "2026-11-22", "code": "PMO-M45", "app": "pmo", "title": "کارسپاری (PMO-M45)", "status": "open", "claimed_at": "2026-11-22T21:36:54+00:00"}
+{"date": "2026-11-22", "code": "PMO-M44", "app": "pmo", "title": "کارسپاری (PMO-M44)", "status": "closed", "closed_at": "2026-11-22T21:36:59+00:00", "commits": ["8315a33c", "1f26da0", "85a0679", "1f49c4c", "2a66c8c"], "note": "تحویل به PMO-M45 d49f9633؛ DVO-M13 و ETB-M25 ساخته شد"}
+{"date": "2026-11-22", "code": "PMO-M44", "app": "pmo", "status": "closed", "closed_at": "2026-11-22T21:36:59+00:00"}
