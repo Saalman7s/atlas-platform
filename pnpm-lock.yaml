@@ -450,7 +450,7 @@ importers:
         version: link:../../packages/core/database
       '@atlas/persian-date':
         specifier: workspace:*
-        version: link:../../packages/core/persian-date
+        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
       '@atlas/s3':
         specifier: workspace:*
         version: link:../../packages/core/s3
@@ -745,7 +745,7 @@ importers:
         version: link:../../packages/core/database
       '@atlas/persian-date':
         specifier: workspace:*
-        version: link:../../packages/core/persian-date
+        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
       '@atlas/types':
         specifier: workspace:*
         version: link:../../packages/core/types
@@ -896,7 +896,7 @@ importers:
         version: link:../../packages/core/offline
       '@atlas/persian-date':
         specifier: workspace:*
-        version: link:../../packages/core/persian-date
+        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
       '@atlas/persian-text':
         specifier: workspace:*
         version: link:../../packages/core/persian-text
@@ -1161,7 +1161,7 @@ importers:
         version: link:../../packages/core/export
       '@atlas/persian-date':
         specifier: workspace:*
-        version: link:../../packages/core/persian-date
+        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
       '@atlas/persian-text':
         specifier: workspace:*
         version: link:../../packages/core/persian-text
@@ -1375,7 +1375,7 @@ importers:
         version: link:../../packages/core/og
       '@atlas/persian-date':
         specifier: workspace:*
-        version: link:../../packages/core/persian-date
+        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
       '@atlas/print':
         specifier: workspace:*
         version: link:../../packages/core/print
@@ -1637,7 +1637,7 @@ importers:
         version: link:../../packages/core/database
       '@atlas/persian-date':
         specifier: workspace:*
-        version: link:../../packages/core/persian-date
+        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
       '@atlas/ui':
         specifier: workspace:*
         version: link:../../packages/core/ui
@@ -1749,7 +1749,7 @@ importers:
         version: link:../../packages/core/kyc
       '@atlas/persian-date':
         specifier: workspace:*
-        version: link:../../packages/core/persian-date
+        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
       '@atlas/sms':
         specifier: workspace:*
         version: link:../../packages/core/sms
@@ -2003,7 +2003,7 @@ importers:
         version: link:../../packages/core/database
       '@atlas/persian-date':
         specifier: workspace:*
-        version: link:../../packages/core/persian-date
+        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
       '@atlas/s3':
         specifier: workspace:*
         version: link:../../packages/core/s3
@@ -2205,7 +2205,7 @@ importers:
     dependencies:
       '@atlas/persian-date':
         specifier: workspace:*
-        version: link:../../packages/core/persian-date
+        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
       '@atlas/ui':
         specifier: workspace:*
         version: link:../../packages/core/ui
@@ -2389,7 +2389,7 @@ importers:
         version: link:../../packages/core/messenger
       '@atlas/persian-date':
         specifier: workspace:*
-        version: link:../../packages/core/persian-date
+        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
       '@atlas/s3':
         specifier: workspace:*
         version: link:../../packages/core/s3
@@ -2522,7 +2522,7 @@ importers:
         version: link:../../packages/core/entitlements
       '@atlas/persian-date':
         specifier: workspace:*
-        version: link:../../packages/core/persian-date
+        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
       '@atlas/print':
         specifier: workspace:*
         version: link:../../packages/core/print
@@ -3108,6 +3108,9 @@ importers:
       clsx:
         specifier: '>=2'
         version: 2.1.1
+      jalaali-js:
+        specifier: 2.0.1
+        version: 2.0.1
       react:
         specifier: '>=18'
         version: 19.2.4
@@ -3185,7 +3188,7 @@ importers:
     dependencies:
       '@atlas/persian-date':
         specifier: workspace:*
-        version: link:../persian-date
+        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
       '@radix-ui/react-context-menu':
         specifier: 2.2.16
         version: 2.2.16(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -9451,6 +9454,10 @@ packages:
 
   jackspeak@3.4.3:
     resolution: {integrity: sha512-OGlZQpz2yfahA/Rd1Y8Cd9SIEsqvXkLVoSw/cgwhnhFMDbsQFeZYoJJ7bIZBS9BcamUW96asq/npPWugM+RQBw==}
+
+  jalaali-js@2.0.1:
+    resolution: {integrity: sha512-qzTmjw6lZ3V4znyNA8ceYoGgFR+CcF+xEfIYZNcK2ZR0mzdMpMZ6iAcdRPvMgxUVdPMh6QLWCANpTcCJow2U+Q==}
+    engines: {node: '>=20'}
 
   jest-changed-files@30.4.1:
     resolution: {integrity: sha512-IuctmYrxi21iOSOaIXpJWalHyPAsVv0GeBHKDn8C1CA4W5htHn7INL+wdnL4Bo0+olEndvAFkmb++tIQJG+vvg==}
@@ -17561,7 +17568,7 @@ snapshots:
       '@next/eslint-plugin-next': 16.2.10
       eslint: 9.39.4(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.4(jiti@2.7.0))
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.4(jiti@2.7.0)))(eslint@9.39.4(jiti@2.7.0))
       eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.4(jiti@2.7.0))
       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.4(jiti@2.7.0))
       eslint-plugin-react: 7.37.5(eslint@9.39.4(jiti@2.7.0))
@@ -17588,7 +17595,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.4(jiti@2.7.0)):
+  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.4(jiti@2.7.0)))(eslint@9.39.4(jiti@2.7.0)):
     dependencies:
       '@nolyfill/is-core-module': 1.0.39
       debug: 4.4.3
@@ -17603,6 +17610,21 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.4(jiti@2.7.0)):
+    dependencies:
+      '@nolyfill/is-core-module': 1.0.39
+      debug: 4.4.3
+      eslint: 9.39.4(jiti@2.7.0)
+      get-tsconfig: 4.14.0
+      is-bun-module: 2.0.0
+      stable-hash: 0.0.5
+      tinyglobby: 0.2.17
+      unrs-resolver: 1.12.2
+    optionalDependencies:
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.56.0(eslint@9.39.4(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.4(jiti@2.7.0))
+    transitivePeerDependencies:
+      - supports-color
+
   eslint-module-utils@2.14.0(@typescript-eslint/parser@8.56.0(eslint@9.39.4(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.4(jiti@2.7.0)):
     dependencies:
       debug: 3.2.7
@@ -17611,6 +17633,16 @@ snapshots:
       eslint: 9.39.4(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.4(jiti@2.7.0))
+    transitivePeerDependencies:
+      - supports-color
+
+  eslint-module-utils@2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.4(jiti@2.7.0)))(eslint@9.39.4(jiti@2.7.0)))(eslint@9.39.4(jiti@2.7.0)):
+    dependencies:
+      debug: 3.2.7
+    optionalDependencies:
+      eslint: 9.39.4(jiti@2.7.0)
+      eslint-import-resolver-node: 0.3.10
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.4(jiti@2.7.0)))(eslint@9.39.4(jiti@2.7.0))
     transitivePeerDependencies:
       - supports-color
 
@@ -17654,7 +17686,7 @@ snapshots:
       doctrine: 2.1.0
       eslint: 9.39.4(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
-      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.56.0(eslint@9.39.4(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.4(jiti@2.7.0))
+      eslint-module-utils: 2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.4(jiti@2.7.0)))(eslint@9.39.4(jiti@2.7.0)))(eslint@9.39.4(jiti@2.7.0))
       hasown: 2.0.4
       is-core-module: 2.16.2
       is-glob: 4.0.3
@@ -18629,6 +18661,8 @@ snapshots:
       '@isaacs/cliui': 8.0.2
     optionalDependencies:
       '@pkgjs/parseargs': 0.11.0
+
+  jalaali-js@2.0.1: {}
 
   jest-changed-files@30.4.1:
     dependencies:

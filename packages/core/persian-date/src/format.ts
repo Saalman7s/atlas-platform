@@ -1,3 +1,5 @@
+import { toGregorian as jalaaliToGregorian, toJalaali as jalaaliToJalali } from 'jalaali-js'
+
 export function toJalali(date: string | Date | null | undefined): string {
   if (!date) return '—'
   const d = date instanceof Date ? date : new Date(date)
@@ -58,41 +60,41 @@ export function getJalaliMonth(date: Date = new Date()): number {
 }
 
 /**
- * تبدیل تاریخ شمسی به میلادی
+ * روز شمسی (۱ تا ۳۱) برای یک لحظه‌ی مشخص، در تایم‌زون تهران.
+ * @param date تاریخ میلادی (لحظه، نه تاریخ تقویمی خام — برای تاریخ تقویمی محض از
+ * `gregorianToJalali` استفاده کنید که وابسته به تایم‌زون نیست)
+ */
+export function getJalaliDay(date: Date = new Date()): number {
+  const jalaliStr = date.toLocaleDateString('fa-IR', { day: 'numeric', timeZone: 'Asia/Tehran' })
+  const day = parseInt(jalaliStr.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d).toString()))
+  return isNaN(day) ? 1 : day
+}
+
+/**
+ * تبدیل تاریخ شمسی به میلادی — محاسبه‌ی تقویمی محض با الگوریتم Borkowski (`jalaali-js`)، بدون
+ * هیچ Date/تایم‌زونی؛ منبع اقتدار یکتا برای این تبدیل در کل پلتفرم (ETB-M25-06). قبلاً اینجا از
+ * `react-date-object/calendars/persian` استفاده می‌شد که نوروز ۱۳۰۹ و ۱۳۴۲ را یک روز دیر حساب
+ * می‌کرد (فرمول کسری سال‌کبیسه‌ی آن کتابخانه)؛ `jalaali-js` با ICU/Intl (`ca-persian`) و تقویم
+ * رسمی/ثبت احوال روی هر نوروز از ۱۱۷۸ تا ۱۵۰۲ یکی است.
  * @param jYear سال شمسی
  * @param jMonth ماه شمسی (1-12)
  * @param jDay روز شمسی
  * @returns تاریخ میلادی
  */
 export function toGregorian(jYear: number, jMonth: number, jDay: number): { year: number; month: number; day: number } {
-  // استفاده از react-date-object برای تبدیل دقیق
-  // این کتابخانه همان کتابخانه‌ای است که در JalaliDatePicker استفاده می‌شود
-  try {
-    // استفاده از import داینامیک در سمت سرور
-    // نکته: کالندرهای react-date-object (بر خلاف خودِ DateObject) با .default اکسپورت نمی‌شن —
-    // قبلاً اینجا `.default` اضافه اشتباهاً باعث می‌شد calendar همیشه undefined بشه و DateObject
-    // بی‌صدا به gregorian fallback کنه، یعنی عملاً هیچ تبدیلی انجام نمی‌شد (اعداد شمسی/میلادی قاطی می‌شدن)
-    const DateObject = require('react-date-object').default
-    const persian = require('react-date-object/calendars/persian')
-    
-    const jalaliDate = new DateObject({
-      year: jYear,
-      month: jMonth,
-      day: jDay,
-      calendar: persian
-    })
-    
-    const gregorianDate = jalaliDate.toDate()
-    
-    return {
-      year: gregorianDate.getFullYear(),
-      month: gregorianDate.getMonth() + 1, // JavaScript month is 0-based
-      day: gregorianDate.getDate()
-    }
-  } catch (error) {
-    // Fallback: استفاده از الگوریتم ساده در صورت عدم دسترسی به کتابخانه
-    console.error('Error in toGregorian:', error)
-    // برای سادگی، فرض می‌کنیم تاریخ میلادی همان تاریخ شمسی + 621 سال است (تقریبی)
-    return { year: jYear + 621, month: jMonth, day: jDay }
-  }
+  const { gy, gm, gd } = jalaaliToGregorian(jYear, jMonth, jDay)
+  return { year: gy, month: gm, day: gd }
+}
+
+/**
+ * تبدیل تاریخ میلادی به شمسی — جهت معکوس `toGregorian`، همان الگوریتم و همان بدون‌تایم‌زون بودن.
+ * برای یک تاریخ تقویمی محض (نه یک لحظه/timestamp) از این تابع استفاده کنید، نه `Intl`/`Date`.
+ * @param gYear سال میلادی
+ * @param gMonth ماه میلادی (1-12)
+ * @param gDay روز میلادی
+ * @returns تاریخ شمسی
+ */
+export function gregorianToJalali(gYear: number, gMonth: number, gDay: number): { year: number; month: number; day: number } {
+  const { jy, jm, jd } = jalaaliToJalali(gYear, gMonth, gDay)
+  return { year: jy, month: jm, day: jd }
 }

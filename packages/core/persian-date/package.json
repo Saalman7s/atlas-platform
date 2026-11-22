@@ -8,10 +8,13 @@
     ".": "./src/index.ts"
   },
   "peerDependencies": {
-    "react": ">=18",
     "clsx": ">=2",
-    "tailwind-merge": ">=2",
+    "react": ">=18",
     "react-date-object": ">=2",
-    "react-multi-date-picker": ">=4"
+    "react-multi-date-picker": ">=4",
+    "tailwind-merge": ">=2"
+  },
+  "dependencies": {
+    "jalaali-js": "2.0.1"
   }
 }
