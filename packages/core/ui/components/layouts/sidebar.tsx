@@ -10,9 +10,13 @@ import { useIsMobile } from '../../hooks/use-mobile'
 
 // Literal class maps — Tailwind scans static strings; never use template literals
 // like `${bp}:fixed` or the scanner cannot see the class.
+// `hidden` on mobile prevents the sidebar from flowing in the document
+// on SSR (where useIsMobile() returns false and the sidebar IS in the initial
+// HTML). Without it, a 280 px block sits in the flex body on a 375 px viewport,
+// pushing total scrollWidth to ~585 px before any JS has run.
 const wrapperClasses = {
-  lg: 'lg:border-e lg:border-border lg:fixed lg:top-0 lg:bottom-0 lg:z-20 lg:flex',
-  md: 'md:border-e md:border-border md:fixed md:top-[var(--header-height)] md:bottom-0 md:z-20 md:flex lg:top-0',
+  lg: 'hidden lg:border-e lg:border-border lg:fixed lg:top-0 lg:bottom-0 lg:z-20 lg:flex',
+  md: 'hidden md:border-e md:border-border md:fixed md:top-[var(--header-height)] md:bottom-0 md:z-20 md:flex lg:top-0',
 } as const
 
 const headerClasses = {
