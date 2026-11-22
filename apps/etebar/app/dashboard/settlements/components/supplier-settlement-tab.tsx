@@ -108,11 +108,11 @@ export function SupplierSettlementTab() {
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <CardTitle>تسویه فروشگاه‌ها</CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0 max-w-full">
             <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-              <SelectTrigger className="w-[200px]">
+              <SelectTrigger className="w-[200px] max-w-full">
                 <SelectValue placeholder="انتخاب ماه" />
               </SelectTrigger>
               <SelectContent>

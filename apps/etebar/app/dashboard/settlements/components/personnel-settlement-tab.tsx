@@ -107,11 +107,11 @@ export function PersonnelSettlementTab() {
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <CardTitle>کسر از حقوق پرسنل</CardTitle>
           <div className="flex items-center gap-2">
             <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-              <SelectTrigger className="w-[200px]">
+              <SelectTrigger className="w-[200px] max-w-full">
                 <SelectValue placeholder="انتخاب ماه" />
               </SelectTrigger>
               <SelectContent>

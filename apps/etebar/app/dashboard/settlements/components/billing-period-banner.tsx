@@ -62,8 +62,8 @@ export function BillingPeriodBanner() {
   return (
     <div className="space-y-3 mb-5">
       <Card className={currentPeriodClosed ? 'border-muted' : 'border-primary/30 bg-primary/5'}>
-        <CardContent className="flex items-center justify-between gap-3 py-4">
-          <div className="flex items-center gap-2 text-sm">
+        <CardContent className="flex items-center justify-between flex-wrap gap-3 py-4">
+          <div className="flex items-center flex-wrap gap-2 text-sm min-w-0">
             <KeenIcon icon="calendar" className="text-primary" />
             <span>دوره‌ی مالی جاری: <span className="font-medium">{currentPeriod.label}</span></span>
             <span className={currentPeriodClosed ? 'text-muted-foreground text-xs' : 'text-primary text-xs font-medium'}>
