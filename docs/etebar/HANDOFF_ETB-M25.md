@@ -28,3 +28,23 @@
 4. `ssh tavonigas-remote` (پورت عمومی 2082) رد می‌شود. راه کارکننده ProxyCommand از طریق `root@10.0.0.5` (pve1) است. انتقال ایمیج: روی pve1 `ssh saeed@192.168.100.71 'sudo docker save …' | pct exec 201 -- docker load` (~۹۰ ثانیه).
 5. `Sheet` ی منوی موبایل در `bottom-nav.tsx` هنوز `side="left"` فیزیکی دارد.
 6. ARC-M1 در کارتابلش خبر گرفت. پایلوت etebar آزاد است.
+
+## موج jalaali-js (پس از deploy ۲)
+- **`55fde2d9`:** موتور `packages/core/persian-date` به `jalaali-js@2.0.1` رفت (تقویم سفارشی `src/calendars/persian-jalaali.ts`) و hack ی `intlVerifiedIso` حذف شد.
+- **`57793a71`:** همه‌ی محاسبه‌ی شمسی etebar به پکیج رفت (grep در `apps/etebar` صفر). `@atlas/kyc` هم روی همان موتور رفت.
+- **`2bfff1e1`:** `check-exports.ts`. **`8976cdde`:** `docs/core/persian-date/MIGRATION.md` (نقشه‌ی شبک، وکیل‌یار و بازار + دو باگ بازار و وکیل‌یار).
+- **هم‌ارزی قدیم و جدید:** ۲۲۰۸۰ حالت، ۰ اختلاف. round-trip ۴۴۱۹۵ و exports ۱۴۷۶۲ تاریخ، همه سبز.
+- **deploy ۳:** دستیار ETB-M25-09 آن را با دو دروازه انجام داد: ۱) هم‌ارزی، ۲) سنجش زنده‌ی انتخابگر روی dev (فایل `jobs/fa89259c/tmp/jalali/LIVE_OK`/`LIVE_FAIL`). نتیجه در بخش «deploy ۳» زیر است. اگر آن بخش نیست، deploy ۳ نرفته و prod روی `c702a034` است.
+
+## کار اول جانشین (تصمیم سعید ۱۴۰۵/۰۹/۰۲): یکی کردن prod با main
+- prod الان شاخه‌ی جدای cherry-pick است (`jobs/fa89259c/tmp/etbm25-src`). از ETB-M21 کامیت‌های `@atlas/ui` و بارنامه ی main عمداً وارد نشده بودند.
+- فاصله‌ی فعلی: در `apps/etebar` فقط فایل‌های موج jalaali. در `packages/` ۹۵ فایل: `ui` ۱۱ و `database` ۲۰؛ بقیه پکیج‌هایی است که etebar مصرف نمی‌کند. ۳۲۶ کامیت از merge-base.
+- **گام‌ها:**
+  1. فهرست پکیج‌هایی که etebar واقعاً import می‌کند و diff ی آن‌ها بین prod و main.
+  2. migrationهای etebar در main نسبت به `_prisma_migrations` ی prod (باید ۰ باشد).
+  3. تست مرورگر کامل موج روی dev (impl-tester).
+  4. build از main روی forge، در پوشه‌ی تازه.
+  5. deploy با بکاپ و tag برگشت.
+- از آن به بعد همیشه از main deploy شود و cherry-pick کنار برود.
+- **مسیر build/deploy:** forge در `/data/src/<پوشه‌ی تازه>` (نه `/data/src/atlas-platform` که فایل کهنه دارد). انتقال روی pve1 با `ssh saeed@192.168.100.71 'sudo docker save …' | pct exec 201 -- docker load`. LXC با ProxyCommand از `root@10.0.0.5` (پورت عمومی 2082 رد می‌شود).
+- **باز دیگر:** تایمر هفتگی `docker builder prune` روی forge (منتظر سعید)، `Sheet side="left"` در `bottom-nav.tsx`، مهاجرت شبک، وکیل‌یار و بازار به پکیج (با مدیران خودشان، طبق MIGRATION.md).
