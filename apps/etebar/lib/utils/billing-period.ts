@@ -1,4 +1,4 @@
-import { getJalaliYear, getJalaliMonth, toGregorian } from '@atlas/persian-date'
+import { addJalaliMonths, getJalaliDay, getJalaliMonth, getJalaliYear, jalaliMonthName, toGregorian, type JalaliYearMonth } from '@atlas/persian-date'
 
 /**
  * دوره‌ی مالی: از ۱۰م هر ماه شمسی تا ۱۰م ماه بعد (چون مالی ۱۸م هر ماه لیست را می‌خواهد).
@@ -14,25 +14,8 @@ export interface BillingPeriod {
   label: string
 }
 
-const PERSIAN_MONTH_NAMES = [
-  'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
-]
-
-function jalaliDayOfMonth(date: Date): number {
-  const parts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', timeZone: 'Asia/Tehran' }).formatToParts(date)
-  const persianToEnglish = (str: string) => {
-    const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
-    return str.replace(/[۰-۹]/g, (d) => persianDigits.indexOf(d).toString())
-  }
-  return parseInt(persianToEnglish(parts.find((p) => p.type === 'day')?.value || '1'), 10)
-}
-
-/** ماه/سال شمسی + آفست ماه (مثبت یا منفی) را به تاریخ میلادی ۱۰م همان ماه تبدیل می‌کند */
-function tenthOfJalaliMonth(jYear: number, jMonth: number, monthOffset: number): Date {
-  let totalMonth = jMonth - 1 + monthOffset // صفر-پایه
-  let year = jYear + Math.floor(totalMonth / 12)
-  let month = (totalMonth % 12 + 12) % 12 + 1
+/** یک جفت سال/ماه شمسی را به تاریخ میلادی ۱۰م همان ماه تبدیل می‌کند */
+function tenthOfJalaliMonth({ year, month }: JalaliYearMonth): Date {
   const g = toGregorian(year, month, 10)
   return new Date(g.year, g.month - 1, g.day)
 }
@@ -41,20 +24,18 @@ function tenthOfJalaliMonth(jYear: number, jMonth: number, monthOffset: number):
 export function getBillingPeriodForDate(date: Date): BillingPeriod {
   const jYear = getJalaliYear(date)
   const jMonth = getJalaliMonth(date)
-  const day = jalaliDayOfMonth(date)
+  const day = getJalaliDay(date)
 
   // اگر روز >= ۱۰: دوره از ۱۰م همین ماه تا ۱۰م ماه بعد
   // اگر روز < ۱۰: دوره از ۱۰م ماه قبل تا ۱۰م همین ماه
   const startOffset = day >= 10 ? 0 : -1
-  const start = tenthOfJalaliMonth(jYear, jMonth, startOffset)
-  const end = tenthOfJalaliMonth(jYear, jMonth, startOffset + 1)
-
-  const startJMonth = ((jMonth - 1 + startOffset) % 12 + 12) % 12
-  const startJYear = jYear + Math.floor((jMonth - 1 + startOffset) / 12)
-  const endJMonthIdx = ((jMonth - 1 + startOffset + 1) % 12 + 12) % 12
+  const startYM = addJalaliMonths({ year: jYear, month: jMonth }, startOffset)
+  const endYM = addJalaliMonths({ year: jYear, month: jMonth }, startOffset + 1)
+  const start = tenthOfJalaliMonth(startYM)
+  const end = tenthOfJalaliMonth(endYM)
 
   const key = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`
-  const label = `۱۰ ${PERSIAN_MONTH_NAMES[startJMonth]} تا ۱۰ ${PERSIAN_MONTH_NAMES[endJMonthIdx]} ${startJYear.toLocaleString('fa-IR', { useGrouping: false })}`
+  const label = `۱۰ ${jalaliMonthName(startYM.month)} تا ۱۰ ${jalaliMonthName(endYM.month)} ${startYM.year.toLocaleString('fa-IR', { useGrouping: false })}`
 
   return { key, start, end, label }
 }

@@ -1,6 +1,7 @@
 /**
  * محاسبات خرید اعتباری
  */
+import { addJalaliMonths, getJalaliMonth, getJalaliYear, jalaliMonthName, jalaliMonthsBetween } from '@atlas/persian-date'
 
 export interface PurchaseTerms {
   totalAmount: number
@@ -60,35 +61,17 @@ export function formatCurrency(amount: number): string {
   return amount.toLocaleString('fa-IR')
 }
 
-const PERSIAN_MONTH_NAMES = [
-  'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
-]
-
 /**
  * نام ماه شمسی واقعی متناظر با یک شماره‌ی قسط (1-based)، بر اساس تاریخ فاکتور.
  * مثلاً اگر فاکتور در تیر صادر شده باشد، قسط شماره‌ی ۳ متعلق به شهریور است.
  */
 export function getInstallmentMonthName(invoiceDate: Date | string, installmentMonth: number): string {
-  const persianToEnglish = (str: string) => {
-    const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
-    return str.replace(/[۰-۹]/g, d => persianDigits.indexOf(d).toString())
-  }
+  const d = new Date(invoiceDate)
+  const invoiceYear = getJalaliYear(d)
+  const invoiceMonth = getJalaliMonth(d)
+  const target = addJalaliMonths({ year: invoiceYear, month: invoiceMonth }, installmentMonth - 1)
 
-  const parts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    year: 'numeric',
-    month: 'numeric',
-  }).formatToParts(new Date(invoiceDate))
-
-  const invoiceYear = parseInt(persianToEnglish(parts.find(p => p.type === 'year')?.value || '0'))
-  const invoiceMonth = parseInt(persianToEnglish(parts.find(p => p.type === 'month')?.value || '1'))
-
-  // ماه صفر-پایه (0-11) + آفست قسط
-  const zeroBasedTarget = (invoiceMonth - 1) + (installmentMonth - 1)
-  const targetMonthIndex = ((zeroBasedTarget % 12) + 12) % 12
-  const targetYear = invoiceYear + Math.floor(zeroBasedTarget / 12)
-
-  return `${PERSIAN_MONTH_NAMES[targetMonthIndex]} ${targetYear.toLocaleString('fa-IR', { useGrouping: false })}`
+  return `${jalaliMonthName(target.month)} ${target.year.toLocaleString('fa-IR', { useGrouping: false })}`
 }
 
 /**
@@ -141,38 +124,16 @@ export function calculateCurrentMonthNumber(
   invoiceDate: Date,
   installmentCount: number
 ): number {
-  // تبدیل اعداد فارسی به انگلیسی
-  const persianToEnglish = (str: string) => {
-    const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
-    return str.replace(/[۰-۹]/g, d => persianDigits.indexOf(d).toString())
-  }
-  
-  // استخراج سال و ماه شمسی از تاریخ فاکتور
-  const invoiceParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    year: 'numeric',
-    month: 'numeric',
-  }).formatToParts(new Date(invoiceDate))
-  
-  const invoiceYear = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'year')?.value || '0'))
-  const invoiceMonth = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'month')?.value || '0'))
-  
-  // استخراج سال و ماه شمسی امروز
-  const nowParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    year: 'numeric',
-    month: 'numeric',
-  }).formatToParts(new Date())
-  
-  const nowYear = parseInt(persianToEnglish(nowParts.find(p => p.type === 'year')?.value || '0'))
-  const nowMonth = parseInt(persianToEnglish(nowParts.find(p => p.type === 'month')?.value || '0'))
-  
-  // محاسبه تفاوت ماه‌های شمسی
-  const yearDiff = nowYear - invoiceYear
-  const monthDiff = nowMonth - invoiceMonth
-  const totalMonthsDiff = yearDiff * 12 + monthDiff
-  
+  // استخراج سال و ماه شمسی از تاریخ فاکتور و امروز، و تفاوت آن‌ها بر حسب ماه
+  const invoiceDateObj = new Date(invoiceDate)
+  const totalMonthsDiff = jalaliMonthsBetween(
+    { year: getJalaliYear(invoiceDateObj), month: getJalaliMonth(invoiceDateObj) },
+    { year: getJalaliYear(), month: getJalaliMonth() },
+  )
+
   // ماه جاری = تفاوت ماه‌ها + 1 (چون از ماه اول شروع می‌شود)
   const currentMonth = totalMonthsDiff + 1
-  
+
   // نباید از تعداد اقساط بیشتر شود
   return Math.min(Math.max(currentMonth, 1), installmentCount)
 }
@@ -189,35 +150,13 @@ export function canPayInstallmentMonth(
   invoiceDate: Date,
   paymentMonth: number
 ): boolean {
-  // تبدیل اعداد فارسی به انگلیسی
-  const persianToEnglish = (str: string) => {
-    const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
-    return str.replace(/[۰-۹]/g, d => persianDigits.indexOf(d).toString())
-  }
-  
-  // استخراج سال و ماه شمسی از تاریخ فاکتور
-  const invoiceParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    year: 'numeric',
-    month: 'numeric',
-  }).formatToParts(new Date(invoiceDate))
-  
-  const invoiceYear = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'year')?.value || '0'))
-  const invoiceMonth = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'month')?.value || '0'))
-  
-  // استخراج سال و ماه شمسی امروز
-  const nowParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    year: 'numeric',
-    month: 'numeric',
-  }).formatToParts(new Date())
-  
-  const nowYear = parseInt(persianToEnglish(nowParts.find(p => p.type === 'year')?.value || '0'))
-  const nowMonth = parseInt(persianToEnglish(nowParts.find(p => p.type === 'month')?.value || '0'))
-  
-  // محاسبه تفاوت ماه‌های شمسی
-  const yearDiff = nowYear - invoiceYear
-  const monthDiff = nowMonth - invoiceMonth
-  const totalMonthsDiff = yearDiff * 12 + monthDiff
-  
+  // استخراج سال و ماه شمسی از تاریخ فاکتور و امروز، و تفاوت آن‌ها بر حسب ماه
+  const invoiceDateObj = new Date(invoiceDate)
+  const totalMonthsDiff = jalaliMonthsBetween(
+    { year: getJalaliYear(invoiceDateObj), month: getJalaliMonth(invoiceDateObj) },
+    { year: getJalaliYear(), month: getJalaliMonth() },
+  )
+
   // فقط ماه‌های گذشته قابل پرداخت هستند (نه ماه جاری)
   // مثال: در خرداد (ماه 3)، فقط فروردین (ماه 1) و اردیبهشت (ماه 2) قابل پرداخت هستند
   return paymentMonth < totalMonthsDiff + 1

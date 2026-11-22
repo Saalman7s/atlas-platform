@@ -1,3 +1,4 @@
+import { jalaliMonthLength } from '@atlas/persian-date'
 import { toLatinDigits } from './to-latin-digits'
 
 const JALALI_TEHRAN_FORMATTER = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
@@ -8,22 +9,10 @@ const JALALI_TEHRAN_FORMATTER = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
 })
 
 /**
- * سال شمسی کبیسه است؟ الگوریتم دقیق تقویم جلالی (jalCal) وابستگی سنگین می‌خواهد؛ به‌جایش
- * از تقریب شناخته‌شدهٔ چرخهٔ ۳۳ساله استفاده می‌شود (۸ سال کبیسه با فاصلهٔ ۴، به‌جز یک جهش
- * ۵ساله در هر چرخه) — با سال‌های کبیسهٔ واقعی معاصر (…۱۳۹۵، ۱۳۹۹، ۱۴۰۳…) یکی است و برای
- * بازهٔ تاریخ تولد پرسنل (چند دهه‌ی اخیر) کافی است.
+ * طول ماه شمسی اکنون از `@atlas/persian-date` (الگوریتم دقیق Borkowski در `jalaali-js`) خوانده
+ * می‌شود، نه تقریب چرخهٔ ۳۳سالهٔ قبلی این فایل (ETB-M25-07) — همان منبع حقیقتی که بقیهٔ پلتفرم
+ * برای تبدیل تاریخ شمسی/میلادی استفاده می‌کند.
  */
-function isLeapJalaliYear(year: number): boolean {
-  const LEAP_REMAINDERS = new Set([1, 5, 9, 13, 17, 22, 26, 30])
-  return LEAP_REMAINDERS.has(((year % 33) + 33) % 33)
-}
-
-function jalaliMonthLength(year: number, month: number): number {
-  if (month <= 6) return 31
-  if (month <= 11) return 30
-  return isLeapJalaliYear(year) ? 30 : 29
-}
-
 export function isValidJalaliDate(value: string): boolean {
   const normalized = toLatinDigits(value).trim()
   const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(normalized)

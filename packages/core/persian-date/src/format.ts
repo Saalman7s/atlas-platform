@@ -1,4 +1,9 @@
-import { toGregorian as jalaaliToGregorian, toJalaali as jalaaliToJalali } from 'jalaali-js'
+import {
+  isLeapJalaaliYear,
+  jalaaliMonthLength,
+  toGregorian as jalaaliToGregorian,
+  toJalaali as jalaaliToJalali,
+} from 'jalaali-js'
 
 export function toJalali(date: string | Date | null | undefined): string {
   if (!date) return '—'
@@ -97,4 +102,24 @@ export function toGregorian(jYear: number, jMonth: number, jDay: number): { year
 export function gregorianToJalali(gYear: number, gMonth: number, gDay: number): { year: number; month: number; day: number } {
   const { jy, jm, jd } = jalaaliToJalali(gYear, gMonth, gDay)
   return { year: jy, month: jm, day: jd }
+}
+
+/**
+ * آیا سال شمسی کبیسه است (۳۶۶ روز) — الگوریتم دقیق Borkowski از `jalaali-js`، نه تقریب
+ * چرخه‌ی ۳۳ساله (ETB-M25-07؛ تقریب قبلی در `@atlas/kyc` با سال‌های کبیسه‌ی واقعی معاصر
+ * یکی بود اما منبع دومی برای همان حقیقت تقویمی بود).
+ * @param jYear سال شمسی
+ */
+export function isLeapJalaliYear(jYear: number): boolean {
+  return isLeapJalaaliYear(jYear)
+}
+
+/**
+ * تعداد روزهای یک ماه شمسی (۲۹، ۳۰ یا ۳۱) — منبع یکتا برای این محاسبه؛ به‌جای هر
+ * `month <= 6 ? 31 : month <= 11 ? 30 : isLeap ? 30 : 29` دستی در اپ‌ها از این استفاده کنید.
+ * @param jYear سال شمسی
+ * @param jMonth ماه شمسی (1-12)
+ */
+export function jalaliMonthLength(jYear: number, jMonth: number): number {
+  return jalaaliMonthLength(jYear, jMonth)
 }
