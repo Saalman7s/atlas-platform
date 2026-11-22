@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { CalendarDays } from 'lucide-react'
@@ -71,9 +71,6 @@ export function JalaliDatePicker({
   maxDate,
 }: JalaliDatePickerProps) {
   const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  /** Fixed-position style computed from the trigger's viewport rect when opening */
-  const [popupStyle, setPopupStyle] = useState<{ top: number; right: number }>({ top: 0, right: 0 })
 
   const selectedDate = useMemo(() => {
     if (!value) return undefined
@@ -106,41 +103,12 @@ export function JalaliDatePicker({
     return isNaN(d.getTime()) ? undefined : new DateObject({ date: d, calendar: persian, locale: persian_fa })
   }, [maxDate])
 
-  /**
-   * Compute a `position: fixed` placement for the popup based on the trigger button's
-   * viewport rect. This avoids the RTL vs. absolute-positioning ambiguity that causes
-   * the calendar to overflow the viewport on mobile (narrow containing blocks inside
-   * doubly-padded card layouts), which makes the page shift/jump horizontally (ETB-M25).
-   *
-   * Strategy: right-align the popup with the button's right edge, then clamp so the
-   * popup never overflows either side of the viewport (8 px margin).
-   */
-  const handleToggle = useCallback(() => {
-    if (!open) {
-      const el = triggerRef.current
-      if (el) {
-        const rect = el.getBoundingClientRect()
-        const vw = window.innerWidth
-        // RMDP applies a narrower layout below 450px (28px day cells instead of 34px)
-        const calWidth = vw < 450 ? 260 : 320
-        const margin = 8
-        // Distance from the button's right edge to the viewport's right edge
-        const preferredRight = vw - rect.right
-        // Clamp so the popup's left edge stays at least `margin` px inside the viewport
-        const right = Math.max(margin, Math.min(preferredRight, vw - calWidth - margin))
-        setPopupStyle({ top: rect.bottom + 4, right })
-      }
-    }
-    setOpen((v) => !v)
-  }, [open])
-
   return (
     <div className={cn('relative', className)}>
       <button
-        ref={triggerRef}
         type="button"
         disabled={disabled}
-        onClick={handleToggle}
+        onClick={() => setOpen((v) => !v)}
         className={cn(
           'flex h-10 w-full items-center justify-between rounded-md border bg-background px-3 py-2 text-sm ring-offset-background',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
@@ -156,13 +124,10 @@ export function JalaliDatePicker({
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          {/* position:fixed keeps the popup within the viewport regardless of containing-block
-              width or RTL vs LTR absolute-positioning differences (ETB-M25). */}
-          <div
-            style={{ position: 'fixed', top: popupStyle.top, right: popupStyle.right }}
-            className="z-50 rounded-md border border-border bg-popover shadow-md"
-            dir="rtl"
-          >
+          {/* end-0 (= right:0 in RTL) anchors the popup's inline-end to the containing block's
+              inline-end, so it always grows leftward and never overflows the viewport right edge.
+              max-w-[calc(100vw-16px)] is a safety net for very narrow containing blocks (ETB-M25). */}
+          <div className="absolute z-50 mt-1 end-0 max-w-[calc(100vw-16px)] rounded-md border border-border bg-popover shadow-md" dir="rtl">
             <Calendar
               value={selectedDate}
               onChange={(next) => {
