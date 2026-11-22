@@ -5,46 +5,31 @@ import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { CalendarDays } from 'lucide-react'
 import { Calendar, DateObject } from 'react-multi-date-picker'
-import persian from 'react-date-object/calendars/persian'
 import persian_fa from 'react-date-object/locales/persian_fa'
-import gregorian from 'react-date-object/calendars/gregorian'
-import gregorian_en from 'react-date-object/locales/gregorian_en'
+import { persianJalaali } from './calendars/persian-jalaali'
+import { gregorianToJalali, toGregorian } from './format'
 
 function cn(...inputs: ClassValue[]) { return twMerge(clsx(inputs)) }
 
 /**
- * Intl.DateTimeFormat با locale فارسی و timeZone تهران — منبع اقتدار برای تبدیل میلادی↔شمسی.
- * react-date-object از الگوریتم حساب ۳۳ساله‌ای استفاده می‌کند که برای سال‌های شمسی ۱۳۰۹ و ۱۳۴۲
- * نووروز را یک روز دیرتر از مقدار صحیح حساب می‌کند؛ Intl از داده‌های CLDR استفاده می‌کند که با
- * تقویم رسمی ایران (و ثبت احوال) یکی است. برای یکسانی با toJalaliBirthDate باید از همین formatter
- * در picker هم استفاده شود.
+ * `YYYY-MM-DD` → `{ year, month, day }`, read as plain digits — no `Date`, no timezone. A
+ * calendar date (a birth date, a chosen day) must parse identically everywhere it is read,
+ * regardless of the server's or browser's local time.
  */
-const TEHRAN_FMT = new Intl.DateTimeFormat('fa-IR-u-nu-latn', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  timeZone: 'Asia/Tehran',
-})
+function parseIsoDate(iso: string): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso)
+  if (!match) return null
+  return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) }
+}
 
-/**
- * پس از تبدیل DateObject → ISO با react-date-object، بررسی می‌کنیم که Intl همان تاریخ جلالی را
- * از آن ISO بازیابی کند. اگر یک روز انحراف داشت (سال‌های ۱۳۰۹ و ۱۳۴۲) ISO را یک روز عقب می‌بریم.
- * خروجی همیشه ISO‌ای است که toJalaliBirthDate آن را به tTarget تبدیل می‌کند.
- */
-function intlVerifiedIso(
-  jYear: number,
-  jMonth: number,
-  jDay: number,
-  rdoIso: string,
-): string {
-  const target = `${jYear}/${String(jMonth).padStart(2, '0')}/${String(jDay).padStart(2, '0')}`
-  const rdoDate = new Date(rdoIso + 'T12:00:00Z')
-  if (TEHRAN_FMT.format(rdoDate) === target) return rdoIso
-  // react-date-object یک روز جلوتر است — یک روز عقب برمی‌گردیم
-  const earlier = new Date(rdoDate.getTime() - 86_400_000)
-  const earlierIso = earlier.toISOString().slice(0, 10)
-  if (TEHRAN_FMT.format(new Date(earlierIso + 'T12:00:00Z')) === target) return earlierIso
-  return rdoIso // نباید اینجا برسیم — به مقدار اصلی fallback می‌شود
+function zeroPad(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+/** `{ year, month, day }` (Jalali) → `YYYY-MM-DD` (Gregorian ISO), via `jalaali-js` — no `Date`. */
+function jalaliToIsoDate(year: number, month: number, day: number): string {
+  const g = toGregorian(year, month, day)
+  return `${g.year}-${zeroPad(g.month)}-${zeroPad(g.day)}`
 }
 
 interface JalaliDatePickerProps {
@@ -72,35 +57,36 @@ export function JalaliDatePicker({
 }: JalaliDatePickerProps) {
   const [open, setOpen] = useState(false)
 
-  const selectedDate = useMemo(() => {
-    if (!value) return undefined
-    const d = new Date(value + 'T12:00:00')
-    if (isNaN(d.getTime())) return undefined
-    return new DateObject({ date: d, calendar: persian, locale: persian_fa })
+  const selectedJalali = useMemo(() => {
+    const parsed = value ? parseIsoDate(value) : null
+    if (!parsed) return null
+    return gregorianToJalali(parsed.year, parsed.month, parsed.day)
   }, [value])
 
-  /**
-   * برچسب دکمه را مستقیماً از Intl محاسبه می‌کنیم تا با آنچه toJalaliBirthDate نشان می‌دهد یکی
-   * باشد. selectedDate.format() از react-date-object استفاده می‌کند که برای سال‌های ۱۳۰۹/۱۳۴۲
-   * یک روز انحراف دارد.
-   */
+  const selectedDate = useMemo(() => {
+    if (!selectedJalali) return undefined
+    return new DateObject({ ...selectedJalali, calendar: persianJalaali, locale: persian_fa })
+  }, [selectedJalali])
+
+  /** برچسب دکمه مستقیماً از همان y/m/d جلالی‌ای که `toGregorian`/`gregorianToJalali` تولید
+   * می‌کنند ساخته می‌شود — رقم لاتین، بدون `Intl`/تایم‌زون، تا با مقدار ذخیره‌شده همیشه یکی باشد. */
   const label = useMemo(() => {
-    if (!value) return placeholder
-    const d = new Date(value + 'T12:00:00Z')
-    if (isNaN(d.getTime())) return placeholder
-    return TEHRAN_FMT.format(d)
-  }, [value, placeholder])
+    if (!selectedJalali) return placeholder
+    return `${selectedJalali.year}/${zeroPad(selectedJalali.month)}/${zeroPad(selectedJalali.day)}`
+  }, [selectedJalali, placeholder])
 
   const minDateObj = useMemo(() => {
-    if (!minDate) return undefined
-    const d = new Date(minDate + 'T00:00:00')
-    return isNaN(d.getTime()) ? undefined : new DateObject({ date: d, calendar: persian, locale: persian_fa })
+    const parsed = minDate ? parseIsoDate(minDate) : null
+    if (!parsed) return undefined
+    const j = gregorianToJalali(parsed.year, parsed.month, parsed.day)
+    return new DateObject({ ...j, calendar: persianJalaali, locale: persian_fa })
   }, [minDate])
 
   const maxDateObj = useMemo(() => {
-    if (!maxDate) return undefined
-    const d = new Date(maxDate + 'T23:59:59')
-    return isNaN(d.getTime()) ? undefined : new DateObject({ date: d, calendar: persian, locale: persian_fa })
+    const parsed = maxDate ? parseIsoDate(maxDate) : null
+    if (!parsed) return undefined
+    const j = gregorianToJalali(parsed.year, parsed.month, parsed.day)
+    return new DateObject({ ...j, calendar: persianJalaali, locale: persian_fa })
   }, [maxDate])
 
   return (
@@ -135,18 +121,13 @@ export function JalaliDatePicker({
               value={selectedDate}
               onChange={(next) => {
                 if (!next || Array.isArray(next)) { onChange(''); setOpen(false); return }
-                // next.year / next.month.number / next.day: مقادیر جلالی که کاربر کلیک کرده
-                const rdoIso = next.convert(gregorian, gregorian_en).format('YYYY-MM-DD')
-                const iso = intlVerifiedIso(
-                  next.year as number,
-                  (next.month as { number: number }).number,
-                  next.day as number,
-                  rdoIso,
-                )
+                // next.year / next.month.number / next.day: مقادیر جلالی‌ای که کاربر کلیک کرده —
+                // مستقیم به jalaali-js می‌رود، بدون DateObject.convert()/Date/تایم‌زون.
+                const iso = jalaliToIsoDate(next.year as number, (next.month as { number: number }).number, next.day as number)
                 onChange(iso)
                 setOpen(false)
               }}
-              calendar={persian}
+              calendar={persianJalaali}
               locale={persian_fa}
               minDate={minDateObj}
               maxDate={maxDateObj}

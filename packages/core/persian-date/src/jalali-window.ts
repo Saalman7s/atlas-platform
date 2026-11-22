@@ -93,6 +93,38 @@ export function previousMonthKey(key: string): string {
   return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`
 }
 
+/** A Jalali year/month pair, e.g. `{ year: 1403, month: 7 }` (`month` is 1-12). */
+export interface JalaliYearMonth {
+  year: number
+  month: number
+}
+
+/**
+ * `{ year, month }` shifted by `offset` Jalali months, positive or negative — e.g. offset `-1`
+ * from Farvardin gives the previous year's Esfand. Pure integer arithmetic on the (year, month)
+ * pair, with no date conversion, so there is no leap-year or epoch edge this can get wrong.
+ * This is the one place platform code should do "N months from a Jalali month" math — every
+ * hand-rolled copy of it (zero-based month juggling, `% 12` wraparound) is a chance to get the
+ * sign or the carry wrong (ETB-M25-06).
+ */
+export function addJalaliMonths({ year, month }: JalaliYearMonth, offset: number): JalaliYearMonth {
+  const zeroBased = month - 1 + offset
+  return {
+    year: year + Math.floor(zeroBased / 12),
+    month: (((zeroBased % 12) + 12) % 12) + 1,
+  }
+}
+
+/** Number of Jalali months from `from` to `to` — positive when `to` is the later month. */
+export function jalaliMonthsBetween(from: JalaliYearMonth, to: JalaliYearMonth): number {
+  return (to.year - from.year) * 12 + (to.month - from.month)
+}
+
+/** Month name for a 1-based Jalali month number (`7` → `"مهر"`); unknown input returns `''`. */
+export function jalaliMonthName(month: number): string {
+  return JALALI_MONTH_NAMES[month - 1] ?? ''
+}
+
 /**
  * `1405-08` → `آبان ۱۴۰۵`. Reads the stored key; never recomputes a month from a date.
  *
