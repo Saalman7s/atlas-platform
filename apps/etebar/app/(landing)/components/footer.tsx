@@ -8,9 +8,10 @@ import { Clock, MapPin, MessageCircle, Phone } from 'lucide-react'
 import { messengerUrl, showDraftMarkers, type LandingContent } from '@/config/landing'
 import { CoopMark } from './coop-mark'
 import { DraftBadge } from './primitives'
+import { getJalaliYear } from '@atlas/persian-date'
 
-// سال جلالی بی وابستگی: ICU کامل Node تقویم persian را دارد
-const jalaliYear = () => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric' }).format(new Date())
+// سال جلالی جاری (تهران) — منبع یکتا در `@atlas/persian-date`
+const jalaliYear = () => getJalaliYear().toLocaleString('fa-IR', { useGrouping: false })
 
 export function LandingFooter({ content }: { content: LandingContent }) {
   const { coop, product, contact, footer, draftLabel, emptyValue } = content

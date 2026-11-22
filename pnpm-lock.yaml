@@ -450,7 +450,7 @@ importers:
         version: link:../../packages/core/database
       '@atlas/persian-date':
         specifier: workspace:*
-        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+        version: link:../../packages/core/persian-date
       '@atlas/s3':
         specifier: workspace:*
         version: link:../../packages/core/s3
@@ -745,7 +745,7 @@ importers:
         version: link:../../packages/core/database
       '@atlas/persian-date':
         specifier: workspace:*
-        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+        version: link:../../packages/core/persian-date
       '@atlas/types':
         specifier: workspace:*
         version: link:../../packages/core/types
@@ -896,7 +896,7 @@ importers:
         version: link:../../packages/core/offline
       '@atlas/persian-date':
         specifier: workspace:*
-        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+        version: link:../../packages/core/persian-date
       '@atlas/persian-text':
         specifier: workspace:*
         version: link:../../packages/core/persian-text
@@ -1161,7 +1161,7 @@ importers:
         version: link:../../packages/core/export
       '@atlas/persian-date':
         specifier: workspace:*
-        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+        version: link:../../packages/core/persian-date
       '@atlas/persian-text':
         specifier: workspace:*
         version: link:../../packages/core/persian-text
@@ -1375,7 +1375,7 @@ importers:
         version: link:../../packages/core/og
       '@atlas/persian-date':
         specifier: workspace:*
-        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+        version: link:../../packages/core/persian-date
       '@atlas/print':
         specifier: workspace:*
         version: link:../../packages/core/print
@@ -1637,7 +1637,7 @@ importers:
         version: link:../../packages/core/database
       '@atlas/persian-date':
         specifier: workspace:*
-        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+        version: link:../../packages/core/persian-date
       '@atlas/ui':
         specifier: workspace:*
         version: link:../../packages/core/ui
@@ -1749,7 +1749,7 @@ importers:
         version: link:../../packages/core/kyc
       '@atlas/persian-date':
         specifier: workspace:*
-        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+        version: link:../../packages/core/persian-date
       '@atlas/sms':
         specifier: workspace:*
         version: link:../../packages/core/sms
@@ -2003,7 +2003,7 @@ importers:
         version: link:../../packages/core/database
       '@atlas/persian-date':
         specifier: workspace:*
-        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+        version: link:../../packages/core/persian-date
       '@atlas/s3':
         specifier: workspace:*
         version: link:../../packages/core/s3
@@ -2205,7 +2205,7 @@ importers:
     dependencies:
       '@atlas/persian-date':
         specifier: workspace:*
-        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+        version: link:../../packages/core/persian-date
       '@atlas/ui':
         specifier: workspace:*
         version: link:../../packages/core/ui
@@ -2389,7 +2389,7 @@ importers:
         version: link:../../packages/core/messenger
       '@atlas/persian-date':
         specifier: workspace:*
-        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+        version: link:../../packages/core/persian-date
       '@atlas/s3':
         specifier: workspace:*
         version: link:../../packages/core/s3
@@ -2522,7 +2522,7 @@ importers:
         version: link:../../packages/core/entitlements
       '@atlas/persian-date':
         specifier: workspace:*
-        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+        version: link:../../packages/core/persian-date
       '@atlas/print':
         specifier: workspace:*
         version: link:../../packages/core/print
@@ -3041,6 +3041,9 @@ importers:
 
   packages/core/kyc:
     dependencies:
+      '@atlas/persian-date':
+        specifier: workspace:*
+        version: link:../persian-date
       '@atlas/persian-text':
         specifier: workspace:*
         version: link:../persian-text
@@ -3188,7 +3191,7 @@ importers:
     dependencies:
       '@atlas/persian-date':
         specifier: workspace:*
-        version: file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)
+        version: link:../persian-date
       '@radix-ui/react-context-menu':
         specifier: 2.2.16
         version: 2.2.16(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -12483,6 +12486,7 @@ snapshots:
   '@atlas/persian-date@file:packages/core/persian-date(clsx@2.1.1)(react-date-object@2.1.9)(react-multi-date-picker@4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(tailwind-merge@3.4.0)':
     dependencies:
       clsx: 2.1.1
+      jalaali-js: 2.0.1
       react: 19.2.4
       react-date-object: 2.1.9
       react-multi-date-picker: 4.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4)

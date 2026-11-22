@@ -4,6 +4,7 @@ import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '
 import * as XLSX from 'xlsx'
 import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
 import type { AtlasRole } from '@atlas/auth'
+import { getJalaliMonth, getJalaliYear, jalaliMonthsBetween } from '@atlas/persian-date'
 
 /**
  * API تسویه فروشگاه‌ها - محاسبه مبلغ پرداختی به هر فروشگاه در ماه مشخص
@@ -30,11 +31,6 @@ interface InstallmentItem {
 }
 
 function aggregateBySupplier(items: InstallmentItem[], targetYear?: number, targetMonth?: number) {
-  const persianToEnglish = (str: string) => {
-    const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
-    return str.replace(/[۰-۹]/g, d => persianDigits.indexOf(d).toString())
-  }
-
   const map = new Map<string, {
     supplierId: string
     supplierName: string
@@ -68,17 +64,10 @@ function aggregateBySupplier(items: InstallmentItem[], targetYear?: number, targ
     let monthNumber = 1
     
     if (targetYear && targetMonth) {
-      const invoiceParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-        year: 'numeric',
-        month: 'numeric',
-      }).formatToParts(item.invoiceDate)
-      
-      const invoiceYear = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'year')?.value || '0'))
-      const invoiceMonth = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'month')?.value || '0'))
-      
-      const invoiceMonthNumber = (invoiceYear - 1400) * 12 + invoiceMonth
-      const targetMonthNumber = (targetYear - 1400) * 12 + targetMonth
-      monthNumber = targetMonthNumber - invoiceMonthNumber + 1
+      monthNumber = jalaliMonthsBetween(
+        { year: getJalaliYear(item.invoiceDate), month: getJalaliMonth(item.invoiceDate) },
+        { year: targetYear, month: targetMonth },
+      ) + 1
     }
     
     // محاسبه مبلغ این ماه (مشابه منطق کسر از حقوق)
@@ -143,25 +132,12 @@ export async function GET(req: NextRequest) {
     const targetMonth = parseInt(monthStr, 10)
     
     if (!isNaN(targetYear) && !isNaN(targetMonth)) {
-      const persianToEnglish = (str: string) => {
-        const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
-        return str.replace(/[۰-۹]/g, d => persianDigits.indexOf(d).toString())
-      }
-      
       filteredItems = items.filter(item => {
-        const invoiceParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-          year: 'numeric',
-          month: 'numeric',
-        }).formatToParts(item.invoiceDate)
-        
-        const invoiceYear = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'year')?.value || '0'))
-        const invoiceMonth = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'month')?.value || '0'))
-        
-        const startMonthNumber = (invoiceYear - 1400) * 12 + invoiceMonth
-        const endMonthNumber = startMonthNumber + item.installmentCount - 1
-        const targetMonthNumber = (targetYear - 1400) * 12 + targetMonth
-        
-        return targetMonthNumber >= startMonthNumber && targetMonthNumber <= endMonthNumber
+        const offsetFromInvoice = jalaliMonthsBetween(
+          { year: getJalaliYear(item.invoiceDate), month: getJalaliMonth(item.invoiceDate) },
+          { year: targetYear, month: targetMonth },
+        )
+        return offsetFromInvoice >= 0 && offsetFromInvoice <= item.installmentCount - 1
       })
     }
   }
@@ -249,25 +225,12 @@ export async function POST(req: NextRequest) {
   })
   
   // فیلتر بر اساس ماه
-  const persianToEnglish = (str: string) => {
-    const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
-    return str.replace(/[۰-۹]/g, d => persianDigits.indexOf(d).toString())
-  }
-  
   const filteredItems = items.filter(item => {
-    const invoiceParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-      year: 'numeric',
-      month: 'numeric',
-    }).formatToParts(item.invoiceDate)
-    
-    const invoiceYear = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'year')?.value || '0'))
-    const invoiceMonth = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'month')?.value || '0'))
-    
-    const startMonthNumber = (invoiceYear - 1400) * 12 + invoiceMonth
-    const endMonthNumber = startMonthNumber + item.installmentCount - 1
-    const targetMonthNumber = (targetYear - 1400) * 12 + targetMonth
-    
-    return targetMonthNumber >= startMonthNumber && targetMonthNumber <= endMonthNumber
+    const offsetFromInvoice = jalaliMonthsBetween(
+      { year: getJalaliYear(item.invoiceDate), month: getJalaliMonth(item.invoiceDate) },
+      { year: targetYear, month: targetMonth },
+    )
+    return offsetFromInvoice >= 0 && offsetFromInvoice <= item.installmentCount - 1
   })
   
   const aggregated = aggregateBySupplier(filteredItems, targetYear, targetMonth)

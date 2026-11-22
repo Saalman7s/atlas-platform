@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { getOrgFilter, jsonError, requireOrganizationId, requireSession } from '@/lib/api-helpers'
 import { isCreditLocked, creditModuleDisabledResponse } from '@/lib/credit-module'
 import { getCurrentMonthPayment } from '@/lib/utils/purchase-calc'
+import { getJalaliMonth, getJalaliYear, jalaliMonthsBetween } from '@atlas/persian-date'
 import { employmentTypeLabels } from '@/lib/constants/personnel'
 import * as XLSX from 'xlsx'
 import { FULL_ACCESS_ROLES } from '@/lib/authz/roles'
@@ -55,11 +56,6 @@ function aggregateByPersonnel(items: InstallmentItem[], targetYear?: number, tar
     descriptions: string[]
   }>()
 
-  const persianToEnglish = (str: string) => {
-    const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
-    return str.replace(/[۰-۹]/g, d => persianDigits.indexOf(d).toString())
-  }
-
   for (const item of items) {
     const key = item.personnel.personnelCode ?? item.personnel.id
     if (!map.has(key)) {
@@ -83,19 +79,11 @@ function aggregateByPersonnel(items: InstallmentItem[], targetYear?: number, tar
     let monthNumber = 1
     
     if (targetYear && targetMonth) {
-      // استخراج سال و ماه شمسی فاکتور
-      const invoiceParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-        year: 'numeric',
-        month: 'numeric',
-      }).formatToParts(item.invoiceDate)
-      
-      const invoiceYear = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'year')?.value || '0'))
-      const invoiceMonth = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'month')?.value || '0'))
-      
-      // محاسبه ماه این قسط نسبت به ماه هدف
-      const invoiceMonthNumber = (invoiceYear - 1400) * 12 + invoiceMonth
-      const targetMonthNumber = (targetYear - 1400) * 12 + targetMonth
-      monthNumber = targetMonthNumber - invoiceMonthNumber + 1
+      // ماه این قسط نسبت به ماه هدف — سال/ماه شمسی فاکتور از `@atlas/persian-date`
+      monthNumber = jalaliMonthsBetween(
+        { year: getJalaliYear(item.invoiceDate), month: getJalaliMonth(item.invoiceDate) },
+        { year: targetYear, month: targetMonth },
+      ) + 1
     }
     
     // ماه اول: مبلغ این ماه شامل monthAmount می‌شود
@@ -154,30 +142,14 @@ export async function GET(req: NextRequest) {
     const targetMonth = parseInt(monthStr, 10)
     
     if (!isNaN(targetYear) && !isNaN(targetMonth)) {
-      const persianToEnglish = (str: string) => {
-        const persianDigits = '۰۱۲۳۴۵۶۷۸۹'
-        return str.replace(/[۰-۹]/g, d => persianDigits.indexOf(d).toString())
-      }
-      
       filteredItems = items.filter(item => {
-        // استخراج سال و ماه شمسی فاکتور
-        const invoiceParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-          year: 'numeric',
-          month: 'numeric',
-        }).formatToParts(item.invoiceDate)
-        
-        const invoiceYear = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'year')?.value || '0'))
-        const invoiceMonth = parseInt(persianToEnglish(invoiceParts.find(p => p.type === 'month')?.value || '0'))
-        
-        // محاسبه ماه شروع و پایان قسط
-        const startMonthNumber = (invoiceYear - 1400) * 12 + invoiceMonth
-        const endMonthNumber = startMonthNumber + item.installmentCount - 1
-        
-        // ماه هدف
-        const targetMonthNumber = (targetYear - 1400) * 12 + targetMonth
-        
-        // قسط در این ماه فعال است اگر بین ماه شروع و پایان باشد
-        return targetMonthNumber >= startMonthNumber && targetMonthNumber <= endMonthNumber
+        // تعداد ماه از ماه فاکتور تا ماه هدف — قسط در این ماه فعال است اگر بین ۰ و
+        // (تعداد اقساط - ۱) باشد
+        const offsetFromInvoice = jalaliMonthsBetween(
+          { year: getJalaliYear(item.invoiceDate), month: getJalaliMonth(item.invoiceDate) },
+          { year: targetYear, month: targetMonth },
+        )
+        return offsetFromInvoice >= 0 && offsetFromInvoice <= item.installmentCount - 1
       })
     }
   }
