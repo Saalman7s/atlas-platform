@@ -59,7 +59,7 @@ const cardContentVariants = cva('grow p-5', {
   },
 });
 
-const cardTableVariants = cva('grid grow', {
+const cardTableVariants = cva('grid grow min-w-0', {
   variants: {
     variant: {
       default: '',

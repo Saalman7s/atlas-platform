@@ -6,12 +6,12 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 
 // Variants for TabsList
-const tabsListVariants = cva('flex items-center shrink-0', {
+const tabsListVariants = cva('flex items-center', {
   variants: {
     variant: {
-      default: 'bg-accent p-1',
-      button: '',
-      line: 'border-b border-border',
+      default: 'bg-accent p-1 overflow-x-auto',
+      button: 'flex-wrap',
+      line: 'border-b border-border flex-wrap',
     },
     shape: {
       default: '',
