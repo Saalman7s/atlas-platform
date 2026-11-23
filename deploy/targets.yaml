@@ -1,0 +1,167 @@
+# Real deploy targets for scripts/deploy/deploy-app.sh — CORE-M95 card 06.
+#
+# Extracted from (not invented): scripts/deploy/deploy.sh + docker-compose.prod.yml
+# (cloud-server), scripts/deploy/deploy-kalapix-onprem.sh + docs/kalapix/deployment/
+# ONPREM.md (kalapix, now on forge — the card's own "LXC 101" was already stale,
+# confirmed via forge-remote `/data/kalapix/docker-compose.yml`), scripts/deploy/
+# deploy-bazaar-onprem.sh and docs/etebar/HANDOFF_ETB-M27.md (etebar/bazaar on the
+# cooperative's own LXC 201 `tavoni`).
+#
+# auto_deploy is informational only — deploy-app.sh does not read it to decide
+# whether to run; it is for a future cron/CI wrapper to decide whether a plain
+# `git push` may trigger this target unattended. Every target here defaults to
+# false: these are all real, currently-serving production instances (payroll's
+# real customer, ai-print's real customer, kalapix's own 41k+ live products,
+# the cooperative's etebar/bazaar — open-issue 11 asked specifically for the
+# cooperative ones to be false, and nothing here reads as safer than that).
+#
+# pull: false means the target's own compose has `pull_policy: never` (kalapix)
+# or has no reachable registry at all (etebar/bazaar on the cooperative LXC —
+# see deploy-bazaar-onprem.sh's comment on registry.aatilis.ir being
+# unreachable from there, 502). deploy-app.sh then skips the pull step even
+# without --no-pull and expects the image to already be loaded locally by the
+# target's own build/transfer script (deploy-kalapix-onprem.sh /
+# deploy-bazaar-onprem.sh) — this generic script does not replace those for
+# the actual build+transfer; it only takes over backup/migrate/up/health/revert
+# once the image is already on the box.
+#
+# migrate_cmd is intentionally omitted everywhere below: every target here runs
+# an image built from docker/prod/Dockerfile or Dockerfile.api, and both
+# entrypoints (docker/prod/entrypoint.sh, entrypoint.api.sh) already run
+# `prisma migrate deploy` at container boot. Adding a second migrate step here
+# would race it. If a future target's image does NOT self-migrate, give it an
+# explicit migrate_cmd and say so in a comment, the way this one doesn't need to.
+#
+# Two categories named in the card are deliberately NOT here, because they are
+# not docker-compose targets at all and forcing them into this schema would be
+# guessing, not extracting:
+#   - smart-org (prod + nightly, "روی دفتر"): runs via systemd units
+#     (smart-org-panel.service, smart-org-session-console.service — see
+#     docs/smart-org/features/session-console/HANDOFF_TO_OFFICE_SERVER.md) with
+#     a git-pull + pnpm-build + systemctl-restart flow (CORE-M73 pattern), not
+#     an image pull. Nightly also happens to run on port 3019, which is on this
+#     pack's own forbidden list (never stop/restart dev services on 3019/4033)
+#     — deploy-app.sh hard-refuses a live run against that port regardless.
+#   - باربری (barbari-demo): no real deploy target exists yet — it only runs
+#     under docker-compose.dev.yml (service `barname`), see docs/barbari-demo/
+#     RUNBOOK.md. Nothing to extract until it has a real destination.
+# Both would need a second, systemd-flavoured script (or a `mode:` field added
+# here) — that is a decision for whoever owns that generalisation, not
+# something to improvise mid-card.
+
+targets:
+  - name: payroll-cloud
+    app: payroll
+    host: cloud-server
+    compose_dir: ~/projects/atlas-platform
+    service: payroll
+    container_name: atlas-payroll-prod
+    image: registry.aatilis.ir/atlas/payroll
+    pull: true
+    db:
+      container: atlas-postgres-prod
+      user: atlas
+      name: payroll_db
+    volumes:
+      - payroll_uploads_prod
+    health_url: http://127.0.0.1:3013/api/health
+    auto_deploy: false
+
+  - name: ai-print-cloud
+    app: ai-print
+    host: cloud-server
+    compose_dir: ~/projects/atlas-platform
+    service: ai-print
+    container_name: atlas-ai-print-prod
+    image: registry.aatilis.ir/atlas/ai-print
+    pull: true
+    db:
+      container: atlas-postgres-prod
+      user: atlas
+      name: aip_db
+    health_url: http://127.0.0.1:3014/api/health
+    auto_deploy: false
+
+  - name: ai-print-api-cloud
+    app: ai-print-api
+    host: cloud-server
+    compose_dir: ~/projects/atlas-platform
+    service: ai-print-api
+    container_name: atlas-ai-print-api-prod
+    image: registry.aatilis.ir/atlas/ai-print-api
+    pull: true
+    db:
+      container: atlas-postgres-prod
+      user: atlas
+      name: aip_db
+    health_url: http://127.0.0.1:4010/api/v1/health/live
+    auto_deploy: false
+
+  - name: aatilis-panel-cloud
+    app: aatilis-panel
+    host: cloud-server
+    compose_dir: ~/projects/atlas-platform
+    service: aatilis-panel
+    container_name: atlas-aatilis-panel-prod
+    image: registry.aatilis.ir/atlas/aatilis-panel
+    pull: true
+    db:
+      container: atlas-postgres-prod
+      user: atlas
+      name: aatilis_db
+    health_url: http://127.0.0.1:3016/api/health
+    auto_deploy: false
+
+  # kalapix: VM 210 `forge` (Saeed's personal box), NOT the cooperative LXC —
+  # see docs/kalapix/deployment/ONPREM.md "مقصد کالاپیکس عوض شد". pull_policy
+  # is `never` in /data/kalapix/docker-compose.yml on forge itself, confirmed
+  # live. Real data: 41,504 products, 57,158 image rows (KPX-M7 measurement).
+  - name: kalapix-forge
+    app: kalapix
+    host: forge-remote
+    compose_dir: /data/kalapix
+    service: kalapix
+    container_name: kalapix-app
+    image: registry.aatilis.ir/atlas/kalapix
+    pull: false
+    db:
+      container: kalapix-postgres
+      user: atlas
+      name: kalapix_db
+    health_url: http://127.0.0.1:3000/
+    auto_deploy: false
+
+  # etebar/bazaar on the cooperative's own LXC 201 `tavoni` — NOT the cloud
+  # etebar profile in docker-compose.prod.yml, which is defined but never
+  # actually activated there (verified: no atlas-etebar-prod container on
+  # cloud-server). This is the real one, per HANDOFF_ETB-M27.md (today,
+  # 1405/09/03) and deploy-bazaar-onprem.sh. open-issue 11: auto_deploy false.
+  - name: etebar-tavoni
+    app: etebar
+    host: tavonigas-remote
+    compose_dir: /opt/atlas-stack
+    service: etebar
+    container_name: atlas-etebar-prod
+    image: atlas/etebar
+    pull: false
+    db:
+      container: atlas-postgres-prod
+      user: atlas
+      name: etebar_db
+    health_url: http://127.0.0.1:3012/api/health
+    auto_deploy: false
+
+  - name: bazaar-tavoni
+    app: bazaar
+    host: tavonigas-remote
+    compose_dir: /home/atlas/projects/atlas-platform
+    service: bazaar
+    container_name: atlas-bazaar-prod
+    image: atlas/bazaar
+    pull: false
+    db:
+      container: atlas-postgres-prod
+      user: atlas
+      name: bazaar_db
+    health_url: http://127.0.0.1:3007/api/health
+    auto_deploy: false
