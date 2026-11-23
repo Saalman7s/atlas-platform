@@ -1,19 +1,21 @@
-# Real deploy targets for scripts/deploy/deploy-app.sh — CORE-M95 card 06.
+# Real deploy targets for scripts/deploy/deploy-app.sh — CORE-M95 card 06,
+# corrected by card 06b (1405/09/02).
 #
 # Extracted from (not invented): scripts/deploy/deploy.sh + docker-compose.prod.yml
-# (cloud-server), scripts/deploy/deploy-kalapix-onprem.sh + docs/kalapix/deployment/
-# ONPREM.md (kalapix, now on forge — the card's own "LXC 101" was already stale,
-# confirmed via forge-remote `/data/kalapix/docker-compose.yml`), scripts/deploy/
-# deploy-bazaar-onprem.sh and docs/etebar/HANDOFF_ETB-M27.md (etebar/bazaar on the
-# cooperative's own LXC 201 `tavoni`).
+# (cloud-server), deploy-app.sh itself + docs/kalapix/deployment/
+# CUTOVER_LXC101_KPX-M9.md (kalapix — see the entry below for why this is NOT
+# forge), scripts/deploy/deploy-bazaar-onprem.sh and docs/etebar/HANDOFF_ETB-M27.md
+# (etebar/bazaar on the cooperative's own LXC 201 `tavoni`).
 #
-# auto_deploy is informational only — deploy-app.sh does not read it to decide
-# whether to run; it is for a future cron/CI wrapper to decide whether a plain
-# `git push` may trigger this target unattended. Every target here defaults to
-# false: these are all real, currently-serving production instances (payroll's
-# real customer, ai-print's real customer, kalapix's own 41k+ live products,
-# the cooperative's etebar/bazaar — open-issue 11 asked specifically for the
-# cooperative ones to be false, and nothing here reads as safer than that).
+# auto_deploy is read by deploy-app.sh's --auto flag (Saeed's decision 4,
+# CORE-M94, approved 1405/09/02): "CI green ⇒ :latest ⇒ fully automatic deploy
+# to every target, prod included; the healthcheck + auto-revert in this script
+# IS the safety net, not a human gate." So every target below defaults to
+# true — a CI wrapper calling `deploy-app.sh <app> --auto` goes straight
+# through. The two cooperative targets (etebar-tavoni, bazaar-tavoni) are the
+# sole exception, auto_deploy: false, per open-issue 11 — `--auto` against
+# those skips with a message; a plain manual run (no --auto) still deploys
+# any target regardless of this field.
 #
 # pull: false means the target's own compose has `pull_policy: never` (kalapix)
 # or has no reachable registry at all (etebar/bazaar on the cooperative LXC —
@@ -64,8 +66,11 @@ targets:
       name: payroll_db
     volumes:
       - payroll_uploads_prod
+    # health ضعیف: apps/payroll/app/api/health/route.ts is a static
+    # {status:'ok'} with no DB check (card 06b surveyed every Next app's
+    # route; building a DB-aware one is out of this card's paths).
     health_url: http://127.0.0.1:3013/api/health
-    auto_deploy: false
+    auto_deploy: true
 
   - name: ai-print-cloud
     app: ai-print
@@ -79,8 +84,10 @@ targets:
       container: atlas-postgres-prod
       user: atlas
       name: aip_db
+    # health ضعیف: apps/ai-print/app/api/health/route.ts — same static shape
+    # as payroll's, no DB check.
     health_url: http://127.0.0.1:3014/api/health
-    auto_deploy: false
+    auto_deploy: true
 
   - name: ai-print-api-cloud
     app: ai-print-api
@@ -94,8 +101,13 @@ targets:
       container: atlas-postgres-prod
       user: atlas
       name: aip_db
-    health_url: http://127.0.0.1:4010/api/v1/health/live
-    auto_deploy: false
+    # health OK: services/ai-print-api/src/health/health.service.ts
+    # getReady() actually checks prisma `SELECT 1` + redis PING + storage,
+    # not just the live-only {ok:true} the original card 06 pointed at
+    # (that endpoint stays up even if the DB is unreachable). card 06b
+    # upgrades the URL to /ready for exactly this reason.
+    health_url: http://127.0.0.1:4010/api/v1/health/ready
+    auto_deploy: true
 
   - name: aatilis-panel-cloud
     app: aatilis-panel
@@ -109,16 +121,28 @@ targets:
       container: atlas-postgres-prod
       user: atlas
       name: aatilis_db
+    # health ضعیف: apps/aatilis-panel/app/api/health/route.ts — same static
+    # shape, no DB check.
     health_url: http://127.0.0.1:3016/api/health
-    auto_deploy: false
+    auto_deploy: true
 
-  # kalapix: VM 210 `forge` (Saeed's personal box), NOT the cooperative LXC —
-  # see docs/kalapix/deployment/ONPREM.md "مقصد کالاپیکس عوض شد". pull_policy
-  # is `never` in /data/kalapix/docker-compose.yml on forge itself, confirmed
-  # live. Real data: 41,504 products, 57,158 image rows (KPX-M7 measurement).
-  - name: kalapix-forge
+  # kalapix: office LXC 101, NOT forge (VM 210). Card 06 wrote this target
+  # against forge, which was already stale by the time it landed — CORE-M54
+  # cut kalapix over to LXC 101 on 1405/08/13 (docs/kalapix/deployment/
+  # CUTOVER_LXC101_KPX-M9.md) and forge's own kalapix containers are stopped
+  # (CORE-M95 card 04). Confirmed live 1405/09/02: `ssh server01 'pct exec
+  # 101 -- docker ps'` shows kalapix-{api,app,worker,postgres,redis,minio}
+  # all healthy; compose lives at /data/kalapix on that LXC too (coincidence
+  # with forge's old path, not inherited). db creds also reconfirmed live
+  # (`docker inspect kalapix-postgres`): user is `kalapix`, not `atlas`.
+  #
+  # No plain ssh alias reaches LXC 101 directly (no host key accepted there;
+  # root only via `pct exec` from the Proxmox node, same rule as CT 103) —
+  # host: "pct:<ssh-alias-of-node>:<ctid>" is a convention this card adds to
+  # deploy-app.sh's remote() for exactly this case; see that script's header.
+  - name: kalapix-office
     app: kalapix
-    host: forge-remote
+    host: pct:server01:101
     compose_dir: /data/kalapix
     service: kalapix
     container_name: kalapix-app
@@ -126,10 +150,16 @@ targets:
     pull: false
     db:
       container: kalapix-postgres
-      user: atlas
+      user: kalapix
       name: kalapix_db
-    health_url: http://127.0.0.1:3000/
-    auto_deploy: false
+    # health ضعیف: apps/kalapix/app/api/health/route.ts is the same static
+    # {status:'ok'} shape — confirmed live, returns 200 regardless of DB
+    # state. (services/kalapix-api's own /health/ready DOES check DB+redis,
+    # but that is a different container than the one this target's
+    # `service:`/`container_name:` actually redeploys, so pointing health_url
+    # there would check the wrong service — not done.)
+    health_url: http://127.0.0.1:3000/api/health
+    auto_deploy: true
 
   # etebar/bazaar on the cooperative's own LXC 201 `tavoni` — NOT the cloud
   # etebar profile in docker-compose.prod.yml, which is defined but never
