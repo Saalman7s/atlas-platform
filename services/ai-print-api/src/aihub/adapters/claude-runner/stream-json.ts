@@ -95,16 +95,45 @@ export function mapRunnerLine(line: unknown): AiHubEvent[] {
  *
  * Pattern covers: "session limit", "5-hour limit", "weekly limit",
  * "usage limit". Does NOT match: "rate limit", "tool use limit".
+ *
+ * SMO-M67: GapCode stations (`CLAUDE_RUNNER_BACKEND=gapcode`) put their own
+ * limit text in the `result` line, measured against a simulated 429
+ * `usage_limit_reached` (no real quota spent): "You've hit your usage
+ * limit. Recharge your wallet at https://gapgpt.ir/gapcode/wallet or try
+ * again at 7:15 PM." — or, for a reset on a later day, "... try again at
+ * Nov 17th, 2026 5:15 PM." (the runner host's Asia/Tehran wall clock).
+ * A same-day time is returned as `HH:MM` like Claude's; a dated one as an
+ * ISO string with the Tehran offset, which `resolveCooldownUntil` accepts.
  */
 const SESSION_LIMIT_PATTERN = /\b(?:session|usage|weekly|\d+-hour)\s+limit\b/i;
 const RESET_TIME_PATTERN = /resets?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i;
+const TRY_AGAIN_PATTERN =
+  /try again at\s+(?:([A-Z][a-z]{2})\s+(\d{1,2})(?:st|nd|rd|th)?,\s*(\d{4})\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+function to24h(hourText: string, ampm: string): number {
+  let hour = Number(hourText) % 12;
+  if (/pm/i.test(ampm)) hour += 12;
+  return hour;
+}
 
 function detectQuotaExhaustion(text: string): { resetTime24h: string | null } | null {
   if (!SESSION_LIMIT_PATTERN.test(text)) return null;
+  const tryAgain = TRY_AGAIN_PATTERN.exec(text);
+  if (tryAgain) {
+    const [, monthText, dayText, yearText, hourText, minuteText, ampm] = tryAgain;
+    const hh = String(to24h(hourText, ampm)).padStart(2, '0');
+    const mm = minuteText ?? '00';
+    const month = monthText ? MONTHS.indexOf(monthText.toLowerCase()) : -1;
+    if (month >= 0) {
+      const mo = String(month + 1).padStart(2, '0');
+      return { resetTime24h: `${yearText}-${mo}-${dayText.padStart(2, '0')}T${hh}:${mm}:00+03:30` };
+    }
+    return { resetTime24h: `${hh}:${mm}` };
+  }
   const match = RESET_TIME_PATTERN.exec(text);
   if (!match) return { resetTime24h: null };
-  let hour = Number(match[1]) % 12;
-  if (/pm/i.test(match[3])) hour += 12;
+  const hour = to24h(match[1], match[3]);
   const minutes = match[2] ?? '00';
   return { resetTime24h: `${String(hour).padStart(2, '0')}:${minutes}` };
 }
