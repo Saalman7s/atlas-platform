@@ -46,6 +46,7 @@ const { spawn } = require('node:child_process');
 
 const { loadEnvironmentVariables } = require('./env-loader');
 const { resolveProfile } = require('./profiles');
+const { buildGapcodeArgs, createGapcodeTranslator } = require('./gapcode-backend');
 
 loadEnvironmentVariables();
 
@@ -110,6 +111,13 @@ if (!CLAUDE_CONFIG_DIR) {
 // `config.js`.
 const { profile: CLAUDE_RUNNER_PROFILE, cwd: RUNNER_CWD, extraArgs: PROFILE_EXTRA_ARGS } =
   resolveProfile(fail);
+
+// `claude` (default) or `gapcode`: which CLI this station spawns. See gapcode-backend.js.
+const CLAUDE_RUNNER_BACKEND = process.env.CLAUDE_RUNNER_BACKEND || 'claude';
+if (CLAUDE_RUNNER_BACKEND !== 'claude' && CLAUDE_RUNNER_BACKEND !== 'gapcode') {
+  fail(`CLAUDE_RUNNER_BACKEND="${CLAUDE_RUNNER_BACKEND}" is not recognised. Use "claude" or "gapcode".`);
+}
+const IS_GAPCODE = CLAUDE_RUNNER_BACKEND === 'gapcode';
 
 const HOST = process.env.CLAUDE_RUNNER_HOST || '127.0.0.1';
 // Not in the card's env-var list (only HOST is), but the manager needs to run
@@ -226,22 +234,24 @@ const server = http.createServer((req, res) => {
       // `content_block_delta`/`text_delta` among them) as text is produced,
       // and the adapter (`stream-json.ts`) maps those, not the later whole
       // message, to `text_delta`.
-      const args = [
-        '-p',
-        prompt,
-        '--output-format',
-        'stream-json',
-        '--verbose',
-        '--include-partial-messages',
-      ];
-      if (sessionId) {
+      const args = IS_GAPCODE
+        ? buildGapcodeArgs({ prompt, sessionId, profile: CLAUDE_RUNNER_PROFILE })
+        : [
+            '-p',
+            prompt,
+            '--output-format',
+            'stream-json',
+            '--verbose',
+            '--include-partial-messages',
+          ];
+      if (!IS_GAPCODE && sessionId) {
         args.push('--resume', sessionId);
       }
       // Profile-specific flags (card 32): `owner` appends exactly the two
       // conditional flags this instance always appended before this card
       // (from `config.js`, via `profiles.js`); `readonly` appends
       // `--restricted`/`--tools`/… instead. See `profiles.js`.
-      args.push(...PROFILE_EXTRA_ARGS);
+      if (!IS_GAPCODE) args.push(...PROFILE_EXTRA_ARGS);
 
       let child;
       try {
@@ -272,7 +282,17 @@ const server = http.createServer((req, res) => {
       };
       req.on('close', onClientClose);
 
+      const gapcodeTranslator = IS_GAPCODE
+        ? createGapcodeTranslator((line) => {
+            if (!res.writableEnded) res.write(line);
+          })
+        : null;
+
       child.stdout.on('data', (chunk) => {
+        if (gapcodeTranslator) {
+          gapcodeTranslator.push(chunk);
+          return;
+        }
         if (!res.writableEnded) res.write(chunk);
       });
 
@@ -319,8 +339,9 @@ const server = http.createServer((req, res) => {
         // to this file from now on.
         release();
         req.removeListener('close', onClientClose);
+        if (gapcodeTranslator) gapcodeTranslator.end(code, stderrBuffer);
         if (!res.writableEnded) {
-          if (stderrBuffer) {
+          if (stderrBuffer && !gapcodeTranslator) {
             res.write(JSON.stringify({ type: 'claude_runner_stderr', text: stderrBuffer }) + '\n');
           }
           res.end();
@@ -338,6 +359,6 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(
     `[claude-runner] listening on http://${HOST}:${PORT} ` +
-      `(profile=${CLAUDE_RUNNER_PROFILE}, cwd=${RUNNER_CWD}, bin=${CLAUDE_RUNNER_BIN})`
+      `(backend=${CLAUDE_RUNNER_BACKEND}, profile=${CLAUDE_RUNNER_PROFILE}, cwd=${RUNNER_CWD}, bin=${CLAUDE_RUNNER_BIN})`
   );
 });

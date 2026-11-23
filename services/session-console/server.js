@@ -48,6 +48,7 @@ const { listAllSessions } = require('./lib/sessions');
 const { buildChains } = require('./lib/chains');
 const { readJobState, jobDir } = require('./lib/session-state');
 const { listAgents } = require('./lib/claude-cli');
+const gapcode = require('./lib/gapcode');
 const { movability, moveSession, waitUntilMovable } = require('./lib/move');
 const { safeJoin, assertContains } = require('./lib/path-guard');
 const { readContextTokens } = require('./lib/context-tokens');
@@ -439,6 +440,22 @@ async function handleTranscript(req, res, station, short, query) {
   }
 
   const dir = STATIONS.get(station);
+  if (gapcode.isGapcodeDir(dir)) {
+    try {
+      const thread = await gapcode.findThread(dir, short);
+      if (!thread) {
+        sendJson(res, 404, { error: 'session_not_found' });
+        return;
+      }
+      const body = { messages: await gapcode.gapcodeTranscript(dir, thread.sessionId, tail), events: [] };
+      if (thread.contextTokens !== undefined) body.contextTokens = thread.contextTokens;
+      sendJson(res, 200, body);
+    } catch (err) {
+      console.error(`[session-console] gapcode transcript error for ${station}/${short}: ${err.message}`);
+      sendJson(res, 502, { error: 'transcript_read_failed' });
+    }
+    return;
+  }
   let state;
   try {
     state = readJobState(dir, short);
@@ -1040,6 +1057,16 @@ async function handleMessage(req, res, station, short) {
 
   const dir = STATIONS.get(station);
 
+  if (gapcode.isGapcodeDir(dir)) {
+    try {
+      sendJson(res, 200, await gapcode.gapcodeSend(dir, target.sessionId, text, mode));
+    } catch (err) {
+      console.error(`[session-console] gapcode message error for ${station}/${short}: ${err.message}`);
+      sendJson(res, 200, { delivered: false, reason: err.message });
+    }
+    return;
+  }
+
   // SMO-M30/9: `messenger` (the original one-shot `claude -p` + SendMessage
   // path) is now the FALLBACK ONLY, behind `SESSION_CONSOLE_MESSAGE_MODE`.
   // Default/`attach` types the text straight into the target's own
@@ -1289,6 +1316,25 @@ async function handleStop(req, res, station, short) {
   const confirmWorking = body.confirmWorking === true;
 
   const dir = STATIONS.get(station);
+  if (gapcode.isGapcodeDir(dir)) {
+    try {
+      const thread = await gapcode.findThread(dir, short);
+      if (!thread) {
+        sendJson(res, 404, { error: 'session_not_found' });
+        return;
+      }
+      if (thread.state === 'working' && !confirmWorking) {
+        sendJson(res, 409, { error: 'session_working', state: 'working' });
+        return;
+      }
+      await gapcode.gapcodeStop(dir, thread.sessionId);
+      sendJson(res, 200, { state: 'stopped' });
+    } catch (err) {
+      console.error(`[session-console] gapcode stop error for ${station}/${short}: ${err.message}`);
+      sendJson(res, 500, { error: 'internal_error' });
+    }
+    return;
+  }
   let state;
   try {
     state = readJobState(dir, short);

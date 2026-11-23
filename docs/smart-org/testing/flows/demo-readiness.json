@@ -1,0 +1,24 @@
+{
+  "flows": [
+    {
+      "name": "demo-owner-overview-and-users",
+      "steps": [
+        { "storageState": { "load": "../state/demo-owner.json" } },
+        { "goto": "http://192.168.2.11:3019/dashboard/overview" },
+        { "expectText": "گروه صنعتی نیلوفر پارس" },
+        { "goto": "http://192.168.2.11:3019/dashboard/users" },
+        { "expectText": "بهروز کیانی" },
+        { "goto": "http://192.168.2.11:3019/dashboard/org-chart" },
+        { "expectText": "واحدهای دارای عضو" }
+      ]
+    },
+    {
+      "name": "demo-owner-console-still-locked",
+      "steps": [
+        { "storageState": { "load": "../state/demo-owner.json" } },
+        { "goto": "http://192.168.2.11:3019/dashboard/console" },
+        { "expectText": "این دستگاه هنوز برای کنسول ثبت نشده" }
+      ]
+    }
+  ]
+}

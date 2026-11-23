@@ -36,9 +36,12 @@ function parseStations(raw) {
     if (!dir) {
       throw new Error(`station "${key}" has an empty directory`);
     }
-    const absoluteDir = path.resolve(dir);
+    // SMO-M66: `gapcode:<GAPCODE_HOME>` = a GapCode station (lib/gapcode.js); kept verbatim.
+    const isGapcode = dir.startsWith('gapcode:');
+    const absoluteDir = isGapcode ? `gapcode:${path.resolve(dir.slice('gapcode:'.length))}` : path.resolve(dir);
+    const statDir = isGapcode ? absoluteDir.slice('gapcode:'.length) : absoluteDir;
     try {
-      const stat = fs.statSync(absoluteDir);
+      const stat = fs.statSync(statDir);
       if (!stat.isDirectory()) {
         throw new Error(`not a directory`);
       }

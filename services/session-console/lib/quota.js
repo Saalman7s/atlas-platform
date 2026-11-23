@@ -16,12 +16,13 @@
  * otherwise. Plain ASCII out, same as the ported function — Persian
  * rendering is the app's job, never this service's.
  */
-const SESSION_LIMIT_PATTERN = /session limit/i;
+const SESSION_LIMIT_PATTERN = /session limit|hit your usage limit/i;
 const RESET_TIME_PATTERN = /resets?\s+(\d{1,2}):(\d{2})\s*(am|pm)/i;
+const TRY_AGAIN_PATTERN = /try again at\s+(?:[A-Z][a-z]{2}\s+\d{1,2}(?:st|nd|rd|th)?,\s*\d{4}\s+)?(\d{1,2}):(\d{2})\s*(am|pm)/i;
 
 function detectQuotaExhaustion(text) {
   if (typeof text !== 'string' || !SESSION_LIMIT_PATTERN.test(text)) return null;
-  const match = RESET_TIME_PATTERN.exec(text);
+  const match = RESET_TIME_PATTERN.exec(text) || TRY_AGAIN_PATTERN.exec(text);
   if (!match) return { resetTime24h: null };
   let hour = Number(match[1]) % 12;
   if (/pm/i.test(match[3])) hour += 12;
