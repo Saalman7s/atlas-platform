@@ -192,7 +192,6 @@
 > گواهی `aaween.ir` ی همان هاب، non-strict) ⇒ `10.0.0.11:3007` (tunnel-dnat موجود) ⇒ `bazaar-app`
 > روی **LXC 101** ی `server01` (`/data/bazaar-ayeh/`، همان نمونه‌ای که `bazaar.aatilis.ir` را هم می‌دهد).
 > رکورد A ی `ayeh` (زون `aaween.ir`) را سعید دستی از `188.210.79.208` به `193.151.145.132` عوض کرد.
-> `ayeh.aatilis.ir` هنوز رکورد ندارد (vhost آماده است).
 >
 > | سنجش | نتیجه |
 > |---|---|
@@ -202,10 +201,11 @@
 > | `https://ayeh.aaween.ir/` | پیش و پس هر گام ۳۰۷ ⇒ `/login`؛ `/login` ۲۰۰ |
 > | مرورگر | ورود `saeed@aaween.local`، `/pos`، محصولات، ۸ فاکتور PASS (`ef28b147`) |
 >
-> **forge:** `cd /data/bazaar-ayeh && sudo docker compose stop` در 2026-11-23T23:06:30Z (نه حذف؛
-> والیوم و فایل‌ها هست). ⚠️ `restart: always` ⇒ restart ی dockerd ی prod آن را بالا می‌آورد.
-> **برگشت:** رکورد A به `188.210.79.208` + `sudo docker compose start` روی forge؛ vhost هاب با
-> `~/rollback-bzr-m33-vhost.sh` روی `cloud-server` برداشته می‌شود. پشتیبان‌ها `*.bak-bzr-m33`.
+> **forge:** در 23:06Z `compose stop` شد و در 23:14Z (۲۰۲۶-۱۱-۲۳) با تأیید سعید **حذف** شد: کانتینرها،
+> والیوم و ایمیج `atlas/bazaar:local`. پوشه ⇒ `/data/archive/bazaar-ayeh-removed-14050903`. شبکه‌ی
+> `bazaar_bazaar-net` عمداً ماند (حذفش به iptables ی prod دست می‌زند). **بکاپ سرد نهایی** روی LXC 101:
+> `/data/bazaar-ayeh/backups/forge-final-14050903/` (sha256 برابر؛ سنجیده: aaween، ۴۳ جدول، ۶۲/۸/۲).
+> **برگشت:** فقط vhost هاب با `~/rollback-bzr-m33-vhost.sh` روی `cloud-server` برمی‌گردد (پشتیبان‌ها `*.bak-bzr-m33`). `ayeh.aatilis.ir` را سعید خودش زد.
 >
 > **کار باز:** دکمه‌ی «خروج» در UI نیست؛ پس از `/api/auth/signout`، `/pos` روی اسپینر می‌ماند
 > و به `/login` نمی‌رود (گارد سمت کلاینت، middleware نیست).
