@@ -54,3 +54,46 @@ there does not mean the app is actually serving. Only `ai-print-api`'s
 `health_url` points there instead of `/live`. Building a DB-aware
 `/api/health` for the Next apps is real follow-up work, out of this card's
 paths.
+
+## The CI deploy key (CORE-M98 پیوست ۲ بند ۴)
+
+CI (the gitea Actions runner on forge) does **not** get a normal ssh key.
+It gets a separate ed25519 key, restricted at the `authorized_keys` level
+with `restrict,from="10.0.0.13",command="/usr/local/sbin/atlas-deploy-ci"` on
+every `auto_deploy: true` target host (today: `deploy-ci` user on
+cloud-server; root on server01, for `pct exec` into LXC 101/kalapix) —
+**never** a plain key that drops into a shell. The private key lives only as
+the gitea secret `DEPLOY_SSH_KEY` on `atlas-programming/atlas-platform`
+(`DEPLOY_KNOWN_HOSTS` alongside it); it is never committed, logged, or
+printed. `etebar`/`bazaar` on the cooperative's `tavoni` are `auto_deploy:
+false` (open-issue 11) and deliberately get no CI key at all.
+
+- `scripts/deploy/atlas-deploy-ci` — the remote `command=` entry point.
+  Reads `$SSH_ORIGINAL_COMMAND`, accepts only `load <app>` (docker load an
+  image tar from stdin, then verifies the loaded image is **exactly**
+  `registry.aatilis.ir/atlas/<app>:latest` — nothing else), `deploy <app>`
+  (`atlas-deploy-app.sh <app> --target <t> --auto --local`), `check <app>`
+  (same, `--dry-run`). `<app>` must be in that host's own allowlist — the
+  `auto_deploy: true` targets whose `host:` in the installed
+  `targets.yaml` copy matches that host's `/etc/atlas-deploy-ci/HOST` file.
+  Everything else (unknown verb, wrong app, an interactive shell, extra
+  tokens) is rejected and logged to syslog (`logger -t atlas-deploy-ci`) —
+  never eval'd.
+- `scripts/deploy/install-deploy-ci.sh [--dry-run]` — idempotent installer.
+  Copies `deploy-app.sh`/`atlas-deploy-ci`/`targets.yaml` verbatim (the exact
+  same file on every host, not a per-host rewrite) to
+  `/usr/local/sbin/atlas-deploy-app.sh`, `/usr/local/sbin/atlas-deploy-ci`,
+  `/etc/atlas-deploy-ci/targets.yaml`. Writes `/etc/atlas-deploy-ci/HOST`
+  **once** (never overwrites an existing one, so a later manual fix on the
+  box survives a re-run). Does not touch the `deploy-ci` user or any
+  `authorized_keys` — that is a separate, manual, one-time step.
+- `scripts/deploy/deploy-app.sh`'s new `--local` flag: for a copy of this
+  script already running ON the target host (or, for `pct:<node>:<ctid>`,
+  already on `<node>` itself), run every command directly instead of
+  ssh-ing out to `T_HOST`. Without `--local`, behaviour is unchanged.
+- `scripts/ci/deploy-built.sh <app> [<app> ...]` — runs on the CI runner
+  itself once a green build has produced `registry.aatilis.ir/atlas/<app>:latest`
+  locally there. For each app, for each `auto_deploy` target: `docker save
+  … | ssh … load <app>` then `ssh … deploy <app>`, using `DEPLOY_SSH_KEY`/
+  `DEPLOY_KNOWN_HOSTS` from the environment (gitea secrets). Non-zero exit
+  if any app/target failed.

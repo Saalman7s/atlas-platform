@@ -1,0 +1,116 @@
+#!/bin/bash
+# atlas-deploy-ci — restricted ssh command= entry point for the CI deploy key
+# (CORE-M98 پیوست ۲ بند ۴، ۱۴۰۵/۰۹/۰۳). Installed as
+# /usr/local/sbin/atlas-deploy-ci on every auto_deploy target host, pointed
+# at by a `command="/usr/local/sbin/atlas-deploy-ci"` entry in that host's
+# authorized_keys for the CI-only key — see install-deploy-ci.sh.
+#
+# sshd puts whatever the client actually asked to run into
+# $SSH_ORIGINAL_COMMAND and ignores it otherwise (that's what command= means).
+# This script is the ONLY thing that command can ever cause to run, so it
+# must never eval/exec $SSH_ORIGINAL_COMMAND directly — only pattern-match it
+# against exactly three shapes:
+#
+#   load <app>    docker load an image tar from stdin, then verify it loaded
+#                 to exactly registry.aatilis.ir/atlas/<app>:latest (nothing
+#                 else — guards against a load tar smuggling an unexpected
+#                 tag/image in through this channel).
+#   deploy <app>  deploy-app.sh <app> --target <t> --auto --local using the
+#                 installed copy of deploy-app.sh/targets.yaml (not whatever
+#                 happens to be checked out in a dev working tree).
+#   check <app>   same, with --dry-run too.
+#
+# <app> must be in THIS host's own allowlist: the apps that have an
+# auto_deploy:true target whose host equals /etc/atlas-deploy-ci/HOST on
+# this box (an explicit file written by install-deploy-ci.sh, not guessed
+# from `hostname` — the targets.yaml host key for kalapix is
+# "pct:server01:101", which is not server01's own hostname, so a HOST file
+# is the only unambiguous way to say "this box is that entry").
+#
+# Anything else — unknown verb, wrong app, extra tokens, an interactive shell
+# (no command at all), a bare `bash`, path traversal in <app> — is rejected
+# and logged to syslog. Nothing here is ever eval'd.
+set -euo pipefail
+
+INSTALL_DIR="/etc/atlas-deploy-ci"
+TARGETS_FILE="$INSTALL_DIR/targets.yaml"
+HOST_FILE="$INSTALL_DIR/HOST"
+DEPLOY_APP_SH="/usr/local/sbin/atlas-deploy-app.sh"
+
+log_reject() {
+  logger -t atlas-deploy-ci -- "rejected from ${SSH_CLIENT:-?}: $(printf '%s' "${SSH_ORIGINAL_COMMAND:-<empty>}" | head -c 200)"
+  echo "❌ atlas-deploy-ci: دستور رد شد." >&2
+}
+
+reject() { log_reject; exit 1; }
+
+[ -f "$HOST_FILE" ] || { echo "❌ atlas-deploy-ci: $HOST_FILE نصب نشده." >&2; exit 1; }
+HOST_KEY="$(cat "$HOST_FILE")"
+
+# --- parse exactly "<verb> <app>", two tokens, nothing more ---
+CMD="${SSH_ORIGINAL_COMMAND:-}"
+[ -n "$CMD" ] || reject   # interactive shell / no command at all
+# shellcheck disable=SC2206
+read -r -a TOKENS <<< "$CMD"
+[ "${#TOKENS[@]}" -eq 2 ] || reject
+VERB="${TOKENS[0]}"
+APP="${TOKENS[1]}"
+
+case "$VERB" in
+  load|deploy|check) ;;
+  *) reject ;;
+esac
+
+# <app>: only [a-z0-9-], matches the names in targets.yaml — blocks path
+# traversal / option-injection outright, before it ever reaches the allowlist.
+case "$APP" in
+  *[!a-z0-9-]*|'') reject ;;
+esac
+
+# --- this host's allowlist: auto_deploy:true targets whose host == HOST_KEY ---
+RESOLVE="$(python3 - "$TARGETS_FILE" "$HOST_KEY" "$APP" <<'PY'
+import sys, yaml
+targets_file, host_key, app = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(targets_file) as f:
+    data = yaml.safe_load(f) or {}
+matches = [t for t in data.get("targets", [])
+           if t.get("host") == host_key and t.get("app") == app and t.get("auto_deploy", False)]
+if len(matches) != 1:
+    sys.exit(1)
+print(matches[0].get("name", ""))
+PY
+)" || reject
+TARGET_NAME="$RESOLVE"
+
+run_deploy_app() {
+  TARGETS_FILE="$TARGETS_FILE" "$DEPLOY_APP_SH" "$APP" --target "$TARGET_NAME" --auto --local "$@"
+}
+
+case "$VERB" in
+  check)
+    run_deploy_app --dry-run
+    ;;
+  deploy)
+    run_deploy_app
+    ;;
+  load)
+    # host field drives where docker load actually has to run: a plain ssh
+    # alias means "this host, local docker"; "pct:<node>:<ctid>" means the
+    # image lives inside that LXC, not on the box this script runs on.
+    if [[ "$HOST_KEY" == pct:*:* ]]; then
+      pct_ctid="${HOST_KEY##*:}"
+      LOAD_OUT="$(pct exec "$pct_ctid" -- docker load 2>&1)"
+    else
+      LOAD_OUT="$(docker load 2>&1)"
+    fi
+    echo "$LOAD_OUT"
+    EXPECTED="registry.aatilis.ir/atlas/${APP}:latest"
+    LOADED_LINES="$(printf '%s\n' "$LOAD_OUT" | grep -c '^Loaded image:' || true)"
+    LOADED_REF="$(printf '%s\n' "$LOAD_OUT" | sed -n 's/^Loaded image: //p' | tail -1)"
+    if [ "$LOADED_LINES" -ne 1 ] || [ "$LOADED_REF" != "$EXPECTED" ]; then
+      logger -t atlas-deploy-ci -- "load produced unexpected image for app=$APP: '$LOADED_REF' (lines=$LOADED_LINES), expected $EXPECTED"
+      echo "❌ atlas-deploy-ci: image بارشده دقیقاً $EXPECTED نیست — رد شد." >&2
+      exit 1
+    fi
+    ;;
+esac
