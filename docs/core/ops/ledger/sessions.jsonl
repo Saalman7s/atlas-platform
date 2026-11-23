@@ -786,3 +786,8 @@
 {"date": "2026-11-23", "code": "CORE-M97", "app": "core", "status": "closed", "closed_at": "2026-11-23T22:41:31+00:00"}
 {"date": "2026-11-23", "code": "CORE-M98", "app": "core", "title": "سرور دفتر — پیوست ۲: WG، CI، کلیدها", "status": "open", "claimed_at": "2026-11-23T22:42:13+00:00"}
 {"date": "2026-11-23", "code": "LEG-M9", "app": "leg", "title": "مدیر — حقوقی و قرارداد / نامه‌ی رسمی با سربرگ (LEG-M9)", "status": "closed", "closed_at": "2026-11-23T22:48:58+00:00", "commits": ["1e19540"], "note": "پایان: دفتر تجربه ت۹–ت۱۰؛ جای خالی ندارد، فقط بارگذاری با سعید"}
+{"date": "2026-11-23", "code": "BZR-M33", "app": "bazaar", "title": "مدیر — بازار / انتقال آیه (bazaar-ayeh) از forge به سرور دفتر (BZR-M33)", "status": "open", "claimed_at": "2026-11-23T22:49:17+00:00"}
+{"date": "2026-11-23", "code": "PMO-M45", "app": "pmo", "status": "closed", "closed_at": "2026-11-23T22:53:28+00:00"}
+{"date": "2026-11-23", "code": "PMO-M46", "app": "pmo", "status": "closed", "closed_at": "2026-11-23T22:53:28+00:00"}
+{"date": "2026-11-23", "code": "PMO-M47", "app": "pmo", "title": "کارسپاری (PMO-M47)", "status": "open", "claimed_at": "2026-11-23T22:53:49+00:00", "session": "7a94dfce"}
+{"date": "2026-11-24", "code": "BZR-M33", "app": "bazaar", "title": "مدیر — بازار / انتقال آیه از forge به سرور دفتر (BZR-M33)", "status": "closed", "closed_at": "2026-11-23T23:07:17+00:00", "cards": "04-vhost,browser", "commits": ["43486335", "ef28b147"], "note": "ayeh.aaween.ir ⇒ cloud-server vhost ⇒ LXC 101؛ DNS با سعید؛ forge compose stop؛ aatilis_ops c436c80"}
