@@ -185,6 +185,32 @@
 > `/data/bazaar-ayeh/backups/ayeh_db-before-tenant-purge-20261001_134524.dump`
 > ---
 
+> ## ✅ ۱۴۰۵/۰۹/۰۳ (2026-11-24) — `ayeh.aaween.ir` از forge به سرور دفتر منتقل شد (BZR-M33)
+>
+> **مبدأ حالا:** آروان ⇒ `cloud-server` (`193.151.145.132`) vhost
+> `/www/server/panel/vhost/nginx/ayeh.aaween.ir.conf` (`server_name ayeh.aaween.ir ayeh.aatilis.ir`،
+> گواهی `aaween.ir` ی همان هاب، non-strict) ⇒ `10.0.0.11:3007` (tunnel-dnat موجود) ⇒ `bazaar-app`
+> روی **LXC 101** ی `server01` (`/data/bazaar-ayeh/`، همان نمونه‌ای که `bazaar.aatilis.ir` را هم می‌دهد).
+> رکورد A ی `ayeh` (زون `aaween.ir`) را سعید دستی از `188.210.79.208` به `193.151.145.132` عوض کرد.
+> `ayeh.aatilis.ir` هنوز رکورد ندارد (vhost آماده است).
+>
+> | سنجش | نتیجه |
+> |---|---|
+> | داده‌ی forge | آخرین نوشتن ۲۰۲۶-۱۰-۰۱ 13:58، پیش از کپی ⇒ **همگام‌سازی لازم نبود**؛ پس از سوییچ هم بی‌تغییر |
+> | LXC 101 ی `ayeh_db` | ابرمجموعه: ۴۸ جدول، ۳۴ migration، ۴ مستأجر (`aaween` + `aatilis`/`zarei`/`garajian`)؛ آوین ۶۲ محصول · ۸ فاکتور · ۲ کاربر · ۵۷ StockMove = forge |
+> | لاگ هاب `ayeh.aaween.ir.log` | درخواست‌های عمومی با IP آروان رسید ⇒ سوییچ واقعی |
+> | `https://ayeh.aaween.ir/` | پیش و پس هر گام ۳۰۷ ⇒ `/login`؛ `/login` ۲۰۰ |
+> | مرورگر | ورود `saeed@aaween.local`، `/pos`، محصولات، ۸ فاکتور PASS (`ef28b147`) |
+>
+> **forge:** `cd /data/bazaar-ayeh && sudo docker compose stop` در 2026-11-23T23:06:30Z (نه حذف؛
+> والیوم و فایل‌ها هست). ⚠️ `restart: always` ⇒ restart ی dockerd ی prod آن را بالا می‌آورد.
+> **برگشت:** رکورد A به `188.210.79.208` + `sudo docker compose start` روی forge؛ vhost هاب با
+> `~/rollback-bzr-m33-vhost.sh` روی `cloud-server` برداشته می‌شود. پشتیبان‌ها `*.bak-bzr-m33`.
+>
+> **کار باز:** دکمه‌ی «خروج» در UI نیست؛ پس از `/api/auth/signout`، `/pos` روی اسپینر می‌ماند
+> و به `/login` نمی‌رود (گارد سمت کلاینت، middleware نیست).
+> ---
+
 
 
 > دستور کار کامل و خودبسنده. قبل از هر کاری کل این فایل را بخوان.
