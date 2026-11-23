@@ -756,3 +756,5 @@
 {"date": "2026-11-14", "code": "BZR-M30", "app": "bazaar", "status": "closed", "closed_at": "2026-11-14T08:44:33+00:00", "note": "closed by BZR-M31: session ended after handoff 1405/08/19"}
 {"date": "2026-11-10", "code": "BZR-M30", "app": "bazaar", "title": "مدیر — bazaar / ریال + فاز ۲۷ اطلاعات پایه (BZR-M30)", "status": "closed", "closed_at": "2026-11-10T06:09:21+00:00", "cards": "rial 20,17; phase-27 survey+Q1-Q21", "commits": ["08d95712", "22156bcd"], "note": "rial closed (PR #74 merged); phase 27 Q22-Q35 pending"}
 {"date": "2026-11-10", "code": "BZR-M31", "app": "bazaar", "title": "مدیر — bazaar / فاز ۲۷ اطلاعات پایه", "status": "open", "claimed_at": "2026-11-10T06:09:23+00:00"}
+{"date": "2026-11-23", "code": "CORE-M93", "app": "core", "title": "ادغام bzr-m30 ی tech01 در main و هم‌ترازی چک‌اوت", "status": "open", "claimed_at": "2026-11-23T01:20:54+00:00"}
+{"date": "2026-11-23", "code": "CORE-M93", "app": "core", "status": "closed", "closed_at": "2026-11-23T01:31:09+00:00", "note": "bzr-m30 (79) + ledger ی tech01 ⇒ main c2eb75e8 روی gitea و shared، ff، صفر تداخل؛ بکاپ backups-core-m93؛ tech01 روی gitea حق write ندارد؛ WIP quick-add دست‌نخورده"}
