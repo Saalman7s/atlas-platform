@@ -758,3 +758,9 @@
 {"date": "2026-11-10", "code": "BZR-M31", "app": "bazaar", "title": "مدیر — bazaar / فاز ۲۷ اطلاعات پایه", "status": "open", "claimed_at": "2026-11-10T06:09:23+00:00"}
 {"date": "2026-11-23", "code": "CORE-M93", "app": "core", "title": "ادغام bzr-m30 ی tech01 در main و هم‌ترازی چک‌اوت", "status": "open", "claimed_at": "2026-11-23T01:20:54+00:00"}
 {"date": "2026-11-23", "code": "CORE-M93", "app": "core", "status": "closed", "closed_at": "2026-11-23T01:31:09+00:00", "note": "bzr-m30 (79) + ledger ی tech01 ⇒ main c2eb75e8 روی gitea و shared، ff، صفر تداخل؛ بکاپ backups-core-m93؛ tech01 روی gitea حق write ندارد؛ WIP quick-add دست‌نخورده"}
+{"date": "2026-11-23", "code": "CORE-M94", "app": "core", "title": "طراحی سازمان IT: کاربران، gitea، کانتینر مشترک، CI/CD", "status": "open", "claimed_at": "2026-11-23T11:39:41+00:00"}
+{"date": "2026-11-23", "code": "PMO-M46", "app": "pmo", "title": "کارسپاری (PMO-M46)", "status": "open", "claimed_at": "2026-11-23T11:39:42+00:00"}
+{"date": "2026-11-23", "code": "CORE-M94", "app": "core", "status": "closed", "closed_at": "2026-11-23T11:43:45+00:00", "note": "فاز ۱: سند طراحی چیدمان تیمی؛ منتظر تأیید سعید"}
+{"date": "2026-11-23", "code": "LEG-M8", "app": "leg", "title": "مدیر — حقوقی و قرارداد / قرارداد کار تمام‌وقت emp03 (LEG-M8)", "status": "open", "claimed_at": "2026-11-23T11:49:53+00:00", "session": "01RMRafPXpEzMQNaETV8qULx"}
+{"date": "2026-11-23", "code": "CORE-M95", "app": "core", "title": "سرور دفتر — استاندارد تیم فاز ۲", "status": "open", "claimed_at": "2026-11-23T11:59:22+00:00"}
+{"date": "2026-11-23", "code": "LEG-M8", "app": "leg", "title": "مدیر — حقوقی و قرارداد / قرارداد کار تمام‌وقت emp03 (LEG-M8)", "status": "closed", "closed_at": "2026-11-23T12:16:07+00:00", "commits": ["7017c68"], "note": "aatilis_ops؛ پیش‌نویس کامل 140508159، ۴ جای خالی"}
