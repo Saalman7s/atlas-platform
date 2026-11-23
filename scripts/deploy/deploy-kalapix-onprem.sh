@@ -1,4 +1,7 @@
 #!/bin/bash
+# این اسکریپت فقط build + انتقال ایمیج است؛ بکاپ/migrate/health/rollback پشتش
+# scripts/deploy/deploy-app.sh است (CORE-M95 کارت ۰۶) — بعد از انتقال با
+# `./scripts/deploy/deploy-app.sh kalapix --no-pull` ادامه بده.
 # 🔴 هشدار — این اسکریپت روی میزبان تعاونی قدیم (پیش از ۱۴۰۵/۰۷/۰۵) اجرا می‌شود.
 # کالاپیکس **اکنون** روی `forge` (VM 210) است. این اسکریپت را **اجرا نکن**.
 # مراجع به docs/kalapix/tasks/dev/cards/41.md برای روش درستی deploy.

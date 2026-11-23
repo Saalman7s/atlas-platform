@@ -1,4 +1,7 @@
 #!/bin/bash
+# This script only builds + transfers the image; backup/migrate/health/rollback
+# live behind scripts/deploy/deploy-app.sh (CORE-M95 card 06) — after transfer,
+# continue with `./scripts/deploy/deploy-app.sh bazaar --no-pull`.
 # Deploy bazaar to the on-prem tavonigas server — build, transfer, and bring
 # up. Run this ON YOUR LAPTOP, not on the server.
 #
