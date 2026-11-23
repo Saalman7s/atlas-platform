@@ -3,7 +3,7 @@
 # health-checked `up` that auto-reverts on failure.
 #
 # Usage:
-#   ./scripts/deploy/deploy-app.sh <app> [--target <name>] [--dry-run] [--no-pull]
+#   ./scripts/deploy/deploy-app.sh <app> [--target <name>] [--dry-run] [--no-pull] [--auto]
 #   ./scripts/deploy/deploy-app.sh --list
 #
 # Targets are declared in deploy/targets.yaml (one real deploy destination per
@@ -12,7 +12,12 @@
 # more than one entry).
 #
 # Per-target fields (see deploy/targets.yaml for the real ones and comments):
-#   name, app, host (ssh alias, or "local" to run on this machine with no ssh),
+#   name, app, host (ssh alias, "local" to run on this machine with no ssh, or
+#   "pct:<node>:<ctid>" for a Proxmox LXC with no ssh access of its own — e.g.
+#   office LXC 101: every command is wrapped as `ssh <node> "pct exec <ctid>
+#   -- bash -c '<cmd>'"` instead of a plain `ssh <host> "<cmd>"`. Added for
+#   CORE-M95 card 06b/kalapix; <node> must itself be a working ssh alias with
+#   root on the Proxmox host, same rule as this org's CT 103 access),
 #   compose_dir, service, container_name, image, pull (true/false — false when
 #   the target's compose uses `pull_policy: never` and images are loaded by a
 #   separate build/transfer script, e.g. kalapix/etebar/bazaar on-prem — this
@@ -24,10 +29,21 @@
 #   migrate step without checking that first), db.{container,user,name},
 #   volumes (list of named volumes with user data worth backing up — most
 #   apps keep uploads in MinIO, not a named volume, so this is usually empty),
-#   health_url, auto_deploy (true/false — informational only; this script
-#   does not read it to decide whether to run, a caller/cron wrapper does),
+#   health_url, auto_deploy (true/false — read by --auto below; a plain run
+#   without --auto always deploys regardless of this field),
 #   notify (optional shell command run on health-check failure, in addition
 #   to the stdout message that always prints).
+#
+# --auto is the flag a CI/cron wrapper passes for an unattended run (Saeed's
+# decision 4, CORE-M94, 1405/09/02: a green CI run auto-deploys to every
+# target, prod included — the healthcheck+auto-revert below is the safety
+# net, not a human approval gate). Against a target with auto_deploy: false
+# in targets.yaml (today: only the cooperative's etebar/bazaar, open-issue
+# 11), --auto skips with a message and exits 0 — this is a deliberate skip,
+# not a failure. --auto has no effect on a target with auto_deploy: true;
+# combine with --dry-run to preview what a CI run would do without touching
+# anything (deploy-app.sh <app> --target <name> --dry-run --auto once per
+# target in targets.yaml is how this card's acceptance table was produced).
 #
 # Behaviour:
 #   1. Tag the image currently backing the running container as
@@ -75,6 +91,7 @@ HEALTH_INTERVAL="${HEALTH_INTERVAL:-3}"
 
 DRY_RUN=0
 NO_PULL=0
+AUTO=0
 APP=""
 TARGET_NAME=""
 
@@ -108,6 +125,7 @@ while [ $# -gt 0 ]; do
     --target) TARGET_NAME="${2:-}"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     --no-pull) NO_PULL=1; shift ;;
+    --auto) AUTO=1; shift ;;
     *) echo "❌ گزینه‌ی ناشناخته: $1" >&2; exit 1 ;;
   esac
 done
@@ -195,6 +213,17 @@ done <<< "$LOADED"
 
 echo "🎯 هدف: $T_NAME (app=$APP, host=$T_HOST, auto_deploy=$T_AUTO_DEPLOY)"
 
+# --- --auto (CI mode): a target with auto_deploy: false in targets.yaml is
+#     not eligible for unattended deploy (Saeed's decision 4, CORE-M94,
+#     1405/09/02 — today: only the cooperative's etebar/bazaar, open-issue
+#     11). This is a deliberate skip, not an error — exit 0 either way, and
+#     skip under --dry-run too so the preview table reflects what a real CI
+#     run would do. A plain run without --auto never skips on this field. ---
+if [ "$AUTO" -eq 1 ] && [ "$T_AUTO_DEPLOY" != "true" ]; then
+  echo "⏭️  --auto: هدف $T_NAME با auto_deploy=false رد شد (دستی اجرا کن بدون --auto)."
+  exit 0
+fi
+
 # --- forbidden-port guard (independent of --dry-run: dry-run never reaches
 #     here with a live action anyway, but --list already exited above, so
 #     this only ever runs for an actual `<app>` invocation) ---
@@ -208,10 +237,19 @@ for p in "${PROTECTED_PORTS[@]}"; do
 done
 
 # --- remote execution helpers ---
+# host: "local" runs here with no ssh; "pct:<node>:<ctid>" (added CORE-M95
+# card 06b for kalapix on office LXC 101 — no plain ssh alias reaches an LXC
+# directly, same rule as CT 103) wraps the command through `pct exec` on the
+# Proxmox node; anything else is a plain ssh alias.
 remote() {
   local cmd="$1"
   if [ "$T_HOST" = "local" ]; then
     bash -c "$cmd"
+  elif [[ "$T_HOST" == pct:*:* ]]; then
+    local pct_node="${T_HOST#pct:}"
+    local pct_ctid="${pct_node##*:}"
+    pct_node="${pct_node%:*}"
+    ssh "$pct_node" "pct exec $pct_ctid -- bash -c $(printf '%q' "$cmd")"
   else
     ssh "$T_HOST" "$cmd"
   fi
