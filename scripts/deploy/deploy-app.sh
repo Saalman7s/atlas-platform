@@ -3,8 +3,16 @@
 # health-checked `up` that auto-reverts on failure.
 #
 # Usage:
-#   ./scripts/deploy/deploy-app.sh <app> [--target <name>] [--dry-run] [--no-pull] [--auto]
+#   ./scripts/deploy/deploy-app.sh <app> [--target <name>] [--dry-run] [--no-pull] [--auto] [--local]
 #   ./scripts/deploy/deploy-app.sh --list
+#
+# --local: this script is already running ON the target host (or, for
+# "pct:<node>:<ctid>", already running on <node> itself) — run every command
+# directly instead of ssh-ing out to T_HOST. Added for CORE-M98 پیوست ۲ بند ۴
+# (atlas-deploy-ci, the restricted CI deploy key: the installed copy of this
+# script runs locally on cloud-server / server01, it does not have its own ssh
+# path back to itself). Without --local, behaviour is unchanged — every
+# existing caller keeps ssh-ing to T_HOST exactly as before.
 #
 # Targets are declared in deploy/targets.yaml (one real deploy destination per
 # entry — an app can have more than one, e.g. an app deployed to both a cloud
@@ -92,6 +100,7 @@ HEALTH_INTERVAL="${HEALTH_INTERVAL:-3}"
 DRY_RUN=0
 NO_PULL=0
 AUTO=0
+LOCAL=0
 APP=""
 TARGET_NAME=""
 
@@ -126,6 +135,7 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY_RUN=1; shift ;;
     --no-pull) NO_PULL=1; shift ;;
     --auto) AUTO=1; shift ;;
+    --local) LOCAL=1; shift ;;
     *) echo "❌ گزینه‌ی ناشناخته: $1" >&2; exit 1 ;;
   esac
 done
@@ -249,9 +259,20 @@ remote() {
     local pct_node="${T_HOST#pct:}"
     local pct_ctid="${pct_node##*:}"
     pct_node="${pct_node%:*}"
-    ssh "$pct_node" "pct exec $pct_ctid -- bash -c $(printf '%q' "$cmd")"
+    if [ "$LOCAL" -eq 1 ]; then
+      # already running on $pct_node itself (e.g. atlas-deploy-ci on
+      # server01) — no ssh hop back to the node, just pct exec directly.
+      pct exec "$pct_ctid" -- bash -c "$cmd"
+    else
+      ssh "$pct_node" "pct exec $pct_ctid -- bash -c $(printf '%q' "$cmd")"
+    fi
   else
-    ssh "$T_HOST" "$cmd"
+    if [ "$LOCAL" -eq 1 ]; then
+      # already running on T_HOST itself — run directly, no ssh to self.
+      bash -c "$cmd"
+    else
+      ssh "$T_HOST" "$cmd"
+    fi
   fi
 }
 
