@@ -784,3 +784,5 @@
 {"date": "2026-11-23", "code": "CORE-M97", "app": "core", "title": "سرور دفتر — کارت ۰۱ gitea", "status": "open", "claimed_at": "2026-11-23T22:26:30+00:00"}
 {"date": "2026-11-23", "code": "CORE-M97", "app": "core", "title": "سرور دفتر — کارت ۰۱ gitea", "status": "closed", "closed_at": "2026-11-23T22:41:31+00:00", "cards": "01", "commits": ["aatilis_ops:b8509aa", "bd84059"], "note": "gitea IaC + حفاظت main/*/تگ؛ verify PASS؛ mirror و ci-bot باز"}
 {"date": "2026-11-23", "code": "CORE-M97", "app": "core", "status": "closed", "closed_at": "2026-11-23T22:41:31+00:00"}
+{"date": "2026-11-23", "code": "CORE-M98", "app": "core", "title": "سرور دفتر — پیوست ۲: WG، CI، کلیدها", "status": "open", "claimed_at": "2026-11-23T22:42:13+00:00"}
+{"date": "2026-11-23", "code": "LEG-M9", "app": "leg", "title": "مدیر — حقوقی و قرارداد / نامه‌ی رسمی با سربرگ (LEG-M9)", "status": "closed", "closed_at": "2026-11-23T22:48:58+00:00", "commits": ["1e19540"], "note": "پایان: دفتر تجربه ت۹–ت۱۰؛ جای خالی ندارد، فقط بارگذاری با سعید"}
