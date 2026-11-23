@@ -18,6 +18,7 @@
 const TEHRAN_UTC_OFFSET_MINUTES = 3 * 60 + 30;
 
 const RESET_TIME_SHAPE = /^(\d{1,2}):(\d{2})$/;
+const ISO_SHAPE = /^\d{4}-\d{2}-\d{2}T/;
 
 /**
  * No reset time in the CLI's text (a weekly-limit message never carries
@@ -26,6 +27,13 @@ const RESET_TIME_SHAPE = /^(\d{1,2}):(\d{2})$/;
  */
 export function resolveCooldownUntil(resetTime24h: string | null | undefined, now: Date = new Date()): Date {
   const defaultMs = Number(process.env['AI_HUB_STATION_DEFAULT_COOLDOWN_MS'] ?? 60 * 60 * 1000);
+
+  // SMO-M67: GapCode's multi-day reset arrives as a full ISO timestamp.
+  if (resetTime24h && ISO_SHAPE.test(resetTime24h)) {
+    const at = new Date(resetTime24h);
+    if (!isNaN(at.getTime()) && at.getTime() > now.getTime()) return at;
+    return new Date(now.getTime() + defaultMs);
+  }
 
   const match = resetTime24h ? RESET_TIME_SHAPE.exec(resetTime24h) : null;
   if (!match) {

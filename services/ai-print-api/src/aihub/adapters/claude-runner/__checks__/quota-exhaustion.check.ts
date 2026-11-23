@@ -12,6 +12,7 @@
  */
 import { mapRunnerLine, isTerminalEvent } from '../stream-json';
 import { AiHubEvent } from '../../contract';
+import { resolveCooldownUntil } from '../../../stations/cooldown';
 
 let passCount = 0;
 let failCount = 0;
@@ -143,6 +144,35 @@ function errorEventOf(events: AiHubEvent[]): Extract<AiHubEvent, { type: 'error'
   };
   const events = mapRunnerLine(line);
   report('"tool use limit" must NOT produce any error event', events.length === 0, `events=${JSON.stringify(events)}`);
+}
+
+// ── cases (k)–(l) — SMO-M67: GapCode's limit text, captured from a real
+//     `gapcode exec --json` run against a simulated 429 usage_limit_reached ──
+{
+  const line = {
+    type: 'result',
+    is_error: true,
+    result: "You've hit your usage limit. Recharge your wallet at https://gapgpt.ir/gapcode/wallet or try again at 7:15 PM.",
+  };
+  const error = errorEventOf(mapRunnerLine(line));
+  report('GapCode same-day limit yields station_quota_exhausted', error?.code === 'station_quota_exhausted');
+  report('GapCode "7:15 PM" is normalised to "19:15"', error?.message === '19:15', `message=${error?.message}`);
+}
+{
+  const line = {
+    type: 'result',
+    is_error: true,
+    result: "You've hit your usage limit. Recharge your wallet at https://gapgpt.ir/gapcode/wallet or try again at Nov 17th, 2026 5:15 PM.",
+  };
+  const error = errorEventOf(mapRunnerLine(line));
+  report('GapCode dated limit yields station_quota_exhausted', error?.code === 'station_quota_exhausted');
+  report(
+    'GapCode dated reset becomes a Tehran ISO timestamp',
+    error?.message === '2026-11-17T17:15:00+03:30',
+    `message=${error?.message}`,
+  );
+  const until = resolveCooldownUntil(error?.message, new Date('2026-11-14T12:00:00Z'));
+  report('cooldown honours the dated reset', until.toISOString() === '2026-11-17T13:45:00.000Z', until.toISOString());
 }
 
 console.log(`\n${passCount} passed, ${failCount} failed`);
