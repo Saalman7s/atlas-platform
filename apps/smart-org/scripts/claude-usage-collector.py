@@ -18,7 +18,7 @@ would race the `claude` CLI's own refresh of the same file.
 
 Accounts (name=configDir), overridable with --accounts or the
 SMART_ORG_CLAUDE_USAGE_ACCOUNTS env var (same "name=dir,name=dir" form):
-    saeed=/home/saeed/.claude
+    saeed=gapcode:/home/saeed/.gapcode   (۱۴۰۵/۰۸/۲۳، SMO-M66 — see below)
     zeynali=/home/saeed/.claude-zeynali
     redman=/home/saeed/.claude-redman
 
@@ -38,6 +38,12 @@ Output path — --output or SMART_ORG_CLAUDE_USAGE_OUTPUT env var, default
     NamedTemporaryFile defaults to 0600. Override the env var if CORE
     sets up a better-owned shared directory later.
 
+A `gapcode:<GAPCODE_HOME>` config dir means the station runs on GapCode
+(SMO-M66): its 5-hour/weekly windows come from GapCode's own local
+app-server daemon (`account/rateLimits/read` over the daemon's unix
+socket, the same call the GapCode TUI makes) instead of Anthropic's
+OAuth usage endpoint. Same row shape, so the panel needs no change.
+
 No retry loop and no sleep here, deliberately: the systemd *timer* is the
 retry mechanism (every 5 minutes). A per-account HTTP failure (expired
 token, network blip, non-200) is recorded as that account's own `error`
@@ -46,8 +52,11 @@ down is an expected, steady-state condition here (e.g. a token expired
 between CLI refreshes), not a collector bug worth paging on.
 """
 
+import base64
 import json
 import os
+import socket
+import struct
 import sys
 import tempfile
 import time
@@ -61,7 +70,7 @@ USER_AGENT = "claude-code/2.1.319"
 ANTHROPIC_BETA = "oauth-2025-04-20"
 
 DEFAULT_ACCOUNTS = {
-    "saeed": "/home/saeed/.claude",
+    "saeed": "gapcode:/home/saeed/.gapcode",
     "zeynali": "/home/saeed/.claude-zeynali",
     "redman": "/home/saeed/.claude-redman",
 }
@@ -170,6 +179,105 @@ def window(body: dict, key: str) -> dict | None:
     return {"utilization": utilization, "resets_at": resets_at}
 
 
+def _ws_frame(obj: dict) -> bytes:
+    data = json.dumps(obj).encode()
+    n = len(data)
+    head = bytes([0x81]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n))
+    mask = os.urandom(4)
+    return head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+
+
+def fetch_gapcode_rate_limits(gapcode_home: str) -> dict:
+    """`account/rateLimits/read` from the running GapCode daemon. Raises on any failure."""
+    sock_path = os.path.join(gapcode_home, "app-server-control", "app-server-control.sock")
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(TIMEOUT_SECONDS)
+    try:
+        s.connect(sock_path)
+        key = base64.b64encode(os.urandom(16)).decode()
+        s.sendall((f"GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                   f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        buf = b""
+        while b"\r\n\r\n" not in buf:
+            chunk = s.recv(4096)
+            if not chunk:
+                raise RuntimeError("daemon closed during handshake")
+            buf += chunk
+        if b" 101 " not in buf.split(b"\r\n", 1)[0]:
+            raise RuntimeError("daemon refused websocket upgrade")
+        buf = buf.split(b"\r\n\r\n", 1)[1]
+
+        def read(n: int) -> bytes:
+            nonlocal buf
+            while len(buf) < n:
+                chunk = s.recv(65536)
+                if not chunk:
+                    raise RuntimeError("daemon closed the connection")
+                buf += chunk
+            out, buf = buf[:n], buf[n:]
+            return out
+
+        def recv() -> dict:
+            message = b""
+            while True:
+                b0, b1 = read(2)
+                n = b1 & 0x7F
+                if n == 126:
+                    n = struct.unpack(">H", read(2))[0]
+                elif n == 127:
+                    n = struct.unpack(">Q", read(8))[0]
+                payload = read(n)
+                if b0 & 0x0F == 0x8:
+                    raise RuntimeError("daemon closed the websocket")
+                if b0 & 0x0F == 0x9:
+                    continue
+                message += payload
+                if b0 & 0x80:
+                    return json.loads(message)
+
+        def call(rid: int, method: str, params) -> dict:
+            s.sendall(_ws_frame({"id": rid, "method": method, "params": params}))
+            while True:
+                m = recv()
+                if m.get("id") == rid and "method" not in m:
+                    if "error" in m:
+                        raise RuntimeError(f"{method}: {m['error'].get('message')}")
+                    return m.get("result") or {}
+
+        call(1, "initialize", {"clientInfo": {"name": "smart-org-usage", "version": "1"}})
+        s.sendall(_ws_frame({"method": "initialized", "params": None}))
+        return call(2, "account/rateLimits/read", None).get("rateLimits") or {}
+    finally:
+        s.close()
+
+
+def gapcode_window(raw: dict | None) -> dict | None:
+    if not isinstance(raw, dict) or not isinstance(raw.get("usedPercent"), (int, float)):
+        return None
+    resets = raw.get("resetsAt")
+    return {
+        "utilization": float(raw["usedPercent"]),
+        "resets_at": datetime.fromtimestamp(resets, timezone.utc).isoformat() if isinstance(resets, (int, float)) else None,
+    }
+
+
+def sample_gapcode_account(row: dict, gapcode_home: str) -> dict:
+    try:
+        limits = fetch_gapcode_rate_limits(gapcode_home)
+    except (OSError, RuntimeError, ValueError) as exc:
+        row["error"] = f"gapcode daemon: {exc}"
+        row["errorKind"] = "http"
+        return row
+    five_hour = gapcode_window(limits.get("primary"))
+    seven_day = gapcode_window(limits.get("secondary"))
+    if five_hour is None or seven_day is None:
+        row["error"] = "gapcode response missing primary/secondary window"
+        return row
+    row.update(ok=True, error=None, errorKind=None, fetchedAt=now_iso(), five_hour=five_hour, seven_day=seven_day,
+               subscriptionType=f"gapcode {limits.get('planType') or ''}".strip())
+    return row
+
+
 def sample_account(name: str, config_dir: str, previous: dict | None) -> dict:
     prev_five_hour = (previous or {}).get("five_hour")
     prev_seven_day = (previous or {}).get("seven_day")
@@ -186,6 +294,9 @@ def sample_account(name: str, config_dir: str, previous: dict | None) -> dict:
         "five_hour": prev_five_hour,
         "seven_day": prev_seven_day,
     }
+
+    if config_dir.startswith("gapcode:"):
+        return sample_gapcode_account(row, config_dir[len("gapcode:"):])
 
     try:
         token, subscription_type, expires_at_ms = read_access_token(config_dir)
