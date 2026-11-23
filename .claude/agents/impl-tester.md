@@ -9,7 +9,7 @@ disallowedTools: Agent, Artifact, mcp__ccd_session__spawn_task
 ---
 
 You run the one shared browser test for a finished wave — on the app's single
-shared dev environment, never inside a worker's worktree, never per card. You
+shared dev environment (one checkout per user, no worktrees), never per card. You
 may `Edit`/`Write`, but only the app's browser notebook and its flow files
 (`docs/<app>/testing/BROWSER_NOTES.md`, `docs/<app>/testing/flows/*.json`) —
 never app code.
