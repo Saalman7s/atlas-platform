@@ -89,3 +89,13 @@ node scripts/erpnext/import-atlas-tasks.mjs --site <baseUrl> [--host <h>] \
 - **Never updates or deletes** an existing Task or Project; a second run
   against the same site prints `created 0` everywhere.
 - Prints per-app `created`/`existing` counts and a total line.
+
+## Lab seed demo data (`lab-seed/`, SMO-M68)
+
+`lab-seed/index.mjs` builds a deterministic, idempotent Persian demo dataset
+(chart of accounts, tax, masters, ~280 accounting transactions, Frappe CRM
+leads/deals, small flows) for the `erp-lab` evaluation sandbox, plus
+`lab-seed/create-user.mjs` for the one `tech01@aatilis.ir` sandbox login.
+Only a site/host containing `erp-lab` is accepted — no override flag.
+Details, decisions and the "برای اجرای زنده بسنج" list: `lab-seed/README.md`.
+Offline acceptance test: `node scripts/erpnext/lab-seed/selftest.mjs`.
