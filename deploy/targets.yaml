@@ -60,12 +60,43 @@
 # working_dir via `docker inspect <container> --format
 # '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'`,
 # not assumed.
+#
+# compose_file/env_file/project on those same four targets (CORE-M99 بند ۴):
+# compose_dir there is a checkout with no docker-compose.yml at all, only
+# docker-compose.prod.yml + .env.production — a bare `docker compose` (no
+# -f/--env-file) fails with "no configuration file provided". Confirmed
+# live against all four running containers: `docker inspect <container>
+# --format '{{index .Config.Labels "com.docker.compose.project.config_files"
+# }}'` -> .../docker-compose.prod.yml, `...project.working_dir` ->
+# /home/saeed/projects/atlas-platform, `...project` -> atlas-prod (NOT
+# "atlas-platform" — docker-compose.prod.yml declares `name: atlas-prod` at
+# its own top; project: pins that explicitly so a future edit to that line,
+# or a run from a differently-named checkout, can never silently fork a
+# second project). kalapix (below) and etebar/bazaar-tavoni need none of
+# this — their compose_dir already has its own default docker-compose.yml
+# (+ .env), confirmed live for kalapix: `docker inspect kalapix-app` shows
+# config_files=/data/kalapix/docker-compose.yml,/data/kalapix/
+# docker-compose.override.yml (auto-merged by a bare `docker compose`,
+# nothing to declare) and project=kalapix.
+#
+# backup_dir on those same four targets (CORE-M99 بند ۴): the cloud-server
+# deploy runs as the restricted `deploy-ci` unix user (CORE-M98 پیوست ۲ بند
+# ۴), which cannot write under compose_dir (saeed's home). backup_dir moves
+# the backup step to /var/backups/atlas-deploy/<app>, created+chowned to
+# deploy-ci by scripts/deploy/install-deploy-ci.sh. Not needed for kalapix
+# (that target's whole flow already runs as root via `pct exec`, see
+# deploy-app.sh's `remote()`) or etebar/bazaar-tavoni (no CI key there —
+# auto_deploy: false, open-issue 11).
 
 targets:
   - name: payroll-cloud
     app: payroll
     host: cloud-server
     compose_dir: /home/saeed/projects/atlas-platform
+    compose_file: docker-compose.prod.yml
+    env_file: .env.production
+    project: atlas-prod
+    backup_dir: /var/backups/atlas-deploy/payroll
     service: payroll
     container_name: atlas-payroll-prod
     image: registry.aatilis.ir/atlas/payroll
@@ -86,6 +117,10 @@ targets:
     app: ai-print
     host: cloud-server
     compose_dir: /home/saeed/projects/atlas-platform
+    compose_file: docker-compose.prod.yml
+    env_file: .env.production
+    project: atlas-prod
+    backup_dir: /var/backups/atlas-deploy/ai-print
     service: ai-print
     container_name: atlas-ai-print-prod
     image: registry.aatilis.ir/atlas/ai-print
@@ -103,6 +138,10 @@ targets:
     app: ai-print-api
     host: cloud-server
     compose_dir: /home/saeed/projects/atlas-platform
+    compose_file: docker-compose.prod.yml
+    env_file: .env.production
+    project: atlas-prod
+    backup_dir: /var/backups/atlas-deploy/ai-print-api
     service: ai-print-api
     container_name: atlas-ai-print-api-prod
     image: registry.aatilis.ir/atlas/ai-print-api
@@ -123,6 +162,10 @@ targets:
     app: aatilis-panel
     host: cloud-server
     compose_dir: /home/saeed/projects/atlas-platform
+    compose_file: docker-compose.prod.yml
+    env_file: .env.production
+    project: atlas-prod
+    backup_dir: /var/backups/atlas-deploy/aatilis-panel
     service: aatilis-panel
     container_name: atlas-aatilis-panel-prod
     image: registry.aatilis.ir/atlas/aatilis-panel

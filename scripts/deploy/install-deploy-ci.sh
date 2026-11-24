@@ -81,18 +81,88 @@ ensure_host_file() {
   note "+ [$alias] /etc/atlas-deploy-ci/HOST = $host_key"
 }
 
+# ensure_backup_dir <ssh-alias> <dir> <owner> [sudo]
+# Creates <dir> (mkdir -p, so parents land root-owned 755 — only the leaf
+# needs to be writable by <owner>) and pins it to owner:owner mode 700.
+# Idempotent: a dir that already has the right owner+mode is left alone and
+# reported "بی‌تغییر", so a re-run never touches a path another process is
+# mid-write to. CORE-M99 بند ۴: the restricted `deploy-ci` unix user has no
+# write access under compose_dir (saeed's home) on the cloud-server targets,
+# so their backup_dir points here instead of compose_dir/backups/....
+ensure_backup_dir() {
+  local alias="$1" dir="$2" owner="$3" use_sudo="${4:-}"
+  local pfx=""
+  [ -n "$use_sudo" ] && pfx="sudo -n "
+  if [ "$DRY" -eq 1 ]; then
+    if ssh "$alias" "${pfx}test -d '$dir'" 2>/dev/null; then
+      note "= [$alias] $dir از قبل هست"
+    else
+      note "[dry-run] [$alias] $dir ساخته می‌شود (مالک $owner، 700)"
+    fi
+    return
+  fi
+  ssh "$alias" "${pfx}mkdir -p '$dir'"
+  local cur
+  cur="$(ssh "$alias" "${pfx}stat -c '%U %a' '$dir'")"
+  if [ "$cur" = "$owner 700" ]; then
+    note "= [$alias] $dir بی‌تغییر (مالک $owner، 700)"
+    return
+  fi
+  ssh "$alias" "${pfx}chown '$owner:$owner' '$dir' && ${pfx}chmod 700 '$dir'"
+  note "+ [$alias] $dir → مالک $owner، 700"
+}
+
+# ensure_backup_dirs <ssh-alias> <host-key> <owner> [sudo]
+# Reads every target's backup_dir for this host straight out of targets.yaml
+# — nothing hardcoded per app, so a new target with its own backup_dir just
+# works on the next re-run. owner="" means this host declares none (today:
+# server01/kalapix runs its whole flow as root via `pct exec`, and
+# etebar/bazaar-tavoni have no CI key at all) — skip without touching ssh.
+ensure_backup_dirs() {
+  local alias="$1" host_key="$2" owner="$3" use_sudo="${4:-}"
+  [ -z "$owner" ] && return
+  local dirs
+  dirs="$(python3 - "$TARGETS_SRC" "$host_key" <<'PY'
+import sys, yaml
+targets_file, host_key = sys.argv[1], sys.argv[2]
+with open(targets_file) as f:
+    data = yaml.safe_load(f) or {}
+seen = []
+for t in data.get("targets", []):
+    if t.get("host") != host_key:
+        continue
+    bd = t.get("backup_dir")
+    if bd and bd not in seen:
+        seen.append(bd)
+for bd in seen:
+    print(bd)
+PY
+)"
+  [ -z "$dirs" ] && return
+  # mapfile first, THEN loop — ssh inside the loop body would otherwise read
+  # from (and drain) the same stdin a `while read -r ... <<<` loop is
+  # iterating over, silently stopping after the first directory.
+  local dir_list=()
+  mapfile -t dir_list <<< "$dirs"
+  for d in "${dir_list[@]}"; do
+    [ -z "$d" ] && continue
+    ensure_backup_dir "$alias" "$d" "$owner" "$use_sudo"
+  done
+}
+
 install_target() {
-  local alias="$1" host_key="$2" use_sudo="${3:-}"
+  local alias="$1" host_key="$2" use_sudo="${3:-}" backup_owner="${4:-}"
   note "== $alias (host key: $host_key) =="
   install_file "$alias" "$DEPLOY_APP_SRC" /usr/local/sbin/atlas-deploy-app.sh 755 "$use_sudo"
   install_file "$alias" "$WRAPPER_SRC" /usr/local/sbin/atlas-deploy-ci 755 "$use_sudo"
   install_file "$alias" "$TARGETS_SRC" /etc/atlas-deploy-ci/targets.yaml 644 "$use_sudo"
   ensure_host_file "$alias" "$host_key" "$use_sudo"
+  ensure_backup_dirs "$alias" "$host_key" "$backup_owner" "$use_sudo"
 }
 
 # --- real auto_deploy targets only (etebar/bazaar on tavoni are
 #     auto_deploy:false — open-issue 11 — no CI key, nothing to install there) ---
-install_target cloud-server cloud-server sudo
-install_target server01 "pct:server01:101" ""
+install_target cloud-server cloud-server sudo deploy-ci
+install_target server01 "pct:server01:101" "" ""
 
 note "== پایان =="
