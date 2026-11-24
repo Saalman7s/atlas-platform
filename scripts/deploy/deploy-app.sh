@@ -42,6 +42,39 @@
 #   notify (optional shell command run on health-check failure, in addition
 #   to the stdout message that always prints).
 #
+#   compose_file, env_file, project (all optional, CORE-M99 بند ۴ — every
+#   field here defaults to today's behaviour, i.e. a bare `docker compose`
+#   with no -f/--env-file/-p at all, which only works when compose_dir's
+#   default docker-compose.yml + .env actually exist there, e.g.
+#   kalapix/etebar/bazaar on-prem): compose_file is one filename, or several
+#   space-separated for an override chain (each becomes its own `-f`); every
+#   `docker compose` call in this script (pull, up, the rollback up) gets
+#   the same -f/--env-file/-p, so they can never disagree. The four
+#   cloud-server targets need all three set: compose_dir is a *checkout*
+#   (/home/saeed/projects/atlas-platform) that has no docker-compose.yml at
+#   all, only docker-compose.prod.yml + .env.production, and that file
+#   declares `name: atlas-prod` — NOT the checkout's own directory name
+#   ("atlas-platform"), which is what a bare `docker compose` would default
+#   the project to if compose_file's own `name:` were ever missing or this
+#   field omitted. Confirmed live against all four running containers via
+#   `docker inspect <container> --format '{{index .Config.Labels
+#   "com.docker.compose.project.config_files"}}'` /
+#   `...project.working_dir` / `...project`} — do not assume, re-check if a
+#   target moves. Declaring `project:` here pins that regardless of the
+#   compose file's own `name:` line, so a future edit to that line can never
+#   silently fork the running stack into a second project.
+#
+#   backup_dir (optional — default unchanged: compose_dir/backups/deploy-app/
+#   <app>). The cloud-server targets run their backup/pg_dump step as the
+#   restricted `deploy-ci` unix user (CORE-M98 پیوست ۲ بند ۴), which has no
+#   write access anywhere under compose_dir (that's $HOME/projects/
+#   atlas-platform, owned by saeed) — backup_dir points those targets at
+#   /var/backups/atlas-deploy/<app> instead, created+chowned to deploy-ci by
+#   scripts/deploy/install-deploy-ci.sh (idempotent, never touches a path
+#   that already exists for another reason). Nothing else changes: the
+#   timestamped subdir, pg_dump, volume backup and 7-generation rotation
+#   below all key off backup_dir exactly as they did off compose_dir before.
+#
 # --auto is the flag a CI/cron wrapper passes for an unattended run (Saeed's
 # decision 4, CORE-M94, 1405/09/02: a green CI run auto-deploys to every
 # target, prod included — the healthcheck+auto-revert below is the safety
@@ -188,6 +221,10 @@ emit("T_VOLUMES", ",".join(t.get("volumes") or []))
 emit("T_HEALTH_URL", t.get("health_url", ""))
 emit("T_AUTO_DEPLOY", "true" if t.get("auto_deploy", False) else "false")
 emit("T_NOTIFY", t.get("notify") or "")
+emit("T_COMPOSE_FILE", t.get("compose_file") or "")
+emit("T_ENV_FILE", t.get("env_file") or "")
+emit("T_PROJECT", t.get("project") or "")
+emit("T_BACKUP_DIR", t.get("backup_dir") or "")
 PY
 }
 
@@ -218,8 +255,29 @@ while IFS=$'\x1f' read -r key val; do
     T_HEALTH_URL) T_HEALTH_URL="$val" ;;
     T_AUTO_DEPLOY) T_AUTO_DEPLOY="$val" ;;
     T_NOTIFY) T_NOTIFY="$val" ;;
+    T_COMPOSE_FILE) T_COMPOSE_FILE="$val" ;;
+    T_ENV_FILE) T_ENV_FILE="$val" ;;
+    T_PROJECT) T_PROJECT="$val" ;;
+    T_BACKUP_DIR) T_BACKUP_DIR="$val" ;;
   esac
 done <<< "$LOADED"
+
+# --- compose flags shared by every `docker compose` call below (pull, up,
+#     rollback up) — all optional, default to today's bare `docker compose`
+#     with no -f/--env-file/-p (see header). compose_file may be several
+#     space-separated filenames for an override chain. ---
+COMPOSE_FLAGS=""
+if [ -n "$T_COMPOSE_FILE" ]; then
+  for cf in $T_COMPOSE_FILE; do
+    COMPOSE_FLAGS="$COMPOSE_FLAGS -f $cf"
+  done
+fi
+if [ -n "$T_ENV_FILE" ]; then
+  COMPOSE_FLAGS="$COMPOSE_FLAGS --env-file $T_ENV_FILE"
+fi
+if [ -n "$T_PROJECT" ]; then
+  COMPOSE_FLAGS="$COMPOSE_FLAGS -p $T_PROJECT"
+fi
 
 echo "🎯 هدف: $T_NAME (app=$APP, host=$T_HOST, auto_deploy=$T_AUTO_DEPLOY)"
 
@@ -289,7 +347,8 @@ run() {
 }
 
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
-BACKUP_DIR="$T_COMPOSE_DIR/backups/deploy-app/$APP/$TS"
+BACKUP_BASE="${T_BACKUP_DIR:-$T_COMPOSE_DIR/backups/deploy-app/$APP}"
+BACKUP_DIR="$BACKUP_BASE/$TS"
 
 # --- step 1: rollback tag ---
 if [ -n "$T_CONTAINER" ]; then
@@ -319,13 +378,13 @@ if [ -n "$T_VOLUMES" ]; then
 fi
 # rotate: keep newest BACKUP_KEEP dirs for this app
 run 0 "چرخش بکاپ (نگه‌داری $BACKUP_KEEP تای آخر)" \
-  "cd '$T_COMPOSE_DIR/backups/deploy-app/$APP' 2>/dev/null && ls -1t | tail -n +$((BACKUP_KEEP + 1)) | xargs -r rm -rf"
+  "cd '$BACKUP_BASE' 2>/dev/null && ls -1t | tail -n +$((BACKUP_KEEP + 1)) | xargs -r rm -rf"
 
 # --- step 3: pull -> up (migrate runs in entrypoint unless migrate_cmd set) ---
 DO_PULL="$T_PULL"
 if [ "$NO_PULL" -eq 1 ]; then DO_PULL="false"; fi
 if [ "$DO_PULL" = "true" ]; then
-  run 0 "pull" "cd '$T_COMPOSE_DIR' && docker compose pull $T_SERVICE"
+  run 0 "pull" "cd '$T_COMPOSE_DIR' && docker compose$COMPOSE_FLAGS pull $T_SERVICE"
 else
   echo "⤷ pull رد شد (--no-pull یا pull:false روی هدف — image را یک اسکریپت build/transfer جدا سوار می‌کند)"
 fi
@@ -334,7 +393,7 @@ if [ -n "$T_MIGRATE_CMD" ]; then
 else
   echo "ℹ️  migrate_cmd ندارد — entrypoint ایمیج خودش migrate deploy را موقع بالا آمدن می‌زند"
 fi
-run 0 "up" "cd '$T_COMPOSE_DIR' && docker compose up -d --no-build $T_SERVICE"
+run 0 "up" "cd '$T_COMPOSE_DIR' && docker compose$COMPOSE_FLAGS up -d --no-build $T_SERVICE"
 
 # --- step 4: healthcheck with auto-revert ---
 check_health() {
@@ -357,7 +416,7 @@ else
   if [ "$OK" -ne 1 ]; then
     MSG="❌ healthcheck شکست خورد ($T_NAME, app=$APP, آخرین کد: ${CODE:-000}) — برگشت خودکار به :rollback"
     echo "$MSG"
-    remote "cd '$T_COMPOSE_DIR' && IMAGE_TAG=rollback docker compose up -d --no-build $T_SERVICE" || true
+    remote "cd '$T_COMPOSE_DIR' && IMAGE_TAG=rollback docker compose$COMPOSE_FLAGS up -d --no-build $T_SERVICE" || true
     REVERT_OK=0
     ELAPSED=0
     while [ "$ELAPSED" -lt "$HEALTH_TIMEOUT" ]; do
