@@ -90,7 +90,7 @@ function checkJalali() {
 function checkProdGuardSelftest() {
   check('erp.aatilis.ir مجاز نیست', !isLabTarget('https://erp.aatilis.ir', undefined));
   check('erp-dev مجاز نیست', !isLabTarget('http://erp-dev.aatilis.local', undefined));
-  check('erp-lab مجاز است', isLabTarget('http://erp-lab.aatilis.local:8095', undefined));
+  check('erp-lab مجاز است', isLabTarget('http://erp-lab.aatilis.local:8086', undefined));
 
   let threw = false;
   try {
@@ -110,7 +110,7 @@ function checkProdGuardSelftest() {
 
   let ok = true;
   try {
-    checkProdGuard('http://erp-lab.aatilis.local:8095', undefined);
+    checkProdGuard('http://erp-lab.aatilis.local:8086', undefined);
   } catch {
     ok = false;
   }

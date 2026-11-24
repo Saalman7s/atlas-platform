@@ -136,14 +136,21 @@ async function ensureSimple(client, doctype, nameField, value, extra, dryRun, li
 
 export async function apply(ctx, plan, client, dryRun, lines) {
   const companyName = plan.setup.company.name;
+  const companyAbbr = plan.setup.company.abbr;
+  // The setup wizard creates one group Cost Center/Warehouse per company,
+  // named "<Company> - <Abbr>" — every non-group node ERPNext requires
+  // from here on must nest under it, or creation fails with "Please enter
+  // parent cost center"/the warehouse equivalent.
+  const rootCostCenter = `${companyName} - ${companyAbbr}`;
+  const rootWarehouse = `All Warehouses - ${companyAbbr}`;
   let changes = 0;
 
   for (const cc of plan.masters.costCenters) {
-    const r = await ensureSimple(client, 'Cost Center', 'cost_center_name', cc.name, { company: companyName, is_group: 0 }, dryRun, lines);
+    const r = await ensureSimple(client, 'Cost Center', 'cost_center_name', cc.name, { company: companyName, is_group: 0, parent_cost_center: rootCostCenter }, dryRun, lines);
     changes += r.changes;
   }
   for (const wh of plan.masters.warehouses) {
-    const r = await ensureSimple(client, 'Warehouse', 'warehouse_name', wh.name, { company: companyName }, dryRun, lines);
+    const r = await ensureSimple(client, 'Warehouse', 'warehouse_name', wh.name, { company: companyName, parent_warehouse: rootWarehouse }, dryRun, lines);
     changes += r.changes;
   }
   for (const group of plan.masters.itemGroups) {
