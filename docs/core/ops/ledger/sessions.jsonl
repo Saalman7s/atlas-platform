@@ -791,3 +791,8 @@
 {"date": "2026-11-23", "code": "PMO-M46", "app": "pmo", "status": "closed", "closed_at": "2026-11-23T22:53:28+00:00"}
 {"date": "2026-11-23", "code": "PMO-M47", "app": "pmo", "title": "کارسپاری (PMO-M47)", "status": "open", "claimed_at": "2026-11-23T22:53:49+00:00", "session": "7a94dfce"}
 {"date": "2026-11-24", "code": "BZR-M33", "app": "bazaar", "title": "مدیر — بازار / انتقال آیه از forge به سرور دفتر (BZR-M33)", "status": "closed", "closed_at": "2026-11-23T23:07:17+00:00", "cards": "04-vhost,browser", "commits": ["43486335", "ef28b147"], "note": "ayeh.aaween.ir ⇒ cloud-server vhost ⇒ LXC 101؛ DNS با سعید؛ forge compose stop؛ aatilis_ops c436c80"}
+{"date": "2026-11-24", "code": "BRD-M8", "app": "brand", "title": "مدیر — brand / مجموعه‌ی نسخه‌های لوگوی آتیلیس", "status": "open", "claimed_at": "2026-11-23T23:23:04+00:00"}
+{"date": "2026-11-24", "code": "SMO-M68", "app": "smart-org", "title": "مدیر — سازمان هوشمند / سایت آزمایشی ERPNext برای tech01 (حسابداری و CRM)", "status": "open", "claimed_at": "2026-11-23T23:27:24+00:00"}
+{"date": "2026-11-24", "code": "PMO-M48", "app": "pmo", "title": "کارسپاری (PMO-M48)", "status": "open", "claimed_at": "2026-11-24T11:21:46+00:00"}
+{"date": "2026-11-24", "code": "CORE-M98", "app": "core", "title": "سرور دفتر — پیوست ۲: WG، CI، کلیدها", "status": "closed", "closed_at": "2026-11-24T11:24:01+00:00", "commits": ["aatilis_ops:be6f93c", "cb4ccb2", "19a95ac", "4a4b251", "d462a06", "baa4680;atlas-platform:8c85efe4"], "note": "WG/04c/runner/کلید tech/pull-mirror سبز؛ ci.yml و کلید deploy نیمه (سقف ۵ساعته)"}
+{"date": "2026-11-24", "code": "CORE-M98", "app": "core", "status": "closed", "closed_at": "2026-11-24T11:24:01+00:00", "note": "تحویل؛ جانشین: ۰۵ و بند ۴"}
