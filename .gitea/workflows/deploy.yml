@@ -1,45 +1,71 @@
-name: Deploy to Production
+name: deploy
 
+# CORE-M99 کارت ۰۵. جایگزین قالب کهنه‌ی ubuntu-latest/actions/checkout (که از
+# forge هیچ‌وقت کار نمی‌کرد: نه آن runner آنجا بود، نه گیت‌هاب از forge
+# می‌رسد). این‌جا فقط دستی: redeploy ی یک یا چند اپ ی ازپیش‌ساخته‌شده، بی
+# ساخت دوباره — همان منطق job ی deploy در ci.yml (که بعد از build خودکار
+# اجرا می‌شود)، این‌جا با ورودی دستی apps. کلون با git ساده روی
+# 10.0.0.11:3000 (نه actions/checkout — ROOT_URL و 192.168.2.9 از forge
+# نمی‌رسند).
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: "اپ‌های هدف، با فاصله جدا (مثلاً: payroll ai-print)"
+        required: true
+        type: string
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GIT_HOST: 10.0.0.11:3000
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: forge
+    container:
+      # deploy-built.sh اول docker image inspect/save می‌زند (می‌خواهد image ی
+      # لوکالِ همین forge را بردارد، نه registry را pull کند) — پس همان image
+      # و همان socket ی docker-ci ی job ی build در ci.yml لازم است، نه یک
+      # کانتینر node ی بی docker CLI.
+      image: docker.arvancloud.ir/docker:27-cli
+      volumes:
+        - /run/docker-ci.sock:/run/docker-ci.sock
+    env:
+      DOCKER_HOST: unix:///run/docker-ci.sock
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup SSH
+      - name: Checkout
         run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -H ${{ secrets.DEPLOY_HOST }} >> ~/.ssh/known_hosts
+          set -eu
+          apk add --no-cache git openssh-client bash >/dev/null
+          git clone --quiet --filter=blob:none --single-branch --branch main \
+            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" repo
+          cd repo
+          git checkout --quiet "${{ gitea.sha }}"
 
-      - name: Deploy to server
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      - name: Deploy requested apps (یا skip روشن)
+        working-directory: repo
         run: |
-          ssh ${DEPLOY_USER}@${DEPLOY_HOST} << 'ENDSSH'
-            cd ${DEPLOY_PATH}
-            git pull origin main
-            docker compose --env-file .env.production -f docker-compose.prod.yml down
-            docker compose --env-file .env.production -f docker-compose.prod.yml build
-            docker compose --env-file .env.production -f docker-compose.prod.yml up -d
-            docker compose --env-file .env.production -f docker-compose.prod.yml ps
-          ENDSSH
-
-      - name: Health check
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-        run: |
-          sleep 30
-          curl -f https://etebar.${DEPLOY_HOST}/api/health || exit 1
-          curl -f https://payroll.${DEPLOY_HOST}/api/health || exit 1
-          curl -f https://ai-print.${DEPLOY_HOST}/api/health || exit 1
-          echo "✅ All services healthy"
+          set -eu
+          APPS="${{ inputs.apps }}"
+          if [ -z "$APPS" ]; then
+            echo "deploy skipped: ورودی apps خالی است." >&2
+            exit 1
+          fi
+          if [ ! -f scripts/ci/deploy-built.sh ]; then
+            echo "deploy skipped: scripts/ci/deploy-built.sh هنوز نیست (کارت دیگری می‌سازدش)."
+            exit 0
+          fi
+          if [ -z "${DEPLOY_SSH_KEY:-}" ]; then
+            echo "deploy skipped: secret DEPLOY_SSH_KEY هنوز خالی است — مقدارش را سعید می‌گذارد."
+            exit 0
+          fi
+          if [ -z "${DEPLOY_KNOWN_HOSTS:-}" ]; then
+            echo "deploy skipped: secret DEPLOY_KNOWN_HOSTS هنوز خالی است — مقدارش را سعید می‌گذارد."
+            exit 0
+          fi
+          bash scripts/ci/deploy-built.sh $APPS

@@ -1,0 +1,21 @@
+# known-failures — فقط کوچک می‌شود.
+#
+# هر خط یک شکست «قدیمی» را نام می‌برد که CI نادیده می‌گیرد. هر شکست تازه —
+# هر تستی که اینجا نیست و قرمز شود، یا typecheck ی هر پکیجی که اینجا نیست و
+# قرمز شود — job را قرمز می‌کند. سبز شدن یک ردیف یعنی حذفش در همین کامیت یا
+# بعدی؛ اضافه کردن ردیف تازه فقط برای شکست‌هایی که همین الان، واقعاً روی main
+# قرمزند (با اجرای واقعی پیدا شده‌اند، نه حدس) و تعمیرشان کارت دیگری است.
+#
+# فرمت دو نوع ردیف، خوانده‌شده توسط ci/check-known-failures.mjs:
+#   <package>#typecheck
+#       کل typecheck ی آن پکیج قرمز است.
+#   <package>#test :: <مسیر فایل نسبت به ریشه‌ی مخزن> > <زنجیره‌ی describe/it>
+#       همان یک تست، با زنجیره‌ی عنوان‌ها (ancestorTitles + title) با « > »
+#       به هم وصل.
+#
+# اندازه‌گیری‌شده روی main، ۱۴۰۵/۰۹ (CORE-M99 کارت ۰۵، با `vitest run` ی
+# واقعی) — ۳ تست، همه bazaar. ردیف ی statement.test.ts که کارگر قبلی حدس زده
+# بود با اجرای واقعی سبز درآمد و حذف شد (قاعده‌ی سربرگ: «فقط کوچک می‌شود»).
+@atlas/bazaar#test :: apps/bazaar/lib/inventory/resolve-unrecorded-purchase.test.ts > resolveUnrecordedPurchase (فاز ۱۹ کارت ۱۱) > featureCapital — آوردهٔ اعتباری فقط وقتی روشن است > featureCapital خاموش، بی‌شریک فعال — صفر CapitalMove
+@atlas/bazaar#test :: apps/bazaar/lib/inventory/resolve-unrecorded-purchase.test.ts > resolveUnrecordedPurchase (فاز ۱۹ کارت ۱۱) > featureCapital — آوردهٔ اعتباری فقط وقتی روشن است > featureCapital روشن، یک شریک فعال — یک CREDIT_OPEN به مبلغ کل فاکتور
+@atlas/bazaar#test :: apps/bazaar/lib/inventory/resolve-unrecorded-purchase.test.ts > resolveUnrecordedPurchase (فاز ۱۹ کارت ۱۱) > دورهٔ بسته — invoiceDate عقب‌افتاده رد می‌شود > invoiceDate داخل یک دورهٔ CLOSED — UnrecordedPurchaseClosedPeriodError، هیچ‌چیز نوشته نمی‌شود
