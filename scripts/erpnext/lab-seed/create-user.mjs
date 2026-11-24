@@ -50,7 +50,14 @@ export function generatePassword() {
   return randomBytes(20).toString('base64').slice(0, 24);
 }
 
-function writeCredentialsFile(path, { publicUrl, password }) {
+// erp-lab is reachable from WG at this address too — bench routes HTTP by
+// Host header, but erp-lab.aatilis.local:8086 answers `ping` with no Host
+// header at all when hit by LAN IP (checked live: `curl -s -o /dev/null -w
+// '%{http_code}' http://192.168.2.9:8086/api/method/ping` → 200), so the
+// WG IP is expected to behave the same without needing a /etc/hosts entry.
+export const DEFAULT_WG_URL = 'http://10.0.0.11:8086';
+
+function writeCredentialsFile(path, { publicUrl, wgUrl, password }) {
   const dir = join(path, '..');
   if (!existsSync(dir)) mkdirSync(dir, { mode: 0o700, recursive: true });
   const content = `# دسترسی sandbox ERPNext برای tech01
@@ -60,12 +67,13 @@ function writeCredentialsFile(path, { publicUrl, password }) {
 رمز: ${password}
 
 آدرس فقط از LAN دفتر/WG در دسترس است.
+از WG (بی نیاز به ثبت در /etc/hosts): ${wgUrl}
 `;
   writeFileSync(path, content, { mode: 0o600 });
   chmodSync(path, 0o600);
 }
 
-export async function run({ client, outputPath: path, publicUrl, rotate }) {
+export async function run({ client, outputPath: path, publicUrl, wgUrl, rotate }) {
   const fileExists = existsSync(path);
   const { status } = await client.getDoc('User', USER_EMAIL);
   const userExists = status !== 404;
@@ -92,24 +100,25 @@ export async function run({ client, outputPath: path, publicUrl, rotate }) {
       new_password: password,
       roles: availableRoles.map((role) => ({ role })),
     });
-    writeCredentialsFile(path, { publicUrl, password });
+    writeCredentialsFile(path, { publicUrl, wgUrl, password });
     return { status: 'created', path };
   }
 
   // rotate: user exists, caller asked to rotate the password/file.
   await client.updateDoc('User', USER_EMAIL, { new_password: password });
-  writeCredentialsFile(path, { publicUrl, password });
+  writeCredentialsFile(path, { publicUrl, wgUrl, password });
   return { status: 'rotated', path };
 }
 
 function parseArgs(argv) {
-  const out = { site: undefined, host: undefined, publicUrl: DEFAULT_PUBLIC_URL, rotate: false, envFile: undefined };
+  const out = { site: undefined, host: undefined, publicUrl: DEFAULT_PUBLIC_URL, wgUrl: DEFAULT_WG_URL, rotate: false, envFile: undefined };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     switch (arg) {
       case '--site': out.site = argv[++i]; break;
       case '--host': out.host = argv[++i]; break;
       case '--public-url': out.publicUrl = argv[++i]; break;
+      case '--wg-url': out.wgUrl = argv[++i]; break;
       case '--rotate': out.rotate = true; break;
       case '--env-file': out.envFile = argv[++i]; break;
       default: throw new Error(`آرگومان ناشناخته: ${arg}`);
@@ -142,7 +151,7 @@ async function main() {
       apiKey: process.env.ERP_LAB_API_KEY,
       apiSecret: process.env.ERP_LAB_API_SECRET,
     });
-    const { status, path } = await run({ client, outputPath: outputPath(), publicUrl: args.publicUrl, rotate: args.rotate });
+    const { status, path } = await run({ client, outputPath: outputPath(), publicUrl: args.publicUrl, wgUrl: args.wgUrl, rotate: args.rotate });
     console.log(path);
     console.log(status);
   } catch (err) {
