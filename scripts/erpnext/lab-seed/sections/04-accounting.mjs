@@ -21,6 +21,18 @@
 
 import { randInt, pick, roundRial } from '../rng.mjs';
 import { fiscalMonthsElapsed, isoAddDays, toJalaliDisplay, FY_START } from '../jalali.mjs';
+// NOTE (follow-up card): apply() below is still the documented stub from
+// the previous commit — only build() was reworked this round (opening
+// Stock Reconciliation + stockAdjustment wash account, party_type/party on
+// every Receivable/Payable Journal Entry row, reference_no/reference_date
+// on bank-mode Payment Entries, invoice-exact-amount payment references).
+// Writing apply() itself (submit ~280 real documents against erp-lab,
+// idempotent via LABSEED keys, retry on 429/502/503/504, error-and-
+// continue) is next — apply-helpers.mjs already exports `ensureTransactional`
+// (now resumes a leftover draft instead of duplicating it), `submitDoc` and
+// `withRetry` for it to use, and `realAccountName`/`accountFullName` in
+// ./01-coa.mjs resolve a role's short Persian label to the real
+// "<number> - <name> - <abbr>" Account.name a live site needs.
 
 const key = (kind, n) => `LABSEED:${kind}:${n}`;
 
@@ -210,10 +222,14 @@ function buildChequeLifecycle(rng, { accounts, customers, suppliers, months, pus
     ]);
     // Replace the placeholder row with the real balanced pair now that we
     // know the bank — keeps pushJe's single call-site signature simple.
+    // notesReceivable's account_type is Receivable, so this row needs
+    // party_type/party or a real ERPNext site rejects the Journal Entry
+    // (accounts.utils.validate_party: "Party Type and Party is required
+    // for Receivable / Payable account").
     const lastEntry = pushJe.entries[pushJe.entries.length - 1];
     lastEntry.accounts = [
       { account: accounts.notesInClearing.name, debit: amount, credit: 0, costCenter: lastEntry.costCenter },
-      { account: accounts.notesReceivable.name, debit: 0, credit: amount, costCenter: lastEntry.costCenter },
+      { account: accounts.notesReceivable.name, debit: 0, credit: amount, costCenter: lastEntry.costCenter, partyType: 'Customer', party: customer.companyName },
     ];
 
     if (i <= BOUNCED) {
@@ -221,7 +237,7 @@ function buildChequeLifecycle(rng, { accounts, customers, suppliers, months, pus
       pushJe('برگشت چک دریافتی', bounceDate, []);
       const bounceEntry = pushJe.entries[pushJe.entries.length - 1];
       bounceEntry.accounts = [
-        { account: accounts.receivable.name, debit: amount, credit: 0, costCenter: bounceEntry.costCenter },
+        { account: accounts.receivable.name, debit: amount, credit: 0, costCenter: bounceEntry.costCenter, partyType: 'Customer', party: customer.companyName },
         { account: accounts.notesInClearing.name, debit: 0, credit: amount, costCenter: bounceEntry.costCenter },
       ];
       pe.outcome = 'bounced';
@@ -265,7 +281,9 @@ function buildChequeLifecycle(rng, { accounts, customers, suppliers, months, pus
     const passEntry = pushJe.entries[pushJe.entries.length - 1];
     passEntry.clearanceDate = passDate;
     passEntry.accounts = [
-      { account: accounts.notesPayable.name, debit: amount, credit: 0, costCenter: passEntry.costCenter },
+      // notesPayable is account_type Payable — same party requirement as
+      // notesReceivable above.
+      { account: accounts.notesPayable.name, debit: amount, credit: 0, costCenter: passEntry.costCenter, partyType: 'Supplier', party: supplier.companyName },
       { account: accounts[bank].name, debit: 0, credit: amount, costCenter: passEntry.costCenter },
     ];
   }
@@ -273,39 +291,98 @@ function buildChequeLifecycle(rng, { accounts, customers, suppliers, months, pus
   return paymentEntries;
 }
 
-function buildCashAndBankPaymentEntries(rng, { accounts, customers, suppliers, months }) {
+// Deterministic (no rng — array order only) pool so each invoice is handed
+// out to at most one payment reference. `.shift()` always drains in build
+// order, so a repeat buildPlan({seed}) call hands out the same invoices in
+// the same order (selftest check (a), determinism).
+function makeInvoicePool(salesInvoices, purchaseInvoices) {
+  const byParty = { sales: new Map(), purchase: new Map() };
+  for (const inv of salesInvoices) {
+    if (!byParty.sales.has(inv.partyKey)) byParty.sales.set(inv.partyKey, []);
+    byParty.sales.get(inv.partyKey).push(inv);
+  }
+  for (const inv of purchaseInvoices) {
+    if (!byParty.purchase.has(inv.partyKey)) byParty.purchase.set(inv.partyKey, []);
+    byParty.purchase.get(inv.partyKey).push(inv);
+  }
+  return function takeInvoice(kind, partyKey) {
+    const list = byParty[kind].get(partyKey);
+    return list && list.length > 0 ? list.shift() : undefined;
+  };
+}
+
+// Bank-mode entries need `referenceNo`/`referenceDate` — real ERPNext
+// refuses to submit a Payment Entry whose paid_from/paid_to account has
+// account_type "Bank" without them (payment_entry.py
+// validate_transaction_reference); cash-mode doesn't carry that
+// requirement so it stays without one, per the same check. Each receive/pay
+// also tries to allocate against one still-unpaid invoice of that party —
+// always for the invoice's *exact* grandTotal, never a guessed amount, so
+// `allocated_amount <= outstanding_amount` can never fail on a live site —
+// falling back to an unreferenced on-account payment once a party's
+// invoices are exhausted (`takeInvoice` returns undefined, pool is a Map
+// built once outside this function and shared with the cheque lifecycle so
+// the two never double-allocate the same invoice).
+function buildCashAndBankPaymentEntries(rng, { accounts, customers, suppliers, months, takeInvoice }) {
   const entries = [];
   let n = 0;
   const bankKeys = ['bank-melli', 'bank-melat', 'bank-pasargad'];
-  const push = (type, mode, party, partyKey, account, amount, postingDate) => {
+  const push = (type, mode, party, partyKey, account, randomAmount, postingDate, isBank) => {
     n += 1;
-    entries.push({ key: key(`pe-${mode === 'نقد' ? 'cash' : 'bank'}-${type.toLowerCase()}`, n), type, modeOfPayment: mode, party, partyKey, amount, account, postingDate });
+    const invoice = takeInvoice(type === 'Receive' ? 'sales' : 'purchase', partyKey);
+    const amount = invoice ? invoice.grandTotal : randomAmount;
+    const entry = {
+      key: key(`pe-${mode === 'نقد' ? 'cash' : 'bank'}-${type.toLowerCase()}`, n),
+      type, modeOfPayment: mode, party, partyKey, amount, account, postingDate,
+      referenceInvoiceKey: invoice?.key,
+    };
+    if (isBank) {
+      entry.referenceNo = `${type === 'Receive' ? 'RCPT' : 'PAY'}-${3000 + n}`;
+      entry.referenceDate = postingDate;
+    }
+    entries.push(entry);
   };
   for (let i = 0; i < 10; i += 1) {
     const c = pick(rng, customers);
-    push('Receive', 'نقد', c.companyName, c.key, accounts.cash.name, roundRial(randInt(rng, 5000000, 80000000), 10000), isoAddDays(pick(rng, months), randInt(rng, 1, 25)));
+    push('Receive', 'نقد', c.companyName, c.key, accounts.cash.name, roundRial(randInt(rng, 5000000, 80000000), 10000), isoAddDays(pick(rng, months), randInt(rng, 1, 25)), false);
   }
   for (let i = 0; i < 8; i += 1) {
     const s = pick(rng, suppliers);
-    push('Pay', 'نقد', s.companyName, s.key, accounts.cash.name, roundRial(randInt(rng, 5000000, 60000000), 10000), isoAddDays(pick(rng, months), randInt(rng, 1, 25)));
+    push('Pay', 'نقد', s.companyName, s.key, accounts.cash.name, roundRial(randInt(rng, 5000000, 60000000), 10000), isoAddDays(pick(rng, months), randInt(rng, 1, 25)), false);
   }
   for (let i = 0; i < 10; i += 1) {
     const c = pick(rng, customers);
     const bank = pick(rng, bankKeys);
-    push('Receive', 'حواله/کارت‌به‌کارت', c.companyName, c.key, accounts[bank].name, roundRial(randInt(rng, 10000000, 300000000), 10000), isoAddDays(pick(rng, months), randInt(rng, 1, 25)));
+    push('Receive', 'حواله/کارت‌به‌کارت', c.companyName, c.key, accounts[bank].name, roundRial(randInt(rng, 10000000, 300000000), 10000), isoAddDays(pick(rng, months), randInt(rng, 1, 25)), true);
   }
   for (let i = 0; i < 8; i += 1) {
     const s = pick(rng, suppliers);
     const bank = pick(rng, bankKeys);
-    push('Pay', 'حواله/کارت‌به‌کارت', s.companyName, s.key, accounts[bank].name, roundRial(randInt(rng, 10000000, 250000000), 10000), isoAddDays(pick(rng, months), randInt(rng, 1, 25)));
+    push('Pay', 'حواله/کارت‌به‌کارت', s.companyName, s.key, accounts[bank].name, roundRial(randInt(rng, 10000000, 250000000), 10000), isoAddDays(pick(rng, months), randInt(rng, 1, 25)), true);
   }
   return entries;
+}
+
+// A Stock Reconciliation with no `current_qty` posts its own GL entry (Dr
+// the warehouse's inventory account / Cr `expense_account`) — so opening
+// stock must not *also* be journal-debited into the inventory account, or
+// the asset is double-counted. Instead the opening JE below debits the
+// `stockAdjustment` wash account by the same total the reconciliation
+// credits it for, netting that account to zero while inventory and capital
+// each end up stated exactly once.
+function buildOpeningStockLines(rng, stockItems, warehouseName) {
+  const lines = stockItems.map((item) => {
+    const qty = randInt(rng, 5, 40);
+    return { itemCode: item.code, itemName: item.name, warehouse: warehouseName, qty, valuationRate: item.buyingRate, amount: qty * item.buyingRate };
+  });
+  const amount = lines.reduce((s, l) => s + l.amount, 0);
+  return { lines, amount };
 }
 
 export function build(ctx, plan) {
   const { rng, until } = ctx;
   const { byRole: accounts } = plan.coa;
-  const { costCenters, customers, suppliers, items } = plan.masters;
+  const { costCenters, customers, suppliers, items, warehouses } = plan.masters;
   const months = fiscalMonthsElapsed(until);
 
   const openingBank = {
@@ -313,8 +390,8 @@ export function build(ctx, plan) {
     'bank-melat': roundRial(randInt(rng, 1000000000, 2500000000), 1000000),
     'bank-pasargad': roundRial(randInt(rng, 500000000, 1500000000), 1000000),
   };
-  const openingInventory = roundRial(randInt(rng, 3000000000, 6000000000), 1000000);
-  const totalOpening = Object.values(openingBank).reduce((a, b) => a + b, 0) + openingInventory;
+  const openingStock = buildOpeningStockLines(rng, items.filter((it) => it.isStock), warehouses[0].name);
+  const totalOpening = Object.values(openingBank).reduce((a, b) => a + b, 0) + openingStock.amount;
   const openingJE = {
     key: key('je-opening', 1),
     label: 'سند افتتاحیه',
@@ -322,7 +399,7 @@ export function build(ctx, plan) {
     postingDateFa: toJalaliDisplay(FY_START),
     accounts: [
       ...Object.entries(openingBank).map(([k, amt]) => ({ account: accounts[k].name, debit: amt, credit: 0, costCenter: costCenters[0].name })),
-      { account: accounts.inventory.name, debit: openingInventory, credit: 0, costCenter: costCenters[0].name },
+      { account: accounts.stockAdjustment.name, debit: openingStock.amount, credit: 0, costCenter: costCenters[0].name },
       { account: accounts.capital.name, debit: 0, credit: totalOpening, costCenter: costCenters[0].name },
     ],
   };
@@ -341,8 +418,13 @@ export function build(ctx, plan) {
   const pushJe = (label, postingDate, rows) => je.push(label, postingDate, rows);
   pushJe.entries = je.entries;
 
+  // Shared pool so a Payment Entry's invoice reference is always taken
+  // exactly once and for the invoice's own grandTotal — real ERPNext
+  // rejects an allocated_amount above a reference doc's outstanding amount,
+  // so nothing here ever guesses an amount against an invoice it quotes.
+  const takeInvoice = makeInvoicePool(salesInvoices, purchaseInvoices);
   const chequeEntries = buildChequeLifecycle(rng, { accounts, customers, suppliers, months, pushJe });
-  const cashBankEntries = buildCashAndBankPaymentEntries(rng, { accounts, customers, suppliers, months });
+  const cashBankEntries = buildCashAndBankPaymentEntries(rng, { accounts, customers, suppliers, months, takeInvoice });
 
   // Pad with deterministic "اصلاحی" correcting entries until comfortably
   // over the card's >=150 floor, regardless of how many fiscal months
@@ -368,7 +450,7 @@ export function build(ctx, plan) {
 
   return {
     openingEntry: openingJE,
-    openingStock: { key: key('stockrecon-opening', 1), postingDate: FY_START, amount: openingInventory },
+    openingStock: { key: key('stockrecon-opening', 1), postingDate: FY_START, ...openingStock },
     salesInvoices,
     purchaseInvoices,
     creditNotes,

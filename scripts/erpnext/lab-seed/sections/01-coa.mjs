@@ -70,6 +70,11 @@ export const LEAVES = [
   { key: 'exp-advertising', role: 'expAdvertising', name: 'هزینه‌ی تبلیغات', number: '5320', group: 'selling-expenses', accountType: 'Expense Account' },
 
   { key: 'exp-bank-fee', role: 'expBankFee', name: 'کارمزد بانکی', number: '5410', group: 'financial-expenses', accountType: 'Expense Account' },
+  { key: 'round-off', role: 'roundOff', name: 'مانده‌ی گرد شده', number: '5420', group: 'financial-expenses', accountType: 'Round Off' },
+  { key: 'write-off', role: 'writeOff', name: 'مطالبات مطرود شده', number: '5430', group: 'financial-expenses', accountType: 'Expense Account' },
+
+  { key: 'stock-received-not-billed', role: 'stockReceivedNotBilled', name: 'کالای دریافتی فاکتورنشده', number: '2112', group: 'current-liabilities', accountType: 'Stock Received But Not Billed' },
+  { key: 'stock-adjustment', role: 'stockAdjustment', name: 'اصلاح موجودی کالا', number: '5101', group: 'cogs', accountType: 'Stock Adjustment' },
 ];
 
 export function build() {
@@ -78,9 +83,26 @@ export function build() {
   return { groups: GROUPS, leaves: LEAVES, banks: BANKS, byRole };
 }
 
-// account_name as ERPNext stores it once a company abbr is appended.
-export function accountFullName(name, companyAbbr) {
-  return `${name} - ${companyAbbr}`;
+// The real `name` ERPNext's Account.autoname gives a doc — the account's
+// account_name field is never itself a valid Link value once the doctype
+// has account_number set, which every group/leaf in this file does (see
+// erpnext/accounts/utils.py get_autoname_with_number: "<number> - <title> -
+// <abbr>", number segment only present when number_value is truthy). Bug
+// found reading that source for this card: callers across 01/02/04 were
+// passing the bare Persian label as parent_account/account_head/paid_to/
+// paid_from/debit_to/credit_to — every one of those links would have 404'd
+// on a real site. `number` is optional so roots (no account_number) still
+// get the two-part form.
+export function accountFullName(name, companyAbbr, number) {
+  return number ? `${number} - ${name} - ${companyAbbr}` : `${name} - ${companyAbbr}`;
+}
+
+// Convenience for the common case: a coa.mjs leaf/group object (has `.name`
+// and `.number`) -> its real ERPNext Account.name. Used by 02-tax.mjs and
+// 04-accounting.mjs wherever plan.coa.byRole[...] is turned into a Link
+// field value, not just displayed.
+export function realAccountName(account, companyAbbr) {
+  return accountFullName(account.name, companyAbbr, account.number);
 }
 
 export async function apply(ctx, plan, client, dryRun, lines) {
@@ -97,7 +119,6 @@ export async function apply(ctx, plan, client, dryRun, lines) {
   };
 
   for (const group of plan.coa.groups) {
-    const accountName = accountFullName(group.name, abbr);
     const { data: list } = await client.getList('Account', {
       filters: [['account_name', '=', group.name], ['company', '=', companyName]],
       fields: ['name'],
@@ -138,7 +159,7 @@ export async function apply(ctx, plan, client, dryRun, lines) {
         is_group: 0,
         root_type: group.rootType,
         account_type: leaf.accountType,
-        parent_account: accountFullName(group.name, abbr),
+        parent_account: accountFullName(group.name, abbr, group.number),
       });
     }
     lines.push(`create Account ${leaf.name}`);
@@ -154,7 +175,12 @@ export async function apply(ctx, plan, client, dryRun, lines) {
     } else {
       lines.push(`ok Bank ${bank.name}`);
     }
-    const accName = accountFullName(bank.name, abbr);
+    // The Bank Account's `account` Link must be the leaf Account's real
+    // (numbered) name, not the bare bank label — bank.name and the
+    // matching LEAVES entry's .name happen to be the same Persian string,
+    // but only the leaf carries the account_number this account needs.
+    const bankLeaf = plan.coa.leaves.find((l) => l.key === bank.key);
+    const accName = realAccountName(bankLeaf, abbr);
     const { data: baList } = await client.getList('Bank Account', {
       filters: [['account_name', '=', bank.name], ['company', '=', companyName]],
       fields: ['name'],
@@ -175,6 +201,39 @@ export async function apply(ctx, plan, client, dryRun, lines) {
       lines.push(`create Bank Account ${bank.name}`);
       changes += 1;
     }
+  }
+
+  // Card finding (۱): a fresh Standard CoA company has none of its default
+  // accounts set — every downstream Sales/Purchase Invoice, Payment Entry
+  // and Stock Reconciliation in 04-accounting.mjs relies on at least one of
+  // these being wired to the Persian leaves above, so this has to happen
+  // here (section 1 is what knows the account roles) rather than in setup.
+  const { byRole } = plan.coa;
+  const real = (role) => realAccountName(byRole[role], abbr);
+  const desiredDefaults = {
+    default_receivable_account: real('receivable'),
+    default_payable_account: real('payable'),
+    default_income_account: real('salesGoods'),
+    default_expense_account: real('cogsGoods'),
+    default_cash_account: real('cash'),
+    default_bank_account: real('bank-melli'),
+    default_inventory_account: real('inventory'),
+    stock_received_but_not_billed: real('stockReceivedNotBilled'),
+    stock_adjustment_account: real('stockAdjustment'),
+    round_off_account: real('roundOff'),
+    write_off_account: real('writeOff'),
+    cost_center: plan.masters ? `${plan.masters.costCenters[0].name} - ${abbr}` : undefined,
+  };
+  const { data: companyDoc } = await client.getDoc('Company', companyName);
+  const defaultsChanged = Object.entries(desiredDefaults).some(
+    ([field, value]) => value !== undefined && companyDoc?.[field] !== value,
+  );
+  if (defaultsChanged) {
+    if (!dryRun) await client.updateDoc('Company', companyName, desiredDefaults);
+    lines.push('update Company defaults');
+    changes += 1;
+  } else {
+    lines.push('ok Company defaults');
   }
 
   return { changes, lines };
