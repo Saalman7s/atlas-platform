@@ -807,3 +807,5 @@
 {"date": "2026-11-24", "code": "CORE-M100", "app": "core", "title": "مدیر — سرور دفتر / سایت erp-lab، ci-probe و شبکه‌ی forge (CORE-M100)", "status": "open", "claimed_at": "2026-11-24T12:12:34+00:00"}
 {"date": "2026-11-24", "code": "PMT-M1", "app": "pmt", "title": "مدیر — دفتر مدیریت پروژه‌ی tech01 / کارسپاری پروژه‌ها (PMT-M1)", "status": "open", "claimed_at": "2026-11-24T18:07:58+00:00"}
 {"date": "2026-11-24", "code": "CORE-M100", "app": "core", "title": "erp-lab روی CT 100، حذف ci-probe و bazaar_bazaar-net", "status": "closed", "closed_at": "2026-11-24T18:16:37+00:00", "commits": ["aatilis_ops:96e3b79"]}
+{"date": "2026-11-24", "code": "CORE-M101", "app": "core", "title": "مدیر — سرور دفتر / دامنه‌ی erp-lab.aatilis.ir روی سرور ابری (CORE-M101)", "status": "open", "claimed_at": "2026-11-24T18:20:59+00:00"}
+{"date": "2026-11-24", "code": "CORE-M101", "app": "core", "title": "مدیر — سرور دفتر / دامنه‌ی erp-lab.aatilis.ir روی سرور ابری (CORE-M101)", "status": "closed", "closed_at": "2026-11-24T18:25:38+00:00", "commits": ["aatilis_ops:2cdad93"], "note": "erp-lab.aatilis.ir: vhost+certbot روی cloud-server، tunnel-dnat 8086، host_name؛ سنجش بیرونی سبز"}
