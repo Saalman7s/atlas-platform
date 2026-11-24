@@ -24,7 +24,7 @@ import { checkProdGuard, defaultEnvFile } from './index.mjs';
 
 export const USER_EMAIL = 'tech01@aatilis.ir';
 export const USER_FULL_NAME = 'همکار فنی ۰۱';
-export const DEFAULT_PUBLIC_URL = 'http://erp-lab.aatilis.local:8095';
+export const DEFAULT_PUBLIC_URL = 'http://erp-lab.aatilis.local:8086';
 
 // CRM (frappe/crm v16, api/session.py CRM_ALLOWED_ROLES) reuses ERPNext's
 // own "Sales Manager"/"Sales User" roles for its own access checks — it

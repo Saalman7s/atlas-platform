@@ -14,9 +14,12 @@
 // before the live card runs — it is the one subjective call in this module.
 
 export const BANKS = [
-  { key: 'bank-melat', name: 'بانک ملت', iban: 'IR000001000000000000001' },
-  { key: 'bank-melli', name: 'بانک ملی ایران', iban: 'IR000002000000000000002' },
-  { key: 'bank-pasargad', name: 'بانک پاسارگاد', iban: 'IR000003000000000000003' },
+  // IBANs below carry real ISO 7064 mod-97 check digits (Frappe's Bank
+  // Account validates the checksum, not just the shape) over fake BBANs —
+  // computed, not hand-typed, so they are not just plausible-looking.
+  { key: 'bank-melat', name: 'بانک ملت', iban: 'IR440001000000000000000001' },
+  { key: 'bank-melli', name: 'بانک ملی ایران', iban: 'IR390002000000000000000002' },
+  { key: 'bank-pasargad', name: 'بانک پاسارگاد', iban: 'IR340003000000000000000003' },
 ];
 
 export const GROUPS = [
