@@ -50,12 +50,22 @@
 # Both would need a second, systemd-flavoured script (or a `mode:` field added
 # here) — that is a decision for whoever owns that generalisation, not
 # something to improvise mid-card.
+#
+# compose_dir on the four cloud-server targets is an absolute path, not
+# `~/projects/atlas-platform` (CORE-M99 بند ۴): deploy-app.sh does
+# `cd '$T_COMPOSE_DIR'` — single-quoted, so a literal `~` never expands,
+# neither for a plain ssh run nor for atlas-deploy-ci's --local `bash -c`.
+# Confirmed live: `ssh cloud-server "cd '~/projects/atlas-platform'"` ->
+# "No such file or directory". Verified against the real compose
+# working_dir via `docker inspect <container> --format
+# '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'`,
+# not assumed.
 
 targets:
   - name: payroll-cloud
     app: payroll
     host: cloud-server
-    compose_dir: ~/projects/atlas-platform
+    compose_dir: /home/saeed/projects/atlas-platform
     service: payroll
     container_name: atlas-payroll-prod
     image: registry.aatilis.ir/atlas/payroll
@@ -75,7 +85,7 @@ targets:
   - name: ai-print-cloud
     app: ai-print
     host: cloud-server
-    compose_dir: ~/projects/atlas-platform
+    compose_dir: /home/saeed/projects/atlas-platform
     service: ai-print
     container_name: atlas-ai-print-prod
     image: registry.aatilis.ir/atlas/ai-print
@@ -92,7 +102,7 @@ targets:
   - name: ai-print-api-cloud
     app: ai-print-api
     host: cloud-server
-    compose_dir: ~/projects/atlas-platform
+    compose_dir: /home/saeed/projects/atlas-platform
     service: ai-print-api
     container_name: atlas-ai-print-api-prod
     image: registry.aatilis.ir/atlas/ai-print-api
@@ -112,7 +122,7 @@ targets:
   - name: aatilis-panel-cloud
     app: aatilis-panel
     host: cloud-server
-    compose_dir: ~/projects/atlas-platform
+    compose_dir: /home/saeed/projects/atlas-platform
     service: aatilis-panel
     container_name: atlas-aatilis-panel-prod
     image: registry.aatilis.ir/atlas/aatilis-panel
