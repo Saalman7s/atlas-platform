@@ -1,0 +1,244 @@
+name: ci
+
+# CORE-M95/M98 کارت ۰۵. runner: forge (تنها runner ی فعال، label `forge`،
+# ظرفیت ۱ — پس job های یک ران هم دنبال‌هم‌اند، نه هم‌زمان). forge به gitea
+# فقط از راه WireGuard می‌رسد (10.0.0.11:3000)؛ 192.168.2.9 و ROOT_URL از
+# forge کار نمی‌کنند، پس هیچ `actions/checkout`ی از github.com یا سروری
+# غیر از 10.0.0.11 این‌جا نیست — چک‌آوت با `git clone` ساده روی همان آدرس،
+# با `${{ gitea.token }}` (توکن کوتاه‌عمر ی خودِ اجرا، نه PAT).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NPM_REGISTRY: https://registry.npmjs.org/
+  NODE_IMAGE: docker.arvancloud.ir/node:22-bookworm
+  GIT_HOST: 10.0.0.11:3000
+
+jobs:
+  quality:
+    runs-on: forge
+    container:
+      image: docker.arvancloud.ir/node:22-bookworm
+      # pnpm store و turbo cache روی volume ی runner (نه داخل کانتینر job،
+      # که با هر اجرا از صفر می‌شود) — /data/docker-ci همان مسیر داده‌ی
+      # docker-ci از کارت ۰۴.
+      volumes:
+        - /data/docker-ci/ci-cache:/ci-cache
+    outputs:
+      base_ref: ${{ steps.base.outputs.base }}
+      touched_apps: ${{ steps.touched.outputs.apps }}
+    steps:
+      - name: Checkout
+        run: |
+          set -euo pipefail
+          command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates)
+          git clone --quiet --filter=blob:none --single-branch --branch main \
+            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" repo
+          cd repo
+          git checkout --quiet "${{ gitea.sha }}"
+
+      - name: Determine diff base (push) or full repo (workflow_dispatch)
+        id: base
+        working-directory: repo
+        run: |
+          set -euo pipefail
+          OUT="${GITEA_OUTPUT:-${GITHUB_OUTPUT:-/dev/null}}"
+          if [ "${{ gitea.event_name }}" = "workflow_dispatch" ]; then
+            echo "filter=" >> "$OUT"
+            echo "base=(full repo, workflow_dispatch)" >> "$OUT"
+          else
+            BASE="${{ gitea.event.before }}"
+            if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+              BASE=$(git rev-parse HEAD~1 2>/dev/null || git rev-parse HEAD)
+              echo "اولین پوش روی این برنچ یا before نامعلوم — پایه: $BASE (HEAD~1)"
+            fi
+            echo "filter=...[${BASE}]" >> "$OUT"
+            echo "base=${BASE}" >> "$OUT"
+          fi
+
+      - name: Install (pnpm, registry npmjs — Nexus روی forge نیست)
+        working-directory: repo
+        run: |
+          set -euo pipefail
+          corepack enable
+          mkdir -p /ci-cache/pnpm-store /ci-cache/turbo
+          pnpm config set store-dir /ci-cache/pnpm-store
+          pnpm install --frozen-lockfile --registry="${NPM_REGISTRY}"
+
+      - name: Prisma generate (packages/core/database فقط با اسکریپت‌های خودش)
+        working-directory: repo/packages/core/database
+        run: pnpm db:generate:all
+
+      - name: turbo typecheck
+        id: tc
+        working-directory: repo
+        run: |
+          set -euo pipefail
+          rm -f .turbo/runs/*.json 2>/dev/null || true
+          FILTER="${{ steps.base.outputs.filter }}"
+          ARGS=()
+          [ -n "$FILTER" ] && ARGS+=(--filter="$FILTER")
+          pnpm turbo run typecheck "${ARGS[@]}" \
+            --continue=always --summarize=true --cache-dir=/ci-cache/turbo || true
+          SUMMARY=$(ls -t .turbo/runs/*.json 2>/dev/null | head -1 || true)
+          cp "$SUMMARY" /ci-cache/typecheck-summary.json
+
+      - name: turbo test
+        id: test
+        working-directory: repo
+        run: |
+          set -euo pipefail
+          rm -f .turbo/runs/*.json 2>/dev/null || true
+          FILTER="${{ steps.base.outputs.filter }}"
+          ARGS=()
+          [ -n "$FILTER" ] && ARGS+=(--filter="$FILTER")
+          pnpm turbo run test "${ARGS[@]}" \
+            --continue=always --summarize=true --cache-dir=/ci-cache/turbo \
+            -- --reporter=json --outputFile=.ci-test-report.json || true
+          SUMMARY=$(ls -t .turbo/runs/*.json 2>/dev/null | head -1 || true)
+          cp "$SUMMARY" /ci-cache/test-summary.json
+
+      - name: known-failures (فقط رگرسیون تازه قرمز می‌کند)
+        working-directory: repo
+        run: |
+          node ci/check-known-failures.mjs \
+            --typecheck-summary=/ci-cache/typecheck-summary.json \
+            --test-summary=/ci-cache/test-summary.json \
+            --known-failures=ci/known-failures.txt
+
+      - name: اپ‌های لمس‌شده‌ی قابل‌ساخت (Dockerfile ی bake + ردیف در deploy/targets.yaml)
+        id: touched
+        working-directory: repo
+        run: |
+          set -euo pipefail
+          OUT="${GITEA_OUTPUT:-${GITHUB_OUTPUT:-/dev/null}}"
+          BAKE_TARGETS=$(grep -oP '^target "\K[^"]+' docker/docker-bake.hcl | sort -u)
+          YAML_APPS=$(grep -oP '^\s*app:\s*\K\S+' deploy/targets.yaml | sort -u)
+          BUILDABLE=$(comm -12 <(echo "$BAKE_TARGETS") <(echo "$YAML_APPS"))
+          if [ "${{ gitea.event_name }}" = "workflow_dispatch" ]; then
+            # اجرای دستی برای سنجش known-failures روی کل مخزن است، نه ساخت —
+            # build/deploy برای این event اصلاً اجرا نمی‌شوند (نیاز: push).
+            echo "apps=" >> "$OUT"
+            exit 0
+          fi
+          rm -f .turbo/runs/*.json 2>/dev/null || true
+          pnpm turbo run build --filter="${{ steps.base.outputs.filter }}" --dry=json \
+            --cache-dir=/ci-cache/turbo > /tmp/dry-build.json 2>/dev/null || echo '{}' > /tmp/dry-build.json
+          TOUCHED=$(node -e "
+            const fs = require('fs');
+            let d = {};
+            try { d = JSON.parse(fs.readFileSync('/tmp/dry-build.json', 'utf8')); } catch (e) {}
+            const pkgs = new Set(d.packages || []);
+            const buildable = process.argv.slice(1);
+            console.log(buildable.filter((a) => pkgs.has('@atlas/' + a)).join(' '));
+          " $BUILDABLE)
+          echo "apps=${TOUCHED}" >> "$OUT"
+          echo "اپ‌های لمس‌شده‌ی قابل‌ساخت: ${TOUCHED:-(هیچ‌کدام)}"
+
+  # اپ‌های لمس‌شده را می‌سازد؛ فقط روی push (نه workflow_dispatch — آن فقط
+  # برای سنجش known-failures روی کل مخزن است). sha هیچ‌جا به‌عنوان tag نمی‌رود
+  # (قرارداد کارت: «sha فقط LABEL org.opencontainers.image.revision»)، فقط
+  # تگ :latest — label با `--set` ی بیلد بدون دست‌زدن به docker-bake.hcl.
+  build:
+    needs: quality
+    if: ${{ needs.quality.outputs.touched_apps != '' }}
+    runs-on: forge
+    container:
+      image: docker.arvancloud.ir/docker:27-cli
+      # ساخت باید روی دیمن docker-ci باشد، نه /var/run/docker.sock میزبان
+      # (کارت ۰۴: socket آن /run/docker-ci.sock است).
+      volumes:
+        - /run/docker-ci.sock:/run/docker-ci.sock
+    env:
+      DOCKER_HOST: unix:///run/docker-ci.sock
+      REGISTRY: registry.aatilis.ir/atlas
+    outputs:
+      apps: ${{ needs.quality.outputs.touched_apps }}
+      pushed: ${{ steps.build.outputs.pushed }}
+    steps:
+      - name: Checkout
+        run: |
+          set -eu
+          apk add --no-cache git >/dev/null
+          git clone --quiet --filter=blob:none --single-branch --branch main \
+            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" repo
+          cd repo
+          git checkout --quiet "${{ gitea.sha }}"
+
+      - name: Build + (اگر رسید) push
+        id: build
+        working-directory: repo
+        run: |
+          set -eu
+          APPS="${{ needs.quality.outputs.touched_apps }}"
+          echo "در حال ساخت: $APPS"
+          docker buildx bake --allow=network.host -f docker/docker-bake.hcl \
+            --set "*.labels.org.opencontainers.image.revision=${{ gitea.sha }}" \
+            $APPS
+          PUSHED="yes"
+          for app in $APPS; do
+            if ! docker push "${REGISTRY}/${app}:latest" 2>/tmp/push-${app}.err; then
+              PUSHED="no"
+              echo "⚠ push ی ${REGISTRY}/${app}:latest از forge نرسید؛ image محلی روی دیمن docker-ci ماند:"
+              cat /tmp/push-${app}.err || true
+            fi
+          done
+          OUT="${GITEA_OUTPUT:-${GITHUB_OUTPUT:-/dev/null}}"
+          echo "pushed=${PUSHED}" >> "$OUT"
+
+  # کارت: deploy خودکار فقط بعد از build سبز، فقط اگر اسکریپت و secret هر دو
+  # حاضر باشند؛ وگرنه پیام روشن skip و سبز (نه قرمز). deploy-built.sh را
+  # کارت دیگری (concurrent) می‌سازد — این‌جا فقط صدایش می‌زنیم.
+  deploy:
+    needs: build
+    runs-on: forge
+    container:
+      # deploy-built.sh اول docker image inspect/save می‌زند (می‌خواهد image ی
+      # لوکالِ همین forge را که build تازه ساخته بردارد، نه registry را pull
+      # کند) — پس دقیقاً همان image و همان socket ی docker-ci ی job ی build
+      # لازم است، نه یک کانتینر node ی بی docker CLI.
+      image: docker.arvancloud.ir/docker:27-cli
+      volumes:
+        - /run/docker-ci.sock:/run/docker-ci.sock
+    env:
+      DOCKER_HOST: unix:///run/docker-ci.sock
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+    steps:
+      - name: Checkout
+        run: |
+          set -eu
+          apk add --no-cache git openssh-client bash >/dev/null
+          git clone --quiet --filter=blob:none --single-branch --branch main \
+            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" repo
+          cd repo
+          git checkout --quiet "${{ gitea.sha }}"
+
+      - name: Deploy built apps (یا skip روشن)
+        working-directory: repo
+        run: |
+          set -eu
+          APPS="${{ needs.build.outputs.apps }}"
+          if [ ! -f scripts/ci/deploy-built.sh ]; then
+            echo "deploy skipped: scripts/ci/deploy-built.sh هنوز نیست (کارت دیگری می‌سازدش)."
+            exit 0
+          fi
+          if [ -z "${DEPLOY_SSH_KEY:-}" ]; then
+            echo "deploy skipped: secret DEPLOY_SSH_KEY هنوز خالی است — مقدارش را سعید می‌گذارد."
+            exit 0
+          fi
+          if [ -z "${DEPLOY_KNOWN_HOSTS:-}" ]; then
+            echo "deploy skipped: secret DEPLOY_KNOWN_HOSTS هنوز خالی است — مقدارش را سعید می‌گذارد."
+            exit 0
+          fi
+          if [ -z "$APPS" ]; then
+            echo "deploy skipped: هیچ اپی در این ران ساخته نشد."
+            exit 0
+          fi
+          bash scripts/ci/deploy-built.sh "$APPS"
