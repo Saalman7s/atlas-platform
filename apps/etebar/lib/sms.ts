@@ -9,10 +9,24 @@
 // همین مسیر) و هم در dev فقط نام پارامتر لاگ می‌شود نه مقدارش (رفتار امن‌تر، از قبل همین قرارداد
 // `packages/core/sms/src/providers/sms-ir.ts`'s `sendVerify`).
 import type { SMSResponse } from '@atlas/sms'
-import { resolveSmsProvider, resolveTemplateId } from '@/lib/sms/resolve'
+import { resolveDevMode, resolveSmsProvider, resolveTemplateId } from '@/lib/sms/resolve'
 import './sms-config'
 
+// شمارهٔ موبایل باید ۱۱ رقم و با ۰۹ شروع شود — همان اعتبارسنجی sendOTP قدیمی (sms-ir.ts)
+const mobileRegex = /^09\d{9}$/
+
 export async function sendOTPSMS(mobile: string, code: string): Promise<SMSResponse> {
+  // dev mode: لاگ کد برای توسعه‌دهنده و بازگشت بی‌درنگ — قبل از بررسی قالب و پروایدر
+  if (await resolveDevMode()) {
+    console.log(`[sms][dev] OTP for ${mobile}: ${code}`)
+    return { success: true, message: 'OTP logged (dev mode)' }
+  }
+
+  // اعتبارسنجی فرمت موبایل — همان قرارداد sendOTP قدیمی
+  if (!mobileRegex.test(mobile)) {
+    return { success: false, error: 'شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود' }
+  }
+
   const templateId = await resolveTemplateId('LOGIN_OTP')
   if (!templateId) {
     console.log('[sms] LOGIN_OTP template unset (DB and env) — skip OTP SMS')
