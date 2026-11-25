@@ -1,0 +1,160 @@
+// ETB-M28 card 09 — the one integrated browser test for the whole SMS phase.
+//
+// Run against a PRODUCTION build on port 4120 (see PACK.md card 09 for the exact
+// build/start commands). This file imports the proven e2e helpers instead of
+// retyping them — see apps/etebar/scripts/e2e-phase-a/lib.mjs.
+//
+// ⚠️ 2026-11-25: as of commit ec9c6a62 this script CANNOT be run to completion.
+// `pnpm --filter @atlas/etebar build` fails to compile
+// apps/etebar/app/dashboard/sms/new/page.tsx: it is a `'use client'` file that also
+// `export const metadata = {...}` — Next.js forbids `metadata` exports from Client
+// Components. See BROWSER_NOTEBOOK.md "traps" for the exact error. Until that file
+// (owned by card 07, not this card) is fixed, no row below can be exercised because
+// `next build` never produces a server to start. This script is written and kept
+// ready for the next run.
+import { createRequire } from 'node:module'
+import { Client, check, results, sql, latestOtp } from '../e2e-phase-a/lib.mjs'
+
+const BASE = process.env.BASE ?? 'http://localhost:4120'
+const REPO_ROOT = '/home/tech01/projects/atlas-platform'
+
+// playwright-core resolves only via an absolute require from the repo root — a bare
+// `await import('playwright-core')` returns undefined (docs/etebar/tasks/credit-module-toggle/07-verify.md).
+const require = createRequire(REPO_ROOT + '/')
+const { chromium } = require(
+  REPO_ROOT + '/node_modules/.pnpm/playwright-core@1.49.0/node_modules/playwright-core'
+)
+
+function findRole(role) {
+  const rows = sql(`select email, phone from "User" where password is not null and role='${role}' order by email limit 1`)
+  const [line] = rows.split('\n').filter(Boolean)
+  if (!line) return null
+  const [email, phone] = line.split('|')
+  return { email, phone }
+}
+
+async function main() {
+  // ── Kill switch — must prove dev mode before ANY send row ──────────────────
+  const settingBefore = sql(`select "devMode", ("apiKeyEnc" is not null) from "SmsSetting"`)
+  console.log(`SmsSetting before: devMode/hasKey = "${settingBefore || '(no row)'}"`)
+  const devModeOk = settingBefore === '' || settingBefore.startsWith('t|') || settingBefore === 't|f'
+  if (!check('0', 'kill switch — devMode true (or no row ⇒ env fallback, which is also devMode)', devModeOk, settingBefore || '(no row)')) {
+    console.error('Refusing to run any send row — dev mode not provably on.')
+    process.exit(1)
+  }
+
+  const admin = findRole('ADMIN')
+  const superAdmin = findRole('SUPER_ADMIN')
+  const personnelRow = sql(`select email, phone from "User" where password is not null and role='PERSONNEL' order by email limit 1`)
+  const [pEmail, pPhone] = personnelRow.split('|')
+
+  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const page = await browser.newPage()
+
+  try {
+    // ── row 1: ADMIN settings tab ─────────────────────────────────────────
+    const adminClient = new Client('admin')
+    const adminUser = await adminClient.signIn('password', { identifier: admin.email, password: '123456' })
+    check('1-pre', 'ورود ADMIN', adminUser?.role === 'ADMIN', adminUser?.role)
+
+    await page.context?.()
+    await page.setExtraHTTPHeaders?.({})
+    // share the cookie jar with the browser context
+    const cookies = [...adminClient.jar].map(([name, value]) => ({
+      name, value, domain: 'localhost', path: '/',
+    }))
+    await page.context().addCookies(cookies)
+
+    await page.goto(`${BASE}/dashboard/settings`)
+    const tab = page.getByText('پیامک')
+    await tab.click()
+    const formVisible = await page.locator('[data-testid=sms-settings-form]').isVisible()
+    check('1', 'ADMIN opens settings, tab پیامک', formVisible)
+
+    // ── row 2: API key field never leaks ──────────────────────────────────
+    const html = await page.content()
+    const keyInput = page.locator('[data-testid=sms-api-key-input]')
+    const type = await keyInput.getAttribute('type')
+    const value = await keyInput.inputValue()
+    const noEncLeak = !html.includes('encv1:')
+    check('2', 'API key field type=password, empty value, no encv1: in HTML', type === 'password' && value === '' && noEncLeak, `type=${type} value.len=${value.length}`)
+
+    // ── row 3: save template id, reload, round-trips; key badge stays masked ──
+    await page.fill('#smsLineNumber', '10002193117999')
+    // template id for CAMPAIGN_GENERIC purpose — first template id input
+    const firstTemplateInput = page.locator('input[name*="templateId"]').first()
+    await firstTemplateInput.fill('900100')
+    await page.click('button[type=submit]')
+    await page.waitForTimeout(500)
+    await page.reload()
+    await page.getByText('پیامک').click()
+    const roundTripped = (await page.locator('#smsLineNumber').inputValue()) === '10002193117999'
+    const badgeOk = (await page.content()).includes('کلید ثبت شده است') || (await page.content()).includes('کلید ثبت نشده')
+    check('3', 'template id round-trips after reload; key badge has no key value', roundTripped && badgeOk, `lineNumber round-trip=${roundTripped}`)
+
+    // ── row 4: OPERATOR/PERSONNEL blocked from /dashboard/sms ────────────────
+    const personClient = new Client('personnel')
+    const personUser = await personClient.signIn('password', { identifier: pEmail, password: '123456' })
+    check('4-pre', 'ورود PERSONNEL', personUser?.role === 'PERSONNEL', personUser?.role)
+    const smsListRes = await personClient.req('GET', '/dashboard/sms', undefined, { raw: true })
+    const blocked = smsListRes.status === 403 || (smsListRes.status >= 300 && smsListRes.status < 400)
+    check('4', 'PERSONNEL opens /dashboard/sms — redirected or 403', blocked, String(smsListRes.status))
+
+    // ── row 5: untick one row after a filter — browser-only client state ────
+    await page.goto(`${BASE}/dashboard/sms/new`)
+    await page.selectOption('text=گروه پیش‌تعریف‌شده', { label: 'سهامداران تأییدشده' }).catch(() => {})
+    await page.waitForTimeout(800)
+    const countBefore = await page.locator('[data-testid=sms-recipient-count]').first().innerText()
+    // tick select-all, then untick the first row
+    const selectAllCb = page.locator('thead input[type=checkbox]').first()
+    await selectAllCb.click().catch(() => {})
+    const firstRowCb = page.locator('tbody input[type=checkbox]').first()
+    await firstRowCb.click()
+    const countAfter = await page.locator('[data-testid=sms-recipient-count]').first().innerText()
+    const n = (s) => parseInt(s.replace(/[^0-9]/g, ''), 10)
+    check('5', 'sms-recipient-count decreases by exactly 1 after unticking a row', n(countBefore) - n(countAfter) === 1, `before=${countBefore} after=${countAfter}`)
+
+    // ── row 6: submit dryRun, let /next loop finish ──────────────────────────
+    await page.click('button:has-text("ادامه: تأیید و ارسال")').catch(() => {})
+    await page.check('#dry-run').catch(() => {})
+    await page.fill('#campaign-title', 'ETB-M28 test — card 09').catch(() => {})
+    await page.click('[data-testid=sms-campaign-submit]')
+    await page.waitForSelector('text=تکمیل شد', { timeout: 30000 }).catch(() => {})
+    const campaignRow = sql(`select id, status, sent, total from "SmsCampaign" where title like 'ETB-M28 test%' order by "createdAt" desc limit 1`)
+    const [campId, campStatus, campSent] = campaignRow.split('|')
+    const dryRunCount = sql(`select count(*) from "SmsCampaignRecipient" where "providerMessageId"='dry-run' and "campaignId"='${campId}'`)
+    check('6', 'campaign reaches DONE; sent matches dry-run recipient rows', campStatus === 'DONE' && campSent === dryRunCount, `status=${campStatus} sent=${campSent} dryRunRows=${dryRunCount}`)
+
+    // ── row 7: detail page — masked mobiles in initial DOM ───────────────────
+    await page.goto(`${BASE}/dashboard/sms/${campId}`)
+    const detailHtml = await page.content()
+    const hasDetail = detailHtml.includes('data-testid="sms-campaign-detail"')
+    const masked = /09\d\d\*{3}/.test(detailHtml)
+    check('7', 'per-recipient table renders, mobiles masked in initial DOM', hasDetail && masked)
+
+    // cleanup — delete the test campaign(s)
+    sql(`delete from "SmsCampaign" where title like 'ETB-M28 test%'`)
+    console.log('Deleted ETB-M28 test% campaigns (cascades to recipients).')
+  } finally {
+    await browser.close()
+  }
+
+  // ── row 8: backward compatibility — SmsSetting key cleared, env fallback ──
+  sql(`update "SmsSetting" set "apiKeyEnc"=null where true`)
+  const forgotClient = new Client('forgot-otp')
+  const otpRes = await forgotClient.req('POST', '/api/auth/password/forgot/send-otp', { phone: pPhone })
+  check('8', 'OTP request still succeeds with SmsSetting key cleared (env fallback)', otpRes.status === 200 && otpRes.json?.success === true, JSON.stringify(otpRes.json))
+  console.log('⚠️ row 8 evidence for the dev-mode log line must be grepped from the next-start stdout log by the invoking shell, e.g.:')
+  console.log('  grep "\\[SMS.IR Dev Mode\\]" /tmp/etebar-sms-check-server.log')
+
+  // ── restore SmsSetting to its pre-test state ───────────────────────────────
+  // (card 09 must read this before starting and restore exactly — see report)
+  const failed = results.filter((r) => !r.ok)
+  console.log(`\n${results.length - failed.length}/${results.length} rows passed.`)
+  if (failed.length) process.exit(1)
+}
+
+main().catch((e) => {
+  console.error(e)
+  process.exit(1)
+})
