@@ -75,7 +75,8 @@ describe('sendOTPSMS — prod mode', () => {
   })
 
   it('وقتی پروایدر ندارد موفق نمی‌شود', async () => {
-    resolveSmsProvider.mockResolvedValue(null)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolveSmsProvider.mockResolvedValue({ sendVerify: undefined } as any)
     const result = await sendOTPSMS('09123456789', '654321')
     expect(result.success).toBe(false)
   })
