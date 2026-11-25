@@ -650,7 +650,9 @@ export function NewCampaignForm() {
                   className="font-mono font-bold text-base"
                   data-testid="sms-recipient-count"
                 >
-                  {previewCount !== null ? previewCount.toLocaleString('fa-IR') : '—'} نفر
+                  {selectedIds.length > 0
+                    ? `${selectedIds.length.toLocaleString('fa-IR')} نفر انتخاب‌شده`
+                    : `${previewCount !== null ? previewCount.toLocaleString('fa-IR') : '—'} نفر مطابق فیلتر`}
                 </span>
                 {previewMutation.isPending && (
                   <span className="text-xs text-muted-foreground">در حال محاسبه...</span>
@@ -661,11 +663,6 @@ export function NewCampaignForm() {
                   </Badge>
                 )}
               </div>
-              {selectedIds.length > 0 && (
-                <span className="text-sm text-muted-foreground">
-                  {selectedIds.length} نفر به‌صورت دستی انتخاب/حذف شده
-                </span>
-              )}
             </CardHeader>
             <CardTable>
               <ScrollArea>
