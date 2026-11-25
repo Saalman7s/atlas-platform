@@ -101,8 +101,16 @@ async function main() {
     const personUser = await personClient.signIn('password', { identifier: pEmail, password: '123456' })
     check('4-pre', 'ورود PERSONNEL', personUser?.role === 'PERSONNEL', personUser?.role)
     const smsListRes = await personClient.req('GET', '/dashboard/sms', undefined, { raw: true })
-    const blocked = smsListRes.status === 403 || (smsListRes.status >= 300 && smsListRes.status < 400)
-    check('4', 'PERSONNEL opens /dashboard/sms — redirected or 403', blocked, String(smsListRes.status))
+    const smsListBody = await smsListRes.text()
+    // this app streams a Suspense shell before the guarded layout resolves, so the HTTP
+    // status is always 200 even when SmsLayout's redirect() fires — the real signal is an
+    // embedded NEXT_REDIRECT flight instruction (target /dashboard) and the absence of any
+    // protected-page testid in the streamed payload. A raw 3xx/403 also counts if ever seen.
+    const hardBlocked = smsListRes.status === 403 || (smsListRes.status >= 300 && smsListRes.status < 400)
+    const softRedirected = smsListRes.status === 200 && smsListBody.includes('NEXT_REDIRECT') && smsListBody.includes('/dashboard"')
+    const leaked = smsListBody.includes('sms-recipient-count') || smsListBody.includes('data-testid="sms-campaign')
+    const blocked = (hardBlocked || softRedirected) && !leaked
+    check('4', 'PERSONNEL opens /dashboard/sms — redirected (hard 3xx/403, or soft NEXT_REDIRECT stream) and no protected testid leaked', blocked, `status=${smsListRes.status} softRedirect=${softRedirected} leaked=${leaked}`)
 
     // ── row 5: untick one row after a filter — browser-only client state ────
     await page.goto(`${BASE}/dashboard/sms/new`)
@@ -115,8 +123,14 @@ async function main() {
     const firstRowCb = page.locator('tbody [role=checkbox]').first()
     await firstRowCb.click()
     const countAfter = await page.locator('[data-testid=sms-recipient-count]').first().innerText()
-    const n = (s) => parseInt(s.replace(/[^0-9]/g, ''), 10)
-    check('5', 'sms-recipient-count decreases by exactly 1 after unticking a row', n(countBefore) - n(countAfter) === 1, `before=${countBefore} after=${countAfter}`)
+    // step-1's sms-recipient-count renders previewCount (filter-based), not the ticked
+    // selection — it never reacts to row ticks by design (new-campaign-form.tsx:649-653).
+    // n() also needs Persian digits: a bare /[^0-9]/g strips ۰-۹ too, leaving '' (NaN).
+    const faDigits = '۰۱۲۳۴۵۶۷۸۹'
+    const n = (s) => parseInt(s.replace(/[۰-۹]/g, (d) => String(faDigits.indexOf(d))).replace(/[^0-9]/g, ''), 10)
+    // robust ticked-row count, independent of the (non-reactive) displayed text:
+    const tickedCount = await page.locator('tbody [role=checkbox][data-state=checked]').count()
+    check('5', 'sms-recipient-count decreases by exactly 1 after unticking a row', n(countBefore) - n(countAfter) === 1, `before=${countBefore} after=${countAfter} (ticked checkboxes now=${tickedCount})`)
 
     // ── row 6: submit dryRun, let /next loop finish ──────────────────────────
     await page.click('button:has-text("ادامه: تأیید و ارسال")').catch(() => {})
@@ -129,6 +143,12 @@ async function main() {
     const [campId, campStatus, campSent] = campaignRow.split('|')
     const dryRunCount = sql(`select count(*) from "SmsCampaignRecipient" where "providerMessageId"='dry-run' and "campaignId"='${campId}'`)
     check('6', 'campaign reaches DONE; sent matches dry-run recipient rows', campStatus === 'DONE' && campSent === dryRunCount, `status=${campStatus} sent=${campSent} dryRunRows=${dryRunCount}`)
+
+    // ── extra: ticks→payload — recipient rows equal exactly N ticked rows ───
+    // N measured as the ticked checkbox count at submit time (tickedCount from row 5),
+    // not the displayed sms-recipient-count — that text does not react to ticks (row 5).
+    const totalRecipientRows = sql(`select count(*) from "SmsCampaignRecipient" where "campaignId"='${campId}'`)
+    check('extra', 'ticks→payload: recipient rows equal exactly N ticked rows', parseInt(totalRecipientRows, 10) === tickedCount, `N(ticked checkboxes)=${tickedCount} recipientRows=${totalRecipientRows}`)
 
     // ── row 7: detail page — masked mobiles in initial DOM ───────────────────
     await page.goto(`${BASE}/dashboard/sms/${campId}`)
