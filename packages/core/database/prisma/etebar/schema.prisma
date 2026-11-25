@@ -393,6 +393,8 @@ model Personnel {
   // دفتر سهامداران (SHAREHOLDER_REGISTER.md §۳.۳) — birthPlace برای سابقه می‌ماند، فرم عضویت idIssuePlace را می‌خواهد
   idIssuePlace   String?         // «محل صدور»
   workPlace      String?         // «محل خدمت»
+  // TODO(ETB-M28-Q1): انصراف از پیامک انبوه — پاسخ ۰۴ می‌تواند این را حذف یا به سطح موضوع (purpose) ببرد
+  smsOptOut      Boolean         @default(false)
   createdById    String?
   deletedAt      DateTime?
   createdAt      DateTime        @default(now())
@@ -1066,4 +1068,83 @@ enum ImportType {
   SUPPLIER
   EXPENSE
   STORE
+}
+
+// تنظیمات پیامک — ردیف سراسری تکی (ETB-M28 DESIGN_SUMMARY.md §۱/۲)؛ اعتبار مدل مستأجر ندارد.
+// apiKeyEnc فقط رمزشده (قالب `encv1:<iv>:<tag>:<ciphertext>`, AES-256-GCM) نگه‌داری می‌شود — هرگز apiKey
+// صاف و هرگز ایندکس روی آن. هر خواندن/نوشتن upsert روی scope="global" است (همان عادت SystemSetting).
+model SmsSetting {
+  id          String   @id @default(uuid())
+  scope       String   @unique @default("global")
+  provider    String   @default("sms-ir")
+  apiKeyEnc   String?
+  lineNumber  String?
+  templates   Json     @default("{}")
+  devMode     Boolean?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// کمپین پیامک انبوه (ETB-M28 DESIGN_SUMMARY.md §۱). personnelId گیرنده‌ها کلید خارجی ندارد — دقیقاً همان
+// عادت Share.personnelId و IdentityBatch، چون افزودن رابطه به Personnel یعنی دست‌زدن به مدلی که پنج
+// فیچر دیگر می‌خوانند.
+model SmsCampaign {
+  id             String                 @id @default(uuid())
+  organizationId String
+  title          String
+  purpose        String
+  templateId     Int?
+  params         Json                   @default("{}")
+  audience       Json                   @default("{}")
+  status         SmsCampaignStatus      @default(DRAFT)
+  total          Int                    @default(0)
+  sent           Int                    @default(0)
+  failed         Int                    @default(0)
+  skipped        Int                    @default(0)
+  dryRun         Boolean                @default(false)
+  createdById    String
+  createdAt      DateTime               @default(now())
+  startedAt      DateTime?
+  finishedAt     DateTime?
+
+  recipients     SmsCampaignRecipient[]
+
+  @@index([organizationId, createdAt])
+  @@index([status])
+}
+
+// یک ردیف به ازای هر گیرنده؛ personnelId اسکالر بدون FK (همان دلیل SmsCampaign بالا). حذف تکراری بر
+// مبنای شماره موبایل در همین کمپین با @@unique.
+model SmsCampaignRecipient {
+  id                String             @id @default(uuid())
+  campaignId        String
+  personnelId       String?
+  mobile            String
+  fullName          String?
+  status            SmsRecipientStatus @default(PENDING)
+  providerMessageId String?
+  error             String?
+  sentAt            DateTime?
+  createdAt         DateTime           @default(now())
+
+  campaign          SmsCampaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, mobile])
+  @@index([campaignId, status])
+}
+
+enum SmsCampaignStatus {
+  DRAFT
+  RUNNING
+  PAUSED
+  DONE
+  CANCELLED
+}
+
+enum SmsRecipientStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
 }

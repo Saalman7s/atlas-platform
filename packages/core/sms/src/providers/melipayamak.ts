@@ -102,6 +102,15 @@ export class MeliPayamakProvider implements SMSProvider {
    * and template variables are matched positionally (joined with ';').
    */
   async sendVerify(params: VerifySMSParams): Promise<SMSResponse> {
+    // Development mode: log to console (names only — never parameter values;
+    // a CODE/LINK parameter can carry an OTP or a token)
+    if (this.isDevelopment) {
+      console.log(`[MeliPayamak Dev Mode] To: ${params.mobile}`)
+      console.log(`[MeliPayamak Dev Mode] Template ID: ${params.templateId}`)
+      console.log(`[MeliPayamak Dev Mode] Parameters: ${params.parameters.map(p => p.name).join(', ')}`)
+      return { success: true, message: 'Verify SMS logged (dev mode)' }
+    }
+
     try {
       const text = params.parameters.map(p => p.value).join(';')
 
