@@ -4,14 +4,13 @@
 // build/start commands). This file imports the proven e2e helpers instead of
 // retyping them — see apps/etebar/scripts/e2e-phase-a/lib.mjs.
 //
-// ⚠️ 2026-11-25: as of commit ec9c6a62 this script CANNOT be run to completion.
-// `pnpm --filter @atlas/etebar build` fails to compile
-// apps/etebar/app/dashboard/sms/new/page.tsx: it is a `'use client'` file that also
-// `export const metadata = {...}` — Next.js forbids `metadata` exports from Client
-// Components. See BROWSER_NOTEBOOK.md "traps" for the exact error. Until that file
-// (owned by card 07, not this card) is fixed, no row below can be exercised because
-// `next build` never produces a server to start. This script is written and kept
-// ready for the next run.
+// ⚠️ 2026-11-25 (2nd run): the build error above is fixed (a826d0f4) — the build is
+// green now. But `PORT=4120 next start` crashes on boot (exit 1, EACCES) because
+// apps/etebar/public/fonts/fonts is a git-tracked symlink to an absolute path under
+// /home/saeed/... which is drwx------ (saeed-only) on this box — structurally
+// unreachable, not an app-logic bug, and not this card's (or this machine user's) to
+// fix. See BROWSER_NOTEBOOK.md "traps" for the exact error. No server has ever
+// listened on 4120, so this script still has not been run end-to-end. Kept ready.
 import { createRequire } from 'node:module'
 import { Client, check, results, sql, latestOtp } from '../e2e-phase-a/lib.mjs'
 
