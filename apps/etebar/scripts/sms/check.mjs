@@ -65,9 +65,10 @@ async function main() {
     await page.context().addCookies(cookies)
 
     await page.goto(`${BASE}/dashboard/settings`)
-    const tab = page.getByText('پیامک')
+    const tab = page.locator('[data-testid=settings-tab-sms]').first()
     await tab.click()
-    const formVisible = await page.locator('[data-testid=sms-settings-form]').isVisible()
+    const formVisible = await page.locator('[data-testid=sms-settings-form]')
+      .waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)
     check('1', 'ADMIN opens settings, tab پیامک', formVisible)
 
     // ── row 2: API key field never leaks ──────────────────────────────────
@@ -80,13 +81,17 @@ async function main() {
 
     // ── row 3: save template id, reload, round-trips; key badge stays masked ──
     await page.fill('#smsLineNumber', '10002193117999')
-    // template id for CAMPAIGN_GENERIC purpose — first template id input
-    const firstTemplateInput = page.locator('input[name*="templateId"]').first()
-    await firstTemplateInput.fill('900100')
+    // template id for CAMPAIGN_GENERIC purpose specifically — purposes render in
+    // STANDARD_SMS_PURPOSES order (lib/constants/sms.ts) with CAMPAIGN_GENERIC last and
+    // its label «کمپین عمومی (پیامک انبوه)» visible in that row; row 6 needs this template
+    // id set or campaign creation 400s with «شناسهٔ قالب برای موضوع CAMPAIGN_GENERIC تنظیم نشده است».
+    const campaignGenericRow = page.locator('div:has(> div > p:text("کمپین عمومی"))').last()
+    const campaignTemplateInput = campaignGenericRow.locator('input[name*="templateId"]')
+    await campaignTemplateInput.fill('900100')
     await page.click('button[type=submit]')
     await page.waitForTimeout(500)
     await page.reload()
-    await page.getByText('پیامک').click()
+    await page.locator('[data-testid=settings-tab-sms]').first().click()
     const roundTripped = (await page.locator('#smsLineNumber').inputValue()) === '10002193117999'
     const badgeOk = (await page.content()).includes('کلید ثبت شده است') || (await page.content()).includes('کلید ثبت نشده')
     check('3', 'template id round-trips after reload; key badge has no key value', roundTripped && badgeOk, `lineNumber round-trip=${roundTripped}`)
@@ -104,10 +109,10 @@ async function main() {
     await page.selectOption('text=گروه پیش‌تعریف‌شده', { label: 'سهامداران تأییدشده' }).catch(() => {})
     await page.waitForTimeout(800)
     const countBefore = await page.locator('[data-testid=sms-recipient-count]').first().innerText()
-    // tick select-all, then untick the first row
-    const selectAllCb = page.locator('thead input[type=checkbox]').first()
+    // tick select-all, then untick the first row (radix/shadcn checkbox = role=checkbox, not <input>)
+    const selectAllCb = page.locator('thead [role=checkbox]').first()
     await selectAllCb.click().catch(() => {})
-    const firstRowCb = page.locator('tbody input[type=checkbox]').first()
+    const firstRowCb = page.locator('tbody [role=checkbox]').first()
     await firstRowCb.click()
     const countAfter = await page.locator('[data-testid=sms-recipient-count]').first().innerText()
     const n = (s) => parseInt(s.replace(/[^0-9]/g, ''), 10)
@@ -115,7 +120,8 @@ async function main() {
 
     // ── row 6: submit dryRun, let /next loop finish ──────────────────────────
     await page.click('button:has-text("ادامه: تأیید و ارسال")').catch(() => {})
-    await page.check('#dry-run').catch(() => {})
+    await page.waitForTimeout(500)
+    await page.locator('#dry-run').click().catch(() => {}) // shadcn Checkbox = button[role=checkbox], not <input> — .check() doesn't work
     await page.fill('#campaign-title', 'ETB-M28 test — card 09').catch(() => {})
     await page.click('[data-testid=sms-campaign-submit]')
     await page.waitForSelector('text=تکمیل شد', { timeout: 30000 }).catch(() => {})
@@ -126,6 +132,7 @@ async function main() {
 
     // ── row 7: detail page — masked mobiles in initial DOM ───────────────────
     await page.goto(`${BASE}/dashboard/sms/${campId}`)
+    await page.waitForTimeout(500) // RSC hydration lag — content() right after goto() missed the table once
     const detailHtml = await page.content()
     const hasDetail = detailHtml.includes('data-testid="sms-campaign-detail"')
     const masked = /09\d\d\*{3}/.test(detailHtml)
@@ -144,7 +151,7 @@ async function main() {
   const otpRes = await forgotClient.req('POST', '/api/auth/password/forgot/send-otp', { phone: pPhone })
   check('8', 'OTP request still succeeds with SmsSetting key cleared (env fallback)', otpRes.status === 200 && otpRes.json?.success === true, JSON.stringify(otpRes.json))
   console.log('⚠️ row 8 evidence for the dev-mode log line must be grepped from the next-start stdout log by the invoking shell, e.g.:')
-  console.log('  grep "\\[SMS.IR Dev Mode\\]" /tmp/etebar-sms-check-server.log')
+  console.log('  grep "\\[sms\\]\\[dev\\] OTP for" /tmp/etebar-sms-check-server.log   # real line is "[sms][dev] OTP for <mobile>: <code>", not "[SMS.IR Dev Mode]"')
 
   // ── restore SmsSetting to its pre-test state ───────────────────────────────
   // (card 09 must read this before starting and restore exactly — see report)
