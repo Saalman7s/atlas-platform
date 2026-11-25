@@ -56,6 +56,7 @@ export const sidebarMenu: MenuItem[] = [
   { title: "کاربران سامانه", path: "/dashboard/users", icon: "user-square", roles: ["SUPER_ADMIN", "ADMIN"] },
   { title: "گزارش ورودی‌ها", path: "/dashboard/import-logs", icon: "file-up", roles: ["SUPER_ADMIN", "ADMIN"] },
   { title: "گزارش فعالیت‌ها", path: "/dashboard/logs", icon: "scroll", roles: ["SUPER_ADMIN", "ADMIN"] },
+  { title: "پیامک انبوه", path: "/dashboard/sms", icon: "sms", roles: ["SUPER_ADMIN", "ADMIN"] },
   { title: "تنظیمات سامانه", path: "/dashboard/settings", icon: "setting-2", roles: ["SUPER_ADMIN", "ADMIN"] },
   { title: "مدیریت سازمان‌ها", path: "/dashboard/organizations", icon: "bank", roles: ["SUPER_ADMIN"] },
 ]
