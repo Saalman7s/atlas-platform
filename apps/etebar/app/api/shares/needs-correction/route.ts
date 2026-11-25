@@ -5,7 +5,7 @@ import { IDENTITY_ADMIN_ROLES } from '@/lib/identity/settings'
 import { loadShareholderCandidates } from '@/lib/shares/identity-batch'
 import { getIdentityProblems } from '@/lib/identity/identity-problems'
 import { getLastCheckOutcomesMap } from '@/lib/identity/last-check-outcomes'
-import { REMIND_SMS_TEMPLATE_CONFIGURED } from '@/lib/shares/remind-sms'
+import { isRemindSmsTemplateConfigured } from '@/lib/shares/remind-sms'
 
 /**
  * GET /api/shares/needs-correction — تب «نیازمند اصلاح» پنل مدیر (SHAREHOLDER_REGISTER.md §۶):
@@ -39,5 +39,5 @@ export async function GET() {
     })
     .filter((x): x is NonNullable<typeof x> => x != null)
 
-  return NextResponse.json({ success: true, data: { items, smsReminderAvailable: REMIND_SMS_TEMPLATE_CONFIGURED } })
+  return NextResponse.json({ success: true, data: { items, smsReminderAvailable: await isRemindSmsTemplateConfigured() } })
 }
