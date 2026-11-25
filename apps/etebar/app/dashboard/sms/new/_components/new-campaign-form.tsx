@@ -143,17 +143,12 @@ export function NewCampaignForm() {
   const runningRef = useRef(false)
 
   // ایجاد selection برای API
+  // وقتی کاربر ردیف‌هایی را تیک زده، پی‌لود MANUAL با همان personnelIds است تا
+  // تعداد نمایش‌داده‌شده و تعداد واقعی ارسال دقیقاً یکی باشند (رفع باگ ردیف ۵).
   const buildSelection = () => {
     const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id])
-    const hasFilter = !!(debouncedSearch || filterStatus || filterEmploymentType || filterEmploymentStatus || filterGender || filterGroup)
 
-    if (selectedIds.length > 0 && hasFilter) {
-      return {
-        mode: 'UNION' as const,
-        personnelIds: selectedIds,
-        filter: buildFilter(),
-      }
-    } else if (selectedIds.length > 0) {
+    if (selectedIds.length > 0) {
       return {
         mode: 'MANUAL' as const,
         personnelIds: selectedIds,
@@ -285,7 +280,8 @@ export function NewCampaignForm() {
 
   // Q3: بالای ۱۰۰ گیرنده = تأیید تایپ تعداد
   // {/* TODO(ETB-M28-Q3) */}
-  const resolvedCount = previewCount ?? 0
+  // وقتی ردیف‌هایی صریحاً تیک خورده، تعداد واقعی = selectedIds.length (رفع باگ ردیف ۵)
+  const resolvedCount = selectedIds.length > 0 ? selectedIds.length : (previewCount ?? 0)
   const needsDoubleConfirm = resolvedCount > 100
 
   function clearFilters() {
