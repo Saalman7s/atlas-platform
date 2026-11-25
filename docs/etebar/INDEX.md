@@ -66,6 +66,7 @@
 | [`mvp/`](./tasks/mvp/) | تسک‌های MVP |
 | [`todo/`](./tasks/todo/) | کارهای باقی‌مانده |
 | [`todo/CREDIT_FIXES_2026.md`](./tasks/todo/CREDIT_FIXES_2026.md) | اصلاحات/امکانات جدید اعتبارات-اقساط-هزینه‌ها (۱۴۰۵/۰۴/۱۸) |
+| [`etb-m28-sms/`](./tasks/etb-m28-sms/) | پیامک: تنظیمات پنل، قالب‌ها و کمپین ارسال انبوه (ETB-M28) |
 
 ### 📝 notes/ — یادداشت‌های incident
 
