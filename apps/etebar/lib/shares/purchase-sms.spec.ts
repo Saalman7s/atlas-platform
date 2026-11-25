@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// ── mock @atlas/sms ────────────────────────────────────────────────────────────
+// ── mock @/lib/sms/resolve (ETB-M28 کارت ۰۴ — شناسهٔ قالب/پروایدر از resolver می‌آیند، نه env
+// مستقیم؛ ترتیب حل DB→env خودش در `lib/sms/resolve.spec.ts` پوشش دارد، این‌جا فقط رفتار فرستنده‌ها
+// روی خروجی resolver را می‌سنجیم) ──────────────────────────────────────────────────────────────
 const sendVerify = vi.fn()
-vi.mock('@atlas/sms', () => ({
-  createAppSMSProvider: vi.fn(() => ({ sendVerify })),
-}))
+const resolveTemplateId = vi.fn()
+const resolveSmsProvider = vi.fn(async () => ({ sendVerify }))
+vi.mock('@/lib/sms/resolve', () => ({ resolveTemplateId, resolveSmsProvider }))
 
 // ── import module under test ────────────────────────────────────────────────────
 const { buildSharePaidParams, buildShareApprovedParams, sendSharePaidSMS, sendShareApprovedSMS } =
@@ -42,18 +44,20 @@ describe('buildShareApprovedParams', () => {
 
 describe('sendSharePaidSMS', () => {
   beforeEach(() => {
-    vi.unstubAllEnvs()
     sendVerify.mockReset()
+    resolveTemplateId.mockReset()
+    resolveSmsProvider.mockReset().mockImplementation(async () => ({ sendVerify }))
   })
 
   it('اگر شماره موبایل خالی باشد، هیچ کاری نمی‌کند', async () => {
-    vi.stubEnv('ETEBAR_SMS_SHARE_PAID_TEMPLATE_ID', '12345')
+    resolveTemplateId.mockResolvedValue(12345)
     await sendSharePaidSMS('', 'علی', 2_000_000, 20)
     expect(sendVerify).not.toHaveBeenCalled()
+    expect(resolveTemplateId).not.toHaveBeenCalled()
   })
 
-  it('اگر PAID_TEMPLATE_ID تنظیم نشده باشد، یک خط لاگ می‌نویسد و خارج می‌شود', async () => {
-    // env var not set → template is empty string after vi.unstubAllEnvs
+  it('اگر resolver شناسهٔ قالبی برنگرداند (نه DB نه env)، یک خط لاگ می‌نویسد و خارج می‌شود', async () => {
+    resolveTemplateId.mockResolvedValue(null)
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     await sendSharePaidSMS('09120000001', 'علی', 2_000_000, 20)
     expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('unset'))
@@ -62,9 +66,10 @@ describe('sendSharePaidSMS', () => {
   })
 
   it('وقتی قالب تنظیم شده، sendVerify را با پارامترهای صحیح صدا می‌زند', async () => {
-    vi.stubEnv('ETEBAR_SMS_SHARE_PAID_TEMPLATE_ID', '99001')
+    resolveTemplateId.mockResolvedValue(99001)
     sendVerify.mockResolvedValue({ success: true })
     await sendSharePaidSMS('09120000001', 'مریم حسینی', 1_000_000, 10)
+    expect(resolveTemplateId).toHaveBeenCalledWith('SHARE_PAID')
     expect(sendVerify).toHaveBeenCalledOnce()
     expect(sendVerify).toHaveBeenCalledWith({
       mobile: '09120000001',
@@ -78,7 +83,7 @@ describe('sendSharePaidSMS', () => {
   })
 
   it('خطای پروایدر را می‌گیرد (catch) و رخ نمی‌دهد (no throw)', async () => {
-    vi.stubEnv('ETEBAR_SMS_SHARE_PAID_TEMPLATE_ID', '99001')
+    resolveTemplateId.mockResolvedValue(99001)
     sendVerify.mockRejectedValue(new Error('network failure'))
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     await expect(sendSharePaidSMS('09120000001', 'علی', 2_000_000, 20)).resolves.toBeUndefined()
@@ -91,17 +96,20 @@ describe('sendSharePaidSMS', () => {
 
 describe('sendShareApprovedSMS', () => {
   beforeEach(() => {
-    vi.unstubAllEnvs()
     sendVerify.mockReset()
+    resolveTemplateId.mockReset()
+    resolveSmsProvider.mockReset().mockImplementation(async () => ({ sendVerify }))
   })
 
   it('اگر شماره موبایل خالی باشد، هیچ کاری نمی‌کند', async () => {
-    vi.stubEnv('ETEBAR_SMS_SHARE_APPROVED_TEMPLATE_ID', '12345')
+    resolveTemplateId.mockResolvedValue(12345)
     await sendShareApprovedSMS('', 'حسن', 20, 40, '00001')
     expect(sendVerify).not.toHaveBeenCalled()
+    expect(resolveTemplateId).not.toHaveBeenCalled()
   })
 
-  it('اگر APPROVED_TEMPLATE_ID تنظیم نشده باشد، یک خط لاگ می‌نویسد و خارج می‌شود', async () => {
+  it('اگر resolver شناسهٔ قالبی برنگرداند (نه DB نه env)، یک خط لاگ می‌نویسد و خارج می‌شود', async () => {
+    resolveTemplateId.mockResolvedValue(null)
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     await sendShareApprovedSMS('09120000001', 'حسن', 20, 40, '00001')
     expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('unset'))
@@ -110,9 +118,10 @@ describe('sendShareApprovedSMS', () => {
   })
 
   it('وقتی قالب تنظیم شده، sendVerify را با پارامترهای صحیح صدا می‌زند', async () => {
-    vi.stubEnv('ETEBAR_SMS_SHARE_APPROVED_TEMPLATE_ID', '99002')
+    resolveTemplateId.mockResolvedValue(99002)
     sendVerify.mockResolvedValue({ success: true })
     await sendShareApprovedSMS('09120000001', 'حسن احمدی', 20, 40, '00123')
+    expect(resolveTemplateId).toHaveBeenCalledWith('SHARE_APPROVED')
     expect(sendVerify).toHaveBeenCalledOnce()
     expect(sendVerify).toHaveBeenCalledWith({
       mobile: '09120000001',
@@ -127,7 +136,7 @@ describe('sendShareApprovedSMS', () => {
   })
 
   it('خطای پروایدر را می‌گیرد (catch) و رخ نمی‌دهد (no throw)', async () => {
-    vi.stubEnv('ETEBAR_SMS_SHARE_APPROVED_TEMPLATE_ID', '99002')
+    resolveTemplateId.mockResolvedValue(99002)
     sendVerify.mockRejectedValue(new Error('timeout'))
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     await expect(sendShareApprovedSMS('09120000001', 'حسن', 20, 40, '00001')).resolves.toBeUndefined()

@@ -2,18 +2,20 @@
  * پیامک‌های خرید سهام — قالب ۱ (پرداخت موفق، در انتظار تأیید) و قالب ۲ (تأیید عضویت / اعمال فوری).
  * ETB-M5 کارت ۳ · SHAREHOLDER_REGISTER.md §۴/§۶.
  *
- * متغیرهای محیطی (SMS.ir verify template):
- *   ETEBAR_SMS_SHARE_PAID_TEMPLATE_ID     — قالب ۱ (بعد از پرداخت موفق سهامدار جدید)
- *   ETEBAR_SMS_SHARE_APPROVED_TEMPLATE_ID — قالب ۲ (بعد از تأیید مدیر یا اعمال فوری سهامدار قدیمی)
+ * شناسهٔ قالب (ETB-M28 کارت ۰۴) از `resolveTemplateId(purpose)` می‌آید — ردیف `SmsSetting` اگر
+ * داشت وگرنه همان env قدیمی (`SMS_PURPOSE_ENV_TEMPLATE_KEYS` در `lib/constants/sms.ts`):
+ *   SHARE_PAID     — قالب ۱ (بعد از پرداخت موفق سهامدار جدید)، env قدیمی ETEBAR_SMS_SHARE_PAID_TEMPLATE_ID
+ *   SHARE_APPROVED — قالب ۲ (بعد از تأیید مدیر یا اعمال فوری سهامدار قدیمی)، env قدیمی ETEBAR_SMS_SHARE_APPROVED_TEMPLATE_ID
+ * پروایدر از `resolveSmsProvider()` — ردیف DB با کلید یا fallback محیطی امروز، بدون تغییر.
  *
  * رفتار کلیدی:
- *  - اگر قالب تنظیم نشده: یک خط لاگ «unset — skip» و خروج (بدون خطا به کاربر / webhook).
+ *  - اگر قالب تنظیم نشده (نه DB نه env): یک خط لاگ «unset — skip» و خروج (بدون خطا به کاربر / webhook).
  *  - اگر پروایدر خطا داد: catch + log — redirect یا پاسخ API تغییر نمی‌کند.
  *  - ایمنی تکرار (idempotency): مسئولیتِ «فقط روی transition واقعی صدا بزن» با call-site است.
  *    payment-callback: فقط وقتی outcome از PROCESSABLE → جدید تغییر کرد.
  *    approve: فقط وقتی db.$transaction موفق شد (compare-and-set روی وضعیت AWAITING_APPROVAL).
  */
-import { createAppSMSProvider } from '@atlas/sms'
+import { resolveSmsProvider, resolveTemplateId } from '@/lib/sms/resolve'
 
 // ── param builders (pure — unit-testable) ────────────────────────────────
 
@@ -55,12 +57,12 @@ export function buildShareApprovedParams(name: string, quantity: string, total: 
  */
 export async function sendSharePaidSMS(mobile: string, name: string, amountRial: number, quantity: number): Promise<void> {
   if (!mobile) return
-  const templateId = process.env.ETEBAR_SMS_SHARE_PAID_TEMPLATE_ID
+  const templateId = await resolveTemplateId('SHARE_PAID')
   if (!templateId) {
-    console.log('[purchase-sms] ETEBAR_SMS_SHARE_PAID_TEMPLATE_ID unset — skip paid SMS')
+    console.log('[purchase-sms] SHARE_PAID template unset (DB and env) — skip paid SMS')
     return
   }
-  const provider = createAppSMSProvider('etebar')
+  const provider = await resolveSmsProvider()
   if (!provider?.sendVerify) {
     console.log('[purchase-sms] SMS provider missing sendVerify — skip paid SMS')
     return
@@ -68,7 +70,7 @@ export async function sendSharePaidSMS(mobile: string, name: string, amountRial:
   try {
     await provider.sendVerify({
       mobile,
-      templateId: Number(templateId),
+      templateId,
       parameters: buildSharePaidParams(name, String(amountRial), String(quantity)),
     })
   } catch (err) {
@@ -90,12 +92,12 @@ export async function sendShareApprovedSMS(
   membership: string,
 ): Promise<void> {
   if (!mobile) return
-  const templateId = process.env.ETEBAR_SMS_SHARE_APPROVED_TEMPLATE_ID
+  const templateId = await resolveTemplateId('SHARE_APPROVED')
   if (!templateId) {
-    console.log('[purchase-sms] ETEBAR_SMS_SHARE_APPROVED_TEMPLATE_ID unset — skip approved SMS')
+    console.log('[purchase-sms] SHARE_APPROVED template unset (DB and env) — skip approved SMS')
     return
   }
-  const provider = createAppSMSProvider('etebar')
+  const provider = await resolveSmsProvider()
   if (!provider?.sendVerify) {
     console.log('[purchase-sms] SMS provider missing sendVerify — skip approved SMS')
     return
@@ -103,7 +105,7 @@ export async function sendShareApprovedSMS(
   try {
     await provider.sendVerify({
       mobile,
-      templateId: Number(templateId),
+      templateId,
       parameters: buildShareApprovedParams(name, String(quantity), String(total), membership),
     })
   } catch (err) {
