@@ -7,41 +7,49 @@ updated: 1405/09/05 (2026-11-25)
 
 # دفترچهٔ تست مرورگری — ETB-M28 (SMS)
 
-## نتیجهٔ ران ۱۴۰۵/۰۹/۰۵ (سوم) — کامل اجرا شد، ۹/۱۱ چک (شامل ۰-پیش‌شرط‌ها) سبز
+## نتیجهٔ ران ۱۴۰۵/۰۹/۰۵ (چهارم، بعد از `e50cdd87`) — ۱۱/۱۲ چک سبز (۸ ردیف کارت + ۱ چک اضافه)
 
-build/`next start` روی ۴۱۲۰ این بار بدون مشکل بالا آمدند (symlink رفع‌شده در `542e5bf1`
-تأیید شد). `check.mjs` کامل اجرا شد؛ نتیجهٔ هر ۸ ردیف کارت:
+ردیف‌های ۴ و ۵ (FAIL ران سوم) بعد از `e50cdd87`: ۴ اکنون PASS، ۵ هنوز FAIL واقعی —
+جزئیات پایین. چک اضافهٔ «ticks→payload» (کارت این ران): PASS، `recipientRows=5` برابر
+`N(ticked)=5`.
 
-| # | نتیجه | شاهد |
-|---|---|---|
-| ۱ | PASS | `sms-settings-form` بعد از کلیک تب `settings-tab-sms` ظاهر شد |
-| ۲ | PASS | `type=password value.len=0`، بدون `encv1:` در HTML |
-| ۳ | PASS | `lineNumber round-trip=true` + بج «کلید ثبت شده است» بدون مقدار کلید |
-| ۴ | **FAIL واقعی** | `GET /dashboard/sms` با کوکی PERSONNEL → `200` + بدنهٔ واقعی صفحهٔ کمپین‌ها (نه ۳۰۲/۴۰۳) |
-| ۵ | **FAIL واقعی** | `sms-recipient-count` قبل/بعد از آنتیک کردن یک ردیف: `۶ نفر` / `۶ نفر` (بدون تغییر) |
-| ۶ | PASS | `status=DONE sent=5 dryRunRows=5` |
-| ۷ | PASS | جدول گیرنده + موبایل ماسک‌شده در DOM اولیه |
-| ۸ | PASS | `{"success":true,...}` + لاگ سرور `[sms][dev] OTP for 09153124175: 545394` |
+**ردیف ۴ — تله‌ی تست، نه باگ.** چک قبلی روی `status===3xx/403` تنها، با رمز غلط
+PERSONNEL، کاذب PASS می‌داد (کاربر اصلاً لاگین نشده بود). با رمز درست، پاسخ واقعی
+`200` بود — اما این اپ قبل از resolve شدن layout گارددار یک Suspense shell
+استریم می‌کند؛ گارد واقعاً اجرا و `redirect('/dashboard')` را صدا می‌زند، ولی چون
+HTTP 200 قبلاً flush شده، Next آن را به‌صورت `NEXT_REDIRECT` در payload RSC
+استریم‌شده کدگذاری می‌کند (نه ۳۰۲/۳۰۷ خام). `check.mjs` اصلاح شد: ردیف ۴ را با
+`body.includes('NEXT_REDIRECT') && body.includes('/dashboard"')` **و** نبود
+`sms-recipient-count`/`sms-campaign` در بدنه (یعنی داده‌ی واقعی لو نرفته) تشخیص
+می‌دهد. همین رفتار روی `/dashboard/users` و `/dashboard/settings` هم دیده شد ⇒
+سراسری/قبلی است، نه مال این کارت. اگر یک چک آینده با `curl`/`Client` خام status
+گرفت `200` بود، همیشه بدنه را برای `NEXT_REDIRECT` چک کن قبل از نتیجه‌گیری.
 
-**ردیف ۴ — گپ امنیتی واقعی.** `app/dashboard/sms/page.tsx`, `sms/new/page.tsx`,
-`sms/[id]/page.tsx` هیچ‌کدام چک نقش ندارند (برخلاف `dashboard/users/page.tsx` که
-`role!=='SUPER_ADMIN'` را ریدایرکت می‌کند و `settings/page.tsx` که `allowedRoles` دارد).
-PERSONNEL صفحهٔ کمپین‌ها را کامل می‌بیند. مال کارت ۰۹ نیست — ادیت نشد، فقط گزارش.
+**ردیف ۵ — هنوز FAIL واقعی، تأییدشده از روی کد.** بعد از `e50cdd87`،
+`sms-recipient-count` در مرحله ۲ (تأیید) واقعاً `resolvedCount = selectedIds.length`
+نشان می‌دهد (برای submit هم همین استفاده می‌شود — ردیف ۶ و چک اضافه هر دو سبزند).
+اما در مرحله ۱ (همان صفحه‌ای که تیک‌ها زده می‌شوند)، `data-testid=sms-recipient-count`
+همیشه `previewCount` (فیلتر) است و اصلاً به تیک/آنتیک واکنش نمی‌دهد
+(`new-campaign-form.tsx:649-653` در برابر `:461-466`) — تیک زدن فقط متن جانبی
+«N نفر به‌صورت دستی انتخاب/حذف شده» را عوض می‌کند، نه testid مورد تست. کارت می‌گوید
+دقیقاً همین عدد باید عوض شود؛ عوض نمی‌شود ⇒ FAIL واقعی، مال کارت ۰۹ نیست.
 
-**ردیف ۵ — رفتار واقعی UI، نه باگ تست.** `sms-recipient-count` همیشه تعداد «گیرندگانِ
-منطبق با فیلتر» است، نه تعداد «تیک‌خورده» — تیک/آنتیک چک‌باکس روی عدد اثر ندارد. طبق کارت
-۰۹ («browser-only — selection is client state») این دقیقاً همان رفتاری است که باید فرق کند؛
-فرق نمی‌کند ⇒ FAIL واقعی، مال کارت ۰۹ نیست.
+**تلهٔ `n()` فارسی:** `parseInt(s.replace(/[^0-9]/g,''),...)` ارقام فارسی
+(۰-۹، یونیکد) را هم حذف می‌کند ⇒ `NaN`. در `check.mjs` اصلاح شد (نگاشت `۰-۹` قبل
+از حذف). هر رشتهٔ فارسی عددی را قبل از `parseInt` با این نگاشت عبور بده.
 
-**پیش‌شرط جانبی برای ردیف ۴:** کاربرهای PERSONNEL سیدشده (`personnel-*@placeholder.etebar`)
-رمز `123456` ندارند (از `register/route.ts` با رمز دلخواه کاربر ساخته می‌شوند، نه از
-`seed.ts`). رمز یکی موقتاً با هش bcrypt تازه برای تست عوض و در پایان به هش اصلی
-(`$2b$12$mZrKfPTyro1wrDg8J0fbB.NBjOf3Ulz9y5DwpfJHKSvH3oUlfV3Ai`) برگردانده شد.
+**پیش‌شرط رمز PERSONNEL + پاکسازی این ران:** رمز همان کاربر (`personnel-14bd...`)
+موقتاً به `123456` عوض و در پایان به هش اصلی
+(`$2b$12$mZrKfPTyro1wrDg8J0fbB.NBjOf3Ulz9y5DwpfJHKSvH3oUlfV3Ai`) برگشت؛ ردیف‌های
+`OTP` تست‌شده برای `09153124175` (rate-limit ۵/ساعت گیر کرده بود از ران‌های قبل)
+حذف شدند؛ `SmsSetting` (برای تست ردیف ۳ ساخته و ردیف ۸ آپدیت شده بود) کامل حذف
+شد تا به حالت طبیعی «بدون ردیف» برگردد؛ کمپین `ETB-M28 test%` حذف شد؛ سرور ۴۱۲۰
+با `kill` بسته و پورت آزاد تأیید شد. sha شروع: `e50cdd87`.
 
-**پاکسازی پایان ران:** `SmsSetting` (که برای تست ردیف ۳ ساخته شده بود) کامل حذف شد
-(`delete from "SmsSetting"`) تا به حالت اصلی «بدون ردیف» برگردد؛ `NEXTAUTH_URL` در
-`.env.local` به `4100` برگشت؛ pid سرور own (`next-server`, نه فرزند `next start` خودش) با
-`kill` بسته شد، پورت ۴۱۲۰ آزاد تأیید شد؛ هیچ کمپین `ETB-M28 test%` باقی نماند.
+## ران‌های قدیمی‌تر
+
+جزئیات کامل ران سوم (۱۴۰۵/۰۹/۰۵، نتیجهٔ ردیف‌به‌ردیف، پیش‌شرط رمز PERSONNEL، پاکسازی) در
+`BROWSER_NOTEBOOK-archive.md` — خلاصه و تصحیح‌شده در بالا («ران چهارم»).
 
 ## ورود در dev
 
@@ -52,7 +60,7 @@ PERSONNEL صفحهٔ کمپین‌ها را کامل می‌بیند. مال ک�
 - نقش‌ها با SQL: `select email, phone, role from "User" where password is not null order by role limit 20;`
 - ورود با `Client.signIn('password', { identifier, password })` از `e2e-phase-a/lib.mjs`؛ کوکی را با `page.context().addCookies(...)` به Playwright منتقل کن.
 
-## selector های تأیید‌شده با مرورگر (ران سوم)
+## selector های تأیید‌شده با مرورگر
 
 - تب تنظیمات: `[data-testid=settings-tab-sms]` — نه `getByText('پیامک')` (strict-mode error، دو تب موازی رندر می‌شوند). فرم را با `waitFor({state:'visible'})` چک کن، نه `isVisible()` فوری.
 - چک‌باکس‌های جدول/dry-run همگی shadcn `button[role=checkbox]` هستند، نه `input[type=checkbox]` — `.click()` کار می‌کند، `.check()`/`input[type=checkbox]` نه.
@@ -75,10 +83,11 @@ PERSONNEL صفحهٔ کمپین‌ها را کامل می‌بیند. مال ک�
 
 ## فایل‌های flows
 
-- `apps/etebar/scripts/sms/check.mjs` — کامل اجرا شد؛ ۸ ردیف کارت پیاده‌سازی شده، exit غیر صفر وقتی هر چکی fail شود.
+- `apps/etebar/scripts/sms/check.mjs` — ۸ ردیف کارت + ۱ چک «ticks→payload»، exit غیر صفر وقتی هر چکی fail شود.
 
 ## سابقهٔ موج‌ها
 
+- ۱۴۰۵/۰۹/۰۵ (چهارم) — wave 6 (card 09) re-run بعد از `e50cdd87` — ۱۱/۱۲ چک PASS، فقط ردیف ۵ FAIL واقعی. sha `e50cdd87` (HEAD at start).
 - ۱۴۰۵/۰۹/۰۵ (سوم) — wave 6 (card 09) — **اجرا کامل شد**: ۶/۸ ردیف PASS، ردیف ۴ و ۵ FAIL واقعی (گزارش بالا). sha `542e5bf1` (HEAD at start).
 - ۱۴۰۵/۰۹/۰۵ (دوم) — blocked: build سبز، `next start` کرش EACCES (symlink خانهٔ saeed). sha `a826d0f4`.
 - ۱۴۰۵/۰۹/۰۵ (اول) — blocked: build fail (metadata در فایل client). sha `5390fc1a`.
