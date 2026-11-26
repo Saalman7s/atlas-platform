@@ -87,6 +87,15 @@ export class SMSIRProvider implements SMSProvider {
    * Send SMS using template (Verify API)
    */
   async sendVerify(params: VerifySMSParams): Promise<SMSResponse> {
+    // Development mode: log to console (names only — never parameter values;
+    // a CODE/LINK parameter can carry an OTP or a token)
+    if (this.isDevelopment) {
+      console.log(`[SMS.IR Dev Mode] To: ${params.mobile}`)
+      console.log(`[SMS.IR Dev Mode] Template ID: ${params.templateId}`)
+      console.log(`[SMS.IR Dev Mode] Parameters: ${params.parameters.map(p => p.name).join(', ')}`)
+      return { success: true, message: 'Verify SMS logged (dev mode)' }
+    }
+
     try {
       const url = `${this.apiUrl}/send/verify`
       
