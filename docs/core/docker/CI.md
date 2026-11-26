@@ -50,6 +50,10 @@ CORE-M95/M98/M99، و `docs/core/docker/DEPLOY_APP.md` §«The CI deploy key».
   `NPM_REGISTRY` ی ci.yml به bake هم می‌رسد.
 - `pnpm_config_minimum_release_age=0` در env ی ci.yml: پرچم `--config.minimum-release-age=0`
   در pnpm 11 اثر نداشت (run 294، `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`).
+- checkout هر سه job از کش git ی `/data/docker-ci/ci-cache/git/atlas-platform.git` (bare، fetch ی
+  main با توکن اجرا، بعد `clone --shared`): از WG فقط delta، نه ~۶۰۰MB درخت در هر job.
+- `prisma generate` بی موتور محلی از `binaries.prisma.sh` می‌خواهد ⇒ گام Checkout ی quality
+  `PRISMA_SCHEMA_ENGINE_BINARY`/`PRISMA_QUERY_ENGINE_LIBRARY` را به `.prisma-engines/` ی مخزن می‌دهد.
 - سنجیده (۱۴۰۵/۰۹/۰۵): نصب سرد با کش خالی ۱۶٫۵ دقیقه (~۱٫۹G کش)، نصب گرم با store ی خالی ۳۵ ثانیه.
 
 ## ایمنی forge که باید پیش/پس هر اجرا سنجیده شود
