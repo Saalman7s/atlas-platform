@@ -15,6 +15,8 @@ on:
         required: true
         type: string
 
+# docker:27-cli (alpine) فقط sh دارد؛ bash را گام Checkout با apk نصب می‌کند
+# و اسکریپت deploy با bash صدا زده می‌شود (ETB-M28).
 defaults:
   run:
     shell: bash
@@ -39,6 +41,7 @@ jobs:
       DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
     steps:
       - name: Checkout
+        shell: sh
         run: |
           set -eu
           apk add --no-cache git openssh-client bash >/dev/null
@@ -48,6 +51,7 @@ jobs:
           git checkout --quiet "${{ gitea.sha }}"
 
       - name: Deploy requested apps (یا skip روشن)
+        shell: sh
         working-directory: repo
         run: |
           set -eu
