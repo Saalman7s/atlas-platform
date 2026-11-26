@@ -211,6 +211,7 @@ jobs:
         shell: sh
         run: |
           set -eu
+          sed -i "s|dl-cdn.alpinelinux.org|mirror.arvancloud.ir|" /etc/apk/repositories  # forge به dl-cdn نمی‌رسد (CORE-M112)
           apk add --no-cache git >/dev/null
           # کش git روی /data/docker-ci/ci-cache ی forge (CORE-M108): از WG فقط delta ی main
           # می‌آید، نه ~۶۰۰MB درخت در هر job. clone ی --shared از کش کپی نمی‌کند.
@@ -270,6 +271,7 @@ jobs:
         shell: sh
         run: |
           set -eu
+          sed -i "s|dl-cdn.alpinelinux.org|mirror.arvancloud.ir|" /etc/apk/repositories  # forge به dl-cdn نمی‌رسد (CORE-M112)
           apk add --no-cache git openssh-client bash >/dev/null
           # کش git روی /data/docker-ci/ci-cache ی forge (CORE-M108): از WG فقط delta ی main
           # می‌آید، نه ~۶۰۰MB درخت در هر job. clone ی --shared از کش کپی نمی‌کند.
