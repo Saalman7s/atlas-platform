@@ -16,10 +16,11 @@ defaults:
     shell: bash
 
 env:
-  # forge اینترنت عمومی ندارد (CORE-M105): npmjs، nodejs.org و binaries.prisma.sh ⇒ 000؛
-  # فقط github.com و آینه‌ی runflare می‌رسند ⇒ همه‌ی بسته‌ها از آینه.
-  NPM_REGISTRY: https://mirror-npm.runflare.com/
-  npm_config_registry: https://mirror-npm.runflare.com/
+  # forge اینترنت عمومی ندارد (CORE-M105): npmjs، nodejs.org و binaries.prisma.sh ⇒ 000.
+  # آینه = Nexus ی دفتر (LXC 102) از راه wg-office: 10.0.0.11:8081 با DNAT ی FORGE_CI_DNAT
+  # فقط برای forge (CORE-M107). runflare کنار رفت: «Insufficient credit» ‏402 (run 292/293).
+  NPM_REGISTRY: http://10.0.0.11:8081/repository/npm/
+  npm_config_registry: http://10.0.0.11:8081/repository/npm/
   CHECKPOINT_DISABLE: "1"
   PRISMA_HIDE_UPDATE_MESSAGE: "1"
   NODE_IMAGE: docker.arvancloud.ir/node:22-bookworm
@@ -67,7 +68,7 @@ jobs:
             echo "base=${BASE}" >> "$OUT"
           fi
 
-      - name: Install (pnpm از آینه‌ی runflare، بی اسکریپت‌های install)
+      - name: Install (pnpm از Nexus ی دفتر، بی اسکریپت‌های install)
         working-directory: repo
         run: |
           set -euo pipefail
@@ -79,8 +80,8 @@ jobs:
           # --ignore-scripts: اسکریپت‌های native (better-sqlite3، cpu-features) prebuild را از
           # github و headers را از nodejs.org می‌خواهند و روی forge می‌شکنند. Prisma 7 موتور
           # query ندارد و generate به schema-engine نیازی ندارد.
-          # minimumReleaseAge ی پیش‌فرض pnpm 11 برای هر بسته metadata می‌خواهد ⇒ runflare پس از
-          # چند صد درخواست 402 می‌دهد (run 292). با lockfile ی frozen فقط tarball لازم است.
+          # minimumReleaseAge ی پیش‌فرض pnpm 11 برای هر بسته metadata می‌خواهد ⇒ هزاران درخواست
+          # کند روی WG (run 292). با lockfile ی frozen فقط tarball لازم است.
           pnpm install --frozen-lockfile --ignore-scripts --registry="${NPM_REGISTRY}" \
             --config.minimum-release-age=0
 
