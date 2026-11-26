@@ -16,7 +16,7 @@ helpdesk 1.29 / crm / lms / raven نصب است. **Wiki و Insights نیستند
 |---|---|---|---|
 | ۰-۱ | `apps.json` + Containerfile ی `erpnext-full:v16` به aatilis_ops برگردد (امروز فقط tar ایمیج هست) | CORE | بیلد تازه از صفر روی server01 سبز؛ اپ‌های §۴ در فهرست |
 | ۰-۲ | نصب `frappe_wiki` و `insights` روی bench ی erp-dev (app در بیلد ۰-۱) | impl-erp | `bench list-apps` هر دو را دارد؛ Wiki و Insights با ادمین باز می‌شوند |
-| ۰-۳ | app ی `atlas_ai` v0.1: Custom Field های مصرف AI روی Timesheet Detail و rollup روی Task، Activity Type ها (`Agent Session`، `انتظار مشتری`)، کاربر ربات هر نقش (User+Employee)، Company ها (اطلس/شبک/یوزیفای/آوین)، fixture ی tenant | impl-erp | `bench migrate` سالم؛ یک Task نمونه rollup را نشان می‌دهد؛ `installed_apps` شامل atlas_ai |
+| ۰-۳ | app ی `smart_org` v0.1: Custom Field های مصرف AI روی Timesheet Detail و rollup روی Task، Activity Type ها (`Agent Session`، `انتظار مشتری`)، کاربر ربات هر نقش (User+Employee)، Company ها (اطلس/شبک/یوزیفای/آوین)، fixture ی tenant | impl-erp | `bench migrate` سالم؛ یک Task نمونه rollup را نشان می‌دهد؛ `installed_apps` شامل smart_org |
 | ۰-۴ | `jalali_shamsi_datepicker` روی v16 بالا بیاید + autoname `YYYYMM###` شمسی برای Contract | impl-erp | روی erp-dev یک Contract شمارهٔ ۱۴۰۵۰۹۱۱۰ به بالا می‌گیرد؛ بقیهٔ Doctype ها دست‌نخورده |
 | ۰-۵ | سنجش MCP (Frappe Assistant Core) در برابر CLI: ۵ پرسش یکسان، هزینهٔ ثابت تعریف ابزار هم شمرده شود | SMO-M70 | جدول عددی در `TOKEN_ECONOMY.md` §۸؛ تصمیم «MCP یا CLI» ثبت می‌شود |
 
@@ -30,7 +30,7 @@ helpdesk 1.29 / crm / lms / raven نصب است. **Wiki و Insights نیستند
 | ۱-۲ | `ledger.sh` روی ERP: `claim` ⇒ Task ی سشن زیر کارت/فاز + Comment؛ `close` ⇒ Timesheet Detail با فیلدهای AI؛ بدون `--task` رفتار امروز | impl-backend | نوبت سنجشی: کد در ledger و Task و Timesheet یکی؛ قطع شبکه ⇒ صف فایلی، بدون خطای مرگبار |
 | ۱-۳ | مهاجرت ۸۳۲ ردیف `sessions.jsonl` + ۷۸ `modules.jsonl` (Ollama استخراج، بازبینی عدد/تاریخ با Claude، import idempotent، موج به موج) | impl-data | اجرای دوم ⇒ ۰ تغییر؛ شمارش Task/Timesheet = شمارش ردیف‌های مبدأ |
 | ۱-۴ | کارتابل ۷ نقش ⇒ Task با `atlas_role` + ToDo؛ «منتظر سعید/تصمیم» ⇒ ToDo به سعید + Notification پنل | impl-feature | `کارتابل.md` از DB **تولید** می‌شود؛ حلقهٔ پیام (Webhook ⇒ `handleErpEvent`) سنجیده |
-| ۱-۵ | `role_bundle(role)` در `atlas_ai`: بستهٔ JSON فشرده (کار باز، ToDo، Comment آخرین سشن، Wiki مرتبط، روش لازم) | impl-erp | یک درخواست < ۲k توکن برای نقش PMO؛ `CLAUDE.md` فقط راهنمای استفاده |
+| ۱-۵ | `role_bundle(role)` در `smart_org`: بستهٔ JSON فشرده (کار باز، ToDo، Comment آخرین سشن، Wiki مرتبط، روش لازم) | impl-erp | یک درخواست < ۲k توکن برای نقش PMO؛ `CLAUDE.md` فقط راهنمای استفاده |
 
 ## فاز ۲ — پیام agentها روی چت (مهلت ۱۴۰۵/۰۹/۲۶)
 
@@ -66,6 +66,8 @@ helpdesk 1.29 / crm / lms / raven نصب است. **Wiki و Insights نیستند
 | ۵-۴ | دستیار گروه (ربات اعلام‌شده) با دادهٔ Project/Task؛ داده‌ی محرمانه فقط Ollama ی office | پاسخ درست به سه پرسش نمونهٔ وضعیت پروژه |
 
 ## فاز ۶ — BI، SSO، محتوا (بعد از ۱۰/۱۷)
+
+**تصمیم‌های ۱۴۰۵/۰۹/۰۶:** اپ ERP `smart_org` (نه atlas_ai) · SSO = **Keycloak** · نگهداری چت **۱۲ ماه داغ** سپس پارتیشن فشردهٔ خواندنی، بدون حذف.
 Insights + پنل Metronic (درخت تسک، صرف روزانه/هفتگی به تفکیک مدل، زمان انتظار مشتری، milestone) ·
 SSO (پرسش ۲۶) · شبک/WordPress · کوچک‌کردن `CLAUDE.md` و جور کردن GapCode/Ollama.
 
