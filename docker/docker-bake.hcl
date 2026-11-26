@@ -28,6 +28,15 @@ variable "NPM_REGISTRY" {
 # inlines NEXT_PUBLIC_* vars at build time, so this must match whatever
 # AATILIS_PANEL_BASE_DOMAIN the image will run with — see
 # scripts/deploy/turbo-build.sh, which exports this before invoking bake).
+# رجیستری ایمیج پایه (node:22-*): لپ‌تاپ nexus ی محلی (localhost:5001)؛ در CI ی
+# forge (act، GITHUB_ACTIONS=true) آن nexus نیست ⇒ میرر arvan، همان NODE_IMAGE ی
+# ci.yml. با env ی BASE_IMAGE_REGISTRY هم می‌شود بازنویسی کرد. — CORE-M112
+variable "GITHUB_ACTIONS" {
+  default = ""
+}
+variable "BASE_IMAGE_REGISTRY" {
+  default = GITHUB_ACTIONS == "true" ? "docker.arvancloud.ir" : "localhost:5001"
+}
 variable "NEXT_PUBLIC_PANEL_BASE_DOMAIN" {
   default = "aatilis.ir"
 }
@@ -71,7 +80,8 @@ target "common" {
   context = "."
   network = "host"
   args = {
-    NPM_REGISTRY = "${NPM_REGISTRY}"
+    NPM_REGISTRY        = "${NPM_REGISTRY}"
+    BASE_IMAGE_REGISTRY = "${BASE_IMAGE_REGISTRY}"
   }
 }
 
