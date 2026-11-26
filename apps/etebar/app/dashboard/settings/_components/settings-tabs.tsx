@@ -13,6 +13,7 @@ import { PersonnelTools } from './personnel-tools'
 import { IdentitySettingsForm } from './identity-settings-form'
 import { EnrollmentDeadlineForm } from './enrollment-deadline-form'
 import { RegistrationSettingsForm } from './registration-settings-form'
+import { SmsSettingsForm } from './sms-settings-form'
 
 interface SettingItem {
   key: string
@@ -36,6 +37,7 @@ export function SettingsTabs({
         <TabsTrigger value="notification">اعلان‌ها</TabsTrigger>
         <TabsTrigger value="ui">ظاهر</TabsTrigger>
         <TabsTrigger value="identity" data-testid="settings-tab-identity">{t('identity.settings.title')}</TabsTrigger>
+        <TabsTrigger value="sms" data-testid="settings-tab-sms">پیامک</TabsTrigger>
         <TabsTrigger value="shares" data-testid="settings-tab-shares">{SETTINGS_GROUPS.shares}</TabsTrigger>
         <TabsTrigger value="enrollment" data-testid="settings-tab-enrollment">{SETTINGS_GROUPS.enrollment}</TabsTrigger>
         <TabsTrigger value="registration" data-testid="settings-tab-registration">{SETTINGS_GROUPS.registration}</TabsTrigger>
@@ -61,6 +63,9 @@ export function SettingsTabs({
       </TabsContent>
       <TabsContent value="identity">
         <IdentitySettingsForm items={groups.identity ?? []} />
+      </TabsContent>
+      <TabsContent value="sms">
+        <SmsSettingsForm />
       </TabsContent>
       <TabsContent value="shares">
         <CreditSettingsForm
