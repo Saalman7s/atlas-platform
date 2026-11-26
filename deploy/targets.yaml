@@ -12,10 +12,11 @@
 # to every target, prod included; the healthcheck + auto-revert in this script
 # IS the safety net, not a human gate." So every target below defaults to
 # true — a CI wrapper calling `deploy-app.sh <app> --auto` goes straight
-# through. The two cooperative targets (etebar-tavoni, bazaar-tavoni) are the
-# sole exception, auto_deploy: false, per open-issue 11 — `--auto` against
-# those skips with a message; a plain manual run (no --auto) still deploys
-# any target regardless of this field.
+# through. etebar-tavoni/bazaar-tavoni were the sole exception
+# (auto_deploy: false, open-issue 11) until Saeed's decision, CORE-M107,
+# 1405/09/05, flipped them to true too — every target here now defaults
+# through `--auto`. A plain manual run (no --auto) still deploys any target
+# regardless of this field.
 #
 # pull: false means the target's own compose has `pull_policy: never` (kalapix)
 # or has no reachable registry at all (etebar/bazaar on the cooperative LXC —
@@ -85,8 +86,9 @@
 # the backup step to /var/backups/atlas-deploy/<app>, created+chowned to
 # deploy-ci by scripts/deploy/install-deploy-ci.sh. Not needed for kalapix
 # (that target's whole flow already runs as root via `pct exec`, see
-# deploy-app.sh's `remote()`) or etebar/bazaar-tavoni (no CI key there —
-# auto_deploy: false, open-issue 11).
+# deploy-app.sh's `remote()`). etebar-tavoni/bazaar-tavoni (CORE-M107) get
+# the same backup_dir treatment — their CI key's unix user (`deploy-ci` on
+# LXC 201) has no write access under /opt/atlas-stack (root-owned) either.
 
 targets:
   - name: payroll-cloud
@@ -217,34 +219,72 @@ targets:
   # etebar/bazaar on the cooperative's own LXC 201 `tavoni` — NOT the cloud
   # etebar profile in docker-compose.prod.yml, which is defined but never
   # actually activated there (verified: no atlas-etebar-prod container on
-  # cloud-server). This is the real one, per HANDOFF_ETB-M27.md (today,
-  # 1405/09/03) and deploy-bazaar-onprem.sh. open-issue 11: auto_deploy false.
+  # cloud-server). This is the real one, per HANDOFF_ETB-M27.md and
+  # deploy-bazaar-onprem.sh. Saeed's decision, CORE-M107, 1405/09/05:
+  # auto_deploy flips to true (both were open-issue 11's auto_deploy:false).
+  #
+  # Both etebar AND bazaar actually run from the SAME compose project,
+  # /opt/atlas-stack (`name: atlas-prod` at its own top) — confirmed live
+  # via `docker inspect atlas-bazaar-prod --format
+  # '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'`
+  # -> /opt/atlas-stack, NOT /home/atlas/projects/atlas-platform (the old
+  # bazaar-tavoni compose_dir below, stale since before BZR-M33 moved
+  # ayeh.aaween.ir off this box — that directory doesn't exist on tavoni at
+  # all; this is a bug CORE-M107 found and fixes here, not something the
+  # card asked for by name). compose_dir's own docker-compose.override.yml
+  # auto-merges with no -f flags needed (default Compose convention), and
+  # .env is the default filename too, so neither compose_file nor env_file
+  # need setting here, unlike the four cloud-server targets above. project:
+  # pinned anyway for the same reason as those four — a future edit to the
+  # compose file's own `name:` line should never silently fork the project.
+  #
+  # backup_dir: deploy-ci on tavoni (CORE-M107, mirrors cloud-server) has no
+  # write access under /opt/atlas-stack (root-owned there) — same reasoning
+  # as the cloud-server targets' backup_dir above.
+  #
+  # retag_to: 🪤 the image-name trap (CORE-M107 task notes) — this compose
+  # file hardcodes `image: atlas/etebar:local` / `atlas/bazaar:local`
+  # literally (no ${IMAGE_TAG} substitution at all, unlike the generic
+  # rollback-revert step's assumption), while atlas-deploy-ci's `load` verb
+  # only ever accepts and loads registry.aatilis.ir/atlas/<app>:latest. Fixed
+  # in the wrapper (scripts/deploy/atlas-deploy-ci), not here and not by
+  # editing this prod compose file: right after `load` verifies the loaded
+  # tag, it retags it onto retag_to if the target declares one — safe
+  # regardless of order against deploy-app.sh's own rollback-tag step, since
+  # a running container is pinned to an image ID at creation time, not to
+  # whatever a tag currently points at.
   - name: etebar-tavoni
     app: etebar
     host: tavonigas-remote
     compose_dir: /opt/atlas-stack
+    project: atlas-prod
+    backup_dir: /var/backups/atlas-deploy/etebar
     service: etebar
     container_name: atlas-etebar-prod
     image: atlas/etebar
+    retag_to: atlas/etebar:local
     pull: false
     db:
       container: atlas-postgres-prod
       user: atlas
       name: etebar_db
     health_url: http://127.0.0.1:3012/api/health
-    auto_deploy: false
+    auto_deploy: true
 
   - name: bazaar-tavoni
     app: bazaar
     host: tavonigas-remote
-    compose_dir: /home/atlas/projects/atlas-platform
+    compose_dir: /opt/atlas-stack
+    project: atlas-prod
+    backup_dir: /var/backups/atlas-deploy/bazaar
     service: bazaar
     container_name: atlas-bazaar-prod
     image: atlas/bazaar
+    retag_to: atlas/bazaar:local
     pull: false
     db:
       container: atlas-postgres-prod
       user: atlas
       name: bazaar_db
     health_url: http://127.0.0.1:3007/api/health
-    auto_deploy: false
+    auto_deploy: true
