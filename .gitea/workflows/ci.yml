@@ -16,7 +16,12 @@ defaults:
     shell: bash
 
 env:
-  NPM_REGISTRY: https://registry.npmjs.org/
+  # forge اینترنت عمومی ندارد (CORE-M105): npmjs، nodejs.org و binaries.prisma.sh ⇒ 000؛
+  # فقط github.com و آینه‌ی runflare می‌رسند ⇒ همه‌ی بسته‌ها از آینه.
+  NPM_REGISTRY: https://mirror-npm.runflare.com/
+  npm_config_registry: https://mirror-npm.runflare.com/
+  CHECKPOINT_DISABLE: "1"
+  PRISMA_HIDE_UPDATE_MESSAGE: "1"
   NODE_IMAGE: docker.arvancloud.ir/node:22-bookworm
   GIT_HOST: 10.0.0.11:3000
 
@@ -62,14 +67,19 @@ jobs:
             echo "base=${BASE}" >> "$OUT"
           fi
 
-      - name: Install (pnpm, registry npmjs — Nexus روی forge نیست)
+      - name: Install (pnpm از آینه‌ی runflare، بی اسکریپت‌های install)
         working-directory: repo
         run: |
           set -euo pipefail
-          corepack enable
+          # corepack از npmjs می‌گیرد ⇒ ECONNREFUSED روی forge؛ همان نسخه‌ی packageManager با npm از آینه
+          PNPM_VERSION=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          npm i -g "pnpm@${PNPM_VERSION}" --registry="${NPM_REGISTRY}" --no-fund --no-audit
           mkdir -p /ci-cache/pnpm-store /ci-cache/turbo
           pnpm config set store-dir /ci-cache/pnpm-store
-          pnpm install --frozen-lockfile --registry="${NPM_REGISTRY}"
+          # --ignore-scripts: اسکریپت‌های native (better-sqlite3، cpu-features) prebuild را از
+          # github و headers را از nodejs.org می‌خواهند و روی forge می‌شکنند. Prisma 7 موتور
+          # query ندارد و generate به schema-engine نیازی ندارد.
+          pnpm install --frozen-lockfile --ignore-scripts --registry="${NPM_REGISTRY}"
 
       - name: Prisma generate (packages/core/database فقط با اسکریپت‌های خودش)
         working-directory: repo/packages/core/database
