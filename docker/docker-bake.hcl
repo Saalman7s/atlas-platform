@@ -52,7 +52,7 @@ variable "NEXT_PUBLIC_PANEL_BASE_DOMAIN" {
 
 # Build all services by default
 group "default" {
-  targets = ["etebar", "payroll", "ai-print", "ai-print-api", "mizban", "aatilis-panel", "kalapix", "kalapix-api", "kalapix-worker"]
+  targets = ["etebar", "bazaar", "payroll", "ai-print", "ai-print-api", "mizban", "aatilis-panel", "kalapix", "kalapix-api", "kalapix-worker"]
 }
 
 # Common configuration for all targets
@@ -88,6 +88,25 @@ target "etebar" {
   }
   cache-from = ["type=local,src=.buildcache/etebar"]
   cache-to   = ["type=local,dest=.buildcache/etebar,mode=min"]
+}
+
+# Bazaar Next.js app (CORE-M107 بند ۰ب — same shape as etebar, which previously
+# built only through scripts/deploy/deploy-bazaar-onprem.sh's own plain `docker
+# build -f docker/prod/Dockerfile --build-arg APP_NAME=bazaar` and had no bake
+# target, so ci.yml's grep over `^target "..."` never saw it and never built it
+# in CI; that build-arg shape matches APP_NAME=bazaar exactly, same as etebar).
+target "bazaar" {
+  inherits   = ["common"]
+  dockerfile = "docker/prod/Dockerfile"
+  tags = [
+    "${REGISTRY}/bazaar:${TAG}",
+    "${REGISTRY}/bazaar:latest"
+  ]
+  args = {
+    APP_NAME = "bazaar"
+  }
+  cache-from = ["type=local,src=.buildcache/bazaar"]
+  cache-to   = ["type=local,dest=.buildcache/bazaar,mode=min"]
 }
 
 # Payroll Next.js app
