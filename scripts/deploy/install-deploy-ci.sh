@@ -32,6 +32,7 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 DEPLOY_APP_SRC="$PROJECT_DIR/scripts/deploy/deploy-app.sh"
 WRAPPER_SRC="$PROJECT_DIR/scripts/deploy/atlas-deploy-ci"
 TARGETS_SRC="$PROJECT_DIR/deploy/targets.yaml"
+ENV_ALLOWLIST_SRC="$PROJECT_DIR/deploy/env-allowlist.yaml"
 
 bash -n "$DEPLOY_APP_SRC"
 bash -n "$WRAPPER_SRC"
@@ -156,6 +157,7 @@ install_target() {
   install_file "$alias" "$DEPLOY_APP_SRC" /usr/local/sbin/atlas-deploy-app.sh 755 "$use_sudo"
   install_file "$alias" "$WRAPPER_SRC" /usr/local/sbin/atlas-deploy-ci 755 "$use_sudo"
   install_file "$alias" "$TARGETS_SRC" /etc/atlas-deploy-ci/targets.yaml 644 "$use_sudo"
+  install_file "$alias" "$ENV_ALLOWLIST_SRC" /etc/atlas-deploy-ci/env-allowlist.yaml 644 "$use_sudo"
   ensure_host_file "$alias" "$host_key" "$use_sudo"
   ensure_backup_dirs "$alias" "$host_key" "$backup_owner" "$use_sudo"
 }

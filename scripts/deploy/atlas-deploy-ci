@@ -1,16 +1,21 @@
 #!/bin/bash
 # atlas-deploy-ci — restricted ssh command= entry point for the CI deploy key
-# (CORE-M98 پیوست ۲ بند ۴، ۱۴۰۵/۰۹/۰۳). Installed as
-# /usr/local/sbin/atlas-deploy-ci on every auto_deploy target host, pointed
-# at by a `command="/usr/local/sbin/atlas-deploy-ci"` entry in that host's
-# authorized_keys for the CI-only key — see install-deploy-ci.sh.
+# (CORE-M98 پیوست ۲ بند ۴، ۱۴۰۵/۰۹/۰۳) AND (CORE-M107 بند ۱، ۱۴۰۵/۰۹/۰۵) for a
+# second, narrower key issued to tech01 for day-to-day ops — two different
+# authorized_keys entries on the same host can point `command=` at this same
+# script with different OWN argv (not $SSH_ORIGINAL_COMMAND, which is always
+# whatever the ssh *client* asked for):
+#
+#   command="/usr/local/sbin/atlas-deploy-ci"        → CI mode (unchanged)
+#   command="/usr/local/sbin/atlas-deploy-ci --ops"  → ops mode (tech01)
 #
 # sshd puts whatever the client actually asked to run into
 # $SSH_ORIGINAL_COMMAND and ignores it otherwise (that's what command= means).
 # This script is the ONLY thing that command can ever cause to run, so it
-# must never eval/exec $SSH_ORIGINAL_COMMAND directly — only pattern-match it
-# against exactly three shapes:
+# must never eval/exec $SSH_ORIGINAL_COMMAND directly — only pattern-match it.
 #
+# CI mode (this script's own argv has no --ops) — exactly three shapes,
+# unchanged from CORE-M98:
 #   load <app>    docker load an image tar from stdin, then verify it loaded
 #                 to exactly registry.aatilis.ir/atlas/<app>:latest (nothing
 #                 else — guards against a load tar smuggling an unexpected
@@ -19,22 +24,51 @@
 #                 installed copy of deploy-app.sh/targets.yaml (not whatever
 #                 happens to be checked out in a dev working tree).
 #   check <app>   same, with --dry-run too.
+#   <app> here must be in THIS host's own allowlist: an auto_deploy:true
+#   target whose host equals /etc/atlas-deploy-ci/HOST on this box.
 #
-# <app> must be in THIS host's own allowlist: the apps that have an
-# auto_deploy:true target whose host equals /etc/atlas-deploy-ci/HOST on
-# this box (an explicit file written by install-deploy-ci.sh, not guessed
-# from `hostname` — the targets.yaml host key for kalapix is
-# "pct:server01:101", which is not server01's own hostname, so a HOST file
-# is the only unambiguous way to say "this box is that entry").
+# Ops mode (argv[1] == --ops) — Saeed's decision, CORE-M107: tech01 gets
+# status/logs/env-add only, read-mostly, no shell, never load/deploy/check
+# (those stay CI-only even under --ops). Exactly three shapes:
+#   status <app>        state/health/StartedAt/revision label of
+#                        container_name + a curl of health_url (HTTP code).
+#   logs <app> [N]       `docker logs --tail N` (N integer 1..500, default
+#                        200 — anything else is rejected outright, never
+#                        clamped).
+#   env-add <app> <KEY>  value read from stdin (exactly one line, no NUL or
+#                        embedded newline, ≤4096 bytes), KEY must match
+#                        ^[A-Z][A-Z0-9_]{0,63}$ AND be declared for <app> in
+#                        /etc/atlas-deploy-ci/env-allowlist.yaml. Rejected
+#                        outright (no read of the current value at all) if
+#                        KEY already exists in the target's env_file. Backs
+#                        up env_file (timestamped, same dir as its own
+#                        backup_dir) before appending. The value is never
+#                        echoed, logged, or passed through this script's own
+#                        argv/command text — only through stdin/a 0600 temp
+#                        file it deletes immediately after.
+#   <app> here: any target (auto_deploy irrelevant) whose host equals
+#   /etc/atlas-deploy-ci/HOST on this box — broader than CI mode's allowlist,
+#   per the card (tech01 should be able to check a manual-only target too).
 #
-# Anything else — unknown verb, wrong app, extra tokens, an interactive shell
-# (no command at all), a bare `bash`, path traversal in <app> — is rejected
-# and logged to syslog. Nothing here is ever eval'd.
+# Both modes: <app> must be in THIS host's own allowlist: HOST comes from
+# /etc/atlas-deploy-ci/HOST (an explicit file written by install-deploy-ci.sh,
+# not guessed from `hostname` — the targets.yaml host key for kalapix is
+# "pct:server01:101", which is not server01's own hostname, so a HOST file is
+# the only unambiguous way to say "this box is that entry"). For a
+# "pct:<node>:<ctid>" host, every docker/file command below runs through
+# `pct exec <ctid>` instead of directly on this box — same convention as
+# deploy-app.sh's own remote() with --local.
+#
+# Anything else — unknown verb, wrong mode for that verb, wrong app, extra
+# tokens, a bad N/KEY, an interactive shell (no command at all), a bare
+# `bash`, path traversal in <app> — is rejected and logged to syslog (never
+# the env-add *value*). Nothing here is ever eval'd.
 set -euo pipefail
 
 INSTALL_DIR="/etc/atlas-deploy-ci"
 TARGETS_FILE="$INSTALL_DIR/targets.yaml"
 HOST_FILE="$INSTALL_DIR/HOST"
+ENV_ALLOWLIST_FILE="$INSTALL_DIR/env-allowlist.yaml"
 DEPLOY_APP_SH="/usr/local/sbin/atlas-deploy-app.sh"
 
 log_reject() {
@@ -47,28 +81,48 @@ reject() { log_reject; exit 1; }
 [ -f "$HOST_FILE" ] || { echo "❌ atlas-deploy-ci: $HOST_FILE نصب نشده." >&2; exit 1; }
 HOST_KEY="$(cat "$HOST_FILE")"
 
-# --- parse exactly "<verb> <app>", two tokens, nothing more ---
+MODE="ci"
+[ "${1:-}" = "--ops" ] && MODE="ops"
+
+# run_local <cmd> — same convention as deploy-app.sh's remote() under
+# --local: this script always runs ON the target host already (or, for a
+# "pct:<node>:<ctid>" host, on <node> itself) — never ssh's out anywhere.
+run_local() {
+  local cmd="$1"
+  if [[ "$HOST_KEY" == pct:*:* ]]; then
+    local ctid="${HOST_KEY##*:}"
+    pct exec "$ctid" -- bash -c "$cmd"
+  else
+    bash -c "$cmd"
+  fi
+}
+
+# --- parse "<verb> <app> [...]" — at least two tokens, exact shape per verb
+#     is checked below once we know the mode. ---
 CMD="${SSH_ORIGINAL_COMMAND:-}"
 [ -n "$CMD" ] || reject   # interactive shell / no command at all
 # shellcheck disable=SC2206
 read -r -a TOKENS <<< "$CMD"
-[ "${#TOKENS[@]}" -eq 2 ] || reject
+[ "${#TOKENS[@]}" -ge 2 ] || reject
 VERB="${TOKENS[0]}"
 APP="${TOKENS[1]}"
 
-case "$VERB" in
-  load|deploy|check) ;;
-  *) reject ;;
-esac
-
 # <app>: only [a-z0-9-], matches the names in targets.yaml — blocks path
-# traversal / option-injection outright, before it ever reaches the allowlist.
+# traversal / option-injection outright, before it ever reaches either
+# allowlist. Shared by both modes.
 case "$APP" in
   *[!a-z0-9-]*|'') reject ;;
 esac
 
-# --- this host's allowlist: auto_deploy:true targets whose host == HOST_KEY ---
-RESOLVE="$(python3 - "$TARGETS_FILE" "$HOST_KEY" "$APP" <<'PY'
+if [ "$MODE" = "ci" ]; then
+  case "$VERB" in
+    load|deploy|check) ;;
+    *) reject ;;
+  esac
+  [ "${#TOKENS[@]}" -eq 2 ] || reject
+
+  # --- this host's CI allowlist: auto_deploy:true targets whose host == HOST_KEY ---
+  RESOLVE="$(python3 - "$TARGETS_FILE" "$HOST_KEY" "$APP" <<'PY'
 import sys, yaml
 targets_file, host_key, app = sys.argv[1], sys.argv[2], sys.argv[3]
 with open(targets_file) as f:
@@ -80,48 +134,48 @@ if len(matches) != 1:
 print(matches[0].get("name", ""))
 PY
 )" || reject
-TARGET_NAME="$RESOLVE"
+  TARGET_NAME="$RESOLVE"
 
-run_deploy_app() {
-  TARGETS_FILE="$TARGETS_FILE" "$DEPLOY_APP_SH" "$APP" --target "$TARGET_NAME" --auto --local "$@"
-}
+  run_deploy_app() {
+    TARGETS_FILE="$TARGETS_FILE" "$DEPLOY_APP_SH" "$APP" --target "$TARGET_NAME" --auto --local "$@"
+  }
 
-case "$VERB" in
-  check)
-    run_deploy_app --dry-run
-    ;;
-  deploy)
-    run_deploy_app
-    ;;
-  load)
-    # host field drives where docker load actually has to run: a plain ssh
-    # alias means "this host, local docker"; "pct:<node>:<ctid>" means the
-    # image lives inside that LXC, not on the box this script runs on.
-    if [[ "$HOST_KEY" == pct:*:* ]]; then
-      pct_ctid="${HOST_KEY##*:}"
-      LOAD_OUT="$(pct exec "$pct_ctid" -- docker load 2>&1)"
-    else
-      LOAD_OUT="$(docker load 2>&1)"
-    fi
-    echo "$LOAD_OUT"
-    EXPECTED="registry.aatilis.ir/atlas/${APP}:latest"
-    LOADED_LINES="$(printf '%s\n' "$LOAD_OUT" | grep -c '^Loaded image:' || true)"
-    LOADED_REF="$(printf '%s\n' "$LOAD_OUT" | sed -n 's/^Loaded image: //p' | tail -1)"
-    if [ "$LOADED_LINES" -ne 1 ] || [ "$LOADED_REF" != "$EXPECTED" ]; then
-      logger -t atlas-deploy-ci -- "load produced unexpected image for app=$APP: '$LOADED_REF' (lines=$LOADED_LINES), expected $EXPECTED"
-      echo "❌ atlas-deploy-ci: image بارشده دقیقاً $EXPECTED نیست — رد شد." >&2
-      exit 1
-    fi
-    # 🪤 retag_to (CORE-M107): some on-prem composes (etebar/bazaar on
-    # tavoni) hardcode their own image:tag literal (e.g. atlas/etebar:local)
-    # with no ${IMAGE_TAG} substitution at all — `deploy` below would bring
-    # up the OLD image under that tag forever if nothing ever re-points it.
-    # Safe to do right here, before `deploy` ever runs: a running container
-    # is pinned to the image ID it started with, not to whatever a tag
-    # currently resolves to, so retagging immediately after load can never
-    # disturb deploy-app.sh's own rollback-tag step (which reads the
-    # running container's image ID directly, not this tag).
-    RETAG_TO="$(python3 - "$TARGETS_FILE" "$HOST_KEY" "$APP" <<'PY'
+  case "$VERB" in
+    check)
+      run_deploy_app --dry-run
+      ;;
+    deploy)
+      run_deploy_app
+      ;;
+    load)
+      # host field drives where docker load actually has to run: a plain ssh
+      # alias means "this host, local docker"; "pct:<node>:<ctid>" means the
+      # image lives inside that LXC, not on the box this script runs on.
+      if [[ "$HOST_KEY" == pct:*:* ]]; then
+        pct_ctid="${HOST_KEY##*:}"
+        LOAD_OUT="$(pct exec "$pct_ctid" -- docker load 2>&1)"
+      else
+        LOAD_OUT="$(docker load 2>&1)"
+      fi
+      echo "$LOAD_OUT"
+      EXPECTED="registry.aatilis.ir/atlas/${APP}:latest"
+      LOADED_LINES="$(printf '%s\n' "$LOAD_OUT" | grep -c '^Loaded image:' || true)"
+      LOADED_REF="$(printf '%s\n' "$LOAD_OUT" | sed -n 's/^Loaded image: //p' | tail -1)"
+      if [ "$LOADED_LINES" -ne 1 ] || [ "$LOADED_REF" != "$EXPECTED" ]; then
+        logger -t atlas-deploy-ci -- "load produced unexpected image for app=$APP: '$LOADED_REF' (lines=$LOADED_LINES), expected $EXPECTED"
+        echo "❌ atlas-deploy-ci: image بارشده دقیقاً $EXPECTED نیست — رد شد." >&2
+        exit 1
+      fi
+      # 🪤 retag_to (CORE-M107): some on-prem composes (etebar/bazaar on
+      # tavoni) hardcode their own image:tag literal (e.g. atlas/etebar:local)
+      # with no ${IMAGE_TAG} substitution at all — `deploy` below would bring
+      # up the OLD image under that tag forever if nothing ever re-points it.
+      # Safe to do right here, before `deploy` ever runs: a running container
+      # is pinned to the image ID it started with, not to whatever a tag
+      # currently resolves to, so retagging immediately after load can never
+      # disturb deploy-app.sh's own rollback-tag step (which reads the
+      # running container's image ID directly, not this tag).
+      RETAG_TO="$(python3 - "$TARGETS_FILE" "$HOST_KEY" "$APP" <<'PY'
 import sys, yaml
 targets_file, host_key, app = sys.argv[1], sys.argv[2], sys.argv[3]
 with open(targets_file) as f:
@@ -132,13 +186,151 @@ if len(matches) == 1 and matches[0].get("retag_to"):
     print(matches[0]["retag_to"])
 PY
 )"
-    if [ -n "$RETAG_TO" ]; then
-      if [[ "$HOST_KEY" == pct:*:* ]]; then
-        pct exec "$pct_ctid" -- docker tag "$EXPECTED" "$RETAG_TO"
-      else
-        docker tag "$EXPECTED" "$RETAG_TO"
+      if [ -n "$RETAG_TO" ]; then
+        if [[ "$HOST_KEY" == pct:*:* ]]; then
+          pct exec "$pct_ctid" -- docker tag "$EXPECTED" "$RETAG_TO"
+        else
+          docker tag "$EXPECTED" "$RETAG_TO"
+        fi
+        echo "ℹ️ atlas-deploy-ci: $EXPECTED → $RETAG_TO تگ شد."
       fi
-      echo "ℹ️ atlas-deploy-ci: $EXPECTED → $RETAG_TO تگ شد."
+      ;;
+  esac
+  exit 0
+fi
+
+# ================= ops mode (--ops, CORE-M107 بند ۱) =================
+
+N=200
+KEY=""
+case "$VERB" in
+  status)
+    [ "${#TOKENS[@]}" -eq 2 ] || reject
+    ;;
+  logs)
+    if [ "${#TOKENS[@]}" -lt 2 ] || [ "${#TOKENS[@]}" -gt 3 ]; then reject; fi
+    N="${TOKENS[2]:-200}"
+    case "$N" in
+      ''|*[!0-9]*) reject ;;
+    esac
+    [ "$N" -ge 1 ] && [ "$N" -le 500 ] || reject
+    ;;
+  env-add)
+    [ "${#TOKENS[@]}" -eq 3 ] || reject
+    KEY="${TOKENS[2]}"
+    [[ "$KEY" =~ ^[A-Z][A-Z0-9_]{0,63}$ ]] || reject
+    ;;
+  *) reject ;;   # load/deploy/check are CI-only, never accepted under --ops
+esac
+
+# --- ops allowlist: ANY target whose host == HOST_KEY (auto_deploy is
+#     irrelevant here, unlike CI mode — tech01 can check a manual-only
+#     target too). Ambiguous (>1 match) is rejected just like CI mode. ---
+OPS_RESOLVE="$(python3 - "$TARGETS_FILE" "$HOST_KEY" "$APP" <<'PY'
+import sys, yaml
+targets_file, host_key, app = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(targets_file) as f:
+    data = yaml.safe_load(f) or {}
+matches = [t for t in data.get("targets", []) if t.get("host") == host_key and t.get("app") == app]
+if len(matches) != 1:
+    sys.exit(1)
+t = matches[0]
+for v in (t.get("container_name"), t.get("image"), t.get("health_url"),
+          t.get("compose_dir"), t.get("env_file") or ".env", t.get("backup_dir")):
+    print(v if v is not None else "")
+PY
+)" || reject
+mapfile -t OPS_FIELDS <<< "$OPS_RESOLVE"
+OPS_CONTAINER="${OPS_FIELDS[0]:-}"
+OPS_HEALTH_URL="${OPS_FIELDS[2]:-}"
+OPS_COMPOSE_DIR="${OPS_FIELDS[3]:-}"
+OPS_ENV_FILE="${OPS_FIELDS[4]:-.env}"
+OPS_BACKUP_DIR="${OPS_FIELDS[5]:-}"
+[ -n "$OPS_CONTAINER" ] || reject
+
+case "$VERB" in
+  status)
+    INFO="$(run_local "docker inspect --format '{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}(no-healthcheck){{end}}|{{.State.StartedAt}}|{{index .Config.Labels \"org.opencontainers.image.revision\"}}' '$OPS_CONTAINER'" 2>&1)" \
+      || { echo "❌ کانتینر $OPS_CONTAINER پیدا نشد یا در دسترس نیست." >&2; exit 1; }
+    IFS='|' read -r ST HE SA REV <<< "$INFO"
+    echo "state: ${ST:-?}"
+    echo "health: ${HE:-?}"
+    echo "startedAt: ${SA:-?}"
+    echo "revision: ${REV:-(none)}"
+    if [ -n "$OPS_HEALTH_URL" ]; then
+      CODE="$(run_local "curl -s -o /dev/null -w '%{http_code}' --max-time 5 '$OPS_HEALTH_URL'" 2>/dev/null || echo 000)"
+      echo "health_url: $CODE"
     fi
+    ;;
+
+  logs)
+    run_local "docker logs --tail $N '$OPS_CONTAINER' 2>&1"
+    ;;
+
+  env-add)
+    [ -f "$ENV_ALLOWLIST_FILE" ] || { echo "❌ env-allowlist.yaml نصب نشده." >&2; exit 1; }
+    ALLOWED="$(python3 - "$ENV_ALLOWLIST_FILE" "$APP" "$KEY" <<'PY'
+import sys, yaml
+f, app, key = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(f) as fh:
+    data = yaml.safe_load(fh) or {}
+print("yes" if key in (data.get(app) or []) else "no")
+PY
+)"
+    [ "$ALLOWED" = "yes" ] || reject
+
+    ENV_PATH="${OPS_COMPOSE_DIR%/}/${OPS_ENV_FILE}"
+    if run_local "grep -qE '^${KEY}=' '$ENV_PATH'" 2>/dev/null; then
+      logger -t atlas-deploy-ci -- "env-add rejected (already set): app=$APP key=$KEY"
+      echo "❌ $KEY از قبل در env_file هست — رد شد (بدون خواندن مقدار)." >&2
+      exit 1
+    fi
+
+    # Value from stdin: exactly one line, no NUL, ≤4096 bytes — validated by
+    # a short-lived 0600 temp file, never echoed/logged anywhere.
+    VALUE_FILE="$(mktemp)"
+    chmod 600 "$VALUE_FILE"
+    # 🪤 `python3 - <<'PY'` would feed the heredoc to python as ITS OWN
+    # script-from-stdin, leaving nothing for sys.stdin.buffer.read() below —
+    # the real value never arrives. `python3 -c "$(...)"` passes the code as
+    # an argv string instead, so sys.stdin stays this command's real,
+    # inherited stdin (the value piped in over ssh).
+    VALIDATOR="$(cat <<'PY'
+import sys
+data = sys.stdin.buffer.read(4098)
+if len(data) > 4097 or b"\x00" in data:
+    sys.exit(1)
+if data.endswith(b"\n"):
+    data = data[:-1]
+if b"\n" in data or b"\r" in data or len(data) == 0 or len(data) > 4096:
+    sys.exit(1)
+with open(sys.argv[1], "wb") as fh:
+    fh.write(data)
+PY
+)"
+    if ! python3 -c "$VALIDATOR" "$VALUE_FILE"; then
+      rm -f "$VALUE_FILE"
+      echo "❌ مقدار نامعتبر (یک خط، بدون NUL، حداکثر ۴۰۹۶ بایت)." >&2
+      exit 1
+    fi
+
+    [ -n "$OPS_BACKUP_DIR" ] || OPS_BACKUP_DIR="${OPS_COMPOSE_DIR%/}/backups/deploy-app/$APP"
+    TS="$(date -u +%Y%m%dT%H%M%SZ)"
+    BASENAME="$(basename "$ENV_PATH")"
+
+    if [[ "$HOST_KEY" == pct:*:* ]]; then
+      CTID="${HOST_KEY##*:}"
+      REMOTE_TMP="/tmp/.atlas-env-add.$$.tmp"
+      pct push "$CTID" "$VALUE_FILE" "$REMOTE_TMP"
+      pct exec "$CTID" -- bash -c "set -e; mkdir -p '$OPS_BACKUP_DIR'; cp -p '$ENV_PATH' '$OPS_BACKUP_DIR/${BASENAME}.bak-$TS'; VAL=\"\$(cat '$REMOTE_TMP')\"; printf '%s=%s\n' '$KEY' \"\$VAL\" >> '$ENV_PATH'; rm -f '$REMOTE_TMP'"
+    else
+      mkdir -p "$OPS_BACKUP_DIR"
+      cp -p "$ENV_PATH" "$OPS_BACKUP_DIR/${BASENAME}.bak-$TS"
+      VAL="$(cat "$VALUE_FILE")"
+      printf '%s=%s\n' "$KEY" "$VAL" >> "$ENV_PATH"
+    fi
+    rm -f "$VALUE_FILE"
+    logger -t atlas-deploy-ci -- "env-add ok: app=$APP key=$KEY"
+    echo "added $KEY — با دیپلوی بعدی اثر می‌کند."
     ;;
 esac

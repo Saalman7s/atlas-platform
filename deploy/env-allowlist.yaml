@@ -1,0 +1,17 @@
+# deploy/env-allowlist.yaml — CORE-M107 بند ۱. Declares, per app, exactly
+# which environment-variable KEYs atlas-deploy-ci's `--ops env-add` verb is
+# allowed to add to that app's target env_file. Installed verbatim to
+# /etc/atlas-deploy-ci/env-allowlist.yaml by install-deploy-ci.sh, same
+# convention as targets.yaml — identical file on every host, the per-host
+# behaviour comes only from HOST + which apps actually resolve on that box.
+#
+# Format: "<app>: [KEY, ...]" — KEY must also independently match
+# ^[A-Z][A-Z0-9_]{0,63}$ (enforced in atlas-deploy-ci regardless of what is
+# written here). A KEY already present in the target's env_file is always
+# rejected by env-add, allowlisted or not — this file only controls which
+# *new* keys may ever be added, never overwrites.
+#
+# Add an app/key here only after Saeed approves it — this is the actual
+# write-access boundary for the tech01 ops key, not just documentation.
+etebar:
+  - ETEBAR_SMS_ENC_KEY
