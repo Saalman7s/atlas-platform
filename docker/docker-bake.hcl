@@ -37,6 +37,11 @@ variable "GITHUB_ACTIONS" {
 variable "BASE_IMAGE_REGISTRY" {
   default = GITHUB_ACTIONS == "true" ? "docker.arvancloud.ir" : "localhost:5001"
 }
+# forge به deb.debian.org نمی‌رسد (apt ی stage ی runner) ⇒ در CI میرر arvan،
+# همان که deploy-onprem-remote.sh برای vakil-yar می‌دهد. لپ‌تاپ: خالی. — CORE-M112
+variable "APT_MIRROR" {
+  default = GITHUB_ACTIONS == "true" ? "http://mirror.arvancloud.ir" : ""
+}
 variable "NEXT_PUBLIC_PANEL_BASE_DOMAIN" {
   default = "aatilis.ir"
 }
@@ -82,6 +87,7 @@ target "common" {
   args = {
     NPM_REGISTRY        = "${NPM_REGISTRY}"
     BASE_IMAGE_REGISTRY = "${BASE_IMAGE_REGISTRY}"
+    APT_MIRROR          = "${APT_MIRROR}"
   }
 }
 
