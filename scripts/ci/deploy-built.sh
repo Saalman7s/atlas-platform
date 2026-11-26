@@ -39,21 +39,31 @@ fi
 # address; kalapix's host (server01, the Proxmox node — docker itself runs
 # inside LXC 101, which atlas-deploy-ci's `load`/`deploy` already know how to
 # reach via `pct exec`) is reached directly since wg-office's AllowedIPs
-# already includes 10.0.0.11/32. Only apps with an auto_deploy:true target
-# get a CI key at all (open-issue 11: etebar/bazaar on tavoni do not, and are
-# deliberately absent from this table — asking for them below is a hard
-# error, not a silent no-op).
+# already includes 10.0.0.11/32. etebar/bazaar on tavoni (LXC 201, CORE-M107,
+# Saeed's decision 1405/09/05) are reached at forge's own LAN address for
+# that box, 192.168.100.70:22 — NOT tavonigas-remote's public-IP:2082 alias
+# (188.210.79.208, unreachable from forge; that alias is for a dev machine
+# with normal internet egress, not this CI runner) — confirmed live:
+# `ssh forge-remote 'ip route get 192.168.100.70'` -> dev eth0 src
+# 192.168.100.71 (same LAN as forge itself, VM 210 on pve1), and a plain TCP
+# connect from forge to that address:22 succeeds. deploy/targets.yaml's
+# `host: tavonigas-remote` for these two targets is unrelated to this table
+# — that field is only ever read by install-deploy-ci.sh and a human's
+# manual deploy-app.sh run, both of which use the normal dev-machine alias.
 declare -A CI_USER=(
   [payroll]=deploy-ci [ai-print]=deploy-ci [ai-print-api]=deploy-ci [aatilis-panel]=deploy-ci
   [kalapix]=root
+  [etebar]=deploy-ci [bazaar]=deploy-ci
 )
 declare -A CI_HOST=(
   [payroll]=10.0.0.4 [ai-print]=10.0.0.4 [ai-print-api]=10.0.0.4 [aatilis-panel]=10.0.0.4
   [kalapix]=10.0.0.11
+  [etebar]=192.168.100.70 [bazaar]=192.168.100.70
 )
 declare -A CI_PORT=(
   [payroll]=2488 [ai-print]=2488 [ai-print-api]=2488 [aatilis-panel]=2488
   [kalapix]=22
+  [etebar]=22 [bazaar]=22
 )
 
 WORKDIR="$(mktemp -d)"

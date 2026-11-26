@@ -112,5 +112,33 @@ case "$VERB" in
       echo "❌ atlas-deploy-ci: image بارشده دقیقاً $EXPECTED نیست — رد شد." >&2
       exit 1
     fi
+    # 🪤 retag_to (CORE-M107): some on-prem composes (etebar/bazaar on
+    # tavoni) hardcode their own image:tag literal (e.g. atlas/etebar:local)
+    # with no ${IMAGE_TAG} substitution at all — `deploy` below would bring
+    # up the OLD image under that tag forever if nothing ever re-points it.
+    # Safe to do right here, before `deploy` ever runs: a running container
+    # is pinned to the image ID it started with, not to whatever a tag
+    # currently resolves to, so retagging immediately after load can never
+    # disturb deploy-app.sh's own rollback-tag step (which reads the
+    # running container's image ID directly, not this tag).
+    RETAG_TO="$(python3 - "$TARGETS_FILE" "$HOST_KEY" "$APP" <<'PY'
+import sys, yaml
+targets_file, host_key, app = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(targets_file) as f:
+    data = yaml.safe_load(f) or {}
+matches = [t for t in data.get("targets", [])
+           if t.get("host") == host_key and t.get("app") == app]
+if len(matches) == 1 and matches[0].get("retag_to"):
+    print(matches[0]["retag_to"])
+PY
+)"
+    if [ -n "$RETAG_TO" ]; then
+      if [[ "$HOST_KEY" == pct:*:* ]]; then
+        pct exec "$pct_ctid" -- docker tag "$EXPECTED" "$RETAG_TO"
+      else
+        docker tag "$EXPECTED" "$RETAG_TO"
+      fi
+      echo "ℹ️ atlas-deploy-ci: $EXPECTED → $RETAG_TO تگ شد."
+    fi
     ;;
 esac

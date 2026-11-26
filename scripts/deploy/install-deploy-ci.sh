@@ -160,9 +160,15 @@ install_target() {
   ensure_backup_dirs "$alias" "$host_key" "$backup_owner" "$use_sudo"
 }
 
-# --- real auto_deploy targets only (etebar/bazaar on tavoni are
-#     auto_deploy:false — open-issue 11 — no CI key, nothing to install there) ---
+# --- real auto_deploy targets only. etebar/bazaar on tavoni were skipped
+#     here (open-issue 11, auto_deploy:false, no CI key) until CORE-M107
+#     (1405/09/05) set up `deploy-ci` on LXC 201 and flipped auto_deploy —
+#     host key matches deploy/targets.yaml's `host:` for those two targets,
+#     tavonigas-remote, the normal dev-machine ssh alias for that box (NOT
+#     the LAN address scripts/ci/deploy-built.sh uses from forge — see that
+#     script's own comment on why those two addresses legitimately differ). ---
 install_target cloud-server cloud-server sudo deploy-ci
 install_target server01 "pct:server01:101" "" ""
+install_target tavonigas-remote tavonigas-remote sudo deploy-ci
 
 note "== پایان =="
