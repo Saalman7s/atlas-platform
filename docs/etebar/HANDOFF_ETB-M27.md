@@ -17,12 +17,13 @@
 ## rollback
 - `docker tag atlas/etebar:rollback-etbm27 atlas/etebar:local && cd /opt/atlas-stack && sudo -n docker compose up -d etebar` ⇒ برمی‌گردد به etbm25c (`ed8239de61df`).
 
-## deploy ی بعدی (قالب)
-1. `git archive <sha ی main> | gzip -1 | ssh forge-remote 'mkdir -p /data/src/etbm<N>-build && cd … && gunzip | tar -x'`
-2. `docker build -f docker/prod/Dockerfile --network host --build-arg BASE_IMAGE_REGISTRY=docker.arvancloud.ir --build-arg NPM_REGISTRY=https://registry.npmjs.org/ --build-arg APT_MIRROR=http://mirror.arvancloud.ir --build-arg APP_NAME=etebar --label org.atlas.source-sha=<sha> -t atlas/etebar:etbm<N> .`
-3. روی pve1: `ssh saeed@192.168.100.71 'sudo -n docker save atlas/etebar:etbm<N>' | pct exec 201 -- docker load`
-4. بکاپ (`pg_restore -l` باید ۵۶ مدخل TABLE+SEQUENCE نشان دهد؛ `information_schema` فقط ۲۸ جدول می‌شمارد). بعد tag ی `rollback-etbm<N>`، بعد `tag :local` و `compose up -d etebar`، و در پایان تست دود بالا.
-- forge با containerd snapshotter کار می‌کند. `docker images` آن‌جا digest ی manifest را نشان می‌دهد، نه image id. برای مقایسه، خط «exporting config» در لاگ build را ببین.
+## deploy ی بعدی (از ۱۴۰۵/۰۹/۰۵، CORE-M107)
+**دستی نه.** کد را در `main` ادغام و push کن ⇒ pipeline ی gitea خودش build (forge)، انتقال به LXC 201،
+بکاپ DB، تگ rollback، `compose up`، migration (entrypoint) و health را می‌زند و در شکست به rollback برمی‌گردد.
+مرجع: [`docs/core/docker/CI.md`](../core/docker/CI.md) §«deploy از pipeline». کارهای غیرخودکار:
+- env ی تازه ⇒ `… | ssh atlas-ops-tavoni env-add etebar <KEY>` **پیش از** push (فقط افزودن از allowlist ی `deploy/env-allowlist.yaml`).
+- تست دود (بالا) پس از سبز شدن run؛ وضعیت/لاگ: `ssh atlas-ops-tavoni status etebar` / `logs etebar 200`.
+- روال قدیمی (git archive ⇒ build روی forge ⇒ `docker save` از pve1) فقط برای اضطرار با CORE؛ تاریخچه‌اش در گیت همین فایل.
 
 ## باز
 1. چک انتخابگر تاریخ دیده نشد: ماه پیش‌فرض، popup در ۳۷۵ و ذخیره و بازخوانی. سعید گفت منتظرش نمانیم و تست متوقف شد. چک ۱ و ۲ ی ETB-M25 سبز بودند. کار بعدی etebar طبق کارتابل PMO: انتخابگر لمسی چرخی در core (`WheelPicker` روی `react-mobile-picker`، از `shaback/frontend/components/common/clock-time-picker.tsx`).

@@ -1,5 +1,12 @@
 # دیپلوی با build روی خود سرور
 
+> ### ⚠️ ۱۴۰۵/۰۹/۰۵ (CORE-M107) — deploy دستی دیگر مسیر اصلی نیست
+> deploy ی همه‌ی اپ‌ها (etebar و bazaar روی LXC 201 هم) از **pipeline ی gitea** است: push به `main` ⇒
+> `.gitea/workflows/ci.yml` (quality ⇒ build روی forge ⇒ deploy ی خودکار با بکاپ DB، تگ rollback،
+> migrate در boot، health و برگشت خودکار). مرجع: [`docs/core/docker/CI.md`](../docker/CI.md) §«deploy از
+> pipeline». روال دستی پایین فقط برای عیب‌یابی/اضطرار با CORE است؛ tech01 و دستیارهایش sudo/pve1/compose ی دستی نمی‌زنند.
+
+
 > ۱۴۰۵/۰۶/۰۹ — جایگزین روش «build روی لپ‌تاپ، انتقال ایمیج» برای اپ‌های Next.
 > اسکریپت: [`scripts/deploy/deploy-onprem-remote.sh`](../../../scripts/deploy/deploy-onprem-remote.sh)
 
