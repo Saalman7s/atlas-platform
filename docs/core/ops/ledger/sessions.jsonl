@@ -834,3 +834,10 @@
 {"date": "2026-11-26", "code": "CORE-M108", "app": "core", "title": "CI ی forge: Verdaccio با uplink hub.megan.ir/npm و پذیرش زنده ci.yml", "status": "open", "claimed_at": "2026-11-26T09:51:02+00:00"}
 {"date": "2026-11-26", "code": "CORE-M108", "app": "core", "title": "CI ی forge سبز: Verdaccio روی forge (uplink hub.megan.ir)، کش git، موتورهای Prisma", "status": "closed", "closed_at": "2026-11-26T10:40:56+00:00", "commits": ["17cdcacd", "2e04426b"], "note": "run 298/299 سبز؛ build/deploy زنده سنجیده نشد (auto_deploy به prod)"}
 {"date": "2026-11-26", "code": "CORE-M108", "app": "core", "status": "closed", "closed_at": "2026-11-26T10:40:56+00:00", "note": "HANDOFF aatilis_ops a5bf385"}
+{"date": "2026-11-26", "code": "SMO-M70", "app": "smart-org", "title": "دیتابیسی کردن روال‌ها، پیام‌ها و تسک‌ها", "status": "closed", "closed_at": "2026-11-26T11:12:52+00:00", "commits": ["76345dab", "898330a3"], "note": "نقشه وضع موجود + برنامه فازی ۰–۶؛ سند معماری aatilis_ops 7aa0abe"}
+{"date": "2026-11-26", "code": "SMO-M71", "app": "smart-org", "title": "پایه ERP فاز ۰ (SMO-M71)", "status": "open", "claimed_at": "2026-11-26T12:00:49+00:00"}
+{"date": "2026-11-26", "code": "CORE-M109", "app": "core", "title": "ایمیج ERP با ویکی و اینسایتس", "status": "open", "claimed_at": "2026-11-26T12:11:35+00:00", "session": "CORE-M109"}
+{"date": "2026-11-26", "code": "SMO-M72", "app": "smart-org", "title": "پایه ERP فاز ۰ (SMO-M71)", "status": "open", "claimed_at": "2026-11-26T12:12:23+00:00"}
+{"date": "2026-11-26", "code": "SMO-M72", "app": "smart-org", "status": "closed", "closed_at": "2026-11-26T12:12:30+00:00", "note": "تکراری با SMO-M71 (claim مکرر؛ همین نشست)"}
+{"date": "2026-11-26", "code": "CORE-M109", "app": "core", "title": "ایمیج ERP با ویکی و اینسایتس", "status": "closed", "closed_at": "2026-11-26T14:20:43+00:00", "commits": ["aatilis_ops:e79cb4c", "aatilis_ops:19edf11"], "note": "منبع ایمیج در گیت، محیط توسعه‌ی ERP روی 103 (8089)، containerd روی دیسک داکر؛ بیلد ایمیج و ارتقای prod به جانشین"}
+{"date": "2026-11-26", "code": "CORE-M109", "app": "core", "status": "closed", "closed_at": "2026-11-26T14:20:43+00:00", "note": "تحویل به جانشین روی GapCode"}
