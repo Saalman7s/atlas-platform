@@ -19,3 +19,6 @@
 @atlas/bazaar#test :: apps/bazaar/lib/inventory/resolve-unrecorded-purchase.test.ts > resolveUnrecordedPurchase (فاز ۱۹ کارت ۱۱) > featureCapital — آوردهٔ اعتباری فقط وقتی روشن است > featureCapital خاموش، بی‌شریک فعال — صفر CapitalMove
 @atlas/bazaar#test :: apps/bazaar/lib/inventory/resolve-unrecorded-purchase.test.ts > resolveUnrecordedPurchase (فاز ۱۹ کارت ۱۱) > featureCapital — آوردهٔ اعتباری فقط وقتی روشن است > featureCapital روشن، یک شریک فعال — یک CREDIT_OPEN به مبلغ کل فاکتور
 @atlas/bazaar#test :: apps/bazaar/lib/inventory/resolve-unrecorded-purchase.test.ts > resolveUnrecordedPurchase (فاز ۱۹ کارت ۱۱) > دورهٔ بسته — invoiceDate عقب‌افتاده رد می‌شود > invoiceDate داخل یک دورهٔ CLOSED — UnrecordedPurchaseClosedPeriodError، هیچ‌چیز نوشته نمی‌شود
+# CORE-M112 (۱۴۰۵/۰۹/۰۶، به دستور سعید): ساعت‌وابسته — statement.ts سقف وصول را ۰۹:۳۰ تهران
+# می‌گذارد، پس ۰۰:۰۰–۰۹:۳۰ تهران قرمز است (باگ واقعی bazaar). با اصلاح statement.ts حذف شود.
+@atlas/bazaar#test :: apps/bazaar/app/(protected)/customers/[id]/lib/statement.test.ts > buildCustomerStatement > هر فاکتور یک ردیف بدهکار دارد، و فقط فاکتور پرداخت‌شده ردیف دریافت دارد
