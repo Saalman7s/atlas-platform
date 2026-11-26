@@ -48,10 +48,25 @@ jobs:
         run: |
           set -euo pipefail
           command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates)
-          git clone --quiet --filter=blob:none --single-branch --branch main \
-            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" repo
+          # کش git روی /data/docker-ci/ci-cache ی forge (CORE-M108): از WG فقط delta ی main
+          # می‌آید، نه ~۶۰۰MB درخت در هر job. clone ی --shared از کش کپی نمی‌کند.
+          C=/ci-cache/git/atlas-platform.git
+          git config --global --add safe.directory '*'
+          [ -d "$C" ] || git init --quiet --bare "$C"
+          git -C "$C" fetch --quiet --no-tags \
+            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" \
+            +refs/heads/main:refs/heads/main
+          git clone --quiet --shared "$C" repo
           cd repo
           git checkout --quiet "${{ gitea.sha }}"
+          # prisma generate بی schema-engine از binaries.prisma.sh می‌خواهد (run 297) ⇒ موتورهای
+          # .prisma-engines/ ی مخزن، همان که docker/prod/Dockerfile کپی می‌کند.
+          chmod +x .prisma-engines/schema-engine-debian-openssl-3.0.x
+          {
+            echo "PRISMA_SCHEMA_ENGINE_BINARY=$PWD/.prisma-engines/schema-engine-debian-openssl-3.0.x"
+            echo "PRISMA_QUERY_ENGINE_LIBRARY=$PWD/.prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node"
+            echo "PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1"
+          } >> "${GITEA_ENV:-${GITHUB_ENV}}"
 
       - name: Determine diff base (push) or full repo (workflow_dispatch)
         id: base
@@ -82,8 +97,8 @@ jobs:
           mkdir -p /ci-cache/pnpm-store /ci-cache/turbo
           pnpm config set store-dir /ci-cache/pnpm-store
           # --ignore-scripts: اسکریپت‌های native (better-sqlite3، cpu-features) prebuild را از
-          # github و headers را از nodejs.org می‌خواهند و روی forge می‌شکنند. Prisma 7 موتور
-          # query ندارد و generate به schema-engine نیازی ندارد.
+          # github و headers را از nodejs.org می‌خواهند و روی forge می‌شکنند. موتورهای Prisma
+          # از .prisma-engines/ (گام Checkout).
           # minimumReleaseAge ی پیش‌فرض pnpm 11 برای هر بسته metadata ی کامل می‌خواهد؛ با
           # lockfile ی frozen لازم نیست ⇒ pnpm_config_minimum_release_age=0 در env بالا.
           pnpm install --frozen-lockfile --ignore-scripts --registry="${NPM_REGISTRY}"
@@ -172,6 +187,7 @@ jobs:
       # (کارت ۰۴: socket آن /run/docker-ci.sock است).
       volumes:
         - /run/docker-ci.sock:/run/docker-ci.sock
+        - /data/docker-ci/ci-cache:/ci-cache
     env:
       DOCKER_HOST: unix:///run/docker-ci.sock
       REGISTRY: registry.aatilis.ir/atlas
@@ -183,8 +199,15 @@ jobs:
         run: |
           set -eu
           apk add --no-cache git >/dev/null
-          git clone --quiet --filter=blob:none --single-branch --branch main \
-            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" repo
+          # کش git روی /data/docker-ci/ci-cache ی forge (CORE-M108): از WG فقط delta ی main
+          # می‌آید، نه ~۶۰۰MB درخت در هر job. clone ی --shared از کش کپی نمی‌کند.
+          C=/ci-cache/git/atlas-platform.git
+          git config --global --add safe.directory '*'
+          [ -d "$C" ] || git init --quiet --bare "$C"
+          git -C "$C" fetch --quiet --no-tags \
+            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" \
+            +refs/heads/main:refs/heads/main
+          git clone --quiet --shared "$C" repo
           cd repo
           git checkout --quiet "${{ gitea.sha }}"
 
@@ -223,6 +246,7 @@ jobs:
       image: docker.arvancloud.ir/docker:27-cli
       volumes:
         - /run/docker-ci.sock:/run/docker-ci.sock
+        - /data/docker-ci/ci-cache:/ci-cache
     env:
       DOCKER_HOST: unix:///run/docker-ci.sock
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -232,8 +256,15 @@ jobs:
         run: |
           set -eu
           apk add --no-cache git openssh-client bash >/dev/null
-          git clone --quiet --filter=blob:none --single-branch --branch main \
-            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" repo
+          # کش git روی /data/docker-ci/ci-cache ی forge (CORE-M108): از WG فقط delta ی main
+          # می‌آید، نه ~۶۰۰MB درخت در هر job. clone ی --shared از کش کپی نمی‌کند.
+          C=/ci-cache/git/atlas-platform.git
+          git config --global --add safe.directory '*'
+          [ -d "$C" ] || git init --quiet --bare "$C"
+          git -C "$C" fetch --quiet --no-tags \
+            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" \
+            +refs/heads/main:refs/heads/main
+          git clone --quiet --shared "$C" repo
           cd repo
           git checkout --quiet "${{ gitea.sha }}"
 
