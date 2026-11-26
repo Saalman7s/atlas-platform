@@ -9,8 +9,17 @@ name: ci
 on:
   push:
     branches: [main]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      force_apps:
+        description: "ساخت + deploy ی اپ‌های نام‌برده بدون وابستگی به diff (مثلاً: etebar). خالی = رفتار عادی"
+        required: false
+        type: string
 
+# defaults.run.shell سراسری است و در این فایل bash می‌ماند (job ی quality روی
+# node:22-bookworm). job های build و deploy روی docker:27-cli (alpine، فقط sh)
+# اجرا می‌شوند و bash ندارند — run 303 همین‌جا مرد (ETB-M28): هر گام آن دو job
+# `shell: sh` صریح دارد و bash را فقط گام Checkout با apk نصب می‌کند.
 defaults:
   run:
     shell: bash
@@ -154,9 +163,12 @@ jobs:
           YAML_APPS=$(grep -oP '^\s*app:\s*\K\S+' deploy/targets.yaml | sort -u)
           BUILDABLE=$(comm -12 <(echo "$BAKE_TARGETS") <(echo "$YAML_APPS"))
           if [ "${{ gitea.event_name }}" = "workflow_dispatch" ]; then
-            # اجرای دستی برای سنجش known-failures روی کل مخزن است، نه ساخت —
-            # build/deploy برای این event اصلاً اجرا نمی‌شوند (نیاز: push).
-            echo "apps=" >> "$OUT"
+            # اجرای دستی به‌طور پیش‌فرض فقط سنجش known-failures روی کل مخزن است
+            # (~۶۵۹). با force_apps می‌شود build/deploy ی یک اپ را دستی زد —
+            # لازم وقتی اصلاح CI فقط .gitea/workflows را لمس می‌کند و diff هیچ
+            # اپی را نمی‌آورد (rerun ی ران قدیمی هم workflow ی همان sha را
+            # می‌خواند، نه اصلاح تازه را).
+            echo "apps=${{ inputs.force_apps }}" >> "$OUT"
             exit 0
           fi
           rm -f .turbo/runs/*.json 2>/dev/null || true
@@ -196,6 +208,7 @@ jobs:
       pushed: ${{ steps.build.outputs.pushed }}
     steps:
       - name: Checkout
+        shell: sh
         run: |
           set -eu
           apk add --no-cache git >/dev/null
@@ -213,6 +226,7 @@ jobs:
 
       - name: Build + (اگر رسید) push
         id: build
+        shell: sh
         working-directory: repo
         run: |
           set -eu
@@ -253,6 +267,7 @@ jobs:
       DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
     steps:
       - name: Checkout
+        shell: sh
         run: |
           set -eu
           apk add --no-cache git openssh-client bash >/dev/null
@@ -269,6 +284,7 @@ jobs:
           git checkout --quiet "${{ gitea.sha }}"
 
       - name: Deploy built apps (یا skip روشن)
+        shell: sh
         working-directory: repo
         run: |
           set -eu
