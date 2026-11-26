@@ -1,0 +1,17 @@
+#!/bin/bash
+# atlas-ops-relay — روی forge؛ command= ی کلید ops ی tech01 (CORE-M107).
+# dev (CT 103) به LXC 201 ی تعاونی راه ندارد (kill switch، 192.168.100.0/24 در WG نیست)؛ forge روی
+# همان LAN است. این اسکریپت فقط فرمان را — پس از سنجش شکل — با کلید relay ی خودش به
+# deploy-ci@201 می‌فرستد که آن‌جا command="atlas-deploy-ci --ops" است ⇒ دروازه‌ی واقعی همان‌جاست.
+# این‌جا هیچ eval/شلی نیست؛ stdin (مقدار env-add) دست‌نخورده رد می‌شود.
+set -euo pipefail
+CMD="${SSH_ORIGINAL_COMMAND:-}"
+reject() { logger -t atlas-ops-relay -- "rejected from ${SSH_CLIENT:-?}: $(printf '%s' "$CMD" | head -c 120)"; echo "❌ atlas-ops-relay: رد شد." >&2; exit 1; }
+[ -n "$CMD" ] || reject
+read -r -a T <<< "$CMD"
+[ "${#T[@]}" -ge 2 ] && [ "${#T[@]}" -le 3 ] || reject
+case "${T[0]}" in status|logs|env-add) ;; *) reject ;; esac
+for t in "${T[@]:1}"; do case "$t" in *[!A-Za-z0-9_-]*|'') reject ;; esac; done
+exec ssh -i /home/ops-relay/.ssh/relay_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes \
+  -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/home/ops-relay/.ssh/known_hosts \
+  deploy-ci@192.168.100.70 "${T[*]}"

@@ -1,5 +1,12 @@
 # سرور on-premise اپ Etebar
 
+> ### ⚠️ ۱۴۰۵/۰۹/۰۵ (CORE-M107) — deploy دستی دیگر مسیر اصلی نیست
+> deploy ی همه‌ی اپ‌ها (etebar و bazaar روی LXC 201 هم) از **pipeline ی gitea** است: push به `main` ⇒
+> `.gitea/workflows/ci.yml` (quality ⇒ build روی forge ⇒ deploy ی خودکار با بکاپ DB، تگ rollback،
+> migrate در boot، health و برگشت خودکار). مرجع: [`docs/core/docker/CI.md`](../docker/CI.md) §«deploy از
+> pipeline». روال دستی پایین فقط برای عیب‌یابی/اضطرار با CORE است؛ tech01 و دستیارهایش sudo/pve1/compose ی دستی نمی‌زنند.
+
+
 > ---
 > ## ⚠️ ۱۴۰۵/۰۷/۰۵ — سرور تعاونی روی Proxmox بازچینش شد. مرز مالکیت عوض شد.
 >
