@@ -8,9 +8,9 @@ CORE-M95/M98/M99، و `docs/core/docker/DEPLOY_APP.md` §«The CI deploy key».
 - `.gitea/workflows/ci.yml` — روی هر push به `main` و با `workflow_dispatch`.
   - job ی `quality`: checkout با `git clone` ساده روی `http://10.0.0.11:3000`
     (نه `actions/checkout` — ROOT_URL ی `paayegah.ir` و `192.168.2.9` از forge
-    نمی‌رسند)، `pnpm install --ignore-scripts` از Nexus ی دفتر
-    (`http://10.0.0.11:8081/repository/npm/`، DNAT ی `FORGE_CI_DNAT` فقط برای forge — CORE-M107؛
-    npmjs از forge نمی‌رسد و runflare اعتبار ندارد)، Prisma generate، سپس `turbo run typecheck test`
+    نمی‌رسند)، `pnpm install --ignore-scripts` از Verdaccio ی خود forge
+    (`http://10.90.0.250:4873/` — CORE-M108؛ npmjs از forge نمی‌رسد، runflare اعتبار ندارد و
+    Nexus ی دفتر از WG ترافیک سنگین WG می‌ساخت)، Prisma generate، سپس `turbo run typecheck test`
     با فیلتر روی اپ‌های لمس‌شده (push) یا کل مخزن (`workflow_dispatch`،
     برای سنجش `ci/known-failures.txt`). کش pnpm/turbo روی
     `/data/docker-ci/ci-cache` ی خود runner.
@@ -38,6 +38,19 @@ CORE-M95/M98/M99، و `docs/core/docker/DEPLOY_APP.md` §«The CI deploy key».
 |---|---|
 | `DEPLOY_SSH_KEY` | کلید خصوصی ed25519 ی محدود به `command=` که `scripts/deploy/atlas-deploy-ci` روی هر هدف می‌پذیرد (نگاه کنید `DEPLOY_APP.md`) |
 | `DEPLOY_KNOWN_HOSTS` | خطوط `known_hosts` ی همان هدف‌ها — `StrictHostKeyChecking=yes` می‌ماند، این اسکریپت حدس نمی‌زند |
+
+## آینه‌ی npm ی forge (Verdaccio، CORE-M108)
+
+- کانتینر `verdaccio` (`verdaccio/verdaccio:6`) روی دیمن **docker-ci** (`/run/docker-ci.sock`)،
+  شبکه‌ی `ci-net` با IP ثابت `10.90.0.250:4873`، `--restart unless-stopped`. بازسازی:
+  `sudo /data/verdaccio/run.sh`. پیکربندی `/data/verdaccio/conf/config.yaml`، کش `/data/verdaccio/storage`.
+- uplink فقط `https://hub.megan.ir/npm/` (از eth0 ی forge، **نه WG**)؛ `maxage: 6h` تا metadata
+  کمتر دوباره گرفته شود؛ publish بسته (هیچ کاربر htpasswd و `max_users: -1`).
+- job ها از ci-net و `docker buildx bake` (network=host) از میزبان به همین آدرس می‌رسند؛
+  `NPM_REGISTRY` ی ci.yml به bake هم می‌رسد.
+- `pnpm_config_minimum_release_age=0` در env ی ci.yml: پرچم `--config.minimum-release-age=0`
+  در pnpm 11 اثر نداشت (run 294، `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`).
+- سنجیده (۱۴۰۵/۰۹/۰۵): نصب سرد با کش خالی ۱۶٫۵ دقیقه (~۱٫۹G کش)، نصب گرم با store ی خالی ۳۵ ثانیه.
 
 ## ایمنی forge که باید پیش/پس هر اجرا سنجیده شود
 
