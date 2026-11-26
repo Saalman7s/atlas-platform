@@ -225,6 +225,7 @@ emit("T_COMPOSE_FILE", t.get("compose_file") or "")
 emit("T_ENV_FILE", t.get("env_file") or "")
 emit("T_PROJECT", t.get("project") or "")
 emit("T_BACKUP_DIR", t.get("backup_dir") or "")
+emit("T_RETAG_TO", t.get("retag_to") or "")
 PY
 }
 
@@ -259,6 +260,7 @@ while IFS=$'\x1f' read -r key val; do
     T_ENV_FILE) T_ENV_FILE="$val" ;;
     T_PROJECT) T_PROJECT="$val" ;;
     T_BACKUP_DIR) T_BACKUP_DIR="$val" ;;
+    T_RETAG_TO) T_RETAG_TO="$val" ;;
   esac
 done <<< "$LOADED"
 
@@ -416,7 +418,17 @@ else
   if [ "$OK" -ne 1 ]; then
     MSG="❌ healthcheck شکست خورد ($T_NAME, app=$APP, آخرین کد: ${CODE:-000}) — برگشت خودکار به :rollback"
     echo "$MSG"
-    remote "cd '$T_COMPOSE_DIR' && IMAGE_TAG=rollback docker compose$COMPOSE_FLAGS up -d --no-build $T_SERVICE" || true
+    if [ -n "$T_RETAG_TO" ]; then
+      # 🪤 CORE-M107: this target's compose hardcodes the image tag
+      # literally (e.g. `image: atlas/etebar:local`, no ${IMAGE_TAG}
+      # substitution at all) — `IMAGE_TAG=rollback docker compose up` is a
+      # silent no-op there, it just re-starts the same broken tag. Point
+      # retag_to at :rollback's image ID first, then `up` with no env var.
+      remote "docker tag ${T_IMAGE}:rollback $T_RETAG_TO" || echo "⚠️  تگ $T_RETAG_TO روی ${T_IMAGE}:rollback شکست خورد"
+      remote "cd '$T_COMPOSE_DIR' && docker compose$COMPOSE_FLAGS up -d --no-build $T_SERVICE" || true
+    else
+      remote "cd '$T_COMPOSE_DIR' && IMAGE_TAG=rollback docker compose$COMPOSE_FLAGS up -d --no-build $T_SERVICE" || true
+    fi
     REVERT_OK=0
     ELAPSED=0
     while [ "$ELAPSED" -lt "$HEALTH_TIMEOUT" ]; do
