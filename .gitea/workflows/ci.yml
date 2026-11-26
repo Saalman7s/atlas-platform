@@ -79,7 +79,10 @@ jobs:
           # --ignore-scripts: اسکریپت‌های native (better-sqlite3، cpu-features) prebuild را از
           # github و headers را از nodejs.org می‌خواهند و روی forge می‌شکنند. Prisma 7 موتور
           # query ندارد و generate به schema-engine نیازی ندارد.
-          pnpm install --frozen-lockfile --ignore-scripts --registry="${NPM_REGISTRY}"
+          # minimumReleaseAge ی پیش‌فرض pnpm 11 برای هر بسته metadata می‌خواهد ⇒ runflare پس از
+          # چند صد درخواست 402 می‌دهد (run 292). با lockfile ی frozen فقط tarball لازم است.
+          pnpm install --frozen-lockfile --ignore-scripts --registry="${NPM_REGISTRY}" \
+            --config.minimum-release-age=0
 
       - name: Prisma generate (packages/core/database فقط با اسکریپت‌های خودش)
         working-directory: repo/packages/core/database
