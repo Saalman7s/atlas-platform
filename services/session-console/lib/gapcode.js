@@ -18,6 +18,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { ollamaContextConfig } = require('./ollama-context');
 
 const PREFIX = 'gapcode:';
 
@@ -243,7 +244,7 @@ async function listGapcodeAgents(dir, limit = 100) {
   try {
     const agents = await withDaemon(gapcodeHome(dir), async (call) => {
       const [list, loadedRes] = await Promise.all([
-        call('thread/list', { limit, sortKey: 'updated_at' }),
+        call('thread/list', { limit, sortKey: 'updated_at', modelProviders: [] }),
         call('thread/loaded/list', {}),
       ]);
       const loaded = new Set((loadedRes && loadedRes.data) || []);
@@ -261,7 +262,62 @@ async function findThread(dir, short) {
   return res.agents.find((a) => a.id === short) || null;
 }
 
-/** Transcript in the same `{type,timestamp,text,at,uuid}` shape `lib/transcript.js` returns. */
+// --- secret redaction -------------------------------------------------------
+
+/**
+ * Masks values that look like tokens, passwords, or Authorization headers so
+ * they never appear in the panel transcript. Covers the patterns most common
+ * in shell commands: `--header "Authorization: Bearer xxx"`, `token=xxx`,
+ * `password=xxx`, `Authorization: xxx` bare.  Conservative regex: only
+ * redacts the value portion, leaves the key name visible.
+ */
+const SECRET_RE = /(?:(?:Authorization|Bearer)\s*[:=]\s*|(?:token|password|api[_-]?key|secret)[=:]\s*)([A-Za-z0-9\-_.~+/]{8,}[=]*)/gi;
+
+function redactSecrets(text) {
+  return text.replace(SECRET_RE, (m, val) => m.slice(0, m.length - val.length) + '***');
+}
+
+// --- compact tool-item helpers ---------------------------------------------
+
+const CMD_MAX = 200;  // max command chars shown
+const OUT_MAX = 120;  // max aggregatedOutput chars shown
+const PATH_MAX = 180; // max file-paths line length
+
+function compactCommand(item) {
+  const raw = (item.command || '').trim();
+  // Strip leading interpreter wrapper like `/bin/bash -lc '...'` → show inner cmd
+  const inner = raw.replace(/^\/bin\/(?:bash|sh)\s+(?:-[a-z]+\s+)*'([\s\S]+)'$/, '$1').trim();
+  const cmd = inner || raw;
+  const redacted = redactSecrets(cmd);
+  const short = redacted.length > CMD_MAX ? redacted.slice(0, CMD_MAX) + '…' : redacted;
+  let text = '▶ ' + short;
+  const rawOut = (item.aggregatedOutput || '').trim();
+  if (rawOut) {
+    const firstLine = rawOut.split('\n')[0].trim();
+    const summary = firstLine.length > OUT_MAX ? firstLine.slice(0, OUT_MAX) + '…' : firstLine;
+    text += '\n↳ ' + redactSecrets(summary);
+  }
+  return text;
+}
+
+function compactFileChange(item) {
+  const paths = (item.changes || []).map((c) => c.path || '').filter(Boolean);
+  if (!paths.length) return null;
+  const joined = paths.join(', ');
+  return '✎ ' + (joined.length > PATH_MAX ? joined.slice(0, PATH_MAX) + '…' : joined);
+}
+
+// --- transcript -------------------------------------------------------------
+
+/** Transcript in the same `{type,timestamp,text,at,uuid}` shape `lib/transcript.js` returns.
+ *
+ * SMO-M51 extension: `commandExecution` and `fileChange` items are included
+ * as compact `type:'assistant'` entries so GapCode sessions (which rarely
+ * emit text between tool calls) produce a meaningful activity view in the
+ * panel.  `contextCompaction` and `reasoning` items are skipped — they add
+ * no visible information.  All command text and output is passed through
+ * `redactSecrets` before being stored in the output.
+ */
 async function gapcodeTranscript(dir, sessionId, tail) {
   return withDaemon(gapcodeHome(dir), async (call) => {
     const r = await call('thread/read', { threadId: sessionId, includeTurns: true });
@@ -280,7 +336,16 @@ async function gapcodeTranscript(dir, sessionId, tail) {
         } else if (item.type === 'agentMessage') {
           type = 'assistant';
           text = item.text || '';
-        } else continue;
+        } else if (item.type === 'commandExecution') {
+          type = 'assistant';
+          text = compactCommand(item);
+        } else if (item.type === 'fileChange') {
+          type = 'assistant';
+          text = compactFileChange(item) || '';
+        } else {
+          // contextCompaction, reasoning, and any future types: skip
+          continue;
+        }
         text = text.trim();
         if (!text) continue;
         out.push({ type, timestamp: at.slice(0, 16), text, at, uuid: item.id || null, systemInjected: type === 'user' ? false : undefined });
@@ -293,11 +358,14 @@ async function gapcodeTranscript(dir, sessionId, tail) {
 /** Message to a live or closed thread: steer when mid-turn, otherwise a new turn. */
 async function gapcodeSend(dir, sessionId, text, mode) {
   return withDaemon(gapcodeHome(dir), async (call) => {
+    const before = await call('thread/read', { threadId: sessionId });
+    const contextConfig = ollamaContextConfig(before && before.thread && before.thread.modelProvider);
     await call('thread/resume', {
       threadId: sessionId,
       approvalPolicy: 'never',
       sandbox: 'danger-full-access',
       excludeTurns: true,
+      ...(contextConfig ? { config: contextConfig } : {}),
     });
     const r = await call('thread/read', { threadId: sessionId });
     const status = (r && r.thread && r.thread.status && r.thread.status.type) || 'idle';

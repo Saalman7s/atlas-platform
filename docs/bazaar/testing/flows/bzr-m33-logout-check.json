@@ -1,0 +1,18 @@
+{
+  "flows": [
+    {
+      "name": "logout-check",
+      "steps": [
+        { "goto": "https://ayeh.aaween.ir/" },
+        { "fill": ["#email", "saeed@aaween.local"] },
+        { "fill": ["#password", "BazaarDev#1405"] },
+        { "click": "button[type=\"submit\"]" },
+        { "expectUrl": "ayeh.aaween.ir/(?!login)" },
+        { "goto": "https://ayeh.aaween.ir/api/auth/signout" },
+        { "click": "#submitButton" },
+        { "goto": "https://ayeh.aaween.ir/pos" },
+        { "screenshot": "shot-after-signout.png" }
+      ]
+    }
+  ]
+}
