@@ -1,0 +1,35 @@
+{
+  "flows": [
+    {
+      "name": "login-and-dashboard",
+      "steps": [
+        { "goto": "https://ayeh.aaween.ir/" },
+        { "expectUrl": "/login$" },
+        { "expectNoConsoleErrors": true },
+        { "fill": ["#email", "saeed@aaween.local"] },
+        { "fill": ["#password", "BazaarDev#1405"] },
+        { "click": "button[type=\"submit\"]" },
+        { "expectUrl": "ayeh.aaween.ir/(?!login)" },
+        { "storageState": { "save": "state/saeed.json" } },
+        { "goto": "https://ayeh.aaween.ir/pos" },
+        { "waitForText": { "text": "تومان", "timeout": 20000 } }
+      ]
+    },
+    {
+      "name": "products-and-invoices",
+      "steps": [
+        { "storageState": { "load": "state/saeed.json" } },
+        { "goto": "https://ayeh.aaween.ir/products" },
+        { "waitForText": { "text": "تومان", "timeout": 20000 } },
+        { "screenshot": "shot-products.png" },
+        { "goto": "https://ayeh.aaween.ir/invoices" },
+        { "waitForText": { "text": "تومان", "timeout": 20000 } },
+        { "screenshot": "shot-invoices.png" },
+        { "goto": "https://ayeh.aaween.ir/api/auth/signout" },
+        { "click": "#submitButton" },
+        { "goto": "https://ayeh.aaween.ir/pos" },
+        { "screenshot": "shot-after-signout.png" }
+      ]
+    }
+  ]
+}
