@@ -176,12 +176,12 @@
       "code": "PMO",
       "kind": "role",
       "label": "دفتر مدیریت پروژه",
-      "station": "claude-gpu1",
+      "station": "gpu1",
       "cwd": "/home/saeed/projects/aatilis_ops",
       "model": "sonnet",
       "effort": "medium",
       "active": true,
-      "titleTemplate": "مدیر پروژه / {topic} (PMO-M{n}، ایستگاه claude-gpu1)",
+      "titleTemplate": "مدیر — دفتر مدیریت پروژه / {topic} (PMO-M{n}، ایستگاه gpu1)",
       "firstTurnHint": "سازمان/PMO-دفتر-مدیریت-پروژه/کارتابل.md بخوان"
     },
     {
