@@ -885,3 +885,4 @@
 {"date": "2026-12-04", "code": "PMO-M60", "app": "pmo", "title": "تأیید SMO-M74 (a10c3ffb)، ارجاع ری‌استارت 4033 به CORE-M115، آرشیو PMO-M59", "status": "closed", "closed_at": "2026-12-03T23:28:55+00:00", "commits": ["3043af0", "9b8ac169"]}
 {"date": "2026-12-04", "code": "PMO-M61", "app": "pmo", "title": "کارتابل: SMO-M74 A.3 کامل + تأیید تعارض gpu1 + شروع B", "status": "open", "claimed_at": "2026-12-03T23:48:34+00:00", "session": "01a23c1c-3610-72c1-a144-0b3eb20686d9"}
 {"date": "2026-12-04", "code": "PMO-M61", "app": "pmo", "title": "کارتابل: SMO-M74 A.3 کامل + تأیید تعارض gpu1 + شروع B", "status": "closed", "closed_at": "2026-12-03T23:51:26+00:00", "commits": ["e9d59ba", "0a7de18910148bb20c441f0f9bc5a862a9708d7e"]}
+{"date": "2026-12-04", "code": "PMO-M62", "app": "pmo", "title": "کارتابل: گزارش B.1 SMO-M74 + ثبت کشف دو بنچ ERP", "status": "open", "claimed_at": "2026-12-04T00:35:54+00:00", "session": "01a23c1c-3610-72c1-a144-0b3eb20686d9"}
