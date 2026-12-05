@@ -13,6 +13,9 @@ export const newSessionStrings = {
   dialogDescription: 'نقش را انتخاب کنید؛ پل خودش تشخیص می‌دهد سشن موجود را بیدار کند یا جانشین بسازد.',
   searchPlaceholder: 'جست‌وجوی نقش…',
   noRoles: 'نقشی پیدا نشد.',
+  /** A3: انتخابگر ایستگاه — فقط ایستگاه‌های مجازِ نمونه‌ی انتخاب‌شده. */
+  chooseStation: 'ایستگاه (اختیاری):',
+  defaultStation: 'همان ایستگاه قبلی',
   unverifiedBadge: 'تأییدنشده',
   unverifiedHint: 'این نقش هنوز بازبینی نشده — فعلاً برای ساخت نوبت قفل است.',
   startButton: 'شروع',
@@ -82,6 +85,10 @@ export function newSessionErrorMessage(
       return 'فهرست نقش‌های سازمان هنوز آماده نیست.'
     case 'request_in_progress':
       return 'یک درخواست برای همین نقش هنوز در جریان است؛ چند لحظه صبر کنید.'
+
+    // A3
+    case 'station_not_allowed':
+      return 'این ایستگاه برای نمونه‌ی شما مجاز نیست؛ یکی از ایستگاه‌های فهرست را انتخاب کنید.'
 
     default:
       return extra?.error ? `خطای کنسول: ${extra.error}` : `خطای کنسول (${code}) رخ داد.`

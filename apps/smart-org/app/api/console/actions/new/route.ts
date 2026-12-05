@@ -9,8 +9,12 @@
 // `GET /chains` (never from the client), decides ONE of the two verbs
 // session-console already has — a live/half-done self wakes (card ۴۷); a
 // fully closed chain gets a successor (card ۵۵). The request body from
-// the browser is `{ code }` ONLY — no `station`/`cwd`/`model`/flag ever
-// crosses this boundary (م‌۶, DESIGN.md §۴-۱).
+// the browser is `{ code }` plus an OPTIONAL `station` (A3) — `cwd`/
+// `model`/flag still never cross this boundary (م‌۶, DESIGN.md §۴-۱).
+// A3: `station` is validated against the caller's instance own allowed
+// list (`stationsOfInstance`, the SMART_ORG_STATION_LINUX_USERS gate) and
+// rejected otherwise; the spawn step-up (console gate + one-time nonce +
+// `issueUnlockToken('spawn')` HMAC-verified upstream) is unchanged.
 import { NextRequest, NextResponse } from 'next/server'
 import {
   getConsoleGate,
@@ -25,7 +29,8 @@ import {
 import { getConsoleInstance } from '@/lib/console/instances'
 import { logConsoleAudit } from '@/lib/console/audit'
 import { getChains, getRoles, ConsoleUpstreamError } from '@/lib/console/client'
-import { consoleWriteFetch, clientIp } from '../_lib'
+import { consoleWriteFetch, clientIp, isValidStation } from '../_lib'
+import { stationsOfInstance } from '@/lib/console/station-move/schedule'
 import { newSessionErrorMessage } from '@/app/dashboard/chat/components/new-session/strings'
 
 export const dynamic = 'force-dynamic'
@@ -37,6 +42,10 @@ interface NewBody {
   /** کارت ۶۲: نمونه‌ی هدف — بی این فیلد (UI کارت ۶۶ هنوز نمی‌فرستدش)
    * پیش‌فرض نمونه‌ی پیش‌فرض/پس‌روی‌سازگار است. */
   instance?: string
+  /** A3: ایستگاهِ دلخواه برای spawn — اختیاری. فقط وقتی در فهرست ایستگاه‌های
+   * مجازِ instance ی caller باشد پذیرفته می‌شود؛ وگرنه reject (400). بی این
+   * فیلد رفتار امروز (ایستگاه از زنجیره/نقش) بیت‌به‌بیت حفظ می‌شود. */
+  station?: string
 }
 
 /** Upstream HTTP statuses this route trusts and forwards as-is (`wake`'s
@@ -111,6 +120,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, configured: false, error: 'کنسول تنظیم نشده است' })
   }
 
+  // A3: `station` اختیاری — فقط اگر (الف) فرمت معتبر داشته باشد و (ب) در
+  // فهرست ایستگاه‌های مجازِ همین instance باشد (stationsOfInstance همان
+  // gate ی SMART_ORG_STATION_LINUX_USERS است که move-targets استفاده می‌کند).
+  // step-up کلاس spawn + OWNER همین‌جا برقرار است: گیت کنسول (OWNER/PlatformAdmin
+  // یا عضوِ دارای linuxUser با دستگاه pin‌شده) + nonce یک‌بارمصرف + issueUnlockToken
+  // ('spawn') که خودِ session-console HMAC آن را verify می‌کند — مکانیزم تازه‌ای
+  // ساخته نمی‌شود، همان chain موجود است. ایستگاه نامعتبر ⇒ reject، هرگز حدس.
+  const station = body?.station?.trim() || null
+  if (station) {
+    const allowedStations = stationsOfInstance(instanceKey).map((s) => s.id)
+    if (!isValidStation(station) || !allowedStations.includes(station)) {
+      await audit('DENY', upperCode, { code: upperCode, reason: 'station_not_allowed', station, instance: instanceKey, scope: gate.scope.kind })
+      return NextResponse.json(
+        { success: false, code: 'station_not_allowed', error: newSessionErrorMessage('station_not_allowed') },
+        { status: 400 }
+      )
+    }
+  }
+
   // کلیدِ قفل به نمونه هم مقید است — دو کاربرِ نمونه‌های جداگانه با کدِ
   // تصادفاً یکسان نباید قفل همدیگر را بگیرند.
   const lockKey = `${instanceKey}:${upperCode}`
@@ -147,21 +175,23 @@ export async function POST(req: NextRequest) {
     }
 
     if (chain.self && chain.self.station && chain.self.id) {
-      // مسیر wake (م‌۷: عضوِ زنده یا نیمه‌کاره).
-      const station = chain.self.station
+      // مسیر wake (م‌۷: عضوِ زنده یا نیمه‌کاره). ایستگاه همیشه از زنجیره
+      // می‌آید — `station` ی کلاینت روی این مسیر بی‌اثر است (سشنِ موجود
+      // همان ایستگاهِ خودش را دارد).
+      const wakeStation = chain.self.station
       const short = chain.self.id
-      const { status, json } = await consoleWriteFetch(instance, `/sessions/${station}/${short}/wake`, unlockToken as string, {})
+      const { status, json } = await consoleWriteFetch(instance, `/sessions/${wakeStation}/${short}/wake`, unlockToken as string, {})
       await audit(status === 200 ? 'OK' : 'ERROR', upperCode, {
         code: upperCode,
         mode: 'wake',
-        station,
+        station: wakeStation,
         short,
         upstreamStatus: status,
         instance: instanceKey,
         scope: gate.scope.kind,
       })
       if (status === 200) {
-        return NextResponse.json({ success: true, mode: 'wake', station, short, woken: json?.woken === true })
+        return NextResponse.json({ success: true, mode: 'wake', station: wakeStation, short, woken: json?.woken === true })
       }
       const upstreamCode = (json?.error as string) ?? 'unknown'
       const httpStatus = KNOWN_ERROR_STATUSES.has(status) ? status : 502
@@ -195,7 +225,14 @@ export async function POST(req: NextRequest) {
     }
     const prompt = firstTurnHint || (roleLabel ? `نقش «${roleLabel}» را ادامه بده.` : 'کارتابل نقش را بخوان و ادامه بده.')
 
-    const { status, json } = await consoleWriteFetch(instance, `/chains/${upperCode}/successor`, unlockToken as string, { prompt })
+    const { status, json } = await consoleWriteFetch(instance, `/chains/${upperCode}/successor`, unlockToken as string, {
+      prompt,
+      // A3: فقط وقتی کاربر ایستگاه انتخاب کرده — بی این فیلد بدنه‌ی upstream
+      // بیت‌به‌بیت همان امروز است (session-console هنوز این فیلد را نمی‌خواند؛
+      // ایستگاه از respawnFlags عضو مرده می‌آید). ارسالش امن است چون همین
+      // route آن را در فهرست ایستگاه‌های مجازِ instance validate کرده است.
+      ...(station ? { station } : {}),
+    })
     await audit(status === 200 ? 'OK' : 'ERROR', upperCode, {
       code: upperCode,
       mode: 'successor',

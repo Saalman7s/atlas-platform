@@ -55,6 +55,11 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, instances = []
   const [rolesState, setRolesState] = useState<RolesFetchState>({ phase: 'loading' })
   const [search, setSearch] = useState('')
   const [selectedCode, setSelectedCode] = useState<string | null>(null)
+  // A3: ایستگاهِ دلخواه — null یعنی «همان ایستگاه قبلی» (رفتار امروز).
+  // فهرست از `GET /api/console/move-targets?instance=…` می‌آید که فقط
+  // ایستگاه‌های مجازِ همان instance را برمی‌گرداند.
+  const [stations, setStations] = useState<Array<{ id: string; label: string }>>([])
+  const [selectedStation, setSelectedStation] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [stepUp, setStepUp] = useState<ConsoleVerbClass | null>(null)
   const [result, setResult] = useState<NewSessionResult | null>(null)
@@ -94,6 +99,34 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, instances = []
     }
   }, [open, multiInstance, selectedInstance])
 
+  // A3: فهرست ایستگاه‌های مجازِ نمونه‌ی انتخاب‌شده — همان route ای که
+  // move-targets برای «انتقال» استفاده می‌کند؛ `allStations` فقط برای OWNER
+  // می‌آید، `targets` همیشه فقط ایستگاه‌های مجازِ همان instance است.
+  useEffect(() => {
+    if (!open || !selectedInstance) return
+    let cancelled = false
+    fetch(`/api/console/move-targets?instance=${encodeURIComponent(selectedInstance)}&station=none&short=`)
+      .then(async (res) => {
+        const data = (await res.json().catch(() => null)) as
+          | { success?: boolean; targets?: Array<{ id: string; label: string }> }
+          | null
+        if (cancelled) return
+        if (!data?.success || !Array.isArray(data.targets)) {
+          setStations([])
+          return
+        }
+        // `targets` ایستگاهِ فعلی (`none`) را حذف کرده — چون `none` ایستگاه
+        // واقعی نیست، همه‌ی ایستگاه‌های مجاز همین‌جا هستند.
+        setStations(data.targets)
+      })
+      .catch(() => {
+        if (!cancelled) setStations([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, selectedInstance])
+
   function reset() {
     setSearch('')
     setSelectedCode(null)
@@ -101,6 +134,9 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, instances = []
     setStepUp(null)
     setResult(null)
     setRolesState({ phase: 'loading' })
+    // A3: انتخاب ایستگاه هم با هر بازشدن تازه می‌شود.
+    setStations([])
+    setSelectedStation(null)
     // کارت ۶۶: reset انتخاب نمونه — اگر تک‌نمونه است، بازسازی می‌کنیم.
     setSelectedInstance(multiInstance ? null : (instances[0] ?? null))
   }
@@ -108,8 +144,9 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, instances = []
   function start(code: string) {
     setError(null)
     // کارت ۶۶: instance اختیاری — فقط وقتی چند نمونه هست.
+    // A3: station اختیاری — فقط وقتی کاربر یکی انتخاب کرده.
     mutation.mutate(
-      { code, instance: selectedInstance ?? undefined },
+      { code, instance: selectedInstance ?? undefined, station: selectedStation ?? undefined },
       {
         onSuccess: (data) => {
           setResult(data)
@@ -230,6 +267,37 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, instances = []
                   })
                 )}
               </div>
+
+              {/* A3: انتخابگر ایستگاه — فقط وقتی فهرست ایستگاه‌های مجاز آمده
+               * و نقش انتخاب شده؛ بی انتخاب = رفتار امروز (ایستگاه قبلی). */}
+              {selectedCode && stations.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <p dir="auto" className="text-sm text-muted-foreground">
+                    {t.chooseStation}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant={selectedStation === null ? 'secondary' : 'outline'}
+                      disabled={busy}
+                      onClick={() => setSelectedStation(null)}
+                    >
+                      {t.defaultStation}
+                    </Button>
+                    {stations.map((station) => (
+                      <Button
+                        key={station.id}
+                        size="sm"
+                        variant={selectedStation === station.id ? 'secondary' : 'outline'}
+                        disabled={busy}
+                        onClick={() => setSelectedStation(station.id)}
+                      >
+                        {station.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </>
           )}
 
