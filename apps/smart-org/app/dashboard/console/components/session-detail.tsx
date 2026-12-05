@@ -190,7 +190,7 @@ export function SessionDetail({ row, onBack, onSessionMutated }: SessionDetailPr
           <div className="overflow-hidden">
             <p className="truncate text-sm font-medium text-foreground">{row.name ?? row.sessionId}</p>
             <p dir="auto" className="text-[0.6875rem] text-muted-foreground">
-              {row.station} · {stateLabelFa(row.state)} · {relativeTimeFa(row.startedAt)}
+              {row.stationLabel ?? row.station} · {stateLabelFa(row.state)} · {relativeTimeFa(row.startedAt)}
             </p>
           </div>
         </div>

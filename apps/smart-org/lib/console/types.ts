@@ -17,6 +17,8 @@ export type ConsoleSessionKind = 'interactive' | 'background' | string
  * error channel). */
 export interface ConsoleSessionRow {
   station: string
+  /** Persian label for display; API paths continue using the station key. */
+  stationLabel?: string
   /** which session-console INSTANCE this row came from (کارت ۶۱'s
    * `getSessionsFor` fan-out) — absent on a row from a plain single-
    * instance `getSessions()` call. Instance ≠ station (کارت ۶۱'s 🔴

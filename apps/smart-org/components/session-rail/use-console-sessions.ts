@@ -154,5 +154,5 @@ export function useConsoleSessions(): ConsoleSessionsState {
 
 /** متنِ «ایستگاه X در دسترس نیست» — از رشته‌های موجودِ کنسول، نه نسخه‌ی دوم. */
 export function stationErrorText(row: ConsoleSessionRow): string {
-  return `${consoleStrings.stationErrorPrefix} «${row.station}» ${consoleStrings.stationErrorSuffix}`
+  return `${consoleStrings.stationErrorPrefix} «${row.stationLabel ?? row.station}» ${consoleStrings.stationErrorSuffix}`
 }

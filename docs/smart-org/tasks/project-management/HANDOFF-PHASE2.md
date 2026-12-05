@@ -14,7 +14,7 @@
 | ۱۸ | Custom Field `atlas_app` + استخراج قطعی ۲۲۱ ردیف باز از ۱۳ اپ ⇒ `docs/core/ops/tasks/atlas-tasks.json` | ✅ (Ollama کار می‌کند ولی برای idempotency استفاده نشد) | ddcf0330 |
 | ۱۸b | `import-atlas-tasks.mjs` (فقط ساخت، هرگز ویرایش/حذف) + selftest | ✅ روی dev اجرا شده (`task-find --app mizban` تسک‌ها را نشان می‌دهد) — شمار per-app را جانشین یک بار با dry-run بسنجد | 3aaffad0 |
 | ۱۹-سند | `TASK_MANAGEMENT.md` | ✅ | bae5f595 |
-| ۱۹-ابزار | `ledger.sh claim --task`، کامنت add-session، `task-find` | 🟡 کارگر پیش از تست خودش متوقف شد (روی prompt ی پاک‌سازی /tmp). مدیر: `bash -n`، `open`، `task-find` سبز. **مانده:** تست claim --task/add-session روی فایل دفتر آزمایشی (نه sessions.jsonl) + حذف کامنت آزمایشی؛ پاک‌سازی فایل‌های موقت تست کارگر در `/tmp` (فقط مسیر خود تست) | 7c1bc7c8 |
+| ۱۹-ابزار | `ledger.sh claim --task`، کامنت add-session، `task-find` | ✅ SMO-M74 (۱۴۰۵/۰۹/۱۴): تست claim --task/add-session روی دفتر آزمایشی سبز؛ کامنت‌های آزمایشی (lab) و فایل‌های موقت /tmp پاک شدند. تله: دو بنچ جدا (lab 192.168.2.9:8085 و محلی erp-dev-frappe) — یک لحظه TS-2026-00002 محلی حذف و با نام دقیق بازگردانده شد (rollup تأیید: TASK-2026-00001 3000/2468/2/1) | 7c1bc7c8 |
 | ۱۷ | بسته‌ی prod برای CORE | ⏳ پایین |
 | ۲۰ | تست مرورگر یک‌باره روی 3019 | ⏳ پس از sync ی 3019 |
 

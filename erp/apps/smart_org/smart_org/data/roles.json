@@ -1,0 +1,81 @@
+{
+  "source": "docs/core/ops/ledger/roles.json",
+  "roles": [
+    {
+      "code": "AAT",
+      "label": "پنل آتیلیس"
+    },
+    {
+      "code": "AIP",
+      "label": "پلتفرم چاپ"
+    },
+    {
+      "code": "BZR",
+      "label": "بازار"
+    },
+    {
+      "code": "CEO",
+      "label": "دفتر مدیرعامل"
+    },
+    {
+      "code": "CORE",
+      "label": "مشترک پلتفرم"
+    },
+    {
+      "code": "ETB",
+      "label": "اعتبار"
+    },
+    {
+      "code": "EXC",
+      "label": "مدیر بهره‌وری و تعالی سازمانی"
+    },
+    {
+      "code": "KNB",
+      "label": "مدیر دانش‌بنیان و همکاری شریف"
+    },
+    {
+      "code": "KPX",
+      "label": "کالاپیکس"
+    },
+    {
+      "code": "LEG",
+      "label": "مدیر حقوقی و قرارداد"
+    },
+    {
+      "code": "HRM",
+      "label": "مدیر منابع انسانی"
+    },
+    {
+      "code": "MZB",
+      "label": "میزبان"
+    },
+    {
+      "code": "ORG",
+      "label": "مدیر توسعه‌ی سازمان"
+    },
+    {
+      "code": "PAY",
+      "label": "حقوق و دستمزد"
+    },
+    {
+      "code": "PMO",
+      "label": "دفتر مدیریت پروژه"
+    },
+    {
+      "code": "SHB",
+      "label": "شبکه"
+    },
+    {
+      "code": "SMO",
+      "label": "سازمان هوشمند"
+    },
+    {
+      "code": "UZF",
+      "label": "آنبوردینگ یوزیفای"
+    },
+    {
+      "code": "VKL",
+      "label": "وکالت‌خانه"
+    }
+  ]
+}

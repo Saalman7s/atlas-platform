@@ -36,10 +36,10 @@ function parseStations(raw) {
     if (!dir) {
       throw new Error(`station "${key}" has an empty directory`);
     }
-    // SMO-M66: `gapcode:<GAPCODE_HOME>` = a GapCode station (lib/gapcode.js); kept verbatim.
-    const isGapcode = dir.startsWith('gapcode:');
-    const absoluteDir = isGapcode ? `gapcode:${path.resolve(dir.slice('gapcode:'.length))}` : path.resolve(dir);
-    const statDir = isGapcode ? absoluteDir.slice('gapcode:'.length) : absoluteDir;
+    // App-server stations keep their runtime prefix while validating the home directory.
+    const runtimePrefix = ['gapcode:', 'codex:'].find((prefix) => dir.startsWith(prefix));
+    const absoluteDir = runtimePrefix ? `${runtimePrefix}${path.resolve(dir.slice(runtimePrefix.length))}` : path.resolve(dir);
+    const statDir = runtimePrefix ? absoluteDir.slice(runtimePrefix.length) : absoluteDir;
     try {
       const stat = fs.statSync(statDir);
       if (!stat.isDirectory()) {
