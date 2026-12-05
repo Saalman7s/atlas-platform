@@ -1,0 +1,12 @@
+[build-system]
+requires = ["flit_core>=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "smart_org"
+version = "0.1.0"
+description = "Smart Org ERP tenant bootstrap and AI usage rollups"
+authors = [{name = "Aatilis"}]
+requires-python = ">=3.10"
+dependencies = ["frappe"]
+license = {text = "MIT"}

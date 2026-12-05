@@ -2,7 +2,7 @@
 
 /**
  * SMO-M66 — a station whose `SESSION_CONSOLE_STATIONS` dir is written
- * `gapcode:<GAPCODE_HOME>` runs on GapCode instead of Claude Code. Its
+ * `gapcode:<home>` or `codex:<home>` runs through an app-server daemon. Its
  * sessions come from GapCode's local app-server daemon (the same daemon the
  * GapCode TUI talks to), over the daemon's unix socket with JSON-RPC on a
  * websocket. Rows are shaped like `claude agents` rows so the panel needs no
@@ -20,14 +20,24 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { ollamaContextConfig } = require('./ollama-context');
 
-const PREFIX = 'gapcode:';
+const PREFIXES = ['gapcode:', 'codex:'];
 
 function isGapcodeDir(dir) {
-  return typeof dir === 'string' && dir.startsWith(PREFIX);
+  return typeof dir === 'string' && dir.startsWith('gapcode:');
+}
+
+function isAppServerDir(dir) {
+  return typeof dir === 'string' && PREFIXES.some((prefix) => dir.startsWith(prefix));
+}
+
+function appServerBackend(dir) {
+  return typeof dir === 'string' && dir.startsWith('codex:') ? 'codex' : 'gapcode';
 }
 
 function gapcodeHome(dir) {
-  return dir.slice(PREFIX.length);
+  const prefix = PREFIXES.find((candidate) => typeof dir === 'string' && dir.startsWith(candidate));
+  if (!prefix) throw new Error('app_server_station_prefix_invalid');
+  return dir.slice(prefix.length);
 }
 
 function socketPath(home) {
@@ -217,7 +227,7 @@ function readGapcodeContextTokens(rolloutPath) {
 
 const STATE_MAP = { active: 'working', idle: 'idle', notLoaded: 'done', systemError: 'failed' };
 
-function toRow(thread, loaded) {
+function toRow(thread, loaded, backend) {
   const statusType = (thread.status && thread.status.type) || 'notLoaded';
   const live = loaded.has(thread.id) || statusType === 'active' || statusType === 'idle';
   const row = {
@@ -226,7 +236,7 @@ function toRow(thread, loaded) {
     name: thread.name || thread.preview || undefined,
     cwd: thread.cwd,
     kind: 'background',
-    backend: 'gapcode',
+    backend,
     startedAt: typeof thread.createdAt === 'number' ? thread.createdAt * 1000 : undefined,
     lastActivityAt: typeof thread.updatedAt === 'number' ? thread.updatedAt * 1000 : undefined,
     state: STATE_MAP[statusType] || statusType,
@@ -248,7 +258,7 @@ async function listGapcodeAgents(dir, limit = 100) {
         call('thread/loaded/list', {}),
       ]);
       const loaded = new Set((loadedRes && loadedRes.data) || []);
-      return ((list && list.data) || []).map((t) => toRow(t, loaded));
+      return ((list && list.data) || []).map((t) => toRow(t, loaded, appServerBackend(dir)));
     });
     return { ok: true, agents };
   } catch (err) {
@@ -398,8 +408,108 @@ async function gapcodeStop(dir, sessionId) {
   });
 }
 
+function readGapcodeProfile(dir) {
+  const home = gapcodeHome(dir);
+  const raw = fs.readFileSync(path.join(home, 'config.toml'), 'utf8');
+  const model = /^model\s*=\s*"([^"\n]+)"\s*$/m.exec(raw)?.[1];
+  const provider = /^model_provider\s*=\s*"([^"\n]+)"\s*$/m.exec(raw)?.[1];
+  if (!model || !provider || !new RegExp(`^\\[model_providers\\.${provider.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\]$`, 'm').test(raw)) {
+    throw new Error('gapcode_station_profile_invalid');
+  }
+  const context = /^model_context_window\s*=\s*(\d+)\s*$/m.exec(raw)?.[1];
+  const autoCompact = /^model_auto_compact_token_limit\s*=\s*(\d+)\s*$/m.exec(raw)?.[1];
+  return {
+    model,
+    provider,
+    config: context ? {
+      model_context_window: Number(context),
+      ...(autoCompact ? { model_auto_compact_token_limit: Number(autoCompact) } : {}),
+    } : undefined,
+  };
+}
+
+/** Wakes a non-running app-server thread without starting a turn. */
+async function gapcodeWake(dir, short) {
+  const row = await findThread(dir, short);
+  if (!row) return { ok: false, error: 'session_not_found' };
+  if (row.state === 'working') return { ok: false, error: 'session_running' };
+  return withDaemon(gapcodeHome(dir), async (call) => {
+    const before = await call('thread/read', { threadId: row.sessionId });
+    const provider = before?.thread?.modelProvider;
+    const contextConfig = ollamaContextConfig(provider);
+    await call('thread/resume', {
+      threadId: row.sessionId,
+      approvalPolicy: 'never',
+      sandbox: 'danger-full-access',
+      excludeTurns: true,
+      ...(contextConfig ? { config: contextConfig } : {}),
+    });
+    const loaded = await call('thread/loaded/list', {});
+    if (!(loaded?.data || []).includes(row.sessionId)) return { ok: false, error: 'wake_not_confirmed' };
+    return { ok: true, state: 'idle' };
+  });
+}
+
+/**
+ * Creates a new app-server thread from a bounded transcript excerpt. A
+ * different runtime cannot import the source's tool state or native rollout, so this is an
+ * explicit context transfer; the source remains available for rollback.
+ */
+async function gapcodeTransfer(dir, { name, cwd, sourceStation, sourceShort, messages }) {
+  if (!Array.isArray(messages) || messages.length === 0) throw new Error('transfer_transcript_empty');
+  const profile = readGapcodeProfile(dir);
+  const chunks = [];
+  let remaining = 64_000;
+  for (const item of messages.slice(-60)) {
+    if (!item || !['user', 'assistant'].includes(item.type) || typeof item.text !== 'string') continue;
+    const text = item.text.trim();
+    if (!text || remaining <= 0) continue;
+    const block = `${item.type === 'user' ? 'USER' : 'ASSISTANT'}${item.timestamp ? ` (${item.timestamp})` : ''}:\n${text}`;
+    const clipped = block.slice(0, remaining);
+    chunks.push(clipped);
+    remaining -= clipped.length;
+  }
+  if (!chunks.length) throw new Error('transfer_transcript_empty');
+  const prompt = [
+    `این گفتگو از ایستگاه ${sourceStation}، سشن ${sourceShort} به ایستگاه ${appServerBackend(dir)} منتقل شده است.`,
+    'متن زیر گزیده‌ای از پیام‌های گفتگو است؛ وضعیت ابزارها، فایل‌های باز و پردازش‌های سشن مبدأ منتقل نشده‌اند. آخرین درخواست حل‌نشده را از متن تشخیص بده، ادامه را با همین محدودیت انجام بده و دربارهٔ انتقال ادعای حفظ وضعیت ابزارها نکن.',
+    '--- آغاز تاریخچه ---',
+    chunks.join('\n\n'),
+    '--- پایان تاریخچه ---',
+  ].join('\n\n');
+
+  return withDaemon(gapcodeHome(dir), async (call) => {
+    const started = await call('thread/start', {
+      cwd,
+      modelProvider: profile.provider,
+      model: profile.model,
+      approvalPolicy: 'never',
+      sandbox: 'danger-full-access',
+      ...(profile.config ? { config: profile.config } : {}),
+    });
+    const thread = started?.thread;
+    if (!thread?.id) throw new Error('transfer_thread_start_failed');
+    await call('thread/name/set', { threadId: thread.id, name });
+    await call('turn/start', {
+      threadId: thread.id,
+      input: [{ type: 'text', text: prompt, text_elements: [] }],
+      approvalPolicy: 'never',
+    });
+    return {
+      sessionId: thread.id,
+      shortId: thread.id.replace(/-/g, '').slice(0, 8),
+      provider: profile.provider,
+      model: profile.model,
+      idle: false,
+      sourcePreserved: true,
+      transferMode: 'transcript_context',
+    };
+  }, 60_000);
+}
+
 module.exports = {
   isGapcodeDir,
+  isAppServerDir,
   gapcodeHome,
   withDaemon,
   listGapcodeAgents,
@@ -407,5 +517,7 @@ module.exports = {
   gapcodeTranscript,
   gapcodeSend,
   gapcodeStop,
+  gapcodeWake,
+  gapcodeTransfer,
   readGapcodeContextTokens,
 };

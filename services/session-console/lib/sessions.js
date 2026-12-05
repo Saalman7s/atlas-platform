@@ -5,7 +5,7 @@ const { readJobState } = require('./session-state');
 const { assertContains } = require('./path-guard');
 const { readContextTokens } = require('./context-tokens');
 const { effectiveActivity } = require('./effective-activity');
-const { isGapcodeDir, listGapcodeAgents } = require('./gapcode');
+const { isAppServerDir, listGapcodeAgents } = require('./gapcode');
 
 /**
  * `GET /sessions`'s logic: for every station, `claude agents --json --all`
@@ -23,7 +23,7 @@ async function listAllSessions(claudeBin, stations) {
   const rows = [];
   const results = await Promise.all(
     Array.from(stations.entries()).map(async ([station, dir]) => {
-      const result = isGapcodeDir(dir) ? await listGapcodeAgents(dir) : await listAgents(claudeBin, dir);
+      const result = isAppServerDir(dir) ? await listGapcodeAgents(dir) : await listAgents(claudeBin, dir);
       return { station, dir, result };
     })
   );
@@ -38,7 +38,7 @@ async function listAllSessions(claudeBin, stations) {
       // Only `background` sessions have an `id` / job directory
       // (DESIGN.md §۲: "id/state فقط برای background"); `interactive`
       // sessions have nothing under jobs/ to enrich from.
-      if (agent.backend !== 'gapcode' && agent.kind === 'background' && typeof agent.id === 'string') {
+      if (!['gapcode', 'codex'].includes(agent.backend) && agent.kind === 'background' && typeof agent.id === 'string') {
         try {
           const state = readJobState(dir, agent.id);
           if (state) {

@@ -79,8 +79,8 @@ function CompactRow({ row, active, onSelect, showInstance, handedOff, onResume }
   // SMO-M36/C: اندازه‌ی context — نبودِ عدد ⇒ هیچ چیز
   const ctx = contextSize(row.contextTokens)
   const stationLabel = showInstance && row.instance
-    ? `${row.station} · ${row.instance}`
-    : row.station
+    ? `${row.stationLabel ?? row.station} · ${row.instance}`
+    : row.stationLabel ?? row.station
 
   const rowEl = (
     <TooltipProvider>
@@ -241,7 +241,7 @@ function SidebarSessionsInner({ forceShow = false }: { forceShow?: boolean }) {
         ))}
         {stationErrors.map((row) => (
           <p key={`se:${row.station}`} dir="auto" className="px-2.5 py-0.5 text-xs text-destructive">
-            {row.station}
+            {row.stationLabel ?? row.station}
           </p>
         ))}
 

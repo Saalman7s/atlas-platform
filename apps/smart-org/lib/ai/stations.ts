@@ -33,6 +33,30 @@ export function getConfiguredClaudeStations(): ClaudeStation[] {
   return stations
 }
 
+/** Stations available to the session console, independent of Claude chat routing. */
+export function getConfiguredConsoleStations(): ClaudeStation[] {
+  const raw = process.env.SMART_ORG_CONSOLE_STATIONS
+  if (!raw) return []
+
+  const stations: ClaudeStation[] = []
+  for (const entry of raw.split(',')) {
+    const trimmed = entry.trim()
+    if (!trimmed) continue
+    const sep = trimmed.indexOf(':')
+    if (sep <= 0) continue
+    const id = trimmed.slice(0, sep).trim()
+    const label = trimmed.slice(sep + 1).trim() || id
+    if (id) stations.push({ id, label })
+  }
+  return stations
+}
+
+export function getConsoleStationLabel(id: string): string {
+  return getConfiguredConsoleStations().find((station) => station.id === id)?.label
+    ?? getConfiguredClaudeStations().find((station) => station.id === id)?.label
+    ?? id
+}
+
 export function isKnownClaudeStation(id: string): boolean {
   return getConfiguredClaudeStations().some((s) => s.id === id)
 }

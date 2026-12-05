@@ -440,7 +440,7 @@ async function handleTranscript(req, res, station, short, query) {
   }
 
   const dir = STATIONS.get(station);
-  if (gapcode.isGapcodeDir(dir)) {
+  if (gapcode.isAppServerDir(dir)) {
     try {
       const thread = await gapcode.findThread(dir, short);
       if (!thread) {
@@ -939,6 +939,24 @@ async function handleSubagents(req, res, station, short) {
  * treats it as `session_not_found`.
  */
 async function loadMovabilityRow(dir, short) {
+  if (gapcode.isAppServerDir(dir)) {
+    try {
+      const row = await gapcode.findThread(dir, short);
+      if (!row) return null;
+      return {
+        row,
+        rawState: { state: row.state, sessionId: row.sessionId, cwd: row.cwd },
+        state: row.state,
+        detail: row.detail,
+        startedAt: row.startedAt,
+        stopped: row.state === 'stopped',
+        subagents: [],
+      };
+    } catch (err) {
+      console.error(`[session-console] move: GapCode lookup failed for ${short}: ${err.message}`);
+      return null;
+    }
+  }
   let listResult;
   try {
     listResult = await listAgents(CLAUDE_RUNNER_BIN, dir);
@@ -989,6 +1007,54 @@ async function loadMovabilityRow(dir, short) {
     stopped: state.state === 'stopped',
     subagents,
   };
+}
+
+async function moveToStation({ from, to, short, loaded }) {
+  const fromDir = STATIONS.get(from);
+  const toDir = STATIONS.get(to);
+  if (!fromDir || !toDir) return { ok: false, error: 'unknown_station' };
+  if (!gapcode.isAppServerDir(toDir)) {
+    if (gapcode.isAppServerDir(fromDir)) return { ok: false, error: 'app_server_to_claude_move_unsupported' };
+    return moveSession({
+      claudeBin: CLAUDE_RUNNER_BIN,
+      stations: STATIONS,
+      from,
+      to,
+      row: loaded.row,
+      state: loaded.rawState,
+      continuePrompt: config.moveContinuePromptTemplate(from, to),
+    });
+  }
+
+  const sessionId = loaded.rawState?.sessionId || loaded.row?.sessionId;
+  const cwd = loaded.rawState?.cwd || loaded.row?.cwd;
+  if (!sessionId || !cwd) return { ok: false, error: 'missing_session_metadata' };
+
+  let messages;
+  try {
+    if (gapcode.isAppServerDir(fromDir)) {
+      messages = await gapcode.gapcodeTranscript(fromDir, sessionId, 60);
+    } else {
+      const transcriptPath = loaded.rawState?.linkScanPath;
+      if (typeof transcriptPath !== 'string' || !transcriptPath) return { ok: false, error: 'missing_transcript_path' };
+      messages = await tailMessages(assertContains(fromDir, transcriptPath), 60);
+    }
+  } catch (err) {
+    return { ok: false, error: `transfer_transcript_failed: ${err.message}` };
+  }
+
+  try {
+    const result = await gapcode.gapcodeTransfer(toDir, {
+      name: loaded.row.name || `انتقال از ${from} (${short})`,
+      cwd,
+      sourceStation: from,
+      sourceShort: short,
+      messages,
+    });
+    return { ok: true, ...result };
+  } catch (err) {
+    return { ok: false, error: err.message || 'gapcode_transfer_failed' };
+  }
 }
 
 // --- Write verbs (card 30) ---------------------------------------------------
@@ -1057,7 +1123,7 @@ async function handleMessage(req, res, station, short) {
 
   const dir = STATIONS.get(station);
 
-  if (gapcode.isGapcodeDir(dir)) {
+  if (gapcode.isAppServerDir(dir)) {
     try {
       sendJson(res, 200, await gapcode.gapcodeSend(dir, target.sessionId, text, mode));
     } catch (err) {
@@ -1316,7 +1382,7 @@ async function handleStop(req, res, station, short) {
   const confirmWorking = body.confirmWorking === true;
 
   const dir = STATIONS.get(station);
-  if (gapcode.isGapcodeDir(dir)) {
+  if (gapcode.isAppServerDir(dir)) {
     try {
       const thread = await gapcode.findThread(dir, short);
       if (!thread) {
@@ -1401,15 +1467,7 @@ async function runQueuedMove(station, to, short, dir) {
       return;
     }
 
-    const result = await moveSession({
-      claudeBin: CLAUDE_RUNNER_BIN,
-      stations: STATIONS,
-      from: station,
-      to,
-      row: loaded.row,
-      state: loaded.rawState,
-      continuePrompt: config.moveContinuePromptTemplate(station, to),
-    });
+    const result = await moveToStation({ from: station, to, short, loaded });
 
     if (!result.ok) {
       recordMove({
@@ -1432,6 +1490,8 @@ async function runQueuedMove(station, to, short, dir) {
       sessionId: result.sessionId,
       idle: result.idle,
       archiveError: result.archiveError,
+      sourcePreserved: result.sourcePreserved,
+      transferMode: result.transferMode,
     });
   } catch (err) {
     console.error(`[session-console] move ${moveKey} -> ${to}: unhandled error: ${err.stack || err.message}`);
@@ -1538,15 +1598,7 @@ async function handleMove(req, res, station, short) {
 
   let result;
   try {
-    result = await moveSession({
-      claudeBin: CLAUDE_RUNNER_BIN,
-      stations: STATIONS,
-      from: station,
-      to,
-      row: loaded.row,
-      state: loaded.rawState,
-      continuePrompt: config.moveContinuePromptTemplate(station, to),
-    });
+    result = await moveToStation({ from: station, to, short, loaded });
   } catch (err) {
     moveLocks.delete(moveKey);
     console.error(`[session-console] move ${moveKey} -> ${to}: unhandled error: ${err.stack || err.message}`);
@@ -1577,6 +1629,8 @@ async function handleMove(req, res, station, short) {
     sessionId: result.sessionId,
     idle: result.idle,
     archiveError: result.archiveError,
+    sourcePreserved: result.sourcePreserved,
+    transferMode: result.transferMode,
   });
   sendJson(res, 200, {
     moved: true,
@@ -1585,6 +1639,9 @@ async function handleMove(req, res, station, short) {
     short,
     sessionId: result.sessionId,
     idle: result.idle,
+    shortId: result.shortId,
+    sourcePreserved: result.sourcePreserved,
+    transferMode: result.transferMode,
   });
 }
 
@@ -1951,6 +2008,23 @@ async function handleWake(req, res, station, short) {
       availableMb,
       requiredMb: config.wakeMinAvailableMb,
     });
+    return;
+  }
+
+  const stationDir = STATIONS.get(station);
+  if (gapcode.isAppServerDir(stationDir)) {
+    try {
+      const result = await gapcode.gapcodeWake(stationDir, short);
+      if (!result.ok) {
+        const status = result.error === 'session_not_found' ? 404 : result.error === 'session_running' ? 409 : 502;
+        sendJson(res, status, { error: result.error });
+        return;
+      }
+      sendJson(res, 200, { woken: true, state: result.state });
+    } catch (err) {
+      console.error(`[session-console] GapCode wake error for ${station}/${short}: ${err.message}`);
+      sendJson(res, 500, { error: 'internal_error' });
+    }
     return;
   }
 

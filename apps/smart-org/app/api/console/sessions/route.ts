@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getConsoleGate, consoleNotFound, assertInstanceInScope, instancesInScope } from '@/lib/console/auth'
 import { logConsoleAudit } from '@/lib/console/audit'
 import { getSessionsFor, ConsoleUpstreamError } from '@/lib/console/client'
+import { getConsoleStationLabel } from '@/lib/ai/stations'
 
 export const dynamic = 'force-dynamic'
 
@@ -80,7 +81,17 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, configured: true, sessions, failed: responseFailedArray, instances: instanceKeys })
+    const labelledSessions = sessions.map((row) => ({
+      ...row,
+      stationLabel: getConsoleStationLabel(row.station),
+    }))
+    return NextResponse.json({
+      success: true,
+      configured: true,
+      sessions: labelledSessions,
+      failed: responseFailedArray,
+      instances: instanceKeys,
+    })
   } catch (error) {
     await audit('ERROR', { message: error instanceof Error ? error.message : String(error) })
     if (error instanceof ConsoleUpstreamError) {

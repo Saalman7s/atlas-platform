@@ -10,7 +10,7 @@
 // (`saeed`) — that is what `getStationLinuxUser(id) === null` means here.
 
 import { db } from '@/lib/db'
-import { getConfiguredClaudeStations, getStationLinuxUser } from '@/lib/ai/stations'
+import { getConfiguredClaudeStations, getConfiguredConsoleStations, getStationLinuxUser } from '@/lib/ai/stations'
 
 export interface StationRef {
   id: string
@@ -37,8 +37,9 @@ export interface ScheduleRow {
  * `tech01` owns only `tech01` and `tech01-redman`.
  */
 export function stationsOfInstance(linuxUser: string): StationRef[] {
-  const all = getConfiguredClaudeStations()
-  return all
+  const all = [...getConfiguredClaudeStations(), ...getConfiguredConsoleStations()]
+  const unique = new Map(all.map((station) => [station.id, station]))
+  return [...unique.values()]
     .filter((s) => {
       const mapped = getStationLinuxUser(s.id)
       // null means "no mapping" ⇒ owned by default instance `saeed`
