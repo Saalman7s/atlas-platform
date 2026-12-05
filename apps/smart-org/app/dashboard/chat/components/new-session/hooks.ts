@@ -54,6 +54,9 @@ export interface NewSessionInput {
   code: string
   /** کارت ۶۶: اختیاری — فقط وقتی چند نمونه در دامنه است. */
   instance?: string
+  /** A3: اختیاری — ایستگاهِ دلخواه برای spawn؛ سرور آن را در فهرست ایستگاه‌های
+   * مجازِ instance validate می‌کند (وگرنه 400 `station_not_allowed`). */
+  station?: string
 }
 
 export type NewSessionResult =
