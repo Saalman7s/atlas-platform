@@ -1794,16 +1794,27 @@ async function handleSuccessor(req, res, code) {
     return;
   }
 
+  // A3: optional preferred station from the panel. The panel already
+  // validated it against the caller instance's allowed list; here it is
+  // re-checked against this service's own closed-vocabulary STATIONS map
+  // (planSuccessor returns `invalid_station` otherwise). Never a
+  // pass-through: an unknown value is a 400, not a guess.
+  const preferredStation = typeof body.station === 'string' && body.station.trim() ? body.station.trim() : null;
+
   // 🔴 Card bullet 14: "هیچ سشنی با آن CODE نباشد ⇒ 422 no_such_chain
   // (زنجیره‌ی تازه کار سعید است)." This service never creates a chain
   // from nothing — `planSuccessor` only ever derives from an existing
   // live self OR (card 55 م‌۸) the newest DEAD member of an otherwise
   // fully closed chain.
   const sessions = await listAllSessions(CLAUDE_RUNNER_BIN, STATIONS);
-  let plan = planSuccessor(sessions, STATIONS, code);
+  let plan = planSuccessor(sessions, STATIONS, code, preferredStation);
   if (!plan.ok) {
     if (plan.error === 'no_such_chain') {
       sendJson(res, 422, { error: 'no_such_chain' });
+      return;
+    }
+    if (plan.error === 'invalid_station') {
+      sendJson(res, 400, { error: 'invalid_station' });
       return;
     }
     // respawnFlags missing/empty/malformed — never guessed (card's 🔴 rule).

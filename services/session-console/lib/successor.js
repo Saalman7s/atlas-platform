@@ -148,8 +148,18 @@ function buildClosedChainName(titleTemplate, newCode, topic) {
  * which this service does not and cannot make: it has no database, no
  * `PermissionGrant` — that check lives in the app, card ۲۹/۳۰'s own
  * `apps/smart-org/lib/console/auth/capabilities.ts`).
+ *
+ * A3 — optional `preferredStation` (4th arg, default `null`): when given
+ * AND present in `stations`, the successor is spawned on THAT station
+ * instead of the member's own. The panel (apps/smart-org) validates the
+ * value against the caller instance's allowed list before sending it, so
+ * this service only re-checks membership in its own closed-vocabulary
+ * `STATIONS` map — never a pass-through. `cwd` stays the member's own
+ * (the repo path is the same on every station of one instance); only the
+ * `CLAUDE_CONFIG_DIR` (stationDir) moves. Unknown/omitted ⇒ today's
+ * behavior, byte-for-bit.
  */
-function planSuccessor(sessions, stations, code) {
+function planSuccessor(sessions, stations, code, preferredStation = null) {
   const chains = buildChains(sessions, stations);
   const chain = chains.find((c) => c.code === code.toUpperCase());
   if (!chain) {
@@ -178,7 +188,13 @@ function planSuccessor(sessions, stations, code) {
     if (!self.cwd) {
       return { ok: false, error: 'missing_respawn_flags' };
     }
-    const stationDir = stations.get(self.station);
+    // A3: ایستگاهِ دلخواه فقط وقتی در فهرست بسته‌ی ایستگاه‌های این سرویس
+    // باشد اعمال می‌شود؛ وگرنه (و بی ورودی) رفتار امروز — ایستگاه خودِ عضو.
+    const liveStationDir = preferredStation && stations.get(preferredStation);
+    if (preferredStation && !liveStationDir) {
+      return { ok: false, error: 'invalid_station' };
+    }
+    const stationDir = liveStationDir || stations.get(self.station);
     if (!stationDir) {
       return { ok: false, error: 'missing_respawn_flags' };
     }
@@ -186,7 +202,7 @@ function planSuccessor(sessions, stations, code) {
     return {
       ok: true,
       closedChain: false,
-      station: self.station,
+      station: stationDir === liveStationDir ? preferredStation : self.station,
       stationDir,
       cwd: self.cwd,
       flags,
@@ -213,7 +229,13 @@ function planSuccessor(sessions, stations, code) {
   if (!newest.cwd) {
     return { ok: false, error: 'missing_respawn_flags' };
   }
-  const stationDir = stations.get(newest.station);
+  // A3: same rule as the live path — preferred station must be one of
+  // this service's own configured stations; otherwise today's behavior.
+  const closedStationDir = preferredStation && stations.get(preferredStation);
+  if (preferredStation && !closedStationDir) {
+    return { ok: false, error: 'invalid_station' };
+  }
+  const stationDir = closedStationDir || stations.get(newest.station);
   if (!stationDir) {
     return { ok: false, error: 'missing_respawn_flags' };
   }
@@ -221,7 +243,7 @@ function planSuccessor(sessions, stations, code) {
   return {
     ok: true,
     closedChain: true,
-    station: newest.station,
+    station: stationDir === closedStationDir ? preferredStation : newest.station,
     stationDir,
     cwd: newest.cwd,
     respawnFlags,
