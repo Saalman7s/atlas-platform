@@ -80,8 +80,12 @@ CORE-M95/M98/M99، و `docs/core/docker/DEPLOY_APP.md` §«The CI deploy key».
 | ۵ | submodule | secret `CORE_TOKEN` (`read:repository`) روی همان پایگاه — توکن خودِ ران فقط مخزن خودش را می‌بیند (run 324/326) |
 | ۶ | مقصد deploy | رجیستری و مسیر deploy همان پایگاه |
 
-مقدارهای پایگاه‌محور (`NPM_REGISTRY`، `GIT_HOST`، پیشوند URL ی submodule) از `vars.*` ی Gitea می‌آیند
-تا همین `ci.yml` در هر سه جا کار کند؛ `.gitmodules` تنها فایلی است که هر فورک برای خودش عوض می‌کند.
+مقدارهای پایگاه‌محور (`NPM_REGISTRY`، `GIT_HOST`، `GIT_URL_BASE`، `CORE_PATH`، `REGISTRY`، `GIT_SCHEME`)
+از **secret های همان مخزن** می‌آیند تا همین `ci.yml` در هر پایگاه کار کند. این‌ها راز نیستند، ولی از secret
+می‌آیند چون **act_runner v0.6.1 مقدار `vars.*` را به job نمی‌رساند** (run 8/10 بنیاد: `vars` خالی ⇒
+نصب از `registry.npmjs.org` و شکست). اگر runner ارتقا یافت، می‌شود دوباره vars کرد — تا آن روز secret
+تنها مکانیزم کارآمد است. `.gitmodules` نسبی است (`../atlas-core.git`) و CI هم URL ی هسته را صریح
+می‌سازد، پس هیچ فورکی فایل جدا لازم ندارد.
 وضعیت امروز (۱۴۰۵/۰۹/۱۵): **تعاونی** همهٔ شش مؤلفه را دارد (runner `forge` روی VM 210 / WG
 `10.0.0.13`، آینه `10.90.0.250:4873`). **بنیاد** مؤلفه‌های ۱، ۲، ۳، ۵ را دارد (جزئیات در بخش
 «پایگاه بنیاد» پایین)؛ دیمن `docker-ci` و رجیستری ی خودش را هنوز ندارد، پس `BUILD_ENABLED` در آن
@@ -124,9 +128,9 @@ kalapix (LXC 101) ⇒ `atlas-ops-office`؛ etebar و bazaar (LXC 201 ی تعاو
 | `main` | محافظت‌شده: **push مستقیم ندارد** (`enable_push=false`)؛ هر شاخهٔ تازه آزاد است ⇒ هر نفر شاخهٔ خودش و PR |
 | runner | کانتینر `act-runner-bonyad` روی LXC `services` (`192.168.254.70`)، label **`forge`**، سطح سازمان (`repo_id=0`)، ظرفیت ۱، `--restart always`، داده `/root/act-runner`، سوکت `/var/run/docker.sock`. کش job: `/data/docker-ci/ci-cache` |
 | آینهٔ npm | `https://hub.megan.ir/npm/` — `registry.npmjs.org` و `registry-1.docker.io` از آن LXC **بسته**اند؛ `docker.arvancloud.ir` باز است (همان image های CI) |
-| vars سازمان | `NPM_REGISTRY=https://hub.megan.ir/npm/`، `GIT_HOST=git.bonyad-roshd.ir`، `GIT_URL_BASE=https://git.bonyad-roshd.ir/`، `CORE_PATH=bonyad-roshd/atlas-core` |
+| secret های مخزن | روی هر دو مخزن: `NPM_REGISTRY=https://hub.megan.ir/npm/`، `GIT_HOST=git.bonyad-roshd.ir`، `GIT_SCHEME=https`؛ روی `atlas-platform` هم `GIT_URL_BASE=https://git.bonyad-roshd.ir/` و `CORE_PATH=bonyad-roshd/atlas-core` |
 | secret | `CORE_TOKEN` روی `atlas-platform` (توکن `read:repository`)، چون `gitea.token` خودِ ران فقط مخزن خودش را می‌بیند |
-| build/deploy | **خاموش** — `BUILD_ENABLED` تنظیم نشده؛ gate ی `quality` اجرا می‌شود، build/deploy رد می‌شوند تا دیمن `docker-ci` و رجیستری ی بنیاد آماده شود |
+| build/deploy | **خاموش** — در `ci.yml` شرط ی `gitea.repository_owner != 'bonyad-roshd'` است؛ gate ی `quality` اجرا می‌شود و build/deploy رد می‌شوند تا بنیاد دیمن `docker-ci` و رجیستری ی خودش را بگیرد (آن‌وقت هم این شرط و هم سوار کردن `/run/docker-ci.sock` را عوض می‌کنند) |
 
 ### جریان کار هر نفر (شاخهٔ شخصی → PR)
 
