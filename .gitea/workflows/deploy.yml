@@ -22,7 +22,10 @@ defaults:
     shell: bash
 
 env:
-  GIT_HOST: 10.0.0.11:3000
+  # پایگاه‌محور: همان variables ی ci.yml (GIT_HOST/GIT_URL_BASE/CORE_PATH).
+  GIT_HOST: ${{ vars.GIT_HOST }}
+  GIT_URL_BASE: ${{ vars.GIT_URL_BASE }}
+  CORE_PATH: ${{ vars.CORE_PATH }}
   # توکن مخصوص خواندن atlas-core: توکن ی خودِ ران (gitea.token) فقط به همین
   # مخزن دسترسی دارد و کلون submodule با آن 404 می‌شود (run 324).
   CORE_TOKEN: ${{ secrets.CORE_TOKEN }}
@@ -30,6 +33,8 @@ env:
 jobs:
   deploy:
     runs-on: forge
+    # فقط در پایگاهی که دیمن docker-CI دارد (BUILD_ENABLED=true)؛ بنیاد فعلاً نه.
+    if: ${{ vars.BUILD_ENABLED == 'true' }}
     container:
       # deploy-built.sh اول docker image inspect/save می‌زند (می‌خواهد image ی
       # لوکالِ همین forge را بردارد، نه registry را pull کند) — پس همان image
@@ -54,7 +59,9 @@ jobs:
           git checkout --quiet "${{ gitea.sha }}"
           # هستهٔ مشترک (packages/core) submodule است — همانند ci.yml.
           : "${CORE_TOKEN:?secret CORE_TOKEN (read:repository روی atlas-core) تنظیم نشده}"
-          git config --global "url.http://oauth2:${CORE_TOKEN}@${GIT_HOST}/atlas-programming/.insteadOf" "ssh://gitea-office/atlas-programming/"
+          : "${GIT_URL_BASE:?variable GIT_URL_BASE این پایگاه تنظیم نشده}"
+          git config --global "url.http://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
+          git config submodule.packages/core.url "${GIT_URL_BASE}${CORE_PATH}.git"
           git submodule update --init --recursive --quiet
 
       - name: Deploy requested apps (یا skip روشن)
