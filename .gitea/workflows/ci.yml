@@ -98,14 +98,8 @@ jobs:
           git config --global "url.${SCHEME}://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
           git config submodule.packages/core.url "${GIT_URL_BASE}${CORE_PATH}.git"
           git submodule update --init --recursive --quiet
-          # prisma generate بی schema-engine از binaries.prisma.sh می‌خواهد (run 297) ⇒ موتورهای
-          # .prisma-engines/ ی مخزن، همان که docker/prod/Dockerfile کپی می‌کند.
-          chmod +x .prisma-engines/schema-engine-debian-openssl-3.0.x
-          {
-            echo "PRISMA_SCHEMA_ENGINE_BINARY=$PWD/.prisma-engines/schema-engine-debian-openssl-3.0.x"
-            echo "PRISMA_QUERY_ENGINE_LIBRARY=$PWD/.prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node"
-            echo "PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1"
-          } >> "${GITEA_ENV:-${GITHUB_ENV}}"
+          # موتورهای .prisma-engines بازنشسته شدند: با Prisma 7 `db:generate:all` بی موتور
+          # بیرونی کار می‌کند (سنجیده: کد ۰ با PRISMA_* خالی). گام chmod/PRISMA_* حذف شد.
 
       - name: Determine diff base (push) or full repo (workflow_dispatch)
         id: base
