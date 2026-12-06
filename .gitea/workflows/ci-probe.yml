@@ -14,8 +14,10 @@ jobs:
       - name: docker-ci socket + cache
         shell: sh
         run: |
-          set -eux
+          set -x
+          id; ls -la /run/docker-ci.sock /ci-cache 2>&1 | head -5
           docker -H unix:///run/docker-ci.sock version
+          set -eu
           docker -H unix:///run/docker-ci.sock info --format 'root={{.DockerRootDir}} cpu={{.NCPU}}'
           docker -H unix:///run/docker-ci.sock run --rm docker.arvancloud.ir/library/busybox:latest echo probe_ok
           ls -ld /ci-cache
