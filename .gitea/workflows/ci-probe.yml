@@ -7,18 +7,13 @@ jobs:
     runs-on: forge
     container:
       image: docker.arvancloud.ir/docker:27-cli
-      volumes:
-        - /run/docker-ci.sock:/run/docker-ci.sock
-        - /data/docker-ci/ci-cache:/ci-cache
+    env:
+      DOCKER_HOST: tcp://192.168.254.30:2375
     steps:
-      - name: docker-ci socket + cache
+      - name: docker-ci daemon over tcp
         shell: sh
         run: |
-          set -x
-          id; ls -la /run/docker-ci.sock /ci-cache 2>&1 | head -5
-          docker -H unix:///run/docker-ci.sock version
-          set -eu
-          docker -H unix:///run/docker-ci.sock info --format 'root={{.DockerRootDir}} cpu={{.NCPU}}'
-          docker -H unix:///run/docker-ci.sock run --rm docker.arvancloud.ir/library/busybox:latest echo probe_ok
-          ls -ld /ci-cache
-          touch /ci-cache/.probe && rm /ci-cache/.probe && echo cache_ok
+          set -eux
+          docker version
+          docker info --format 'root={{.DockerRootDir}} cpu={{.NCPU}}'
+          docker run --rm docker.arvancloud.ir/library/busybox:latest echo probe_ok
