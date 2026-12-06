@@ -1,0 +1,22 @@
+name: ci-probe
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: forge
+    container:
+      image: docker.arvancloud.ir/docker:27-cli
+      volumes:
+        - /run/docker-ci.sock:/run/docker-ci.sock
+        - /data/docker-ci/ci-cache:/ci-cache
+    steps:
+      - name: docker-ci socket + cache
+        shell: sh
+        run: |
+          set -eux
+          docker -H unix:///run/docker-ci.sock version
+          docker -H unix:///run/docker-ci.sock info --format 'root={{.DockerRootDir}} cpu={{.NCPU}}'
+          docker -H unix:///run/docker-ci.sock run --rm docker.arvancloud.ir/library/busybox:latest echo probe_ok
+          ls -ld /ci-cache
+          touch /ci-cache/.probe && rm /ci-cache/.probe && echo cache_ok
