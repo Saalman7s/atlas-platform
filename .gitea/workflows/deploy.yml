@@ -49,6 +49,9 @@ jobs:
             "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" repo
           cd repo
           git checkout --quiet "${{ gitea.sha }}"
+          # هستهٔ مشترک (packages/core) submodule است — همانند ci.yml.
+          git config --global "url.http://oauth2:${{ gitea.token }}@${GIT_HOST}/atlas-programming/.insteadOf" "ssh://gitea-office/atlas-programming/"
+          git submodule update --init --recursive --quiet
 
       - name: Deploy requested apps (یا skip روشن)
         shell: sh
