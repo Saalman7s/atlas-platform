@@ -53,14 +53,15 @@ jobs:
         run: |
           set -eu
           apk add --no-cache git openssh-client bash >/dev/null
+          SCHEME="${GIT_URL_BASE%%://*}"
           git clone --quiet --filter=blob:none --single-branch --branch main \
-            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" repo
+            "${SCHEME}://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" repo
           cd repo
           git checkout --quiet "${{ gitea.sha }}"
           # هستهٔ مشترک (packages/core) submodule است — همانند ci.yml.
           : "${CORE_TOKEN:?secret CORE_TOKEN (read:repository روی atlas-core) تنظیم نشده}"
           : "${GIT_URL_BASE:?variable GIT_URL_BASE این پایگاه تنظیم نشده}"
-          git config --global "url.http://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
+          git config --global "url.${SCHEME}://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
           git config submodule.packages/core.url "${GIT_URL_BASE}${CORE_PATH}.git"
           git submodule update --init --recursive --quiet
 

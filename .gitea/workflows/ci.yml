@@ -74,8 +74,12 @@ jobs:
           C=/ci-cache/git/atlas-platform.git
           git config --global --add safe.directory '*'
           [ -d "$C" ] || git init --quiet --bare "$C"
+          # scheme از GIT_URL_BASE درمی‌آید (دفتر http، بنیاد https) تا host ی هر پایگاه
+          # با پروتکل خودش صدا زده شود؛ http روی بنیاد به https ریدایرکت می‌شد و توکن
+          # را می‌انداخت (run 7 ی bonyad: "Authentication failed").
+          SCHEME="${GIT_URL_BASE%%://*}"
           git -C "$C" fetch --quiet --no-tags \
-            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" \
+            "${SCHEME}://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" \
             +refs/heads/main:refs/heads/main
           git clone --quiet --shared "$C" repo
           cd repo
@@ -89,7 +93,7 @@ jobs:
           : "${CORE_PATH:?variable CORE_PATH این پایگاه تنظیم نشده}"
           # پایگاه‌مستقل: URL ی هسته از روی variables ی همان پایگاه ساخته می‌شود و
           # فقط توکن ی خواندن هسته به آن تزریق می‌شود (نه host ی دفتر هاردکد).
-          git config --global "url.http://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
+          git config --global "url.${SCHEME}://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
           git config submodule.packages/core.url "${GIT_URL_BASE}${CORE_PATH}.git"
           git submodule update --init --recursive --quiet
           # prisma generate بی schema-engine از binaries.prisma.sh می‌خواهد (run 297) ⇒ موتورهای
@@ -244,8 +248,12 @@ jobs:
           C=/ci-cache/git/atlas-platform.git
           git config --global --add safe.directory '*'
           [ -d "$C" ] || git init --quiet --bare "$C"
+          # scheme از GIT_URL_BASE درمی‌آید (دفتر http، بنیاد https) تا host ی هر پایگاه
+          # با پروتکل خودش صدا زده شود؛ http روی بنیاد به https ریدایرکت می‌شد و توکن
+          # را می‌انداخت (run 7 ی bonyad: "Authentication failed").
+          SCHEME="${GIT_URL_BASE%%://*}"
           git -C "$C" fetch --quiet --no-tags \
-            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" \
+            "${SCHEME}://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" \
             +refs/heads/main:refs/heads/main
           git clone --quiet --shared "$C" repo
           cd repo
@@ -259,7 +267,7 @@ jobs:
           : "${CORE_PATH:?variable CORE_PATH این پایگاه تنظیم نشده}"
           # پایگاه‌مستقل: URL ی هسته از روی variables ی همان پایگاه ساخته می‌شود و
           # فقط توکن ی خواندن هسته به آن تزریق می‌شود (نه host ی دفتر هاردکد).
-          git config --global "url.http://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
+          git config --global "url.${SCHEME}://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
           git config submodule.packages/core.url "${GIT_URL_BASE}${CORE_PATH}.git"
           git submodule update --init --recursive --quiet
 
@@ -316,8 +324,12 @@ jobs:
           C=/ci-cache/git/atlas-platform.git
           git config --global --add safe.directory '*'
           [ -d "$C" ] || git init --quiet --bare "$C"
+          # scheme از GIT_URL_BASE درمی‌آید (دفتر http، بنیاد https) تا host ی هر پایگاه
+          # با پروتکل خودش صدا زده شود؛ http روی بنیاد به https ریدایرکت می‌شد و توکن
+          # را می‌انداخت (run 7 ی bonyad: "Authentication failed").
+          SCHEME="${GIT_URL_BASE%%://*}"
           git -C "$C" fetch --quiet --no-tags \
-            "http://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" \
+            "${SCHEME}://oauth2:${{ gitea.token }}@${GIT_HOST}/${{ gitea.repository }}.git" \
             +refs/heads/main:refs/heads/main
           git clone --quiet --shared "$C" repo
           cd repo
@@ -331,7 +343,7 @@ jobs:
           : "${CORE_PATH:?variable CORE_PATH این پایگاه تنظیم نشده}"
           # پایگاه‌مستقل: URL ی هسته از روی variables ی همان پایگاه ساخته می‌شود و
           # فقط توکن ی خواندن هسته به آن تزریق می‌شود (نه host ی دفتر هاردکد).
-          git config --global "url.http://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
+          git config --global "url.${SCHEME}://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
           git config submodule.packages/core.url "${GIT_URL_BASE}${CORE_PATH}.git"
           git submodule update --init --recursive --quiet
 
