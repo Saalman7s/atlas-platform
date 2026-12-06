@@ -43,6 +43,9 @@ env:
   npm_config_registry: ${{ secrets.NPM_REGISTRY }}
   # pnpm 11 پرچم --config.minimum-release-age را در install نمی‌خواند (run 294)؛ env می‌خواند.
   pnpm_config_minimum_release_age: "0"
+  # پبش از هر `pnpm <script>` یک deps-status check می‌زند و ممکن است نصب دوباره بزند —
+  # روی پایگاهی که .npmrc ی پروژه به registry ی دفتر اشاره می‌کند، آن نصب از npmjs می‌کشد
+  # و می‌شکند (run 31 ی bonyad، گام Prisma).
   CHECKPOINT_DISABLE: "1"
   PRISMA_HIDE_UPDATE_MESSAGE: "1"
   NODE_IMAGE: docker.arvancloud.ir/node:22-bookworm
@@ -138,7 +141,15 @@ jobs:
 
       - name: Prisma generate (packages/core/database فقط با اسکریپت‌های خودش)
         working-directory: repo/packages/core/database
-        run: pnpm db:generate:all
+        env:
+          # جلوگیری از deps-status check ی pnpm و نصب دوباره از registry ی غلط
+          npm_config_verify_deps_before_run: "false"
+          npm_config_registry: ${{ secrets.NPM_REGISTRY }}
+          npm_config_replace_registry_host: "never"
+        run: |
+          set -euo pipefail
+          pnpm config set registry "${NPM_REGISTRY}"
+          pnpm db:generate:all
 
       - name: turbo typecheck
         id: tc
