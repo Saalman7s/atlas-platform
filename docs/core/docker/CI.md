@@ -82,9 +82,15 @@ CORE-M95/M98/M99، و `docs/core/docker/DEPLOY_APP.md` §«The CI deploy key».
 
 مقدارهای پایگاه‌محور (`NPM_REGISTRY`، `GIT_HOST`، پیشوند URL ی submodule) از `vars.*` ی Gitea می‌آیند
 تا همین `ci.yml` در هر سه جا کار کند؛ `.gitmodules` تنها فایلی است که هر فورک برای خودش عوض می‌کند.
-وضعیت امروز: **تعاونی** همهٔ شش مؤلفه را دارد (runner `forge` روی VM 210 / WG `10.0.0.13`، آینه
-`10.90.0.250:4873`)، **دفتر** فقط Gitea و رجیستری را دارد، **بنیاد** فقط Gitea و رجیستری (فورک
-`atlas-platform` با `.gitmodules` ی خودش، `98a12ad9`).
+وضعیت امروز (۱۴۰۵/۰۹/۱۵): **تعاونی** همهٔ شش مؤلفه را دارد (runner `forge` روی VM 210 / WG
+`10.0.0.13`، آینه `10.90.0.250:4873`). **بنیاد** مؤلفه‌های ۱، ۲، ۳، ۵ را دارد (جزئیات در بخش
+«پایگاه بنیاد» پایین)؛ دیمن `docker-ci` و رجیستری ی خودش را هنوز ندارد، پس `BUILD_ENABLED` در آن
+تنظیم نشده و job های build/deploy رد می‌شوند (سبز). **دفتر** فعلاً فقط Gitea دارد؛ تا runner/آینه ی
+خودش را نگیرد، CI ی آن روی runner ی تعاونی می‌رود.
+
+`.gitmodules` اکنون **نسبی** است (`../atlas-core.git`) تا فورک هر پایگاه خودبه‌خود هسته ی همان
+سازمان را بگیرد؛ CI هم URL ی هسته را از `vars.GIT_URL_BASE` + `vars.CORE_PATH` می‌سازد و توکن را
+فقط با `insteadOf` تزریق می‌کند. یعنی هیچ هاردکدی از یک پایگاه در دیگری نمی‌ماند.
 
 ## deploy از pipeline — مسیر اصلی همه (CORE-M107، ۱۴۰۵/۰۹/۰۵)
 
@@ -106,3 +112,61 @@ kalapix (LXC 101) ⇒ `atlas-ops-office`؛ etebar و bazaar (LXC 201 ی تعاو
 `atlas-deploy-ci --ops` روی خود هدف است). کلید: `~tech01/.ssh/atlas_ops_ed25519`، Host ها در `~tech01/.ssh/config`.
 بیرون از pipeline: smart-org (systemd دفتر، کارت جدا)، vakil-yar/mizban/barname (هدف prod ندارند).
 همیشه با CORE: restore ی DB، secret های Actions، پیکربندی سرورها.
+
+## پایگاه بنیاد — آماده برای شروع کار تیم (۱۴۰۵/۰۹/۱۵)
+
+راه‌اندازی انجام‌شده روی Gitea ی بنیاد (`https://git.bonyad-roshd.ir`، سازمان `bonyad-roshd`):
+
+| مؤلفه | مقدار |
+|---|---|
+| مخازن | `bonyad-roshd/atlas-core`، `bonyad-roshd/atlas-platform` (خصوصی) |
+| دسترسی | تیم `atlas-dev` با واحدهای `repo.code/actions/pulls/issues/releases` = **write**؛ اعضا: `Meysam`, `salman`, `sina` (+ `zeynali` در Owners) |
+| `main` | محافظت‌شده: **push مستقیم ندارد** (`enable_push=false`)؛ هر شاخهٔ تازه آزاد است ⇒ هر نفر شاخهٔ خودش و PR |
+| runner | کانتینر `act-runner-bonyad` روی LXC `services` (`192.168.254.70`)، label **`forge`**، سطح سازمان (`repo_id=0`)، ظرفیت ۱، `--restart always`، داده `/root/act-runner`، سوکت `/var/run/docker.sock`. کش job: `/data/docker-ci/ci-cache` |
+| آینهٔ npm | `https://hub.megan.ir/npm/` — `registry.npmjs.org` و `registry-1.docker.io` از آن LXC **بسته**اند؛ `docker.arvancloud.ir` باز است (همان image های CI) |
+| vars سازمان | `NPM_REGISTRY=https://hub.megan.ir/npm/`، `GIT_HOST=git.bonyad-roshd.ir`، `GIT_URL_BASE=https://git.bonyad-roshd.ir/`، `CORE_PATH=bonyad-roshd/atlas-core` |
+| secret | `CORE_TOKEN` روی `atlas-platform` (توکن `read:repository`)، چون `gitea.token` خودِ ران فقط مخزن خودش را می‌بیند |
+| build/deploy | **خاموش** — `BUILD_ENABLED` تنظیم نشده؛ gate ی `quality` اجرا می‌شود، build/deploy رد می‌شوند تا دیمن `docker-ci` و رجیستری ی بنیاد آماده شود |
+
+### جریان کار هر نفر (شاخهٔ شخصی → PR)
+
+```bash
+git clone --recurse-submodules https://git.bonyad-roshd.ir/bonyad-roshd/atlas-platform.git
+cd atlas-platform
+git switch -c feat/<login>/<topic>        # مثلاً feat/salman/print-invoice
+# ... کار ...
+git push -u origin feat/<login>/<topic>
+# بعد: PR در گیتا از همین شاخه به main (main push مستقیم ندارد)
+```
+
+هسته جدا هم قابل کار است: `git clone https://git.bonyad-roshd.ir/bonyad-roshd/atlas-core.git`
+(برای اپ‌ها لازم نیست؛ `packages/core` همان submodule است).
+
+### هسته از بنیاد به دفتر (PR روی مخزن مرجع)
+
+هستهٔ مرجع = مخزن دفتر (`atlas-programming/atlas-core`). بنیاد می‌تواند آزاد روی شاخه‌های خودش
+کار کند؛ برای برگرداندن به مرجع، از سمت دفتر (که `git.bonyad-roshd.ir` را می‌بیند — سنجیده: ۲۰۰):
+
+```bash
+# روی کلون دفتر
+git remote add bonyad https://git.bonyad-roshd.ir/bonyad-roshd/atlas-core.git
+git fetch bonyad main
+git switch -c sync/bonyad-<topic> bonyad/main   # یا cherry-pick ی commitهای دلخواه روی شاخهٔ خودت
+git push -u origin sync/bonyad-<topic>          # ⇒ PR در گیتای دفتر
+```
+
+برعکسش (انتشار هستهٔ دفتر به بنیاد) با fast-forward ی `main` به `bonyad` انجام می‌شود؛ اگر بنیاد
+روی `main` جلو رفته باشد، اول آن PR در دفتر ادغام می‌شود، بعد `main` دفتر به بنیاد می‌رود.
+
+### سنجش سریع
+
+```bash
+# runner زنده است؟
+ssh bonyad-roshd-services-remote 'docker logs --tail 5 act-runner-bonyad'
+# vars و secret ها
+curl -H "Authorization: token $T" https://git.bonyad-roshd.ir/api/v1/orgs/bonyad-roshd/actions/variables
+# یک ران دستی (quality)
+curl -X POST -H "Authorization: token $T" \
+  https://git.bonyad-roshd.ir/api/v1/repos/bonyad-roshd/atlas-platform/actions/workflows/ci.yml/dispatches \
+  -d '{"ref":"main"}'
+```
