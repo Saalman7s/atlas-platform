@@ -68,6 +68,12 @@ jobs:
           git clone --quiet --shared "$C" repo
           cd repo
           git checkout --quiet "${{ gitea.sha }}"
+          # هستهٔ مشترک (packages/core) submodule است (atlas-programming/atlas-core).
+          # forge به SSH ی دفتر دسترسی ندارد ⇒ همان remote با توکن HTTP بازنویسی
+          # می‌شود و commit ی که gitlink قفل کرده چک‌اوت می‌شود (نه main) تا بیلد
+          # تکرارپذیر بماند.
+          git config --global "url.http://oauth2:${{ gitea.token }}@${GIT_HOST}/atlas-programming/.insteadOf" "ssh://gitea-office/atlas-programming/"
+          git submodule update --init --recursive --quiet
           # prisma generate بی schema-engine از binaries.prisma.sh می‌خواهد (run 297) ⇒ موتورهای
           # .prisma-engines/ ی مخزن، همان که docker/prod/Dockerfile کپی می‌کند.
           chmod +x .prisma-engines/schema-engine-debian-openssl-3.0.x
@@ -224,6 +230,12 @@ jobs:
           git clone --quiet --shared "$C" repo
           cd repo
           git checkout --quiet "${{ gitea.sha }}"
+          # هستهٔ مشترک (packages/core) submodule است (atlas-programming/atlas-core).
+          # forge به SSH ی دفتر دسترسی ندارد ⇒ همان remote با توکن HTTP بازنویسی
+          # می‌شود و commit ی که gitlink قفل کرده چک‌اوت می‌شود (نه main) تا بیلد
+          # تکرارپذیر بماند.
+          git config --global "url.http://oauth2:${{ gitea.token }}@${GIT_HOST}/atlas-programming/.insteadOf" "ssh://gitea-office/atlas-programming/"
+          git submodule update --init --recursive --quiet
 
       - name: Build + (اگر رسید) push
         id: build
@@ -284,6 +296,12 @@ jobs:
           git clone --quiet --shared "$C" repo
           cd repo
           git checkout --quiet "${{ gitea.sha }}"
+          # هستهٔ مشترک (packages/core) submodule است (atlas-programming/atlas-core).
+          # forge به SSH ی دفتر دسترسی ندارد ⇒ همان remote با توکن HTTP بازنویسی
+          # می‌شود و commit ی که gitlink قفل کرده چک‌اوت می‌شود (نه main) تا بیلد
+          # تکرارپذیر بماند.
+          git config --global "url.http://oauth2:${{ gitea.token }}@${GIT_HOST}/atlas-programming/.insteadOf" "ssh://gitea-office/atlas-programming/"
+          git submodule update --init --recursive --quiet
 
       - name: Deploy built apps (یا skip روشن)
         shell: sh
