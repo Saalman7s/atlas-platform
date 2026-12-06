@@ -38,6 +38,9 @@ env:
   PRISMA_HIDE_UPDATE_MESSAGE: "1"
   NODE_IMAGE: docker.arvancloud.ir/node:22-bookworm
   GIT_HOST: 10.0.0.11:3000
+  # توکن مخصوص خواندن atlas-core: توکن ی خودِ ران (gitea.token) فقط به همین
+  # مخزن دسترسی دارد و کلون submodule با آن 404 می‌شود (run 324).
+  CORE_TOKEN: ${{ secrets.CORE_TOKEN }}
 
 jobs:
   quality:
@@ -72,7 +75,8 @@ jobs:
           # forge به SSH ی دفتر دسترسی ندارد ⇒ همان remote با توکن HTTP بازنویسی
           # می‌شود و commit ی که gitlink قفل کرده چک‌اوت می‌شود (نه main) تا بیلد
           # تکرارپذیر بماند.
-          git config --global "url.http://oauth2:${{ gitea.token }}@${GIT_HOST}/atlas-programming/.insteadOf" "ssh://gitea-office/atlas-programming/"
+          : "${CORE_TOKEN:?secret CORE_TOKEN (read:repository روی atlas-core) تنظیم نشده}"
+          git config --global "url.http://oauth2:${CORE_TOKEN}@${GIT_HOST}/atlas-programming/.insteadOf" "ssh://gitea-office/atlas-programming/"
           git submodule update --init --recursive --quiet
           # prisma generate بی schema-engine از binaries.prisma.sh می‌خواهد (run 297) ⇒ موتورهای
           # .prisma-engines/ ی مخزن، همان که docker/prod/Dockerfile کپی می‌کند.
@@ -234,7 +238,8 @@ jobs:
           # forge به SSH ی دفتر دسترسی ندارد ⇒ همان remote با توکن HTTP بازنویسی
           # می‌شود و commit ی که gitlink قفل کرده چک‌اوت می‌شود (نه main) تا بیلد
           # تکرارپذیر بماند.
-          git config --global "url.http://oauth2:${{ gitea.token }}@${GIT_HOST}/atlas-programming/.insteadOf" "ssh://gitea-office/atlas-programming/"
+          : "${CORE_TOKEN:?secret CORE_TOKEN (read:repository روی atlas-core) تنظیم نشده}"
+          git config --global "url.http://oauth2:${CORE_TOKEN}@${GIT_HOST}/atlas-programming/.insteadOf" "ssh://gitea-office/atlas-programming/"
           git submodule update --init --recursive --quiet
 
       - name: Build + (اگر رسید) push
@@ -300,7 +305,8 @@ jobs:
           # forge به SSH ی دفتر دسترسی ندارد ⇒ همان remote با توکن HTTP بازنویسی
           # می‌شود و commit ی که gitlink قفل کرده چک‌اوت می‌شود (نه main) تا بیلد
           # تکرارپذیر بماند.
-          git config --global "url.http://oauth2:${{ gitea.token }}@${GIT_HOST}/atlas-programming/.insteadOf" "ssh://gitea-office/atlas-programming/"
+          : "${CORE_TOKEN:?secret CORE_TOKEN (read:repository روی atlas-core) تنظیم نشده}"
+          git config --global "url.http://oauth2:${CORE_TOKEN}@${GIT_HOST}/atlas-programming/.insteadOf" "ssh://gitea-office/atlas-programming/"
           git submodule update --init --recursive --quiet
 
       - name: Deploy built apps (یا skip روشن)
