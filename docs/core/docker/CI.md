@@ -64,6 +64,28 @@ CORE-M95/M98/M99، و `docs/core/docker/DEPLOY_APP.md` §«The CI deploy key».
 ۸۰٪.
 
 
+## پایگاه‌ها — runner و آینهٔ npm در هر جایگاه (دفتر / تعاونی / بنیاد)
+
+پلن کامل: `aatilis_ops/اسناد/فنی/پلتفرم اطلس/1405-09-15-پلن-runner-در-هر-پایگاه.md`.
+این‌جا فقط قرارداد، چون بقیهٔ CI به آن تکیه می‌کند.
+
+هر پایگاه وقتی آمادهٔ CI است که **شش** چیز داشته باشد:
+
+| # | مؤلفه | قرارداد |
+|---|---|---|
+| ۱ | Gitea | سازمان با دو مخزن `atlas-core` (هسته) و `atlas-platform` (اپ‌ها) |
+| ۲ | runner | `act_runner` با label **`forge`**، ثبت در **سطح سازمان** (`repo_id=0`)، ظرفیت ۱ |
+| ۳ | آینهٔ npm | Verdaccio با IP/پورت ثابت و در دسترس از شبکهٔ job؛ uplink محلی |
+| ۴ | دیمن build | دیمن `docker-ci` جدا از prod؛ کش git در `/data/docker-ci/ci-cache/git/<repo>.git` |
+| ۵ | submodule | secret `CORE_TOKEN` (`read:repository`) روی همان پایگاه — توکن خودِ ران فقط مخزن خودش را می‌بیند (run 324/326) |
+| ۶ | مقصد deploy | رجیستری و مسیر deploy همان پایگاه |
+
+مقدارهای پایگاه‌محور (`NPM_REGISTRY`، `GIT_HOST`، پیشوند URL ی submodule) از `vars.*` ی Gitea می‌آیند
+تا همین `ci.yml` در هر سه جا کار کند؛ `.gitmodules` تنها فایلی است که هر فورک برای خودش عوض می‌کند.
+وضعیت امروز: **تعاونی** همهٔ شش مؤلفه را دارد (runner `forge` روی VM 210 / WG `10.0.0.13`، آینه
+`10.90.0.250:4873`)، **دفتر** فقط Gitea و رجیستری را دارد، **بنیاد** فقط Gitea و رجیستری (فورک
+`atlas-platform` با `.gitmodules` ی خودش، `98a12ad9`).
+
 ## deploy از pipeline — مسیر اصلی همه (CORE-M107، ۱۴۰۵/۰۹/۰۵)
 
 تصمیم سعید: tech01 و دستیارهایش همه‌ی اپ‌ها را خودشان و **فقط از همین مسیر** deploy می‌کنند. sudo،
