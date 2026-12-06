@@ -41,6 +41,9 @@ env:
   # نمی‌رساند و مقدار خالی می‌ماند (run 8/10 ی bonyad: نصب از npmjs و شکست).
   NPM_REGISTRY: ${{ secrets.NPM_REGISTRY }}
   npm_config_registry: ${{ secrets.NPM_REGISTRY }}
+  # آینه ی ساده (mirror، نه Verdaccio) تاربال‌ها را با URL ی registry.npmjs.org می‌دهد و
+  # نصب می‌شکند؛ always همهٔ URL های تاربال را به همان آینه بازنویسی می‌کند (run 14 ی bonyad).
+  npm_config_replace_registry_host: "always"
   # pnpm 11 پرچم --config.minimum-release-age را در install نمی‌خواند (run 294)؛ env می‌خواند.
   pnpm_config_minimum_release_age: "0"
   CHECKPOINT_DISABLE: "1"
