@@ -13,16 +13,26 @@ async function getContext(): Promise<ContextResponse> {
 
 export function createHostingAdapter(
   updateSession: (data: { organizationId: TenantId }) => Promise<unknown>,
+  options: { skipMemberships?: boolean } = {},
 ): HostingAdapter {
+  let contextRequest: Promise<ContextResponse> | undefined
+  const cachedContext = () => {
+    contextRequest ??= getContext().catch((error) => {
+      contextRequest = undefined
+      throw error
+    })
+    return contextRequest
+  }
   return {
     async listTenants() {
-      return (await getContext()).tenants
+      return (await cachedContext()).tenants
     },
     async getCurrentTenant() {
-      const { tenants, currentTenantId } = await getContext()
+      const { tenants, currentTenantId } = await cachedContext()
       return tenants.find((tenant) => tenant.id === currentTenantId) ?? null
     },
     async listMemberships(tenantId) {
+      if (options.skipMemberships) return { memberships: [], canManage: false }
       const response = await fetch(
         `/api/hosting/memberships?tenantId=${encodeURIComponent(tenantId)}`,
         { cache: 'no-store' },
@@ -32,7 +42,8 @@ export function createHostingAdapter(
     },
     async selectTenant(tenantId) {
       await updateSession({ organizationId: tenantId })
-      const { currentTenantId } = await getContext()
+      contextRequest = undefined
+      const { currentTenantId } = await cachedContext()
       if (currentTenantId !== tenantId) throw new Error('تعویض مجموعه تأیید نشد')
     },
     async upsertMembership(input) {
