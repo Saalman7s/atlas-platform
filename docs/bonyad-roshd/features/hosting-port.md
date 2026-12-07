@@ -30,7 +30,7 @@
 | مدیریت | تنظیمات | `/dashboard/hosting/settings` |
 | سامانه | مجموعه‌ها | `/dashboard/hosting/tenants` |
 
-کنترل دسترسی منو باید به مجوزهای سمت سرور بنیاد متصل شود؛ پنهان‌کردن آیتم در UI به‌تنهایی کنترل دسترسی نیست. نقش‌های Mizban (`SUPERADMIN`, `ADMIN`, `RECEPTION`, `GATE`, `DEPOSIT`) با role یا capabilityهای بنیاد نگاشت صریح می‌شوند.
+کنترل دسترسی منو به مجوزهای سمت سرور بنیاد متصل است؛ پنهان‌کردن آیتم در UI به‌تنهایی کنترل دسترسی نیست. roleهای Mizban به role بنیاد نگاشت می‌شوند و `RECEPTION`, `GATE`, `DEPOSIT` capability هستند.
 
 ## دامنهٔ عملیاتی موردنیاز
 
@@ -40,29 +40,47 @@
 
 - Mizban منبع رفتار و UI است؛ auth و session از بنیاد رشد می‌آیند.
 - `packages/features/hosting` برای منطق tenant و membership مشترک باقی می‌ماند؛ منطق رویداد/میهمان و UI محصولی به آن package منتقل نمی‌شود.
-- `packages/core` قفل است. schema بنیاد (`Organization`, `OrganizationMembership`, `User`) مدل‌های دامنهٔ Mizban را ندارد. انتقال عملیات پایدار به مدل‌ها و migrationهای `Event`, `Person/Guest`, `Group`, `Vehicle`, `Deposit`, `GateEntry`, `Khadem`, `Survey`, تنظیمات و مجوزها نیاز دارد.
-- پیش از هر تغییر در `packages/core/database/prisma/bonyad-roshd` باید طرح schema، نگاشت Organization به tenant و migration/backfill به کاربر ارائه و اجازهٔ جداگانه گرفته شود. تا آن زمان فقط پوسته، ناوبری و زیرساخت app-local بدون ادعای عملیات کامل قابل انتقال است.
+- schema هسته با تأیید کاربر گسترش یافته است. مدل `Tenant` به `Organization` متصل می‌شود و domain records از tenantId متناظر با سازمان استفاده می‌کنند.
+- اجرای migration روی دیتابیس زنده جزو این تغییر نیست؛ migration فقط schema و تنظیمات پیش‌فرض سازمان‌های موجود را اضافه می‌کند.
 - داده‌ها باید با `organizationId` scope شوند؛ هر API، گزارش، خروجی و عملیات تردد باید دسترسی سازمان جاری را سمت سرور اعمال کند.
 - هیچ API یا صفحه‌ای نباید صرفاً با تغییر `organizationId` ارسالی کاربر به دادهٔ سازمان دیگر دسترسی دهد.
 
 ## تله‌ها و وابستگی‌ها
 
-- صفحات Mizban از مدل و enum client مخصوص schema `mizban` استفاده می‌کنند و با Prisma client بنیاد کامپایل نمی‌شوند.
-- URLهای فعلی Mizban ریشه‌ای هستند؛ هنگام نصب زیر `/dashboard/hosting` تمام لینک‌ها، callbackها، breadcrumbها و APIها باید با base path جدید سازگار شوند.
+- صفحات Mizban از مدل و enum client مخصوص schema `mizban` استفاده می‌کردند؛ اکنون از Prisma client بنیاد و API prefix مستقل استفاده می‌کنند.
+- URLهای فعلی Mizban ریشه‌ای بودند؛ لینک‌های داخلی و عمومی به `/dashboard/hosting`, `/api/hosting` و `/hosting` منتقل شده‌اند.
 - کاربر بنیاد با موبایل/نام و نقش سازمانی احراز می‌شود؛ کاربر Mizban با username، fullName، ماژول‌های عملیاتی و tenantId. این دو مدل نباید با cast یا نقش پیش‌فرض به هم تبدیل شوند.
 - endpointهای پیامک و اطلاعات دسترسی tenant باید از تنظیمات امن و scoped استفاده کنند؛ secrets در کد یا مستندات قرار نمی‌گیرند.
 - footer، sidebar و header باید از theme/provider اپ بنیاد استفاده کنند و styleهای سراسری Mizban را روی صفحات بنیاد تحمیل نکنند.
 
 ## مراحل اجرا
 
-1. بررسی layout، منو، مسیرها، APIها و وابستگی schema در هر دو اپ.
-2. ساخت layout مستقل و responsive در `/dashboard/hosting` با header، sidebar، footer، breadcrumb، انتخاب سازمان و منوی کامل نقش‌محور.
-3. فراهم‌کردن صفحه‌های عملیاتی با API و data model بنیاد، پس از تصویب طرح تغییر هسته و آماده‌شدن schema/client/migration.
-4. انتقال عملیات به‌ترتیب: مدیریت رویداد و میهمان، پذیرش و تردد، خودرو/امانات، خادمان، گزارش/نظرسنجی، کاربران/تنظیمات.
-5. تکمیل و اجرای typecheck و build اپ؛ بررسی دستی layout در دسکتاپ و موبایل.
+1. ✅ بررسی layout، منو، مسیرها، APIها و وابستگی schema در هر دو اپ.
+2. ✅ ساخت layout مستقل و responsive در `/dashboard/hosting` با header، sidebar، footer، breadcrumb، انتخاب سازمان و منوی کامل نقش‌محور.
+3. ✅ افزودن مدل‌ها، capabilityهای membership، Prisma client و migration افزایشی.
+4. ✅ انتقال عملیات: دوره/میهمان، پذیرش/تردد، خودرو/امانات، خادمان، گزارش/نظرسنجی، کاربران/تنظیمات و مسیرهای عمومی.
+5. ✅ typecheck و build اپ. migration روی دیتابیس زنده اجرا نشده است.
 
 ## وضعیت
 
 - package tenant/membership مشترک و قابلیت‌های قبلی بنیاد موجود است.
-- پورت کامل پوسته و منوی مستقل در حال انجام است.
-- پورت عملیات هنوز به schema دامنهٔ Mizban در بنیاد و migration نیاز دارد؛ این بخش تا تأیید جداگانهٔ کار روی هسته شروع نمی‌شود.
+- layout، منوی کامل و صفحه‌ها/APIهای عملیات در شاخهٔ feature پیاده شده‌اند.
+- migration در `packages/core` آماده است؛ باید روی محیط مقصد deploy شود تا داده‌های میزبان قابل ذخیره شوند.
+- داده‌های تاریخی دیتابیس Mizban به این migration منتقل نمی‌شوند؛ migration فقط tenant/settings پایه برای سازمان‌های موجود می‌سازد.
+
+## تأیید و طرح پیاده‌سازی عملیات
+
+کاربر در ۲۰۲۶-۱۲-۰۷ انتقال مدل‌های داده و migration هسته برای عملیاتی‌کردن ماژول را تأیید کرد. طرح اجرایی:
+
+1. افزودن مدل‌های دامنهٔ Mizban به schema بنیاد، با `Tenant` داخلی متصل به `Organization` و شناسهٔ tenant متناظر با سازمان جاری.
+2. نگه‌داشتن یک منبع هویت: احراز هویت با `User` بنیاد؛ role/capability میزبان از `OrganizationMembership` خوانده می‌شود و کاربر/رمز مستقل Mizban ساخته نمی‌شود.
+3. انتقال APIها و سرویس‌ها به route prefix اختصاصی `/api/hosting`; تمام درخواست‌ها tenant scope را از عضویت سازمانی نشست می‌گیرند.
+4. انتقال صفحه‌ها به `/dashboard/hosting` و بازنویسی tenant/users/settings عمومی برای مدل بنیاد؛ جابه‌جایی organization از URL فقط پس از اعتبارسنجی سمت سرور پذیرفته می‌شود.
+5. ساخت migration افزایشی، تولید client بنیاد، typecheck و build؛ اجرای migrate روی دیتابیس زنده انجام نمی‌شود.
+
+### نقش‌ها و دسترسی
+
+- `SUPER_ADMIN` بنیاد به مدیریت سازمان‌ها و تمام قابلیت‌های میزبان دسترسی دارد.
+- `ADMIN` سازمان به عملیات و مدیریت میزبان همان سازمان دسترسی دارد.
+- `OPERATOR`/`PERSONNEL` فقط به ماژول‌های میزبان واگذارشده در membership دسترسی می‌گیرند.
+- برای capabilityهای عملیات، enum `HostingModule` و فیلد `hostingModules` روی `OrganizationMembership` افزوده می‌شود. هیچ حساب مدیر Mizban جداگانه ساخته یا کپی نمی‌شود.
