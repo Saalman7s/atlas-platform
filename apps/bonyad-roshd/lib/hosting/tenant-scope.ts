@@ -14,6 +14,11 @@ async function ensureTenant(organizationId: string) {
     update: { name: organization.name, slug: organization.slug, active: organization.active },
     create: { id: organization.id, organizationId, name: organization.name, slug: organization.slug, active: organization.active },
   })
+  await db.tenantSettings.upsert({
+    where: { tenantId: organizationId },
+    update: {},
+    create: { tenantId: organizationId, venueName: organization.name },
+  })
   return organization.id
 }
 

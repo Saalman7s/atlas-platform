@@ -16,7 +16,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="fa" dir="rtl" className="h-full" suppressHydrationWarning>
-      <body className="antialiased flex h-full text-base text-foreground bg-background">
+      <body className="antialiased flex h-full w-full min-w-0 flex-col text-base text-foreground bg-background">
         <Providers>{children}</Providers>
         <Toaster position="top-center" richColors closeButton dir="rtl" />
       </body>
