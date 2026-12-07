@@ -32,7 +32,7 @@ pnpm --filter @atlas/bonyad-roshd dev   # پورت ۳۰۲۱
 
 ## وضعیت
 
-فاز ۰ آماده است؛ پورت اولیهٔ hosting پیاده شده و در حال تکمیل است. جزئیات فازها در [`ROADMAP.md`](./ROADMAP.md) و [`features/hosting-port.md`](./features/hosting-port.md).
+فاز ۰ آماده است؛ پورت اولیهٔ hosting، مدیریت اعضای سازمان و ناوبری پایین موبایل پیاده شده‌اند. جزئیات فازها در [`ROADMAP.md`](./ROADMAP.md) و [`features/hosting-port.md`](./features/hosting-port.md).
 
 ## منبع خواسته‌ها
 
