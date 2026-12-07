@@ -14,7 +14,12 @@
 | ت۳ | ماژول hosting از `packages/core/*`؛ `vendor/metronic` هرگز ادیت نمی‌شود | 🟢 ثبت‌شده | قاعدهٔ مخزن (AGENTS.md) |
 | ت۴ | اسکیمای Prisma در `packages/core/database/prisma/bonyad-roshd/`، Client با `PrismaPg` | 🟢 ثبت‌شده | قاعدهٔ مخزن (Prisma 7) |
 | ت۵ | احراز هویت الگوی `apps/etebar` (Auth.js v5) | 🟢 ثبت‌شده | پلن §۳: کپی از etebar برای auth |
-| ت۶ | پورت dev `3019`؟ | 🔴 باز | باید با compose dev موجود چک شود (سؤال Q3) |
+| ت۶ | پورت dev روی ماشین‌های تیم: **۳۰۲۱** | 🟢 ثبت‌شده (کاربر) | آزاد بعدی بعد از ۳۰۲۰ (compose prod گرفته) |
+| ت۷ | پوستهٔ موبایل: **bottom-nav از `apps/vakil-yar` در فاز ۱** | 🟢 ثبت‌شده (کاربر) | Metronic responsive + bottom-nav از vakil-yar |
+| ت۸ | ماهیت اپ: **single-tenant** (bonyad-roshd)، ماژول‌ها داخل (mizban → modules/hosting) | 🟢 ثبت‌شده (پلن §۰/§۲) | یک مستأجر به نام bonyad-roshd؛ ماژول‌ها روی همین اسکلت |
+| ت۹ | احراز هویت: **`@atlas/auth` (هسته)**، نه Freebuff auth | 🟢 ثبت‌شده (پلن §۲ `modules/auth`) | روی @atlas/auth؛ Freebuff auth مخصوص Sites است |
+| ت۱۰ | استقرار: **LXC `services`**، compose dir `/opt/atlas/bonyad-roshd`، traefik `bonyad-roshd.ir`، `auto_deploy: true` | 🟢 ثبت‌شده (پلن §۰.۷/§۰.۸) | — |
+| ت۱۱ | فاز ۱: hosting (mizban→module) + auth + tenant + Metronic shell + Prisma schema | 🟢 ثبت‌شده (پلن §۳ فاز ۱) | فاز ۴: finance/print/CRM |
 
 ## ۲. معماری (پیشنهادی — نیاز به بازبینی)
 
@@ -47,18 +52,19 @@
 | نام تجاری نهایی تغییر می‌کند | branding در `config/branding.ts` ایزوله (الگوی payroll) |
 | Metronic layout انتخاب نشده | `demo1` — همان etebar/mizban/payroll/vakil-yar |
 
-## ۵. سؤالات باز (برای agent قوی — حل شود قبل از اسکیما)
+## ۵. سؤالات باز — حل‌شده (۱۴۰۵/۰۹/۱۶)
 
-- **Q1 (multi- vs single-tenant):** آیا `bonyad-roshd` یک tenant واحد است یا multi-tenant مثل mizban؟
-  پلن بنیاد می‌گوید «tenant یکپارچه» — نیاز به تأیید.
-- **Q2 (نام تجاری):** نام نهایی چیست؟ تا ثبت نشده، شناسهٔ `bonyad-roshd` ثابت می‌ماند.
-- **Q3 (پورت dev):** کدام پورت آزاد است؟ compose dev ۳۰۰۲–۳۰۰۹ و ۳۰۱۱؛ vakil-yar ۳۰۱۰؛
-  شبک ۳۰۱۵؛ smart-org ۳۰۱۹. آزاد بعدی ۳۰۲۱ است (بررسی شود).
-- **Q4 (فیچرهای فاز ۱):** کدام فیچرها از پلن بنیاد (بخش «فاز ۱») در اسکلت اولیه لازم‌اند؟
-  لیست کامل در پلن بنیاد §۵/§۶ (کارت‌های BNY-01..08).
-- **Q5 (auth):** Auth.js v5 (etebar) یا Freebuff auth (`@freebuff/auth`)? پلتفرم هر دو را دارد.
-- **Q6 (استقرار):** LXC `services` (192.168.254.70)؟ پورت؟ compose dir؟ (پلن §۰.۷)
-- **Q7 (موبایل):** آیا bottom-nav از `apps/vakil-yar`/`shaback` لازم است؟
+| Q | سؤال | پاسخ | منبع |
+|---|------|------|------|
+| Q1 | multi- vs single-tenant | **single-tenant** (bonyad-roshd)، ماژول‌ها داخل | پلن §۰/§۲ |
+| Q2 | نام تجاری | ثبت نشده؛ شناسهٔ `bonyad-roshd` ثابت می‌ماند | پلن §۰ |
+| Q3 | پورت dev | **۳۰۲۱** | کاربر |
+| Q4 | فیچرهای فاز ۱ | hosting (mizban→module) + auth + tenant + Metronic shell + Prisma schema | پلن §۳ فاز ۱ |
+| Q5 | auth | **`@atlas/auth` (هسته)**، نه Freebuff auth | پلن §۲ |
+| Q6 | استقرار | LXC `services`، `/opt/atlas/bonyad-roshd`، traefik `bonyad-roshd.ir`، `auto_deploy: true` | پلن §۰.۷/§۰.۸ |
+| Q7 | موبایل | **bottom-nav از `apps/vakil-yar` در فاز ۱** (+ Metronic responsive) | کاربر |
+
+> سؤالات جدید (در صورت بروز) در همین بخش اضافه شوند.
 
 ## ۶. مراحل پیشنهادی (اسکلت)
 
