@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { Alert, AlertDescription, AlertIcon, Button, Card, CardContent, CardHeader, CardTitle, Input, KeenIcon, Label } from '@atlas/ui'
 
 type LoginStep = 'phone' | 'password'
@@ -37,13 +38,8 @@ export default function LoginPage() {
     return normalized
   }
 
-  function choosePassword() {
-    const normalized = getMobile()
-    if (!normalized) return
-    setStep('password')
-  }
-
-  async function requestOtp() {
+  async function handlePhoneSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     setError('')
     setLoading(true)
     const normalized = getMobile()
@@ -53,6 +49,26 @@ export default function LoginPage() {
     }
 
     try {
+      const identifyResponse = await fetch('/api/auth/identify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mobile: normalized }),
+      })
+      const identifyBody = await identifyResponse.json().catch(() => ({}))
+      if (!identifyResponse.ok) {
+        setError(identifyBody.error || 'بررسی شمارهٔ موبایل انجام نشد.')
+        return
+      }
+
+      if (identifyBody.exists && identifyBody.hasPassword) {
+        setStep('password')
+        return
+      }
+      if (identifyBody.exists) {
+        router.push(`/login/forgot-password?mobile=${encodeURIComponent(normalized)}`)
+        return
+      }
+
       const response = await fetch('/api/auth/register/otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -110,7 +126,7 @@ export default function LoginPage() {
       <CardHeader className="text-center pb-2">
         <CardTitle className="text-xl">{step === 'phone' ? 'ورود / ثبت‌نام در رشدانه' : 'ورود با رمز عبور'}</CardTitle>
         <p className="text-muted-foreground text-sm">
-          {step === 'phone' ? 'شمارهٔ موبایل خود را وارد کنید و روش ورود را انتخاب کنید.' : <>حساب <span dir="ltr" className="font-medium">{mobile}</span></>}
+          {step === 'phone' ? 'شمارهٔ موبایل را وارد کنید؛ اگر حساب داشته باشید رمز می‌گیریم، وگرنه کد ثبت‌نام می‌فرستیم.' : <>حساب <span dir="ltr" className="font-medium">{mobile}</span></>}
         </p>
       </CardHeader>
       <CardContent>
@@ -121,14 +137,13 @@ export default function LoginPage() {
           </Alert>
         )}
         {step === 'phone' ? (
-          <div className="space-y-4">
+          <form onSubmit={handlePhoneSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="mobile" variant="primary">شمارهٔ موبایل</Label>
-              <Input id="mobile" value={mobileInput} onChange={(event) => setMobileInput(event.target.value)} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" required placeholder="09123456789" className="text-left" />
+              <Input id="mobile" value={mobileInput} onChange={(event) => setMobileInput(event.target.value)} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" required placeholder="09123456789" className="text-left" autoFocus />
             </div>
-            <Button type="button" variant="primary" className="w-full" disabled={loading} onClick={choosePassword}>ورود با رمز عبور</Button>
-            <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={requestOtp}>{loading ? 'در حال ارسال کد...' : 'ورود یا ثبت‌نام با کد بله'}</Button>
-          </div>
+            <Button type="submit" variant="primary" className="w-full" disabled={loading}>{loading ? 'در حال بررسی...' : 'ادامه'}</Button>
+          </form>
         ) : (
           <form onSubmit={handlePasswordSubmit} className="space-y-4">
             <div className="space-y-1.5">
@@ -136,6 +151,9 @@ export default function LoginPage() {
               <Input id="password" value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="current-password" dir="ltr" required placeholder="••••••••" className="text-left" autoFocus />
             </div>
             <Button type="submit" variant="primary" className="w-full" disabled={loading}>{loading ? 'در حال ورود...' : 'ورود به سامانه'}</Button>
+            <div className="text-center">
+              <Link href={`/login/forgot-password?mobile=${encodeURIComponent(mobile)}`} className="text-sm text-primary hover:underline">فراموشی رمز عبور</Link>
+            </div>
             <Button type="button" variant="ghost" className="w-full" disabled={loading} onClick={backToPhone}>بازگشت و انتخاب روش دیگر</Button>
           </form>
         )}
