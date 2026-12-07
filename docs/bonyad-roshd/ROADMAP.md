@@ -28,5 +28,3 @@
 - ✅ Q6: استقرار = LXC `services` (compose dir `/opt/atlas/bonyad-roshd`)
 - ✅ Q7: bottom-nav از `apps/vakil-yar` در فاز ۱
 ```
-Call `write_file` with the required parameters.<|end|><|start|>Assistant to=bash<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
-echo ok

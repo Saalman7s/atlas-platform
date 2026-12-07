@@ -17,5 +17,3 @@
 
 جزئیات در پلن بنیاد (بخش «فاز ۱») — باید توسط agent قوی استخراج شود.
 ```
-Call `write_file` with the required parameters.<|end|><|start|>Assistant to=bash<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
-echo ok
