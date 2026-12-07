@@ -6,7 +6,7 @@
 
 | فاز | عنوان | وضعیت | توضیح |
 |-----|-------|-------|-------|
-| ۰ | اسکلت اپ (`apps/bonyad-roshd`) | 🔴 شروع نشده | کپی از `apps/mizban`، branding، health route، Prisma schema |
+| ۰ | اسکلت اپ (`apps/bonyad-roshd`) | 🟡 در جریان | کپی پوستهٔ mizban، branding، health route، Prisma schema |
 | ۱ | احراز هویت و tenant | 🔴 شروع نشده | الگوی `apps/etebar` (Auth.js v5) |
 | ۲ | ماژول hosting (mizban → `packages/core`) | 🔴 شروع نشده | multi-tenant، عضویت، نقش |
 | ۳ | فیچرهای سامانهٔ یکپارچه | 🔴 شروع نشده | جزئیات در پلن بنیاد (بخش «فاز ۱») |

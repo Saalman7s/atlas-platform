@@ -68,14 +68,22 @@
 
 ## ۶. مراحل پیشنهادی (اسکلت)
 
-1. کپی `apps/mizban` → `apps/bonyad-roshd`، تغییر نام پکیج به `@atlas/bonyad-roshd`
-2. branding در `config/branding.ts` (الگوی payroll)
-3. health route از `apps/etebar` (۴ خط)
-4. Prisma schema در `packages/core/database/prisma/bonyad-roshd/` + `prisma.config.bonyad-roshd.ts`
-5. `db:generate:bonyad-roshd` به `db:generate:all` در `packages/core/database/package.json`
-6. `pnpm install` (روی هاست) + `pnpm --filter @atlas/database db:generate:all`
-7. `pnpm typecheck` سبز + `pnpm --filter @atlas/bonyad-roshd build`
-8. PR اول: اسکلت + پلن کوتاه (`docs/bonyad-roshd/PLAN.md`)
+| PR | کارت‌ها | وضعیت |
+|---|---|---|
+| PR اول | اسناد + شاخهٔ کاری + اسکلت Next بدون فیچر میزبان | این PR |
+| PR دوم | زیرساخت Docker/Compose و database | بعد از سبز شدن اسکلت |
+| PR سوم | Auth + tenant + صفحهٔ ورود و اولویت multi-tenant | بعد از قفل اسکیما |
+
+فاز ۰ PR اول فقط این خروجی‌ها را شامل شود:
+
+1. کپی پوستهٔ متریک و قراردادهای app-local از `apps/mizban`
+2. `@atlas/bonyad-roshd` با پورت `3021`
+3. branding یگانه در `config/branding.ts`
+4. `/api/health`
+5. اسکیما پایهٔ `Organization` و `User` در هسته و app-local copy همگام
+6. Prisma client با adapter `PrismaPg`
+7. نام/شناسهٔ تجاری در UI فقط از branding خوانده شود
+8. seed اولیه فقط توسعه‌محلی؛ رمزها در env یا خروجی گارد نشده ثبت نشود
 
 ## ۷. مراجع
 
