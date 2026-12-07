@@ -14,11 +14,7 @@ export default async function DashboardLayout({
 
   return (
     <AuthSessionProvider session={session}>
-      <HostingShell>
-        <main className="min-h-full" role="main">
-          {children}
-        </main>
-      </HostingShell>
+      <HostingShell>{children}</HostingShell>
     </AuthSessionProvider>
   )
 }

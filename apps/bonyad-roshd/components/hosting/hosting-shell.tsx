@@ -1,25 +1,33 @@
+// Source: apps/mizban/components/layouts + apps/mizban/components/layouts/sidebar (پوستهٔ میزبان)
 'use client'
 
-import { useEffect, useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSession, signOut } from 'next-auth/react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { Menu } from 'lucide-react'
 import {
-  Badge, Container, Footer, HeaderBreadcrumb, HeaderUserMenu, Sidebar,
+  Badge, Container, Footer, HeaderBreadcrumb, HeaderUserMenu, Sidebar as CoreSidebar,
   Sheet, SheetBody, SheetContent, SheetHeader, SheetTrigger, Button, KeenIcon,
 } from '@atlas/ui'
 import { HostingProvider, TenantSwitcher } from '@atlas/hosting'
 import { createHostingAdapter } from '@/lib/adapters/hosting-client'
-import { BottomNav } from './bottom-nav'
-import { Menu } from 'lucide-react'
-import { useState } from 'react'
 import { useActiveEvent } from '@/hooks/use-events'
+import { useSidebar } from '@/hooks/use-sidebar'
+import { useBodyClass } from '@/hooks/use-body-class'
+import { branding } from '@/config/branding'
 
 type HostingNavItem = { label: string; href: string; icon: string; roles?: string[]; modules?: string[] }
 type HostingNavGroup = { label: string; items: HostingNavItem[]; roles?: string[]; modules?: string[] }
 
 const groups: HostingNavGroup[] = [
-  { label: 'پیشخوان', items: [
+  { label: 'رشدانه+', items: [
+    { label: 'نمای کلی رشدانه+', href: '/dashboard/growth/overview', icon: 'home-2' },
+    { label: 'مسیرهای رشد', href: '/dashboard/growth/tracks', icon: 'chart-line' },
+    { label: 'باشگاه‌ها', href: '/dashboard/growth/clubs', icon: 'people' },
+    { label: 'جامعهٔ رشدانه', href: '/dashboard/growth/community', icon: 'user-square' },
+  ] },
+  { label: 'پیشخوان میزبان', items: [
     { label: 'داشبورد', href: '/dashboard/hosting/overview', icon: 'home-2' },
     { label: 'میهمانان', href: '/dashboard/hosting/guests', icon: 'people' },
     { label: 'وسایل نقلیه', href: '/dashboard/hosting/vehicles', icon: 'car' },
@@ -37,6 +45,7 @@ const groups: HostingNavGroup[] = [
     { label: 'نظرسنجی', href: '/dashboard/hosting/survey', icon: 'message-question', roles: ['ADMIN', 'SUPER_ADMIN'] },
     { label: 'بخش‌های خادمان', href: '/dashboard/hosting/khadem-departments', icon: 'category', roles: ['ADMIN', 'SUPER_ADMIN'] },
     { label: 'کاربران', href: '/dashboard/hosting/users', icon: 'user-square', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'اعضای سازمان', href: '/dashboard/members', icon: 'profile-circle', roles: ['ADMIN', 'SUPER_ADMIN'] },
     { label: 'تنظیمات', href: '/dashboard/hosting/settings', icon: 'setting-2', roles: ['ADMIN', 'SUPER_ADMIN'] },
   ] },
   { label: 'سامانه', roles: ['SUPER_ADMIN'], items: [
@@ -44,7 +53,12 @@ const groups: HostingNavGroup[] = [
   ] },
 ]
 
-const routeTitles = groups.flatMap((group) => group.items).map(({ label, href }) => ({ label, href: href.split('?')[0] }))
+const flatItems = groups.flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })))
+
+function isActiveHref(pathname: string, href: string) {
+  const base = href.split('?')[0]
+  return pathname === base || pathname.startsWith(`${base}/`)
+}
 
 function HostingNavigation({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
@@ -57,26 +71,51 @@ function HostingNavigation({ onNavigate }: { onNavigate?: () => void }) {
     if (item.modules?.some((module) => modules.includes(module))) return true
     return !item.roles?.length && !item.modules?.length
   }
-  const visibleGroups = groups.map((group) => ({ ...group, items: group.items.filter(canSee) }))
+  const visibleGroups = groups
+    .map((group) => ({ ...group, items: group.items.filter(canSee) }))
+    .filter((group) => group.items.length > 0 && (!group.roles || group.roles.includes(role) || (group.modules && (isAdmin || group.modules.some((module) => modules.includes(module))))))
 
   return (
-    <nav aria-label="منوی میزبان" className="space-y-5 px-4 py-5">
-      {visibleGroups.filter((group) => group.items.length > 0 && (!group.roles || group.roles.includes(role) || (group.modules && (isAdmin || group.modules.some((module) => modules.includes(module)))))).map((group) => (
-        <section key={group.label}>
-          <h2 className="mb-2 px-2 text-xs font-semibold text-muted-foreground">{group.label}</h2>
-          <ul className="space-y-1">
-            {group.items.map((item) => {
-              const active = pathname === item.href.split('?')[0] || (item.href.endsWith('/overview') && pathname === '/dashboard/hosting')
-              return <li key={item.href}>
-                <Link onClick={onNavigate} href={item.href} aria-current={active ? 'page' : undefined} className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors ${active ? 'bg-primary/10 font-medium text-primary' : 'text-foreground hover:bg-muted'}`}>
-                  <KeenIcon icon={item.icon} aria-hidden="true" className="w-5 text-center text-base" />{item.label}
-                </Link>
-              </li>
-            })}
-          </ul>
-        </section>
-      ))}
+    <nav aria-label="منوی رشدانه" className="kt-scrollable-y-hover flex grow shrink-0 px-5 py-5 lg:max-h-[calc(100vh-5.5rem)]">
+      <div className="space-y-5">
+        {visibleGroups.map((group) => (
+          <section key={group.label}>
+            <h2 className="mb-2 text-2xs font-medium uppercase text-muted-foreground/70">{group.label}</h2>
+            <ul className="space-y-0.5">
+              {group.items.map((item) => {
+                const active = isActiveHref(pathname, item.href)
+                return (
+                  <li key={item.href}>
+                    <Link
+                      onClick={onNavigate}
+                      href={item.href}
+                      aria-current={active ? 'page' : undefined}
+                      className={`flex h-8 items-center gap-2 rounded-md px-2 text-sm font-medium transition-colors ${active ? 'bg-muted text-primary' : 'text-accent-foreground hover:text-primary'}`}
+                    >
+                      <KeenIcon icon={item.icon} aria-hidden="true" className="w-5 shrink-0 text-center text-base" />
+                      <span>{item.label}</span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
     </nav>
+  )
+}
+
+function ActiveEventBadge() {
+  const { data, isLoading } = useActiveEvent()
+  const event = data?.data as { id: string; name: string } | null | undefined
+  if (isLoading) return null
+  return (
+    <Link href="/dashboard/hosting/events">
+      <Badge variant={event ? 'success' : 'outline'} className="hidden sm:inline-flex">
+        {event ? `دورهٔ فعال: ${event.name}` : 'بدون دورهٔ فعال'}
+      </Badge>
+    </Link>
   )
 }
 
@@ -84,55 +123,84 @@ function HostingModuleLayout({ children, adapter }: { children: ReactNode; adapt
   const pathname = usePathname()
   const { data } = useSession()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const title = routeTitles.find((route) => route.href === pathname)?.label ?? 'داشبورد'
-  const { data: activeEventResult, isLoading: activeEventLoading } = useActiveEvent()
-  const activeEvent = activeEventResult?.data as { id: string; name: string } | null | undefined
+  const { isCollapsed, toggleCollapse } = useSidebar()
+  useBodyClass('demo1 sidebar-fixed header-fixed')
+  useBodyClass(isCollapsed ? 'sidebar-collapse' : '')
 
   useEffect(() => {
-    document.body.classList.toggle('sidebar-collapse', sidebarCollapsed)
-    return () => document.body.classList.remove('sidebar-collapse')
-  }, [sidebarCollapsed])
+    const timer = setTimeout(() => document.body.classList.add('layout-initialized'), 300)
+    return () => {
+      clearTimeout(timer)
+      document.body.classList.remove('layout-initialized')
+    }
+  }, [])
+
+  const current = flatItems.find((item) => isActiveHref(pathname, item.href))
+  const title = current?.label ?? 'داشبورد'
+  const crumbs = current ? [{ title: current.group }, { title }] : [{ title: 'داشبورد' }]
 
   return (
     <HostingProvider adapter={adapter}>
-      <div className="min-h-[calc(100vh-3.5rem)] bg-muted/20 lg:flex">
-        <aside className="hidden w-64 shrink-0 border-e bg-background lg:block">
-          <Sidebar
-            logo={<Link href="/dashboard/hosting/overview" className="flex items-center gap-2 py-5 font-bold text-foreground"><span className="text-lg">میزبان</span><Badge variant="outline">بنیاد رشد</Badge></Link>}
-            isCollapsed={sidebarCollapsed}
-            onToggleCollapse={() => setSidebarCollapsed((collapsed) => !collapsed)}
-          >
-            <HostingNavigation />
-          </Sidebar>
-        </aside>
-        <div className="flex min-w-0 grow flex-col">
-          <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
-            <Container className="flex min-h-16 items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <div className="lg:hidden">
-                  <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-                    <SheetTrigger asChild><Button variant="ghost" mode="icon" aria-label="باز کردن منوی میزبان"><Menu className="size-5" /></Button></SheetTrigger>
-                    <SheetContent side="right" className="w-[min(20rem,85vw)] p-0">
-                      <SheetHeader className="border-b px-5 py-4 text-start font-bold">میزبان</SheetHeader>
-                      <SheetBody className="p-0"><HostingNavigation onNavigate={() => setMobileMenuOpen(false)} /></SheetBody>
-                    </SheetContent>
-                  </Sheet>
-                </div>
-                <div className="hidden lg:block"><HeaderBreadcrumb items={[{ title: 'میزبان' }, { title }]} /></div>
-                <Link href="/dashboard/hosting/overview" className="font-bold lg:hidden">میزبان</Link>
-                <span className="text-sm font-medium lg:hidden">/ {title}</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <TenantSwitcher />
-                {data?.user?.organizationId && !activeEventLoading && <Link href="/dashboard/hosting/events"><Badge variant={activeEvent ? 'success' : 'outline'} className="hidden sm:inline-flex">{activeEvent ? `دورهٔ فعال: ${activeEvent.name}` : 'بدون دورهٔ فعال'}</Badge></Link>}
-                <HeaderUserMenu user={{ name: data?.user?.name, subtitle: data?.user?.phone ?? '', roleLabel: data?.user?.role }} onSignOut={() => signOut({ callbackUrl: '/login' })} profileHref={null} settingsHref={null} />
-              </div>
-            </Container>
-          </header>
-          <main className="grow py-5" role="main">{children}</main>
-          <Footer copyrightText="سامانه میزبان — مدیریت اسکان و میزبانی" nav={<><Link href="/dashboard/hosting/overview" className="hover:text-primary">داشبورد میزبان</Link><Link href="/dashboard" className="hover:text-primary">بنیاد رشد</Link></>} />
-        </div>
+      <CoreSidebar
+        logo={
+          <Link href="/dashboard/growth/overview" className="default-logo flex items-center gap-2 py-5">
+            <span className="text-lg font-bold text-foreground">{branding.shortName}</span>
+            <Badge variant="outline" className="text-2xs">پلاس</Badge>
+          </Link>
+        }
+        isCollapsed={isCollapsed}
+        onToggleCollapse={toggleCollapse}
+      >
+        <HostingNavigation />
+      </CoreSidebar>
+
+      <div className="wrapper flex grow flex-col">
+        <header className="header fixed top-0 z-10 start-0 flex items-stretch shrink-0 border-b border-border bg-background end-0">
+          <Container className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2 lg:hidden">
+              <Link href="/dashboard/growth/overview" className="shrink-0 font-bold text-foreground">{branding.shortName}</Link>
+              <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" mode="icon" aria-label="باز کردن منوی رشدانه">
+                    <Menu className="text-muted-foreground/70" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent className="w-[275px] gap-0 p-0" side="right" close={false}>
+                  <SheetHeader className="space-y-0 p-0" />
+                  <SheetBody className="overflow-y-auto p-0">
+                    <HostingNavigation onNavigate={() => setMobileMenuOpen(false)} />
+                  </SheetBody>
+                </SheetContent>
+              </Sheet>
+            </div>
+
+            <div className="hidden items-center lg:flex">
+              <HeaderBreadcrumb items={crumbs} />
+            </div>
+
+            <div className="ms-auto flex items-center gap-3">
+              <div className="hidden md:block"><TenantSwitcher /></div>
+              <ActiveEventBadge />
+              <HeaderUserMenu
+                user={{ name: data?.user?.name, subtitle: data?.user?.phone ?? '', roleLabel: data?.user?.role === 'SUPER_ADMIN' ? 'مدیر ارشد' : data?.user?.role === 'ADMIN' ? 'مدیر' : 'کارشناس' }}
+                onSignOut={() => signOut({ callbackUrl: '/login' })}
+                profileHref={null}
+                settingsHref={null}
+              />
+            </div>
+          </Container>
+        </header>
+
+        <main className="grow pt-5" role="main">{children}</main>
+
+        <Footer
+          copyrightText={`${branding.name} — ${branding.tagline}`}
+          nav={<>
+            <Link href="/dashboard/growth" className="hover:text-primary">رشدانه+</Link>
+            <Link href="/dashboard/hosting/overview" className="hover:text-primary">میزبان</Link>
+            <Link href="/dashboard/members" className="hover:text-primary">اعضای سازمان</Link>
+          </>}
+        />
       </div>
     </HostingProvider>
   )
@@ -146,7 +214,6 @@ export function HostingShell({ children }: { children: ReactNode }) {
   const adapter = useMemo(() => createHostingAdapter(update, { skipMemberships: true }), [update])
   const membersAdapter = useMemo(() => createHostingAdapter(update, { skipMemberships: false }), [update])
   const activeAdapter = pathname === '/dashboard/members' ? membersAdapter : adapter
-  if (pathname.startsWith('/dashboard/hosting')) return <HostingModuleLayout adapter={activeAdapter}>{children}</HostingModuleLayout>
 
-  return <HostingProvider adapter={activeAdapter}><header className="flex flex-wrap items-center justify-between gap-5 border-b px-4 py-3 sm:px-6"><nav aria-label="ناوبری مدیریت" className="hidden items-center gap-1 lg:flex"><Link href="/dashboard" className="rounded-md px-3 py-2 text-sm">خانه</Link><Link href="/dashboard/hosting/overview" className="rounded-md px-3 py-2 text-sm">ماژول میزبان</Link><Link href="/dashboard/members" className="rounded-md px-3 py-2 text-sm">اعضای سازمان</Link></nav><TenantSwitcher /></header><div className="pb-24 lg:pb-0">{children}</div><BottomNav /></HostingProvider>
+  return <HostingModuleLayout adapter={activeAdapter}>{children}</HostingModuleLayout>
 }

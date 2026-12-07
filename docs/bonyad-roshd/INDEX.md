@@ -23,7 +23,7 @@
 | `architecture/OVERVIEW.md` | معماری کامل (به‌روزرسانی در فاز ۰) |
 | `deployment/CHECKLIST.md` | چک‌لیست استقرار |
 | `tasks/IMPLEMENTATION_MAP.md` | نقشهٔ کارت‌ها |
-| `features/` | مستندات فیچرها (خالی — در فاز ۱ پر می‌شود) |
+| `features/` | مستندات فیچرها: [`hosting-port.md`](./features/hosting-port.md)، [`roshdaneh-plus.md`](./features/roshdaneh-plus.md) |
 
 **آخرین به‌روزرسانی:** ۱۴۰۵/۰۹/۱۶ (پوستهٔ موبایل و مسیر اعضا)
 ```
