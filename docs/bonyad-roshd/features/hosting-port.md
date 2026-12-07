@@ -1,67 +1,68 @@
-# طرح پورت ماژول میزبان
+# طرح انتقال کامل ماژول میزبان به بنیاد رشد
 
-## هدف و مرز
+## هدف و دامنهٔ جدید
 
-قابلیت‌های میزبانی و مدیریت tenant از `apps/mizban` باید به feature package قابل‌مصرف از چند اپ تبدیل شود. مسیر مقصد طبق قرارداد لایه‌ها `packages/features/hosting` است؛ `packages/core` برای primitiveهای عمومی مثل auth و UI باقی می‌ماند. این پورت به معنی انتقال همهٔ محصول میزبان نیست: فرم‌ها و صفحات کامل، گزارش‌های مخصوص رویداد و نگاشت‌های مخصوص API در اپ مصرف‌کننده می‌مانند.
+ماژول مستقل «میزبان» در اپ بنیاد رشد باید پوستهٔ اصلی Mizban، ناوبری کامل، صفحات عملیاتی و مدیریت دوره‌ها را با هویت و نشست بنیاد ارائه کند. این دامنه از انتقال قبلی `@atlas/hosting` بزرگ‌تر است؛ package فعلی فقط tenant و membership مشترک را پوشش می‌دهد و جایگزین محصول میزبان نیست.
 
-در فاز اول، package فقط قرارداد و تجربهٔ مدیریت tenant را ارائه می‌کند: tenant جاری، فهرست tenantهای قابل‌دسترسی، انتخاب/تعویض tenant، عضویت و نقش‌های آن. Bonyad یک tenant از میان tenantها است و رفتار اختصاصی بنیاد باید با adapter و capabilityهای اپ فراهم شود.
+مسیر مستقل ماژول در اپ بنیاد رشد `/dashboard/hosting` است. این جداسازی، داشبورد اعضای بنیاد و ثبت‌نام اعتکاف را از عملیات میزبانی جدا نگه می‌دارد. نام و متن UI ماژول «میزبان» باقی می‌ماند.
 
-## منبع و مقصد
+## اجزای رابط که منتقل می‌شوند
 
-| بخش | مبدأ Mizban | مقصد |
+- پوستهٔ داشبورد راست‌چین Mizban: sidebar ثابت و جمع‌شونده در دسکتاپ، header ثابت با breadcrumb و منوی کاربر، منوی کشویی موبایل و footer.
+- badge دورهٔ فعال و انتخاب مجموعه/سازمان در header، با دادهٔ معتبر adapter بنیاد.
+- منوی کامل Mizban:
+
+| گروه | آیتم | مسیر ماژول |
 |---|---|---|
-| قواعد خالص tenant scope و role mapping | `apps/mizban/lib/tenant-scope.ts` و role enumها | `packages/features/hosting/src/core` |
-| قرارداد خواندن/نوشتن | منطق Prisma/API فعلی | `packages/features/hosting/src/adapter.ts`؛ فقط interface و نوع‌های مستقل از Prisma |
-| مبدل داده و احراز کاربر | query/service و session فعلی | `apps/bonyad-roshd/lib/adapters/hosting.ts` |
-| UI قابل‌اشتراک | اجزای انتخاب/مدیریت tenant که به مدل Mizban وابسته نیستند | `packages/features/hosting/src/components` |
-| صفحه‌ها، دسترسی‌ها و عملیات خاص بنیاد | صفحات اپ | `apps/bonyad-roshd/app/**` |
-| دادهٔ پایدار | مدل‌های tenant/user در schema مرجع | schema canonical هر اپ در `packages/core/database/prisma/<app>`، فقط با PR هسته |
+| پیشخوان | داشبورد | `/dashboard/hosting/overview` |
+| پیشخوان | میهمانان | `/dashboard/hosting/guests` |
+| پیشخوان | وسایل نقلیه | `/dashboard/hosting/vehicles` |
+| پیشخوان | خادمان | `/dashboard/hosting/khadems` |
+| عملیات | پذیرش | `/dashboard/hosting/reception` |
+| عملیات | تردد | `/dashboard/hosting/gate` |
+| عملیات | امانات | `/dashboard/hosting/deposits` |
+| مدیریت | دوره‌ها | `/dashboard/hosting/events` |
+| مدیریت | میهمانان همهٔ دوره‌ها | `/dashboard/hosting/guests?eventId=all` |
+| مدیریت | گزارش دوره‌ها | `/dashboard/hosting/reports` |
+| مدیریت | نظرسنجی | `/dashboard/hosting/survey` |
+| مدیریت | بخش‌های خادمان | `/dashboard/hosting/khadem-departments` |
+| مدیریت | کاربران | `/dashboard/hosting/users` |
+| مدیریت | تنظیمات | `/dashboard/hosting/settings` |
+| سامانه | مجموعه‌ها | `/dashboard/hosting/tenants` |
 
-منطق auth/session و queryهای Mizban در اپ باقی می‌ماند؛ فقط منطق pure tenant scope و نگاشت نقش مشترک شده است. package نباید از `apps/*`، Prisma، `next/*` یا `@atlas/api/*` import کند. glob workspace برای `packages/features/*` اضافه شده است.
+کنترل دسترسی منو باید به مجوزهای سمت سرور بنیاد متصل شود؛ پنهان‌کردن آیتم در UI به‌تنهایی کنترل دسترسی نیست. نقش‌های Mizban (`SUPERADMIN`, `ADMIN`, `RECEPTION`, `GATE`, `DEPOSIT`) با role یا capabilityهای بنیاد نگاشت صریح می‌شوند.
 
-## قرارداد اولیهٔ feature
+## دامنهٔ عملیاتی موردنیاز
 
-جزئیات امضاها هنگام استخراج با کد واقعی تثبیت می‌شوند؛ قرارداد باید دست‌کم این مفهوم‌ها را پوشش دهد:
+صفحات و عملیات متناظر Mizban که باید در مقصد حفظ شوند: overview و آمار، رویداد/دوره و فعال‌سازی/بستن، میهمانان و گروه‌ها، ثبت پذیرش و کارت، ثبت ورود/خروج و اسکن، خودروها، خادمان و حضور، ساختار بخش خادمان، امانات و برگشت، گزارش و خروجی، نظرسنجی و موضوعات، تنظیمات و پیامک، کاربران و سطوح دسترسی، و مدیریت مجموعه‌ها. مسیرهای عمومی ثبت‌نام و نظرسنجی باید پس از تعیین قرارداد URL بنیاد جداگانه منتقل شوند؛ آن‌ها زیر dashboard قرار نمی‌گیرند.
 
-- `TenantSummary`: شناسه، نام نمایشی، وضعیت و دادهٔ برندِ لازم برای shell؛ بدون فیلدهای اختصاصی Mizban.
-- `Membership`: شناسهٔ tenant، شناسهٔ کاربر و نقشِ قابل‌نگاشت؛ نقش خام provider در adapter به نقش feature تبدیل می‌شود.
-- `HostingAdapter`: فهرست tenantها و عضویت‌ها، tenant جاری، انتخاب tenant و CRUD عضویت.
-- `HostingProvider`: تزریق adapter و نگهداری state انتخاب tenant؛ هیچ دسترسی مستقیم به session یا دیتابیس ندارد.
-- کامپوننت انتخاب tenant فقط tenantهای مجاز adapter را نمایش می‌دهد؛ tenant جاری از query string یا ورودی غیرقابل‌اعتماد پذیرفته نمی‌شود.
+## تصمیم‌های تثبیت‌شده و مرز هسته
 
-نام نقش‌ها و قواعد authorization باید از کد Mizban و `@atlas/auth` استخراج و در جدول نگاشت ثبت شوند. نقش `SUPERADMIN` در Mizban و `SUPER_ADMIN` در بنیاد یکسان فرض نمی‌شوند.
+- Mizban منبع رفتار و UI است؛ auth و session از بنیاد رشد می‌آیند.
+- `packages/features/hosting` برای منطق tenant و membership مشترک باقی می‌ماند؛ منطق رویداد/میهمان و UI محصولی به آن package منتقل نمی‌شود.
+- `packages/core` قفل است. schema بنیاد (`Organization`, `OrganizationMembership`, `User`) مدل‌های دامنهٔ Mizban را ندارد. انتقال عملیات پایدار به مدل‌ها و migrationهای `Event`, `Person/Guest`, `Group`, `Vehicle`, `Deposit`, `GateEntry`, `Khadem`, `Survey`, تنظیمات و مجوزها نیاز دارد.
+- پیش از هر تغییر در `packages/core/database/prisma/bonyad-roshd` باید طرح schema، نگاشت Organization به tenant و migration/backfill به کاربر ارائه و اجازهٔ جداگانه گرفته شود. تا آن زمان فقط پوسته، ناوبری و زیرساخت app-local بدون ادعای عملیات کامل قابل انتقال است.
+- داده‌ها باید با `organizationId` scope شوند؛ هر API، گزارش، خروجی و عملیات تردد باید دسترسی سازمان جاری را سمت سرور اعمال کند.
+- هیچ API یا صفحه‌ای نباید صرفاً با تغییر `organizationId` ارسالی کاربر به دادهٔ سازمان دیگر دسترسی دهد.
 
-## وابستگی schema و قفل هسته
+## تله‌ها و وابستگی‌ها
 
-schema بنیاد از `Organization`/`organizationId` استفاده می‌کند؛ schema Mizban از `Tenant`/`tenantId` و مدل‌های دامنهٔ بیشتری. این دو schema با تغییر نام سطحی یکی نمی‌شوند. تصمیم تثبیت‌شده این است که قرارداد feature از `Organization` بنیاد مصرف کند و عضویت چندسازمانی را با `OrganizationMembership` پشتیبانی کند.
+- صفحات Mizban از مدل و enum client مخصوص schema `mizban` استفاده می‌کنند و با Prisma client بنیاد کامپایل نمی‌شوند.
+- URLهای فعلی Mizban ریشه‌ای هستند؛ هنگام نصب زیر `/dashboard/hosting` تمام لینک‌ها، callbackها، breadcrumbها و APIها باید با base path جدید سازگار شوند.
+- کاربر بنیاد با موبایل/نام و نقش سازمانی احراز می‌شود؛ کاربر Mizban با username، fullName، ماژول‌های عملیاتی و tenantId. این دو مدل نباید با cast یا نقش پیش‌فرض به هم تبدیل شوند.
+- endpointهای پیامک و اطلاعات دسترسی tenant باید از تنظیمات امن و scoped استفاده کنند؛ secrets در کد یا مستندات قرار نمی‌گیرند.
+- footer، sidebar و header باید از theme/provider اپ بنیاد استفاده کنند و styleهای سراسری Mizban را روی صفحات بنیاد تحمیل نکنند.
 
-هر تغییر لازم در `packages/core/database/prisma/bonyad-roshd`، Prisma config/generatorهای canonical، migration و client تولیدی، کار هسته است. کاربر این تغییر را در شاخه و PR مستقل هسته تأیید کرده است؛ اپ پس از آماده‌شدن schema از آن مصرف می‌کند. هنوز هیچ فایل core تغییر نکرده است.
+## مراحل اجرا
 
-## ترتیب اجرا
+1. بررسی layout، منو، مسیرها، APIها و وابستگی schema در هر دو اپ.
+2. ساخت layout مستقل و responsive در `/dashboard/hosting` با header، sidebar، footer، breadcrumb، انتخاب سازمان و منوی کامل نقش‌محور.
+3. فراهم‌کردن صفحه‌های عملیاتی با API و data model بنیاد، پس از تصویب طرح تغییر هسته و آماده‌شدن schema/client/migration.
+4. انتقال عملیات به‌ترتیب: مدیریت رویداد و میهمان، پذیرش و تردد، خودرو/امانات، خادمان، گزارش/نظرسنجی، کاربران/تنظیمات.
+5. تکمیل و اجرای typecheck و build اپ؛ بررسی دستی layout در دسکتاپ و موبایل.
 
-1. ✅ بررسی رفتار Mizban و نگه‌داشتن auth/session و صفحات رویداد در اپ.
-2. ✅ ساخت `@atlas/hosting` با core خالص، adapter، provider و gallery.
-3. ✅ اتصال pure tenant-scope به Mizban و اتصال adapter/API/switcher بنیاد.
-4. ✅ افزودن `OrganizationMembership`، migration افزایشی و backfill در شاخهٔ مستقل هسته؛ کاربر این تغییر را تأیید کرده است.
-5. ✅ تکمیل CRUD عضویت و UI مدیریت کاربران سازمان؛ حفظ رفتار موجود Mizban.
+## وضعیت
 
-## پذیرش
-
-- package از Mizban و Bonyad قابل‌مصرف است و هیچ import از `apps/*`، `packages/core/database`، `next/*` یا backend اختصاصی ندارد.
-- adapterها تنها محل نگاشت session/Prisma/API به قرارداد feature هستند.
-- tenant selection و authorization از دادهٔ معتبر adapter می‌آیند؛ تغییر tenant URL به‌تنهایی دسترسی نمی‌دهد.
-- gallery با adapter ساختگی tenantها، عضویت‌ها، نقش‌ها و خطاهای adapter را نمایش می‌دهد.
-- typecheck/build مصرف‌کننده‌ها سبز است و رفتار قبلی Mizban حفظ می‌شود.
-- schema هسته فقط در شاخهٔ مستقل تغییر کرده و migration همراه دارد؛ این تغییر را کاربر تأیید کرده است.
-
-## وضعیت فعلی
-
-- `packages/features/hosting` ایجاد شده و core نقش/tenant scope، adapter، provider و switcher دارد.
-- `apps/mizban/lib/tenant-scope.ts` از توابع pure مشترک استفاده می‌کند.
-- Bonyad adapter و API برای فهرست tenant، انتخاب tenant و مدیریت عضویت دارد؛ تغییر tenant از callback احرازی JWT عبور می‌کند که membership را سمت سرور بررسی می‌کند.
-- `OrganizationMembership` و migration افزایشی در شاخهٔ مستقل هسته اضافه شده‌اند؛ `User.organizationId` برای سازمان پیش‌فرض حفظ شده و membershipهای موجود در migration backfill می‌شوند.
-- Prisma schema اعتبارسنجی و client تولید شده؛ typecheck feature و دو اپ و buildهای Bonyad/Mizban موفق‌اند.
-- Gallery ساختگی، typecheck package و API/UI افزودن با شماره یا ایمیل، تغییر نقش، غیرفعال‌سازی و فعال‌سازی عضویت آماده‌اند؛ آخرین مدیر فعال قابل تنزل/غیرفعال‌سازی نیست.
-- typecheck کل workspace با `pnpm typecheck` سبز است (۴۵/۴۵). Bonyad اسکریپت test ندارد؛ build موفق است.
-- داشبورد Bonyad در موبایل و دسکتاپ لینک‌های خانه، ثبت‌نام، اعضا و بررسی درخواست‌ها را دارد؛ سازمان جاری حتی وقتی فقط یک سازمان مجاز وجود دارد نمایش داده می‌شود.
-- این پورت ماژول مشترک tenant/hosting است؛ دامنه‌های مخصوص محصول Mizban مثل دوره، میهمان، پذیرش، تردد، گزارش و واریزی عمداً داخل این ماژول مشترک کپی نشده‌اند.
+- package tenant/membership مشترک و قابلیت‌های قبلی بنیاد موجود است.
+- پورت کامل پوسته و منوی مستقل در حال انجام است.
+- پورت عملیات هنوز به schema دامنهٔ Mizban در بنیاد و migration نیاز دارد؛ این بخش تا تأیید جداگانهٔ کار روی هسته شروع نمی‌شود.
