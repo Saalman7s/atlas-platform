@@ -53,7 +53,7 @@ export default async function GuestsPage({ searchParams }: PageProps) {
           {user.tenantId && !eventIdParam && (
             <ToolbarActions>
               <Button variant="outline" size="sm" asChild>
-                <Link href="/dashboard/reception">
+                <Link href="/dashboard/hosting/reception">
                   <KeenIcon icon="user-tick" className="me-1" />
                   پذیرش
                 </Link>
@@ -82,7 +82,7 @@ export default async function GuestsPage({ searchParams }: PageProps) {
             title="دوره‌ی فعالی وجود ندارد"
             description="برای مشاهده‌ی فهرست میهمانان، ابتدا از بخش «مدیریت دوره‌ها» یک دوره را فعال کنید."
             actionLabel="مدیریت دوره‌ها"
-            actionHref="/dashboard/events"
+            actionHref="/dashboard/hosting/events"
           />
         ) : (
           <Suspense fallback={<Skeleton className="h-64 w-full" />}>

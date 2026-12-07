@@ -125,7 +125,7 @@ export function DashboardStats({ enableDeposits }: { enableDeposits: boolean }) 
         value={String(stats?.insideCount ?? 0)}
         sub={`${stats?.notEnteredCount ?? 0} نفر هنوز وارد نشده`}
         color="text-emerald-600 bg-emerald-500/10"
-        subHref={stats?.notEnteredCount ? '/dashboard/guests?presenceStatus=NOT_ENTERED' : undefined}
+        subHref={stats?.notEnteredCount ? '/dashboard/hosting/guests?presenceStatus=NOT_ENTERED' : undefined}
       />
       <StatCard
         icon={LogOut}

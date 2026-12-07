@@ -55,7 +55,7 @@ export default async function GroupDetailPage({ params }: PageProps) {
           </ToolbarHeading>
           <ToolbarActions>
             <GroupDetailActions groupId={group.id} hasAdmitted={hasAdmitted} />
-            <Link href="/dashboard/guests">
+            <Link href="/dashboard/hosting/guests">
               <Button variant="outline" size="sm">
                 <KeenIcon icon="arrow-right" className="me-1.5" />
                 بازگشت به فهرست میهمانان

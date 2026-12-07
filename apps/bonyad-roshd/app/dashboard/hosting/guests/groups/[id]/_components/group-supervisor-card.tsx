@@ -190,7 +190,7 @@ export function GroupSupervisorCard({ groupId, supervisor }: { groupId: string; 
         personId={deleting ? supervisor.id : null}
         open={deleting}
         onOpenChange={(o) => !o && setDeleting(false)}
-        onDeleted={() => router.push('/dashboard/guests/groups')}
+        onDeleted={() => router.push('/dashboard/hosting/guests')}
       />
       <AlertDialog open={confirmingNoShow} onOpenChange={setConfirmingNoShow}>
         <AlertDialogContent>
