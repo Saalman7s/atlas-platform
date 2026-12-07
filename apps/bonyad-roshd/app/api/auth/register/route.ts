@@ -93,6 +93,24 @@ export async function POST(request: Request) {
     if (error instanceof Error && error.message === 'OTP_INVALID') {
       return NextResponse.json({ error: 'تأیید شماره منقضی یا مصرف شده است؛ کد تازه بگیرید.' }, { status: 400 })
     }
-    return NextResponse.json({ error: 'ساخت حساب انجام نشد؛ دوباره تلاش کنید.' }, { status: 409 })
+    const details = error && typeof error === 'object' ? error as { name?: unknown; code?: unknown; meta?: { target?: unknown } } : null
+    const errorName = typeof details?.name === 'string' ? details.name : 'UnknownError'
+    const errorCode = typeof details?.code === 'string' ? details.code : undefined
+    const target = Array.isArray(details?.meta?.target)
+      ? details.meta.target.filter((value): value is string => typeof value === 'string')
+      : undefined
+    console.error('[bonyad-roshd][register] account creation failed', { errorName, errorCode, target })
+
+    if (errorCode === 'P2002') {
+      return NextResponse.json({ error: 'برای این شماره قبلاً حساب ساخته شده است؛ از صفحهٔ ورود استفاده کنید.' }, { status: 409 })
+    }
+    if (errorCode === 'P2021' || errorCode === 'P2022') {
+      return NextResponse.json({ error: 'پایگاه دادهٔ ثبت‌نام به‌روز نیست؛ migration اپ را اجرا کنید.' }, { status: 503 })
+    }
+
+    const message = process.env.NODE_ENV === 'production'
+      ? 'ساخت حساب انجام نشد؛ دوباره تلاش کنید.'
+      : `خطای ساخت حساب (${errorCode || errorName}).`
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
