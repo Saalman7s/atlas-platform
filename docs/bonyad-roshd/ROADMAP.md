@@ -20,9 +20,13 @@
 
 ## وابستگی‌ها / مسدودکننده‌ها
 
-- تصمیم نهایی دربارهٔ ماهیت multi-tenant vs single-tenant (سؤال باز Q1).
-- نام تجاری نهایی (سؤال باز Q2).
-- پورت dev آزاد (سؤال باز Q3).
+- ✅ Q1: single-tenant (bonyad-roshd)، ماژول‌ها داخل
+- ✅ Q2: نام تجاری ثبت نشده؛ شناسهٔ `bonyad-roshd` ثابت
+- ✅ Q3: پورت dev = `3021`
+- ✅ Q4: فاز ۱ = hosting + auth + tenant + Metronic shell + Prisma schema
+- ✅ Q5: auth = `@atlas/auth` (هسته)
+- ✅ Q6: استقرار = LXC `services` (compose dir `/opt/atlas/bonyad-roshd`)
+- ✅ Q7: bottom-nav از `apps/vakil-yar` در فاز ۱
 ```
 Call `write_file` with the required parameters.<|end|><|start|>Assistant to=bash<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
 echo ok

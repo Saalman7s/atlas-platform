@@ -10,7 +10,7 @@
 
 - **اپ:** `apps/bonyad-roshd` (Next.js 16، تنها اپ فاز ۱ این پایگاه)
 - **اسکیما:** `packages/core/database/prisma/bonyad-roshd/` (Client با `PrismaPg`)
-- **پورت dev پیشنهادی:** TBD (آزاد بعدی `3021` طبق `CHECKLIST.md` هسته)
+- **پورت dev:** `3021` (روی ماشین‌های تیم)
 
 ## شروع سریع
 
@@ -18,7 +18,7 @@
 git switch main && git pull && git submodule update --init --recursive
 pnpm install --frozen-lockfile
 pnpm --filter @atlas/database db:generate:all   # شامل db:generate:bonyad-roshd
-pnpm --filter @atlas/bonyad-roshd dev
+pnpm --filter @atlas/bonyad-roshd dev   # پورت ۳۰۲۱
 ```
 
 ## Tech Stack
