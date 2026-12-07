@@ -16,7 +16,7 @@
 | ت۵ | احراز هویت الگوی `apps/etebar` (Auth.js v5) | 🟢 ثبت‌شده | پلن §۳: کپی از etebar برای auth |
 | ت۶ | پورت dev روی ماشین‌های تیم: **۳۰۲۱** | 🟢 ثبت‌شده (کاربر) | آزاد بعدی بعد از ۳۰۲۰ (compose prod گرفته) |
 | ت۷ | پوستهٔ موبایل: **bottom-nav از `apps/vakil-yar` در فاز ۱** | 🟢 ثبت‌شده (کاربر) | Metronic responsive + bottom-nav از vakil-yar |
-| ت۸ | ماهیت اپ: **single-tenant** (bonyad-roshd)، ماژول‌ها داخل (mizban → modules/hosting) | 🟢 ثبت‌شده (پلن §۰/§۲) | یک مستأجر به نام bonyad-roshd؛ ماژول‌ها روی همین اسکلت |
+| ت۸ | ماهیت اپ: **multi-tenant مثل mizban** (شناسهٔ مستأجر bonyad-roshd در کنار سایر مستأجرها) | 🟢 ثبت‌شده (کاربر) | ماهیت mizban حفظ می‌شود؛ branding در config/branding.ts |
 | ت۹ | احراز هویت: **`@atlas/auth` (هسته)**، نه Freebuff auth | 🟢 ثبت‌شده (پلن §۲ `modules/auth`) | روی @atlas/auth؛ Freebuff auth مخصوص Sites است |
 | ت۱۰ | استقرار: **LXC `services`**، compose dir `/opt/atlas/bonyad-roshd`، traefik `bonyad-roshd.ir`، `auto_deploy: true` | 🟢 ثبت‌شده (پلن §۰.۷/§۰.۸) | — |
 | ت۱۱ | فاز ۱: hosting (mizban→module) + auth + tenant + Metronic shell + Prisma schema | 🟢 ثبت‌شده (پلن §۳ فاز ۱) | فاز ۴: finance/print/CRM |
@@ -39,9 +39,9 @@
 - `Membership` (کاربر ↔ tenant، نقش)
 - `User` (هویت سراسری)
 
-سؤالات باز: آیا bonyad-roshd یک tenant واحد است یا multi-tenant (مثل mizban)؟
-پلن بنیاد می‌گوید «tenant یکپارچه» — احتمالاً single-tenant با چند «محیط کاری».
-این باید قبل از اسکیما قفل شود (سؤال Q1).
+ماهیت اپ: **multi-tenant مثل mizban** (تصمیم کاربر، ۱۴۰۵/۰۹/۱۶) — بonyad-roshd یک مستأجر در کنار سایر مستأجرها،
+نه یک اپ single-tenant. ساختار tenant/membership از mizban حفظ می‌شود؛ branding در config/branding.ts.
+(پلن §۰/§۲ «tenant یکپارچه» را پیشنهاد کرده بود؛ کاربر multi-tenant را انتخاب کرد.)
 
 ## ۴. ریسک‌ها
 
@@ -56,7 +56,7 @@
 
 | Q | سؤال | پاسخ | منبع |
 |---|------|------|------|
-| Q1 | multi- vs single-tenant | **single-tenant** (bonyad-roshd)، ماژول‌ها داخل | پلن §۰/§۲ |
+| Q1 | multi- vs single-tenant | **multi-tenant مثل mizban** | کاربر (خلاف پیشنهاد پلن §۰/§۲) |
 | Q2 | نام تجاری | ثبت نشده؛ شناسهٔ `bonyad-roshd` ثابت می‌ماند | پلن §۰ |
 | Q3 | پورت dev | **۳۰۲۱** | کاربر |
 | Q4 | فیچرهای فاز ۱ | hosting (mizban→module) + auth + tenant + Metronic shell + Prisma schema | پلن §۳ فاز ۱ |
