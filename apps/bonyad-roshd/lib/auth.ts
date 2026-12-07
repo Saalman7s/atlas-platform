@@ -32,24 +32,32 @@ export const authOptions: NextAuthOptions = {
 
       const account = await db.user.findUnique({
         where: { id: userId },
-        select: { role: true, isActive: true },
+        select: { role: true, isActive: true, organizationId: true },
       })
       if (!account?.isActive) throw new Error('حساب کاربری غیرفعال است')
       token.actualRole = account.role
 
       if (account.role === Role.SUPER_ADMIN) {
         token.role = Role.SUPER_ADMIN
-        if (typeof token.organizationId === 'string') {
+        const organizationId = typeof token.organizationId === 'string'
+          ? token.organizationId
+          : account.organizationId
+        if (organizationId) {
           const organization = await db.organization.findFirst({
-            where: { id: token.organizationId, active: true },
+            where: { id: organizationId, active: true },
             select: { id: true },
           })
           if (!organization && requestedOrganizationId) {
             throw new Error('دسترسی به این مجموعه مجاز نیست')
           }
           token.organizationId = organization?.id
+        } else {
+          token.organizationId = undefined
         }
       } else {
+        if (typeof token.organizationId !== 'string' && account.organizationId) {
+          token.organizationId = account.organizationId
+        }
         if (typeof token.organizationId === 'string') {
           const membership = await db.organizationMembership.findUnique({
             where: {
