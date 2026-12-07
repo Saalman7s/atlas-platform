@@ -28,6 +28,9 @@ pnpm --filter @atlas/database db:generate:all
 اگر شبکه‌تان npmjs را نمی‌دهد، `.npmrc` بسازید با `registry=http://<آینهٔ داخلی>/…` یا از
 `--registry` استفاده کنید. (روی runner بنیاد، آینه `https://hub.megan.ir/npm/` است.)
 
+اپ هدف این تیم: **`apps/bonyad-roshd`** (از `apps/mizban` کپی)؛ اسکیمای Prisma در
+`packages/core/database/prisma/bonyad-roshd/`. نام تجاری نهایی هنوز ثبت نشده است.
+
 ساختار را از `AGENTS.md` بخوانید — خلاصهٔ سه قاعده‌ای که بیشترین خطا را می‌سازد:
 
 1. **اپ تازه نسازید مگر با playbook**: سطح مشتری‌محور جدید معمولاً tenant یک اپ موجود است؛
@@ -58,6 +61,8 @@ git push -u origin feat/<login>/<topic>         # ⇒ PR در گیتای بنی�
   Checkout → `pnpm install` → Prisma generate → typecheck → test → known-failures.
 - **build/deploy عمداً خاموش است** تا دیمن `docker-ci` و رجیستری ی بنیاد آماده شود؛
   پس نبودن image در این مرحله خطا نیست.
+- CI فقط روی `push` به `main` و `workflow_dispatch` اجرا می‌شود؛ روی شاخهٔ PR چکِ
+  خودکار نمی‌بینی (خروجی محلی را در PR بگذار یا Actions → ci → Run workflow روی شاخه).
 - وضعیت ران‌ها: `https://git.bonyad-roshd.ir/bonyad-roshd/atlas-platform/actions`
 
 ## ۵. تغییر در هسته
@@ -92,23 +97,48 @@ git push -u origin sync/bonyad-<topic>       # ⇒ PR در گیتای دفتر
 - docs/core/playbook/NEW_APP.md و docs/core/playbook/CHECKLIST.md (اگر اپ/ساختار تازه است)
 - docs/core/docker/CI.md برای رفتار CI
 
-محیط:
-- مخزن: git.bonyad-roshd.ir/bonyad-roshd/atlas-platform (کلون با --recurse-submodules)
-- هسته روی packages/core (submodule از bonyad-roshd/atlas-core) — ایمپورت‌ها همان @atlas/*
+محیط (روی ماشین آماده‌شده از قبل هست — دوباره کلون نکن):
+- مخزن: ~/projects/atlas-platform روی شاخهٔ main، با submodule در packages/core؛ ایمپورت‌ها همان @atlas/*
+- pnpm 11 در ~/.npm-global/bin است؛ اگر «pnpm: command not found» دیدی: export PATH="$HOME/.npm-global/bin:$PATH"
+- آینهٔ npm در ~/.npmrc تنظیم شده (https://hub.megan.ir/npm/)، پس pnpm install بدون فلگ کار می‌کند. Node 22.
+- ریموت origin با SSH بنیاد است (192.168.254.70:2222). از بیرون LAN این پورت بسته است؛
+  آن‌جا باید کلیدت روی حساب گیتایت ثبت شود یا با https و توکن شخصی کار کنی.
 - main محافظت‌شده است؛ هرگز روی main کامیت/پوش نکن.
+- packages/core فقط خواندنی/قفل‌شده است؛ تغییر در هسته را اول به من بگو.
 
 کاری که می‌خواهم:
-۱) یک شاخه بساز: feat/<login>/<topic>
-۲) اگر کار بزرگ است، اول docs/<app>/PLAN.md را بنویس (اسکیمای قابل کپی، تصمیم‌های تثبیت‌شده،
-   تله‌ها) و همان را در PR اول بیاور؛ بعد کد.
-۳) کد را از نزدیک‌ترین اپ موجود کپی کن (mizban برای multi-tenant، etebar برای auth) — از صفر
-   تایپ نکن. اسکیمای Prisma فقط در packages/core/database/prisma/<app>/ است.
-۴) در پایان: pnpm typecheck و (اگر تست دارد) pnpm --filter @atlas/<app> test را اجرا کن،
-   خروجی را نشان بده، شاخه را push کن و متن PR را (چه/چرا/چطور تست شد) بنویس.
+۰) هم‌گام‌سازی و آماده‌سازی (یک‌بار):
+   git switch main && git pull && git submodule update --init --recursive
+   pnpm install --frozen-lockfile
+   pnpm --filter @atlas/database db:generate:all
+   (بدون این خط آخر typecheck با «cannot find module @prisma/*-client» می‌شکند.)
+۱) شاخه: git switch -c feat/<login>/<topic>
+   (اگر خودِ اپ را می‌سازی: feat/<login>/bonyad-roshd-scaffold؛ یک شاخه = یک هدف)
+۲) اگر کار بزرگ است، اول docs/<app>/PLAN.md را بنویس (اسکیمای قابل کپی، تصمیم‌های
+   تثبیت‌شده، تله‌ها) و همان را در PR اول بیاور؛ بعد کد.
+۳) اپ هدف «سامانهٔ یکپارچهٔ بنیاد» است و نام/مسیر آن ثابت است:
+   - اپ: apps/bonyad-roshd  (Next.js 16، تنها اپ فاز ۱؛ از apps/mizban کپی کن)
+   - ماژول hosting را از packages/core/* استفاده کن (vendor/metronic ویرایش نشود)
+   - اسکیمای Prisma فقط در packages/core/database/prisma/bonyad-roshd/
+     و Client با adapter PrismaPg
+   - نام تجاری نهایی هنوز ثبت نشده؛ در کد شناسهٔ bonyad-roshd ثابت بماند، نام فقط در UI/تنظیمات.
+   کد را از نزدیک‌ترین اپ موجود کپی کن — از صفر تایپ نکن.
+۴) در پایان، و در همین ترتیب:
+   - pnpm typecheck  (~۵ دقیقه؛ امروز ۴۳/۴۳ سبز است، پس هر خطای جدید مال تغییر خودت است)
+   - اگر اپ اسکریپت test دارد (فقط bazaar و etebar دارند):
+     pnpm --filter @atlas/<app> test
+     وگرنه صریح بنویس «این اپ تست ندارد» و خروجی build را نشان بده:
+     pnpm --filter @atlas/<app> build
+   - git push -u origin feat/<login>/<topic>
+   - متن PR را چاپ کن (چه/چرا/چطور تست شد). من خودم PR را در گیتا باز می‌کنم.
+
+توجه: CI بنیاد فقط روی push به main و workflow_dispatch اجرا می‌شود، پس روی شاخهٔ من
+چکِ خودکار نمی‌بینی؛ خروجی محلی را در متن PR بگذار. (اگر خواستی: Actions → ci → Run workflow روی شاخه.)
+وضعیت CI فعلی: build/deploy عمداً خاموش است؛ نبودن image خطا نیست.
 
 قواعد سخت: به main پوش نکن؛ .gitea/workflows و infra را بدون هماهنگی دست نزن؛
 vendor/metronic را ادیت نکن؛ .env و کلیدها را کامیت نکن؛ اگر تغییر در هسته لازم شد،
-اول به من بگو (مسیر PR هسته جداست).
+اول به من بگو — مسیر PR هسته جداست و از دفتر ادغام می‌شود.
 ```
 
 ## ۷. نکته‌های عملیاتی
