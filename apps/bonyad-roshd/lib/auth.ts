@@ -54,6 +54,7 @@ export const authOptions: NextAuthOptions = {
         } else {
           token.organizationId = undefined
         }
+        token.hostingModules = ['RECEPTION', 'GATE', 'DEPOSIT']
       } else {
         if (typeof token.organizationId !== 'string' && account.organizationId) {
           token.organizationId = account.organizationId
@@ -63,19 +64,29 @@ export const authOptions: NextAuthOptions = {
             where: {
               userId_organizationId: { userId, organizationId: token.organizationId },
             },
-            select: { organizationId: true, role: true, active: true, organization: { select: { active: true } } },
+            select: { organizationId: true, role: true, active: true, hostingModules: true, organization: { select: { active: true } } },
           })
           if (!membership?.active || !membership.organization.active) {
             throw new Error('عضویت فعال برای مجموعهٔ جاری کاربر پیدا نشد')
           }
           token.organizationId = membership.organizationId
           token.role = membership.role
+          token.hostingModules = membership.hostingModules
         } else {
           token.role = account.role
+          token.hostingModules = []
         }
       }
 
       return token
+    },
+    async session(params) {
+      const session = (await baseAuthOptions.callbacks?.session?.(params)) ?? params.session
+      if (session.user) {
+        ;(session.user as typeof session.user & { modules?: string[] }).modules =
+          ((params.token as JWT & { hostingModules?: string[] }).hostingModules) ?? []
+      }
+      return session
     },
   },
 }

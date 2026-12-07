@@ -22,9 +22,10 @@ model Organization {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users User[]
-  memberships OrganizationMembership[]
+  users                    User[]
+  memberships              OrganizationMembership[]
   registrationApplications RegistrationApplication[]
+  hostingTenant            Tenant?
 }
 
 model User {
@@ -42,8 +43,8 @@ model User {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  organization Organization? @relation(fields: [organizationId], references: [id])
-  memberships  OrganizationMembership[]
+  organization            Organization?            @relation(fields: [organizationId], references: [id])
+  memberships             OrganizationMembership[]
   registrationApplication RegistrationApplication?
 
   @@index([organizationId])
@@ -70,26 +71,26 @@ enum RegistrationStatus {
 }
 
 model RegistrationApplication {
-  id                 String             @id @default(cuid())
-  userId             String             @unique
-  organizationId     String
-  nationalCode       String?
-  birthDate          DateTime?
-  gender             String?
-  membershipKind     String
-  clubs              String[]           @default([])
-  membershipReason   String
-  consentAt          DateTime
-  identityDocument   Bytes?
+  id                   String             @id @default(cuid())
+  userId               String             @unique
+  organizationId       String
+  nationalCode         String?
+  birthDate            DateTime?
+  gender               String?
+  membershipKind       String
+  clubs                String[]           @default([])
+  membershipReason     String
+  consentAt            DateTime
+  identityDocument     Bytes?
   identityDocumentMime String?
-  wantsSpecialAccess Boolean            @default(false)
-  wantsItekaf        Boolean            @default(false)
-  status             RegistrationStatus @default(PENDING)
-  reviewNote         String?
-  reviewedById       String?
-  reviewedAt         DateTime?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
+  wantsSpecialAccess   Boolean            @default(false)
+  wantsItekaf          Boolean            @default(false)
+  status               RegistrationStatus @default(PENDING)
+  reviewNote           String?
+  reviewedById         String?
+  reviewedAt           DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
 
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -100,13 +101,14 @@ model RegistrationApplication {
 /// A user's tenant-scoped role and access state. `User.organizationId` remains
 /// as the default/legacy organization while memberships become authoritative.
 model OrganizationMembership {
-  id             String   @id @default(cuid())
+  id             String          @id @default(cuid())
   organizationId String
   userId         String
-  role           Role     @default(OPERATOR)
-  active         Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  role           Role            @default(OPERATOR)
+  active         Boolean         @default(true)
+  hostingModules HostingModule[] @default([])
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -114,4 +116,552 @@ model OrganizationMembership {
   @@unique([userId, organizationId])
   @@index([organizationId, active])
   @@index([userId, active])
+}
+
+enum HostingModule {
+  RECEPTION
+  GATE
+  DEPOSIT
+}
+
+enum MizbanRole {
+  SUPERADMIN
+  ADMIN
+  OPERATOR
+}
+
+model Tenant {
+  id             String    @id @default(cuid())
+  organizationId String    @unique
+  name           String
+  slug           String    @unique
+  venueType      VenueType @default(MOSQUE)
+  city           String?
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  events       Event[]
+  settings     TenantSettings?
+}
+
+enum VenueType {
+  MOSQUE
+  HOSSEINIEH
+  HOTEL
+  GUESTHOUSE
+  MOWKEB
+  OTHER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum AgeGroup {
+  UNDER_10
+  OVER_10
+}
+
+enum EventStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+enum CardStatus {
+  ASSIGNED
+  LOST
+  RETURNED
+}
+
+enum EntryDirection {
+  IN
+  OUT
+}
+
+enum ExitType {
+  TEMPORARY
+  FULL
+}
+
+enum PresenceStatus {
+  NOT_ENTERED
+  INSIDE
+  TEMP_OUT
+}
+
+enum DepositStatus {
+  STORED
+  RETURNED
+}
+
+enum PersonStatus {
+  REGISTERED // قطعی: ثبت‌نام تایید‌شده، در صف پذیرش
+  TENTATIVE // مردد: ثبت‌نام شده ولی هنوز قطعی نیست؛ مثل REGISTERED رفتار می‌کند (قابل ویرایش/پذیرش) فقط برچسب/وضعیت متفاوت است
+  ADMITTED
+  EXITED
+  NO_SHOW
+  CANCELLED // ثبت اشتباه؛ لغو‌شده به‌جای حذف فیزیکی چون ممکن است کارت/تردد/امانت به آن مرتبط باشد
+}
+
+enum IdDocType {
+  NATIONAL_CARD
+  BIRTH_CERT
+  DRIVER_LICENSE
+  VEHICLE_CARD
+  OTHER
+}
+
+enum VehicleType {
+  CAR
+  MOTORCYCLE
+}
+
+enum PersonType {
+  GUEST
+  KHADEM
+}
+
+enum MealSlot {
+  BEFORE_BREAKFAST
+  AFTER_BREAKFAST
+  AFTER_LUNCH
+  AFTER_DINNER
+}
+
+enum LinkKind {
+  REGISTER
+  SURVEY
+}
+
+enum LinkEventType {
+  CLICK
+  START
+  COMPLETE
+  FAIL
+}
+
+enum IssueCategory {
+  FACILITY
+  LOGISTICS
+  STAFF
+  IT_INFRA
+  SOFTWARE
+  OTHER
+}
+
+enum IssueSeverity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum IssueStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+model TenantSettings {
+  id                     String  @id @default(cuid())
+  tenantId               String  @unique
+  venueName              String
+  logoUrl                String?
+  defaultCardStart       Int     @default(100)
+  defaultCardCount       Int     @default(500)
+  // بازه‌ی پیش‌فرض شماره‌ی کارت خادمان — کاملاً جدا از بازه‌ی میهمانان بالا (BR جدید خادمان)
+  defaultKhademCardStart Int     @default(1000)
+  defaultKhademCardCount Int     @default(200)
+  enableDeposits         Boolean @default(true)
+  enableCharity          Boolean @default(false)
+  requireMobile          Boolean @default(true)
+  enableCameraScan       Boolean @default(false)
+
+  // ظرفیت مکان به تفکیک جنسیت — منبع حقیقتِ ظرفیت (نه روی Event)؛ خالی = بدون سقف
+  maleCapacity   Int?
+  femaleCapacity Int?
+
+  // پیش‌فرض بازه‌ی وعده‌های غذایی (برای پیش‌پرکردن فرم دوره‌ی جدید — دقیقاً الگوی defaultCardStart/defaultCardCount)
+  defaultBreakfastStart String @default("06:00")
+  defaultBreakfastEnd   String @default("08:00")
+  defaultLunchStart     String @default("12:00")
+  defaultLunchEnd       String @default("14:00")
+  defaultDinnerStart    String @default("19:00")
+  defaultDinnerEnd      String @default("21:00")
+
+  // BR-20/BR-22: منبع ساخت لینک‌های عمومی + کانفیگ پیامک per-tenant (نه env)
+  publicBaseUrl String?
+  // مقدار باید یکی از SMSConfig['provider'] بسته‌ی @atlas/sms باشد (مثلاً "sms-ir"، "melipayamak")
+  smsProvider   String  @default("sms-ir")
+  smsApiKey     String?
+  smsLineNumber String?
+  // نگاشت پویا purpose→templateId؛ کلیدهای جدید بدون migration اضافه می‌شوند
+  smsTemplates  Json    @default("{}")
+  enableSurvey  Boolean @default(true)
+
+  // قالب متن اشتراک‌گذاری لینک نظرسنجی در شبکه‌های اجتماعی؛ متغیرها: {tenantName} {eventName} {startDate} {endDate} {surveyUrl}
+  surveyShareTemplate String @default("نظر شما برای ما ارزشمند است 🙏\nلطفاً نظرسنجی دوره «{eventName}» {tenantName} را تکمیل کنید:\n{surveyUrl}")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+model Event {
+  id              String      @id @default(cuid())
+  tenantId        String
+  name            String
+  // شناسه‌ی خوانا برای لینک عمومی نظرسنجی؛ از نام دوره با فاصله→خط‌تیره ساخته می‌شود (یکتا در سطح tenant)
+  slug            String?
+  startDate       DateTime
+  startSlot       MealSlot    @default(BEFORE_BREAKFAST)
+  endDate         DateTime
+  endSlot         MealSlot    @default(AFTER_DINNER)
+  cardStart       Int         @default(100)
+  cardEnd         Int
+  // بازه‌ی شماره‌ی کارت خادمان این دوره — کاملاً جدا از بازه‌ی میهمانان بالا
+  khademCardStart Int?
+  khademCardEnd   Int?
+  status          EventStatus @default(DRAFT)
+  createdAt       DateTime    @default(now())
+
+  // زمان‌بندی وعده‌ها per-دوره (BR-15) — رشته‌ی "HH:mm"، نه DateTime، چون فقط ساعتِ روزانه‌ی تکرارشونده لازم است نه تاریخ
+  breakfastStart String @default("06:00")
+  breakfastEnd   String @default("08:00")
+  lunchStart     String @default("12:00")
+  lunchEnd       String @default("14:00")
+  dinnerStart    String @default("19:00")
+  dinnerEnd      String @default("21:00")
+
+  // زمان «اتمام دوره» — مرجع بستن بازه‌های حضورِ باز در گزارش (BR-17)
+  closedAt       DateTime?
+  // آرایه‌ی id بخش‌های تیک‌خورده‌ی گزارش؛ null = همه
+  reportSections Json?
+
+  tenant   Tenant     @relation(fields: [tenantId], references: [id])
+  groups   Group[]
+  persons  Person[]
+  cards    Card[]
+  entries  EntryLog[]
+  deposits Deposit[]
+  vehicles Vehicle[]
+
+  surveyTopics    SurveyTopic[]
+  surveyResponses SurveyResponse[]
+  issues          EventIssue[]
+  shortLinks      ShortLink[]
+  smsCampaigns    SmsCampaign[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, status])
+}
+
+model Group {
+  id           String   @id @default(cuid())
+  tenantId     String
+  eventId      String
+  code         Int
+  supervisorId String?  @unique
+  note         String?
+  createdById  String
+  createdAt    DateTime @default(now())
+
+  // بازه‌ی ورود/خروج اعلامی گروه (BR جدید) — برای آمار حضور در وعده‌های غذایی/روزانه؛ nullable
+  // چون گروه‌های قدیمی‌تر یا ساخته‌شده از پذیرش این مقادیر را ندارند.
+  entryDate DateTime?
+  entrySlot MealSlot?
+  exitDate  DateTime?
+  exitSlot  MealSlot?
+
+  event      Event     @relation(fields: [eventId], references: [id])
+  supervisor Person?   @relation("GroupSupervisor", fields: [supervisorId], references: [id])
+  members    Person[]  @relation("GroupMembers")
+  vehicles   Vehicle[]
+
+  @@unique([eventId, code])
+  @@index([tenantId, eventId])
+}
+
+model Person {
+  id                   String         @id @default(cuid())
+  tenantId             String
+  eventId              String
+  // میهمانان همیشه groupId دارند؛ خادمان (personType=KHADEM) به‌جایش khademDepartmentId دارند
+  groupId              String?
+  firstName            String
+  lastName             String
+  nationalCode         String?
+  gender               Gender
+  ageGroup             AgeGroup       @default(OVER_10)
+  relationToSupervisor String?
+  mobile               String?
+  province             String?
+  city                 String?
+  address              String?
+  idDocType            IdDocType      @default(NATIONAL_CARD)
+  photoUrl             String?
+  isSupervisor         Boolean        @default(false)
+  status               PersonStatus   @default(ADMITTED)
+  exitedAt             DateTime?
+  cancelledAt          DateTime?
+  presenceStatus       PresenceStatus @default(NOT_ENTERED)
+  expectedReturnAt     DateTime?
+  createdById          String
+  createdAt            DateTime       @default(now())
+
+  // فقط برای personType=KHADEM معنا دارد
+  personType         PersonType @default(GUEST)
+  isMinor            Boolean    @default(false)
+  khademDepartmentId String?
+
+  event                  Event             @relation(fields: [eventId], references: [id])
+  group                  Group?            @relation("GroupMembers", fields: [groupId], references: [id])
+  supervisorOf           Group?            @relation("GroupSupervisor")
+  khademDepartment       KhademDepartment? @relation("DepartmentKhadems", fields: [khademDepartmentId], references: [id])
+  supervisorOfDepartment KhademDepartment? @relation("DepartmentSupervisor")
+  card                   Card?
+  entries                EntryLog[]
+  surveyResponses        SurveyResponse[]
+
+  @@unique([eventId, nationalCode])
+  @@index([tenantId, eventId])
+  @@index([eventId, lastName])
+  @@index([tenantId, eventId, status])
+  @@index([tenantId, eventId, status, presenceStatus])
+  @@index([tenantId, eventId, personType])
+  @@index([khademDepartmentId])
+}
+
+model KhademDepartment {
+  id           String   @id @default(cuid())
+  tenantId     String
+  parentId     String?
+  name         String
+  // فقط برای بخش‌های مادر (parentId=null) پر می‌شود؛ nullable چون سرپرست باید خودش یک خادمِ
+  // از پیش‌ساخته‌شده باشد و ترتیب ساخت بخش/خادم به‌هم وابسته است (الگوی Group.supervisorId).
+  supervisorId String?  @unique
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  parent     KhademDepartment?  @relation("DepartmentTree", fields: [parentId], references: [id])
+  children   KhademDepartment[] @relation("DepartmentTree")
+  supervisor Person?            @relation("DepartmentSupervisor", fields: [supervisorId], references: [id])
+  khadems    Person[]           @relation("DepartmentKhadems")
+
+  @@index([tenantId, active])
+  @@index([parentId])
+}
+
+model Vehicle {
+  id               String      @id @default(cuid())
+  tenantId         String
+  eventId          String
+  groupId          String
+  type             VehicleType @default(CAR)
+  carLeftDigits    String?
+  carLetter        String?
+  carRightDigits   String?
+  carRegionCode    String?
+  motoTopDigits    String?
+  motoBottomDigits String?
+  note             String?
+  createdById      String
+  createdAt        DateTime    @default(now())
+
+  event Event @relation(fields: [eventId], references: [id])
+  group Group @relation(fields: [groupId], references: [id])
+
+  @@index([tenantId, eventId])
+  @@index([groupId])
+}
+
+model Card {
+  id         String     @id @default(cuid())
+  tenantId   String
+  eventId    String
+  number     Int
+  status     CardStatus @default(ASSIGNED)
+  personId   String?    @unique
+  assignedAt DateTime   @default(now())
+  returnedAt DateTime?
+
+  event   Event      @relation(fields: [eventId], references: [id])
+  person  Person?    @relation(fields: [personId], references: [id])
+  entries EntryLog[]
+
+  @@unique([eventId, number])
+  @@index([tenantId, eventId, status])
+}
+
+model EntryLog {
+  id         String   @id @default(cuid())
+  tenantId   String
+  eventId    String
+  cardId     String
+  cardNumber Int
+  personId   String?
+  enteredAt  DateTime @default(now())
+  operatorId String
+
+  direction        EntryDirection @default(IN)
+  exitType         ExitType?
+  expectedReturnAt DateTime?
+
+  event  Event   @relation(fields: [eventId], references: [id])
+  card   Card    @relation(fields: [cardId], references: [id])
+  person Person? @relation(fields: [personId], references: [id])
+
+  @@index([tenantId, eventId, enteredAt])
+  @@index([tenantId, eventId, direction, enteredAt])
+}
+
+model Deposit {
+  id            String        @id @default(cuid())
+  tenantId      String
+  eventId       String
+  receiptNumber Int
+  depositorName String
+  depositorNc   String?
+  cardNumber    Int?
+  personId      String?
+  phone         String?
+  status        DepositStatus @default(STORED)
+  storedAt      DateTime      @default(now())
+  storedById    String
+  returnedAt    DateTime?
+  returnedById  String?
+  note          String?
+
+  event Event         @relation(fields: [eventId], references: [id])
+  items DepositItem[]
+
+  @@unique([eventId, receiptNumber])
+  @@index([tenantId, eventId, status])
+}
+
+model DepositItem {
+  id        String  @id @default(cuid())
+  depositId String
+  title     String
+  quantity  Int     @default(1)
+  note      String?
+
+  deposit Deposit @relation(fields: [depositId], references: [id])
+}
+
+model SurveyTopic {
+  id       String  @id @default(cuid())
+  tenantId String
+  eventId  String? // null = سراسری tenant (حالت عادی)؛ رزرو برای موضوع مخصوص یک دوره
+  parentId String?
+  title    String
+  order    Int     @default(0)
+  active   Boolean @default(true)
+
+  parent   SurveyTopic?   @relation("TopicTree", fields: [parentId], references: [id])
+  children SurveyTopic[]  @relation("TopicTree")
+  answers  SurveyAnswer[]
+  event    Event?         @relation(fields: [eventId], references: [id])
+
+  @@index([tenantId, active, order])
+}
+
+model SurveyResponse {
+  id           String   @id @default(cuid())
+  tenantId     String
+  eventId      String
+  personId     String // فقط افراد حاضرشده (BR-18)
+  overallScore Int? // 1..5 رضایت کلی
+  npsScore     Int? // 0..10 «به دیگران پیشنهاد می‌دهید؟»
+  wouldReturn  Boolean?
+  howHeard     String? // نحوه‌ی آشنایی
+  comment      String? // نظر آزاد برای بهترشدن
+  refCode      String? // کد لینک کوتاه (اتصال به قیف رهگیری)
+  submittedAt  DateTime @default(now())
+
+  event   Event          @relation(fields: [eventId], references: [id])
+  person  Person         @relation(fields: [personId], references: [id])
+  answers SurveyAnswer[]
+
+  @@unique([eventId, personId]) // BR-19
+  @@index([tenantId, eventId])
+}
+
+model SurveyAnswer {
+  id         String @id @default(cuid())
+  responseId String
+  topicId    String
+  score      Int // 1..5 — فقط موضوعات برگ امتیاز می‌گیرند
+
+  response SurveyResponse @relation(fields: [responseId], references: [id])
+  topic    SurveyTopic    @relation(fields: [topicId], references: [id])
+
+  @@unique([responseId, topicId])
+}
+
+model SmsCampaign {
+  id          String   @id @default(cuid())
+  tenantId    String
+  eventId     String
+  kind        LinkKind
+  totalCount  Int      @default(0)
+  sentCount   Int      @default(0)
+  failedCount Int      @default(0)
+  createdById String
+  createdAt   DateTime @default(now())
+
+  event Event       @relation(fields: [eventId], references: [id])
+  links ShortLink[]
+
+  @@index([tenantId, eventId])
+}
+
+model ShortLink {
+  id         String   @id @default(cuid())
+  tenantId   String
+  eventId    String
+  campaignId String?
+  personId   String? // یکتا per-نفر در کمپین → رهگیری فردی
+  kind       LinkKind
+  code       String   @unique // ۸ کاراکتر URL-safe
+  createdAt  DateTime @default(now())
+
+  event    Event        @relation(fields: [eventId], references: [id])
+  campaign SmsCampaign? @relation(fields: [campaignId], references: [id])
+  events   LinkEvent[]
+
+  @@index([tenantId, eventId, kind])
+}
+
+model LinkEvent {
+  id       String        @id @default(cuid())
+  tenantId String
+  eventId  String
+  linkId   String? // null = ورود مستقیم/QR بدون کد
+  kind     LinkKind
+  type     LinkEventType
+  meta     String? // پیام خطا برای FAIL و…
+  at       DateTime      @default(now())
+
+  link ShortLink? @relation(fields: [linkId], references: [id])
+
+  @@index([tenantId, eventId, kind, type])
+}
+
+model EventIssue {
+  id          String        @id @default(cuid())
+  tenantId    String
+  eventId     String
+  category    IssueCategory
+  severity    IssueSeverity @default(MEDIUM)
+  status      IssueStatus   @default(OPEN)
+  title       String
+  description String?
+  createdById String
+  createdAt   DateTime      @default(now())
+  resolvedAt  DateTime?
+
+  event Event @relation(fields: [eventId], references: [id])
+
+  @@index([tenantId, status])
 }

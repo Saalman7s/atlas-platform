@@ -6,40 +6,41 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   Badge, Container, Footer, HeaderBreadcrumb, HeaderUserMenu, Sidebar,
-  Sheet, SheetBody, SheetContent, SheetHeader, SheetTrigger, Button,
+  Sheet, SheetBody, SheetContent, SheetHeader, SheetTrigger, Button, KeenIcon,
 } from '@atlas/ui'
 import { HostingProvider, TenantSwitcher } from '@atlas/hosting'
 import { createHostingAdapter } from '@/lib/adapters/hosting-client'
 import { BottomNav } from './bottom-nav'
 import { Menu } from 'lucide-react'
 import { useState } from 'react'
+import { useActiveEvent } from '@/hooks/use-events'
 
 type HostingNavItem = { label: string; href: string; icon: string; roles?: string[]; modules?: string[] }
 type HostingNavGroup = { label: string; items: HostingNavItem[]; roles?: string[]; modules?: string[] }
 
 const groups: HostingNavGroup[] = [
   { label: 'پیشخوان', items: [
-    { label: 'داشبورد', href: '/dashboard/hosting/overview', icon: '⌂' },
-    { label: 'میهمانان', href: '/dashboard/hosting/guests', icon: '♙' },
-    { label: 'وسایل نقلیه', href: '/dashboard/hosting/vehicles', icon: '▰' },
-    { label: 'خادمان', href: '/dashboard/hosting/khadems', icon: '♧', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'داشبورد', href: '/dashboard/hosting/overview', icon: 'home-2' },
+    { label: 'میهمانان', href: '/dashboard/hosting/guests', icon: 'people' },
+    { label: 'وسایل نقلیه', href: '/dashboard/hosting/vehicles', icon: 'car' },
+    { label: 'خادمان', href: '/dashboard/hosting/khadems', icon: 'people', roles: ['ADMIN', 'SUPER_ADMIN'] },
   ] },
   { label: 'عملیات', modules: ['RECEPTION', 'GATE', 'DEPOSIT'], items: [
-    { label: 'پذیرش', href: '/dashboard/hosting/reception', icon: '✓', modules: ['RECEPTION'] },
-    { label: 'تردد', href: '/dashboard/hosting/gate', icon: '↔', modules: ['GATE'] },
-    { label: 'امانات', href: '/dashboard/hosting/deposits', icon: '▣', modules: ['DEPOSIT'] },
+    { label: 'پذیرش', href: '/dashboard/hosting/reception', icon: 'user-tick', modules: ['RECEPTION'] },
+    { label: 'تردد', href: '/dashboard/hosting/gate', icon: 'entrance-left', modules: ['GATE'] },
+    { label: 'امانات', href: '/dashboard/hosting/deposits', icon: 'safe-home', modules: ['DEPOSIT'] },
   ] },
   { label: 'مدیریت', roles: ['ADMIN', 'SUPER_ADMIN'], items: [
-    { label: 'دوره‌ها', href: '/dashboard/hosting/events', icon: '▦', roles: ['ADMIN', 'SUPER_ADMIN'] },
-    { label: 'میهمانان همهٔ دوره‌ها', href: '/dashboard/hosting/guests?eventId=all', icon: '♙', roles: ['ADMIN', 'SUPER_ADMIN'] },
-    { label: 'گزارش دوره‌ها', href: '/dashboard/hosting/reports', icon: '▥', roles: ['ADMIN', 'SUPER_ADMIN'] },
-    { label: 'نظرسنجی', href: '/dashboard/hosting/survey', icon: '☷', roles: ['ADMIN', 'SUPER_ADMIN'] },
-    { label: 'بخش‌های خادمان', href: '/dashboard/hosting/khadem-departments', icon: '⊞', roles: ['ADMIN', 'SUPER_ADMIN'] },
-    { label: 'کاربران', href: '/dashboard/hosting/users', icon: '♙', roles: ['ADMIN', 'SUPER_ADMIN'] },
-    { label: 'تنظیمات', href: '/dashboard/hosting/settings', icon: '⚙', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'دوره‌ها', href: '/dashboard/hosting/events', icon: 'calendar', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'میهمانان همهٔ دوره‌ها', href: '/dashboard/hosting/guests?eventId=all', icon: 'people', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'گزارش دوره‌ها', href: '/dashboard/hosting/reports', icon: 'chart-line', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'نظرسنجی', href: '/dashboard/hosting/survey', icon: 'message-question', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'بخش‌های خادمان', href: '/dashboard/hosting/khadem-departments', icon: 'category', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'کاربران', href: '/dashboard/hosting/users', icon: 'user-square', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'تنظیمات', href: '/dashboard/hosting/settings', icon: 'setting-2', roles: ['ADMIN', 'SUPER_ADMIN'] },
   ] },
   { label: 'سامانه', roles: ['SUPER_ADMIN'], items: [
-    { label: 'مجموعه‌ها', href: '/dashboard/hosting/tenants', icon: '▤', roles: ['SUPER_ADMIN'] },
+    { label: 'مجموعه‌ها', href: '/dashboard/hosting/tenants', icon: 'office-bag', roles: ['SUPER_ADMIN'] },
   ] },
 ]
 
@@ -68,7 +69,7 @@ function HostingNavigation({ onNavigate }: { onNavigate?: () => void }) {
               const active = pathname === item.href.split('?')[0] || (item.href.endsWith('/overview') && pathname === '/dashboard/hosting')
               return <li key={item.href}>
                 <Link onClick={onNavigate} href={item.href} aria-current={active ? 'page' : undefined} className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors ${active ? 'bg-primary/10 font-medium text-primary' : 'text-foreground hover:bg-muted'}`}>
-                  <span aria-hidden="true" className="w-5 text-center text-base">{item.icon}</span>{item.label}
+                  <KeenIcon icon={item.icon} aria-hidden="true" className="w-5 text-center text-base" />{item.label}
                 </Link>
               </li>
             })}
@@ -85,6 +86,8 @@ function HostingModuleLayout({ children, adapter }: { children: ReactNode; adapt
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const title = routeTitles.find((route) => route.href === pathname)?.label ?? 'داشبورد'
+  const { data: activeEventResult, isLoading: activeEventLoading } = useActiveEvent()
+  const activeEvent = activeEventResult?.data as { id: string; name: string } | null | undefined
 
   useEffect(() => {
     document.body.classList.toggle('sidebar-collapse', sidebarCollapsed)
@@ -122,6 +125,7 @@ function HostingModuleLayout({ children, adapter }: { children: ReactNode; adapt
               </div>
               <div className="flex items-center gap-3">
                 <TenantSwitcher />
+                {data?.user?.organizationId && !activeEventLoading && <Link href="/dashboard/hosting/events"><Badge variant={activeEvent ? 'success' : 'outline'} className="hidden sm:inline-flex">{activeEvent ? `دورهٔ فعال: ${activeEvent.name}` : 'بدون دورهٔ فعال'}</Badge></Link>}
                 <HeaderUserMenu user={{ name: data?.user?.name, subtitle: data?.user?.phone ?? '', roleLabel: data?.user?.role }} onSignOut={() => signOut({ callbackUrl: '/login' })} profileHref={null} settingsHref={null} />
               </div>
             </Container>
