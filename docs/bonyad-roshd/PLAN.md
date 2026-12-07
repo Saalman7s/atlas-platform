@@ -9,7 +9,7 @@
 
 | # | تصمیم | وضعیت | دلیل |
 |---|-------|-------|------|
-| ت۱ | شناسهٔ ثابت `bonyad-roshd`؛ نام تجاری فقط در UI/تنظیمات | 🟢 ثبت‌شده | نام تجاری هنوز ثبت نشده (پلن §۷) |
+| ت۱ | شناسهٔ ثابت `bonyad-roshd`؛ نام تجاری فقط در UI/تنظیمات | 🟢 ثبت‌شده | نام تجاری: **رشدانه** (پلن §۷) |
 | ت۲ | اپ از `apps/mizban` کپی می‌شود (multi-tenant reference) | 🟢 ثبت‌شده | playbook: از اپ موجود کپی کن، از صفر تایپ نکن |
 | ت۳ | ماژول hosting از `packages/core/*`؛ `vendor/metronic` هرگز ادیت نمی‌شود | 🟢 ثبت‌شده | قاعدهٔ مخزن (AGENTS.md) |
 | ت۴ | اسکیمای Prisma در `packages/core/database/prisma/bonyad-roshd/`، Client با `PrismaPg` | 🟢 ثبت‌شده | قاعدهٔ مخزن (Prisma 7) |
@@ -57,7 +57,7 @@
 | Q | سؤال | پاسخ | منبع |
 |---|------|------|------|
 | Q1 | multi- vs single-tenant | **multi-tenant مثل mizban** | کاربر (خلاف پیشنهاد پلن §۰/§۲) |
-| Q2 | نام تجاری | ثبت نشده؛ شناسهٔ `bonyad-roshd` ثابت می‌ماند | پلن §۰ |
+| Q2 | نام تجاری | **رشدانه**؛ شناسهٔ `bonyad-roshd` ثابت می‌ماند | پلن §۰ |
 | Q3 | پورت dev | **۳۰۲۱** | کاربر |
 | Q4 | فیچرهای فاز ۱ | hosting (mizban→module) + auth + tenant + Metronic shell + Prisma schema | پلن §۳ فاز ۱ |
 | Q5 | auth | **`@atlas/auth` (هسته)**، نه Freebuff auth | پلن §۲ |
