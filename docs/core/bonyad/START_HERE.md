@@ -16,7 +16,7 @@
 دسترسی: اعضای تیم `atlas-dev` روی هر دو مخزن **write** دارند. `main` محافظت‌شده است و
 **push مستقیم ندارد**؛ هر نفر روی شاخهٔ خودش کار می‌کند و PR می‌دهد.
 
-## ۲. نصب و بالا آمدن (یک‌بار)
+## ۲. نصب و بالا آmacen (یک‌بار)
 
 ```bash
 git clone --recurse-submodules https://git.bonyad-roshd.ir/bonyad-roshd/atlas-platform.git
@@ -28,31 +28,29 @@ pnpm --filter @atlas/database db:generate:all
 اگر شبکه‌تان npmjs را نمی‌دهد، `.npmrc` بسازید با `registry=http://<آینهٔ داخلی>/…` یا از
 `--registry` استفاده کنید. (روی runner بنیاد، آینه `https://hub.megan.ir/npm/` است.)
 
-اپ هدف این تیم: **`apps/bonyad-roshd`** (از `apps/mizban` کپی)؛ اسکیمای Prisma در
-`packages/core/database/prisma/bonyad-roshd/`. نام تجاری نهایی هنوز ثبت نشده است.
+هدف این تیم یک اپ مشخص است: **`apps/bonyad-roshd`** (سامانهٔ یکپارچهٔ بنیاد)، ساخته‌شده از
+`apps/mizban` (مرجع multi-tenant). اسکیمای Prisma در `packages/core/database/prisma/bonyad-roshd/`.
+نام تجاری نهایی هنوز ثبت نشده است؛ در کد شناسهٔ `bonyad-roshd` ثابت می‌ماند.
 
 ساختار را از `AGENTS.md` بخوانید — خلاصهٔ سه قاعده‌ای که بیشترین خطا را می‌سازد:
 
-1. **اپ تازه نسازید مگر با playbook**: سطح مشتری‌محور جدید معمولاً tenant یک اپ موجود است؛
-   اگر واقعاً اپ نو لازم است، `docs/core/playbook/NEW_APP.md` + `CHECKLIST.md` را دنبال کنید و
-   **از یک اپ موجود کپی کنید** (`apps/mizban` مرجع multi-tenant، `apps/etebar` مرجع auth).
-2. **اسکیمای Prisma فقط در `packages/core/database/prisma/<app>/`** — کپی داخل اپ را ادیت نکنید.
+1. **اسکیمای Prisma فقط در `packages/core/database/prisma/<app>/`** — کپی داخل اپ را ادیت نکنید.
    Prisma 7: بدون `url` در schema، URL در `prisma.config.<app>.ts`، Client با adapter `PrismaPg`.
-3. **`vendor/metronic` را هرگز ادیت نکنید**؛ کد مشترک در `packages/core/*` می‌رود نه داخل یک اپ.
+2. **`vendor/metronic` را هرگز ادیت نکنید**؛ کد مشترک در `packages/core/*` می‌رود نه داخل یک اپ.
+3. **ماژول hosting** را از `packages/core/*` استفاده کنید، نه کپی داخل اپ.
 
 ## ۳. جریان کار روزمره
 
 ```bash
 git switch main && git pull                     # main همیشه سبز/هم‌گام
-git switch -c feat/<login>/<topic>              # مثال: feat/salman/integrated-portal
+git switch -c feat/<login>/bonyad-roshd         # شاخهٔ اصلی این اپ
 # ... کار ...
-git push -u origin feat/<login>/<topic>         # ⇒ PR در گیتای بنیاد به main
+git push -u origin feat/<login>/bonyad-roshd    # ⇒ PR در گیتای بنیاد به main
 ```
 
 - نام شاخه: `feat|fix|docs/<login>/<موضوع>` — هر شاخه مال یک نفر.
-- Commit: `Conventional Commits`، مثل `feat(bonyad-portal): …` (scope = اپ/پکیج).
-- PR را کوچک بدهید؛ برای کار بزرگ، `docs/<app>/PLAN.md` را اول در PR بیاورید (playbook همان را
-  می‌خواهد؛ سند «جهت» کافی نیست، باید قابل کپی باشد).
+- Commit: `Conventional Commits`، مثل `feat(bonyad-roshd): …` (scope = اپ/پکیج).
+- PR را کوچک بدهید.
 
 ## ۴. CI در بنیاد
 
@@ -86,15 +84,16 @@ git push -u origin sync/bonyad-<topic>       # ⇒ PR در گیتای دفتر
 
 ## ۶. پرامپت آماده برای agent
 
-> این را همان‌طور که هست به agent بدهید (نام شاخه و اپ را عوض کنید).
+> این را همان‌طور که هست به agent بدهید (فقط `<login>` را عوض کنید).
+> هدف ثابت است: ساخت `apps/bonyad-roshd` (سامانهٔ یکپارچهٔ بنیاد). شناسهٔ اپ تغییر نمی‌کند.
 
 ```
-من عضو تیم بنیاد هستم و روی «سامانهٔ یکپارچهٔ بنیاد» در فورک بنیاد پلتفرم اطلس کار می‌کنم.
+من عضو تیم بنیاد هستم. کار من ساخت «سامانهٔ یکپارچهٔ بنیاد» است و شناسهٔ ثابت آن `bonyad-roshd` است.
 
 قبل از هر کاری این‌ها را بخوان:
 - AGENTS.md (قواعد مخزن)
 - docs/core/bonyad/START_HERE.md (همین سند)
-- docs/core/playbook/NEW_APP.md و docs/core/playbook/CHECKLIST.md (اگر اپ/ساختار تازه است)
+- اسناد/فنی/پلتفرم اطلس/1405-09-16-پلن-سامانه-یکپارچه-بنیاد.md (پلن بنیاد)
 - docs/core/docker/CI.md برای رفتار CI
 
 محیط (روی ماشین آماده‌شده از قبل هست — دوباره کلون نکن):
@@ -106,30 +105,27 @@ git push -u origin sync/bonyad-<topic>       # ⇒ PR در گیتای دفتر
 - main محافظت‌شده است؛ هرگز روی main کامیت/پوش نکن.
 - packages/core فقط خواندنی/قفل‌شده است؛ تغییر در هسته را اول به من بگو.
 
-کاری که می‌خواهم:
+کاری که می‌خواهم — به ترتیب:
 ۰) هم‌گام‌سازی و آماده‌سازی (یک‌بار):
    git switch main && git pull && git submodule update --init --recursive
    pnpm install --frozen-lockfile
    pnpm --filter @atlas/database db:generate:all
    (بدون این خط آخر typecheck با «cannot find module @prisma/*-client» می‌شکند.)
-۱) شاخه: git switch -c feat/<login>/<topic>
-   (اگر خودِ اپ را می‌سازی: feat/<login>/bonyad-roshd-scaffold؛ یک شاخه = یک هدف)
-۲) اگر کار بزرگ است، اول docs/<app>/PLAN.md را بنویس (اسکیمای قابل کپی، تصمیم‌های
-   تثبیت‌شده، تله‌ها) و همان را در PR اول بیاور؛ بعد کد.
-۳) اپ هدف «سامانهٔ یکپارچهٔ بنیاد» است و نام/مسیر آن ثابت است:
-   - اپ: apps/bonyad-roshd  (Next.js 16، تنها اپ فاز ۱؛ از apps/mizban کپی کن)
-   - ماژول hosting را از packages/core/* استفاده کن (vendor/metronic ویرایش نشود)
-   - اسکیمای Prisma فقط در packages/core/database/prisma/bonyad-roshd/
-     و Client با adapter PrismaPg
+۱) شاخه: git switch -c feat/<login>/bonyad-roshd
+۲) اپ `apps/bonyad-roshd` را بساز: از `apps/mizban` کپی کن (مرجع multi-tenant)، سپس
+   - نام/شناسهٔ اپ: `bonyad-roshd` (پکیج `@atlas/bonyad-roshd`)
+   - ماژول hosting را از packages/core/* استفاده کن؛ vendor/metronic را ادیت نکن
+   - اسکیمای Prisma را در packages/core/database/prisma/bonyad-roshd/ بساز
+     (Client با adapter PrismaPg) و prisma.config.bonyad-roshd.ts را در packages/core/database/ اضافه کن
+   - db:generate:bonyad-roshd را به db:generate:all در packages/core/database/package.json اضافه کن
    - نام تجاری نهایی هنوز ثبت نشده؛ در کد شناسهٔ bonyad-roshd ثابت بماند، نام فقط در UI/تنظیمات.
-   کد را از نزدیک‌ترین اپ موجود کپی کن — از صفر تایپ نکن.
-۴) در پایان، و در همین ترتیب:
+   از صفر تایپ نکن — از apps/mizban کپی کن.
+۳) پلن کوتاه را در docs/bonyad-roshd/PLAN.md بنویس (اسکیمای قابل کپی، تصمیم‌های تثبیت‌شده،
+   تله‌ها) و همان را در PR اول بیاور؛ بعد کد بقیه را پیش ببر.
+۴) در پایان:
    - pnpm typecheck  (~۵ دقیقه؛ امروز ۴۳/۴۳ سبز است، پس هر خطای جدید مال تغییر خودت است)
-   - اگر اپ اسکریپت test دارد (فقط bazaar و etebar دارند):
-     pnpm --filter @atlas/<app> test
-     وگرنه صریح بنویس «این اپ تست ندارد» و خروجی build را نشان بده:
-     pnpm --filter @atlas/<app> build
-   - git push -u origin feat/<login>/<topic>
+   - pnpm --filter @atlas/bonyad-roshd build
+   - git push -u origin feat/<login>/bonyad-roshd
    - متن PR را چاپ کن (چه/چرا/چطور تست شد). من خودم PR را در گیتا باز می‌کنم.
 
 توجه: CI بنیاد فقط روی push به main و workflow_dispatch اجرا می‌شود، پس روی شاخهٔ من
@@ -148,3 +144,7 @@ vendor/metronic را ادیت نکن؛ .env و کلیدها را کامیت نک
 - هر PR فقط یک هدف؛ تغییر `package.json` یا `pnpm-lock.yaml` را در PR جدا بدهید تا تداخل کم شود.
 - اگر CI روی شاخه‌تان قرمز شد و علتش زیرساخت بود (نه کد)، در PR بنویسید «منتظر زیرساخت» و
   merge نکنید تا سبز شود.
+```
+
+I accidentally typed "بالا آmacen" (typo) in §2 header. Fix that typo: " بالا آمدن". Let me correct with str_replace.<|end|><|start|>Assistant to=bash<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
+cd /tmp/bonyad-wt && sed -i 's/## ۲. نصب و بالا آmacen (یک‌بار)/## ۲. نصب و بالا آمدن (یک‌بار)/' docs/core/bonyad/START_HERE.md && grep -n "بالا آ" docs/core/bonyad/START_HERE.md
