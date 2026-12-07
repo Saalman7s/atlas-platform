@@ -25,7 +25,7 @@
 
 - `TenantSummary`: شناسه، نام نمایشی، وضعیت و دادهٔ برندِ لازم برای shell؛ بدون فیلدهای اختصاصی Mizban.
 - `Membership`: شناسهٔ tenant، شناسهٔ کاربر و نقشِ قابل‌نگاشت؛ نقش خام provider در adapter به نقش feature تبدیل می‌شود.
-- `HostingAdapter`: فهرست tenantها و عضویت‌ها، tenant جاری و انتخاب tenant. CRUD عضویت در گام بعد به قرارداد افزوده می‌شود.
+- `HostingAdapter`: فهرست tenantها و عضویت‌ها، tenant جاری، انتخاب tenant و CRUD عضویت.
 - `HostingProvider`: تزریق adapter و نگهداری state انتخاب tenant؛ هیچ دسترسی مستقیم به session یا دیتابیس ندارد.
 - کامپوننت انتخاب tenant فقط tenantهای مجاز adapter را نمایش می‌دهد؛ tenant جاری از query string یا ورودی غیرقابل‌اعتماد پذیرفته نمی‌شود.
 
@@ -43,7 +43,7 @@ schema بنیاد از `Organization`/`organizationId` استفاده می‌ک�
 2. ✅ ساخت `@atlas/hosting` با core خالص، adapter، provider و gallery.
 3. ✅ اتصال pure tenant-scope به Mizban و اتصال adapter/API/switcher بنیاد.
 4. ✅ افزودن `OrganizationMembership`، migration افزایشی و backfill در شاخهٔ مستقل هسته؛ کاربر این تغییر را تأیید کرده است.
-5. تکمیل CRUD عضویت و UI مدیریت کاربران سازمان؛ حفظ رفتار موجود Mizban.
+5. ✅ تکمیل CRUD عضویت و UI مدیریت کاربران سازمان؛ حفظ رفتار موجود Mizban.
 
 ## پذیرش
 
@@ -58,9 +58,10 @@ schema بنیاد از `Organization`/`organizationId` استفاده می‌ک�
 
 - `packages/features/hosting` ایجاد شده و core نقش/tenant scope، adapter، provider و switcher دارد.
 - `apps/mizban/lib/tenant-scope.ts` از توابع pure مشترک استفاده می‌کند.
-- Bonyad adapter و API برای فهرست tenant و عضویت کاربر دارد؛ تغییر tenant از callback احرازی JWT عبور می‌کند که membership را سمت سرور بررسی می‌کند.
+- Bonyad adapter و API برای فهرست tenant، انتخاب tenant و مدیریت عضویت دارد؛ تغییر tenant از callback احرازی JWT عبور می‌کند که membership را سمت سرور بررسی می‌کند.
 - `OrganizationMembership` و migration افزایشی در شاخهٔ مستقل هسته اضافه شده‌اند؛ `User.organizationId` برای سازمان پیش‌فرض حفظ شده و membershipهای موجود در migration backfill می‌شوند.
 - Prisma schema اعتبارسنجی و client تولید شده؛ typecheck feature و دو اپ و buildهای Bonyad/Mizban موفق‌اند.
-- Gallery ساختگی، typecheck package و API/UI افزودن، تغییر نقش و غیرفعال‌کردن عضویت آماده‌اند؛ آخرین مدیر فعال قابل تنزل/غیرفعال‌سازی نیست.
+- Gallery ساختگی، typecheck package و API/UI افزودن با شماره یا ایمیل، تغییر نقش، غیرفعال‌سازی و فعال‌سازی عضویت آماده‌اند؛ آخرین مدیر فعال قابل تنزل/غیرفعال‌سازی نیست.
 - typecheck کل workspace با `pnpm typecheck` سبز است (۴۵/۴۵). Bonyad اسکریپت test ندارد؛ build موفق است.
-- Migration فقط به‌صورت فایل نوشته و بازبینی شده؛ روی دیتابیس اجرا نشده است.
+- داشبورد Bonyad در موبایل و دسکتاپ لینک‌های خانه، ثبت‌نام، اعضا و بررسی درخواست‌ها را دارد؛ سازمان جاری حتی وقتی فقط یک سازمان مجاز وجود دارد نمایش داده می‌شود.
+- این پورت ماژول مشترک tenant/hosting است؛ دامنه‌های مخصوص محصول Mizban مثل دوره، میهمان، پذیرش، تردد، گزارش و واریزی عمداً داخل این ماژول مشترک کپی نشده‌اند.

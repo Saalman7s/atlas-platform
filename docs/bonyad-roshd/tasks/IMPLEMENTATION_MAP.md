@@ -22,7 +22,7 @@
 | HOST-03 | افزودن `packages/features/hosting` و workspace glob | ✅ |
 | HOST-04 | provider/switcher، gallery ساختگی و typecheck feature | ✅ |
 | HOST-05 | schema بنیاد و migration عضویت‌ها در شاخهٔ مستقل هسته | ✅ schema/client آماده؛ migration روی DB توسعه اعمال و یک membership backfill تأیید شد |
-| HOST-06 | اتصال adapterهای Mizban و Bonyad | 🟡 scope در Mizban مشترک؛ Bonyad tenant API و switcher وصل است |
+| HOST-06 | اتصال adapterهای Mizban و Bonyad | ✅ scope خالص در Mizban مشترک؛ Bonyad tenant API، switcher و انتخاب امن سازمان وصل است |
 | HOST-07 | API امن مدیریت عضویت و UI مدیریت کاربران سازمان | ✅ افزودن/تغییر نقش/غیرفعال‌سازی؛ محافظت از آخرین مدیر فعال |
 
 ## پوستهٔ موبایل (تعهد Q7)

@@ -2,21 +2,14 @@
 
 import { useMemo, useRef } from 'react';
 import { HostingProvider, TenantSwitcher, useHosting } from '../src';
-import type { HostingAdapter, TenantMembershipRole } from '../src';
+import type { HostingAdapter, Membership } from '../src';
 
 const tenants = [
   { id: 'foundation', name: 'بنیاد رشد', slug: 'foundation', active: true },
   { id: 'demo-center', name: 'مجموعهٔ نمونه', slug: 'demo-center', active: true },
 ];
 
-const demoMemberships: Array<{
-  id: string;
-  tenantId: string;
-  userId: string;
-  role: TenantMembershipRole;
-  active: boolean;
-  email: string;
-}> = [
+const demoMemberships: Membership[] = [
   { id: 'membership-1', tenantId: 'foundation', userId: 'demo-user', role: 'tenant-admin', active: true, email: 'admin@example.test' },
   { id: 'membership-2', tenantId: 'demo-center', userId: 'demo-user', role: 'operator', active: true, email: 'operator@example.test' },
 ];
@@ -57,7 +50,7 @@ export default function HostingGalleryPage() {
     },
     async upsertMembership(input) {
       const membership = demoMemberships.find(
-        (item) => item.email === input.email && item.tenantId === input.tenantId,
+        (item) => (item.phone === input.identifier || item.email === input.identifier) && item.tenantId === input.tenantId,
       );
       if (membership) {
         membership.role = input.role;
@@ -66,8 +59,9 @@ export default function HostingGalleryPage() {
         demoMemberships.push({
           id: `membership-${demoMemberships.length + 1}`,
           tenantId: input.tenantId,
-          userId: input.email,
-          email: input.email,
+          userId: input.identifier,
+          email: input.identifier.includes('@') ? input.identifier : undefined,
+          phone: input.identifier.includes('@') ? undefined : input.identifier,
           role: input.role,
           active: true,
         });
