@@ -46,6 +46,9 @@
       ],
       "@atlas/kyc/utils": [
         "../../packages/core/kyc/src/utils/index.ts"
+      ],
+      "@atlas/hosting/core": [
+        "../../packages/features/hosting/src/core/index.ts"
       ]
     }
   },

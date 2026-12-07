@@ -23,6 +23,7 @@ model Organization {
   updatedAt DateTime @updatedAt
 
   users User[]
+  memberships OrganizationMembership[]
 }
 
 model User {
@@ -39,8 +40,28 @@ model User {
   updatedAt      DateTime  @updatedAt
 
   organization Organization? @relation(fields: [organizationId], references: [id])
+  memberships  OrganizationMembership[]
 
   @@index([organizationId])
   @@index([role])
   @@index([isActive])
+}
+
+/// A user's tenant-scoped role and access state. `User.organizationId` remains
+/// as the default/legacy organization while memberships become authoritative.
+model OrganizationMembership {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  role           Role     @default(OPERATOR)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId, active])
+  @@index([userId, active])
 }

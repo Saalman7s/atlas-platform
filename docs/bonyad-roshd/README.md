@@ -4,8 +4,8 @@
 
 ## معرفی
 
-این اپ **tenant** یکپارچهٔ بنیاد روی پلتفرم اطلس است. از `apps/mizban` (مرجع multi-tenant)
-کپی می‌شود و ماژول hosting را از `packages/core/*` مصرف می‌کند. Metronic (`vendor/metronic`)
+این اپ tenant یکپارچهٔ بنیاد روی پلتفرم اطلس است. از `apps/mizban` (مرجع multi-tenant)
+کپی شده و ماژول محصولی hosting را از `packages/features/hosting` مصرف می‌کند؛ primitiveهای عمومی در core می‌مانند. Metronic (`vendor/metronic`)
 هرگز ادیت نمی‌شود.
 
 - **اپ:** `apps/bonyad-roshd` (Next.js 16، تنها اپ فاز ۱ این پایگاه)
@@ -25,14 +25,14 @@ pnpm --filter @atlas/bonyad-roshd dev   # پورت ۳۰۲۱
 
 - Next.js 16 (App Router) + TypeScript
 - PostgreSQL + Prisma ORM (adapter `PrismaPg`)
-- Auth.js v5 (JWT) — الگوی `apps/etebar`
+- NextAuth 4 با `@atlas/auth` (JWT) — الگوی `apps/etebar`
 - Tailwind CSS v4 (RTL) + Metronic (`vendor/metronic`)
 - Zustand + React Query
 - Docker (dev + prod) — deploy-kit میزبان
 
 ## وضعیت
 
-فاز ۰ (اسکلت) — در جریان. جزئیات فازها در [`ROADMAP.md`](./ROADMAP.md).
+فاز ۰ آماده است؛ پورت اولیهٔ hosting پیاده شده و در حال تکمیل است. جزئیات فازها در [`ROADMAP.md`](./ROADMAP.md) و [`features/hosting-port.md`](./features/hosting-port.md).
 
 ## منبع خواسته‌ها
 

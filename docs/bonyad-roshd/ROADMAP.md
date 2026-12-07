@@ -6,17 +6,17 @@
 
 | فاز | عنوان | وضعیت | توضیح |
 |-----|-------|-------|-------|
-| ۰ | اسکلت اپ (`apps/bonyad-roshd`) | 🟡 در جریان | کپی پوستهٔ mizban، branding، health route، Prisma schema |
-| ۱ | احراز هویت و tenant | 🔴 شروع نشده | الگوی `apps/etebar` (Auth.js v5) |
-| ۲ | ماژول hosting (mizban → `packages/core`) | 🔴 شروع نشده | multi-tenant، عضویت، نقش |
+| ۰ | اسکلت اپ (`apps/bonyad-roshd`) | ✅ انجام‌شده | اسکلت، branding، health route، Prisma schema، generate و build آماده‌اند؛ وضعیت BNY-01 تا 08 در نقشهٔ پیاده‌سازی |
+| ۱ | احراز هویت و tenant | 🟡 در جریان | login با `@atlas/auth`؛ عضویت سازمانی و انتخاب امن tenant اضافه شده و در حال تکمیل است |
+| ۲ | ماژول hosting (`apps/mizban` → `packages/features/hosting`) | ✅ فاز نخست | قرارداد، scope خالص، role mapping، provider/switcher، gallery و CRUD عضویت در Mizban/Bonyad پیاده شده |
 | ۳ | فیچرهای سامانهٔ یکپارچه | 🔴 شروع نشده | جزئیات در پلن بنیاد (بخش «فاز ۱») |
 | ۴ | استقرار روی LXC `services` | 🔴 شروع نشده | deploy-kit میزبان، compose، `auto_deploy` |
 
 ## کار بعدی (Next)
 
-1. ساخت اسکلت اپ (فاز ۰) — کارت اول.
-2. افزودن `db:generate:bonyad-roshd` و اجرای `db:generate:all`.
-3. `pnpm typecheck` سبز (۴۳/۴۳ baseline).
+1. بازبینی migration در پایگاه دادهٔ توسعه با مالک مخزن؛ migration هنوز روی دیتابیس اجرا نشده است.
+2. ثبت دو commit جدا روی شاخه‌های اپ و هسته.
+3. آماده‌کردن متن PR و push شاخه‌ها در صورت دسترسی remote.
 
 ## وابستگی‌ها / مسدودکننده‌ها
 
@@ -27,4 +27,8 @@
 - ✅ Q5: auth = `@atlas/auth` (هسته)
 - ✅ Q6: استقرار = LXC `services` (compose dir `/opt/atlas/bonyad-roshd`)
 - ✅ Q7: bottom-nav از `apps/vakil-yar` در فاز ۱
+
+## مانع مشخص
+
+تغییر schema در شاخهٔ مستقل هسته انجام شده و migration برای ایجاد/همگام‌سازی عضویت‌ها افزوده شده است. `User.organizationId` حفظ شده تا کد فعلی سازگار بماند.
 ```
