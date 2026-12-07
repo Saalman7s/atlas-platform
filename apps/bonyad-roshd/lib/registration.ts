@@ -39,6 +39,29 @@ export function issueRegistrationVerificationToken(mobile: string, otpId: string
   return `${payload}.${signature}`
 }
 
+export function issuePasswordResetToken(mobile: string, otpId: string): string {
+  const expiresAt = Date.now() + REGISTRATION_VERIFICATION_TTL_SECONDS * 1000
+  const payload = Buffer.from(`password-reset:${mobile}:${otpId}:${expiresAt}`).toString('base64url')
+  const signature = createHmac('sha256', registrationTokenSecret()).update(payload).digest('base64url')
+  return `${payload}.${signature}`
+}
+
+export function readPasswordResetToken(token: unknown) {
+  if (typeof token !== 'string') return null
+  const [payload, signature] = token.split('.')
+  if (!payload || !signature) return null
+  const expected = createHmac('sha256', registrationTokenSecret()).update(payload).digest('base64url')
+  const actualBytes = Buffer.from(signature)
+  const expectedBytes = Buffer.from(expected)
+  if (actualBytes.length !== expectedBytes.length || !timingSafeEqual(actualBytes, expectedBytes)) return null
+
+  const decoded = Buffer.from(payload, 'base64url').toString('utf8')
+  const [purpose, mobile, otpId, expiresAtRaw] = decoded.split(':')
+  const expiresAt = Number(expiresAtRaw)
+  if (purpose !== 'password-reset' || !normalizeMobile(mobile) || !otpId || !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) return null
+  return { mobile, otpId, expiresAt }
+}
+
 export function readRegistrationVerificationToken(token: string | undefined) {
   if (!token) return null
   const [payload, signature] = token.split('.')
