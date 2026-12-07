@@ -26,6 +26,7 @@
 
 ## موارد عملیاتی
 
-- ارسال پیامک از `@atlas/sms` با تنظیم اختصاصی `BONYAD_ROSHD_SMS_*` انجام می‌شود.
-- در توسعه، provider می‌تواند کد را طبق قرارداد package در log محلی بنویسد؛ در production باید کلید و قالب پیامک تنظیم شود.
+- ارسال OTP از provider «سفیر بله v3» در `@atlas/sms` انجام می‌شود. کلید دسترسی و شناسهٔ ربات از `BONYAD_ROSHD_BALE_API_ACCESS_KEY` و `BONYAD_ROSHD_BALE_BOT_ID` خوانده می‌شوند؛ template ID پیامکی لازم نیست.
+- برای توسعهٔ بدون ارسال واقعی، `BONYAD_ROSHD_SMS_DEV_MODE=true` فقط در محیط غیر production کد را در log محلی می‌نویسد. در حالت ارسال واقعی این مقدار را `false` بگذارید.
+- کلیدهای بله فقط در secret store یا فایل محلیِ ignoreشده تنظیم می‌شوند و نباید commit شوند.
 - تغییر schema فقط در شاخهٔ مستقل `packages/core` است؛ migration باید در PR هسته ادغام شود.

@@ -10,6 +10,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'این شماره قبلاً حساب دارد؛ از صفحهٔ ورود استفاده کنید.' }, { status: 409 })
   }
   const result = await sendRegistrationOtp(mobile)
-  if (!result.ok) return NextResponse.json({ error: result.message }, { status: 429 })
+  if (!result.ok) return NextResponse.json({ error: result.message }, { status: result.status })
   return NextResponse.json({ success: true, expiresInSeconds: 300 })
 }
