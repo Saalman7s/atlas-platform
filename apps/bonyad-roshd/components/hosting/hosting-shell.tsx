@@ -1,46 +1,144 @@
 'use client'
 
-import { useMemo, type ReactNode } from 'react'
-import { useSession } from 'next-auth/react'
+import { useEffect, useMemo, type ReactNode } from 'react'
+import { useSession, signOut } from 'next-auth/react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ClipboardCheck, House, Users } from 'lucide-react'
+import {
+  Badge, Container, Footer, HeaderBreadcrumb, HeaderUserMenu, Sidebar,
+  Sheet, SheetBody, SheetContent, SheetHeader, SheetTrigger, Button,
+} from '@atlas/ui'
 import { HostingProvider, TenantSwitcher } from '@atlas/hosting'
 import { createHostingAdapter } from '@/lib/adapters/hosting-client'
 import { BottomNav } from './bottom-nav'
+import { Menu } from 'lucide-react'
+import { useState } from 'react'
 
-export function HostingShell({ children }: { children: ReactNode }) {
-  const { data: session, update } = useSession()
+type HostingNavItem = { label: string; href: string; icon: string; roles?: string[]; modules?: string[] }
+type HostingNavGroup = { label: string; items: HostingNavItem[]; roles?: string[]; modules?: string[] }
+
+const groups: HostingNavGroup[] = [
+  { label: 'پیشخوان', items: [
+    { label: 'داشبورد', href: '/dashboard/hosting/overview', icon: '⌂' },
+    { label: 'میهمانان', href: '/dashboard/hosting/guests', icon: '♙' },
+    { label: 'وسایل نقلیه', href: '/dashboard/hosting/vehicles', icon: '▰' },
+    { label: 'خادمان', href: '/dashboard/hosting/khadems', icon: '♧', roles: ['ADMIN', 'SUPER_ADMIN'] },
+  ] },
+  { label: 'عملیات', modules: ['RECEPTION', 'GATE', 'DEPOSIT'], items: [
+    { label: 'پذیرش', href: '/dashboard/hosting/reception', icon: '✓', modules: ['RECEPTION'] },
+    { label: 'تردد', href: '/dashboard/hosting/gate', icon: '↔', modules: ['GATE'] },
+    { label: 'امانات', href: '/dashboard/hosting/deposits', icon: '▣', modules: ['DEPOSIT'] },
+  ] },
+  { label: 'مدیریت', roles: ['ADMIN', 'SUPER_ADMIN'], items: [
+    { label: 'دوره‌ها', href: '/dashboard/hosting/events', icon: '▦', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'میهمانان همهٔ دوره‌ها', href: '/dashboard/hosting/guests?eventId=all', icon: '♙', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'گزارش دوره‌ها', href: '/dashboard/hosting/reports', icon: '▥', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'نظرسنجی', href: '/dashboard/hosting/survey', icon: '☷', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'بخش‌های خادمان', href: '/dashboard/hosting/khadem-departments', icon: '⊞', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'کاربران', href: '/dashboard/hosting/users', icon: '♙', roles: ['ADMIN', 'SUPER_ADMIN'] },
+    { label: 'تنظیمات', href: '/dashboard/hosting/settings', icon: '⚙', roles: ['ADMIN', 'SUPER_ADMIN'] },
+  ] },
+  { label: 'سامانه', roles: ['SUPER_ADMIN'], items: [
+    { label: 'مجموعه‌ها', href: '/dashboard/hosting/tenants', icon: '▤', roles: ['SUPER_ADMIN'] },
+  ] },
+]
+
+const routeTitles = groups.flatMap((group) => group.items).map(({ label, href }) => ({ label, href: href.split('?')[0] }))
+
+function HostingNavigation({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
-  const adapter = useMemo(() => createHostingAdapter(update), [update])
-  const isManager = session?.user?.role === 'ADMIN' || session?.user?.role === 'SUPER_ADMIN'
-  const links = [
-    { href: '/dashboard', label: 'خانه', Icon: House },
-    { href: '/dashboard/registration', label: 'ثبت‌نام تکمیلی', Icon: ClipboardCheck },
-    ...(isManager ? [
-      { href: '/dashboard/members', label: 'اعضای سازمان', Icon: Users },
-      { href: '/dashboard/registration/review', label: 'بررسی درخواست‌ها', Icon: ClipboardCheck },
-    ] : []),
-  ]
+  const { data } = useSession()
+  const role = data?.user?.role ?? ''
+  const modules = (data?.user as { modules?: string[] } | undefined)?.modules ?? []
+  const isAdmin = role === 'ADMIN' || role === 'SUPER_ADMIN'
+  const canSee = (item: HostingNavItem) => {
+    if (item.roles?.includes(role)) return true
+    if (item.modules?.some((module) => modules.includes(module))) return true
+    return !item.roles?.length && !item.modules?.length
+  }
+  const visibleGroups = groups.map((group) => ({ ...group, items: group.items.filter(canSee) }))
+
+  return (
+    <nav aria-label="منوی میزبان" className="space-y-5 px-4 py-5">
+      {visibleGroups.filter((group) => group.items.length > 0 && (!group.roles || group.roles.includes(role) || (group.modules && (isAdmin || group.modules.some((module) => modules.includes(module)))))).map((group) => (
+        <section key={group.label}>
+          <h2 className="mb-2 px-2 text-xs font-semibold text-muted-foreground">{group.label}</h2>
+          <ul className="space-y-1">
+            {group.items.map((item) => {
+              const active = pathname === item.href.split('?')[0] || (item.href.endsWith('/overview') && pathname === '/dashboard/hosting')
+              return <li key={item.href}>
+                <Link onClick={onNavigate} href={item.href} aria-current={active ? 'page' : undefined} className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors ${active ? 'bg-primary/10 font-medium text-primary' : 'text-foreground hover:bg-muted'}`}>
+                  <span aria-hidden="true" className="w-5 text-center text-base">{item.icon}</span>{item.label}
+                </Link>
+              </li>
+            })}
+          </ul>
+        </section>
+      ))}
+    </nav>
+  )
+}
+
+function HostingModuleLayout({ children, adapter }: { children: ReactNode; adapter: ReturnType<typeof createHostingAdapter> }) {
+  const pathname = usePathname()
+  const { data } = useSession()
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const title = routeTitles.find((route) => route.href === pathname)?.label ?? 'داشبورد'
+
+  useEffect(() => {
+    document.body.classList.toggle('sidebar-collapse', sidebarCollapsed)
+    return () => document.body.classList.remove('sidebar-collapse')
+  }, [sidebarCollapsed])
 
   return (
     <HostingProvider adapter={adapter}>
-      <header className="flex flex-wrap items-center justify-between gap-5 border-b px-4 py-3 sm:px-6">
-        <nav aria-label="ناوبری مدیریت" className="hidden items-center gap-1 lg:flex">
-          {links.map(({ href, label, Icon }) => {
-            const active = pathname === href || (href !== '/dashboard' && pathname.startsWith(`${href}/`))
-            return (
-              <Link key={href} href={href} aria-current={active ? 'page' : undefined} className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${active ? 'bg-primary/10 font-medium text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
-                <Icon aria-hidden="true" className="size-4" />
-                {label}
-              </Link>
-            )
-          })}
-        </nav>
-        <TenantSwitcher />
-      </header>
-      <div className="pb-24 lg:pb-0">{children}</div>
-      <BottomNav />
+      <div className="min-h-[calc(100vh-3.5rem)] bg-muted/20 lg:flex">
+        <aside className="hidden w-64 shrink-0 border-e bg-background lg:block">
+          <Sidebar
+            logo={<Link href="/dashboard/hosting/overview" className="flex items-center gap-2 py-5 font-bold text-foreground"><span className="text-lg">میزبان</span><Badge variant="outline">بنیاد رشد</Badge></Link>}
+            isCollapsed={sidebarCollapsed}
+            onToggleCollapse={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          >
+            <HostingNavigation />
+          </Sidebar>
+        </aside>
+        <div className="flex min-w-0 grow flex-col">
+          <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
+            <Container className="flex min-h-16 items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <div className="lg:hidden">
+                  <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+                    <SheetTrigger asChild><Button variant="ghost" mode="icon" aria-label="باز کردن منوی میزبان"><Menu className="size-5" /></Button></SheetTrigger>
+                    <SheetContent side="right" className="w-[min(20rem,85vw)] p-0">
+                      <SheetHeader className="border-b px-5 py-4 text-start font-bold">میزبان</SheetHeader>
+                      <SheetBody className="p-0"><HostingNavigation onNavigate={() => setMobileMenuOpen(false)} /></SheetBody>
+                    </SheetContent>
+                  </Sheet>
+                </div>
+                <div className="hidden lg:block"><HeaderBreadcrumb items={[{ title: 'میزبان' }, { title }]} /></div>
+                <Link href="/dashboard/hosting/overview" className="font-bold lg:hidden">میزبان</Link>
+                <span className="text-sm font-medium lg:hidden">/ {title}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <TenantSwitcher />
+                <HeaderUserMenu user={{ name: data?.user?.name, subtitle: data?.user?.phone ?? '', roleLabel: data?.user?.role }} onSignOut={() => signOut({ callbackUrl: '/login' })} profileHref={null} settingsHref={null} />
+              </div>
+            </Container>
+          </header>
+          <main className="grow py-5" role="main">{children}</main>
+          <Footer copyrightText="سامانه میزبان — مدیریت اسکان و میزبانی" nav={<><Link href="/dashboard/hosting/overview" className="hover:text-primary">داشبورد میزبان</Link><Link href="/dashboard" className="hover:text-primary">بنیاد رشد</Link></>} />
+        </div>
+      </div>
     </HostingProvider>
   )
+}
+
+export function HostingShell({ children }: { children: ReactNode }) {
+  const { update } = useSession()
+  const pathname = usePathname()
+  const adapter = useMemo(() => createHostingAdapter(update), [update])
+  if (pathname.startsWith('/dashboard/hosting')) return <HostingModuleLayout adapter={adapter}>{children}</HostingModuleLayout>
+
+  return <HostingProvider adapter={adapter}><header className="flex flex-wrap items-center justify-between gap-5 border-b px-4 py-3 sm:px-6"><nav aria-label="ناوبری مدیریت" className="hidden items-center gap-1 lg:flex"><Link href="/dashboard" className="rounded-md px-3 py-2 text-sm">خانه</Link><Link href="/dashboard/hosting/overview" className="rounded-md px-3 py-2 text-sm">ماژول میزبان</Link><Link href="/dashboard/registration" className="rounded-md px-3 py-2 text-sm">ثبت‌نام تکمیلی</Link></nav><TenantSwitcher /></header><div className="pb-24 lg:pb-0">{children}</div><BottomNav /></HostingProvider>
 }
