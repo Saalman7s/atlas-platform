@@ -1,6 +1,5 @@
 import { randomInt } from 'node:crypto'
-import { createAppSMSProvider } from '@atlas/sms'
-import { smsConfigManager } from '@atlas/sms'
+import { createAppSMSProvider, smsConfigManager } from '@atlas/sms'
 import { db } from '@/lib/db'
 
 import './sms-config'
@@ -25,21 +24,34 @@ export function normalizeDigits(value: unknown): string | null {
     .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
 }
 
-export async function sendRegistrationOtp(mobile: string): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function sendRegistrationOtp(mobile: string): Promise<{ ok: true } | { ok: false; status: 429 | 502 | 503; message: string }> {
+  const config = smsConfigManager.getAppConfig('bonyad-roshd')
+  if (!config) return { ok: false, status: 503, message: 'پیکربندی سرویس ارسال کد تأیید پیدا نشد.' }
+  if (!config.devMode && (!config.apiKey || !config.botId)) {
+    return { ok: false, status: 503, message: 'کلید دسترسی و شناسهٔ ربات سفیر بله تنظیم نشده‌اند.' }
+  }
+
   const recent = await db.oTP.count({ where: { mobile, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } } })
-  if (recent >= MAX_OTP_PER_HOUR) return { ok: false, message: 'درخواست‌های این شماره بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.' }
+  if (recent >= MAX_OTP_PER_HOUR) return { ok: false, status: 429, message: 'درخواست‌های این شماره بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.' }
 
   const code = String(randomInt(100000, 1000000))
   const expiresAt = new Date(Date.now() + OTP_LIFETIME_MS)
   await db.oTP.create({ data: { mobile, code, expiresAt } })
 
-  const provider = createAppSMSProvider('bonyad-roshd')
-  if (!provider) return { ok: false, message: 'سرویس پیامک تنظیم نشده است.' }
-  const config = smsConfigManager.getAppConfig('bonyad-roshd')
-  if (!config?.devMode && !config?.templateId) return { ok: false, message: 'قالب پیامک ورود تنظیم نشده است.' }
-  const result = await provider.sendOTP({ mobile, code })
-  if (!result.success) return { ok: false, message: result.error || 'ارسال پیامک انجام نشد.' }
-  return { ok: true }
+  if (config.devMode) {
+    console.info(`[bonyad-roshd][otp][dev] ${mobile}: ${code}`)
+    return { ok: true }
+  }
+
+  try {
+    const provider = createAppSMSProvider('bonyad-roshd')
+    if (!provider) return { ok: false, status: 503, message: 'سرویس سفیر بله در دسترس نیست.' }
+    const result = await provider.sendOTP({ mobile, code })
+    if (!result.success) return { ok: false, status: 502, message: result.error || 'ارسال کد از طریق بله انجام نشد.' }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, status: 503, message: error instanceof Error ? error.message : 'پیکربندی سفیر بله معتبر نیست.' }
+  }
 }
 
 export async function verifyRegistrationOtp(mobile: string, code: string) {
