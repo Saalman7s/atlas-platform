@@ -20,7 +20,7 @@
 
 ## وابستگی‌ها / مسدودکننده‌ها
 
-- ✅ Q1: single-tenant (bonyad-roshd)، ماژول‌ها داخل
+- ✅ Q1: multi-tenant مثل mizban (شناسهٔ مستأجر bonyad-roshd)
 - ✅ Q2: نام تجاری ثبت نشده؛ شناسهٔ `bonyad-roshd` ثابت
 - ✅ Q3: پورت dev = `3021`
 - ✅ Q4: فاز ۱ = hosting + auth + tenant + Metronic shell + Prisma schema
