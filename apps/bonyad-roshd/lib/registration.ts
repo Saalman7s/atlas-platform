@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto'
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { createAppSMSProvider, smsConfigManager } from '@atlas/sms'
 import { db } from '@/lib/db'
 
@@ -7,6 +7,8 @@ import './sms-config'
 const OTP_LIFETIME_MS = 5 * 60 * 1000
 const MAX_OTP_ATTEMPTS = 3
 const MAX_OTP_PER_HOUR = 5
+export const REGISTRATION_VERIFICATION_COOKIE = 'bonyad_registration_verified'
+export const REGISTRATION_VERIFICATION_TTL_SECONDS = 10 * 60
 const iranMobile = /^09\d{9}$/
 
 export function normalizeMobile(value: unknown): string | null {
@@ -22,6 +24,35 @@ export function normalizeDigits(value: unknown): string | null {
   if (typeof value !== 'string') return null
   return value.replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
     .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+}
+
+function registrationTokenSecret(): string {
+  const secret = process.env.NEXTAUTH_SECRET
+  if (!secret) throw new Error('NEXTAUTH_SECRET تنظیم نشده است')
+  return secret
+}
+
+export function issueRegistrationVerificationToken(mobile: string, otpId: string): string {
+  const expiresAt = Date.now() + REGISTRATION_VERIFICATION_TTL_SECONDS * 1000
+  const payload = Buffer.from(`${mobile}:${otpId}:${expiresAt}`).toString('base64url')
+  const signature = createHmac('sha256', registrationTokenSecret()).update(payload).digest('base64url')
+  return `${payload}.${signature}`
+}
+
+export function readRegistrationVerificationToken(token: string | undefined) {
+  if (!token) return null
+  const [payload, signature] = token.split('.')
+  if (!payload || !signature) return null
+  const expected = createHmac('sha256', registrationTokenSecret()).update(payload).digest('base64url')
+  const actualBytes = Buffer.from(signature)
+  const expectedBytes = Buffer.from(expected)
+  if (actualBytes.length !== expectedBytes.length || !timingSafeEqual(actualBytes, expectedBytes)) return null
+
+  const decoded = Buffer.from(payload, 'base64url').toString('utf8')
+  const [mobile, otpId, expiresAtRaw] = decoded.split(':')
+  const expiresAt = Number(expiresAtRaw)
+  if (!normalizeMobile(mobile) || !otpId || !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) return null
+  return { mobile, otpId, expiresAt }
 }
 
 export async function sendRegistrationOtp(mobile: string): Promise<{ ok: true } | { ok: false; status: 429 | 502 | 503; message: string }> {
