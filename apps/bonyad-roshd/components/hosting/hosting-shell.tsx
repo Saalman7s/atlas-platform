@@ -141,11 +141,12 @@ function HostingModuleLayout({ children, adapter }: { children: ReactNode; adapt
 export function HostingShell({ children }: { children: ReactNode }) {
   const { update } = useSession()
   const pathname = usePathname()
-  const adapter = useMemo(
-    () => createHostingAdapter(update, { skipMemberships: pathname !== '/dashboard/members' }),
-    [pathname, update],
-  )
-  if (pathname.startsWith('/dashboard/hosting')) return <HostingModuleLayout adapter={adapter}>{children}</HostingModuleLayout>
+  // Adapter identity stays stable across navigation so the hosting context cache survives
+  // route changes; the members page is the only one that needs the memberships list.
+  const adapter = useMemo(() => createHostingAdapter(update, { skipMemberships: true }), [update])
+  const membersAdapter = useMemo(() => createHostingAdapter(update, { skipMemberships: false }), [update])
+  const activeAdapter = pathname === '/dashboard/members' ? membersAdapter : adapter
+  if (pathname.startsWith('/dashboard/hosting')) return <HostingModuleLayout adapter={activeAdapter}>{children}</HostingModuleLayout>
 
-  return <HostingProvider adapter={adapter}><header className="flex flex-wrap items-center justify-between gap-5 border-b px-4 py-3 sm:px-6"><nav aria-label="ناوبری مدیریت" className="hidden items-center gap-1 lg:flex"><Link href="/dashboard" className="rounded-md px-3 py-2 text-sm">خانه</Link><Link href="/dashboard/hosting/overview" className="rounded-md px-3 py-2 text-sm">ماژول میزبان</Link><Link href="/dashboard/registration" className="rounded-md px-3 py-2 text-sm">ثبت‌نام تکمیلی</Link></nav><TenantSwitcher /></header><div className="pb-24 lg:pb-0">{children}</div><BottomNav /></HostingProvider>
+  return <HostingProvider adapter={activeAdapter}><header className="flex flex-wrap items-center justify-between gap-5 border-b px-4 py-3 sm:px-6"><nav aria-label="ناوبری مدیریت" className="hidden items-center gap-1 lg:flex"><Link href="/dashboard" className="rounded-md px-3 py-2 text-sm">خانه</Link><Link href="/dashboard/hosting/overview" className="rounded-md px-3 py-2 text-sm">ماژول میزبان</Link><Link href="/dashboard/members" className="rounded-md px-3 py-2 text-sm">اعضای سازمان</Link></nav><TenantSwitcher /></header><div className="pb-24 lg:pb-0">{children}</div><BottomNav /></HostingProvider>
 }

@@ -21,12 +21,16 @@ export default function VerifyLoginOtpPage() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
+    let active = true
     const storedMobile = sessionStorage.getItem('bonyad-signup-mobile')
     if (!storedMobile) {
       router.replace('/login')
       return
     }
-    setMobile(storedMobile)
+    queueMicrotask(() => {
+      if (active) setMobile(storedMobile)
+    })
+    return () => { active = false }
   }, [router])
 
   useEffect(() => {
