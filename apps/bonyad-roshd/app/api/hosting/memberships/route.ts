@@ -2,13 +2,8 @@ import { getServerSession } from 'next-auth'
 import { NextRequest, NextResponse } from 'next/server'
 import { authOptions } from '@/lib/auth'
 import { z } from 'zod'
-import { db } from '@/lib/db'
-import {
-  canManageMemberships,
-  fromHostingRole,
-  listAccessibleOrganizations,
-  toHostingRole,
-} from '@/lib/hosting/access'
+import { db, Role } from '@/lib/db'
+import { canManageMemberships, fromHostingRole, listAccessibleOrganizations, toHostingRole } from '@/lib/hosting/access'
 
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions)
@@ -19,33 +14,34 @@ export async function GET(request: NextRequest) {
   const tenantId = request.nextUrl.searchParams.get('tenantId')
   if (!tenantId) return NextResponse.json({ error: 'tenantId الزامی است' }, { status: 400 })
 
-  let organizations
   let canManage: boolean
-  try {
-    organizations = await listAccessibleOrganizations(session.user)
-    canManage = await canManageMemberships(session.user, tenantId)
-  } catch {
-    return NextResponse.json({ error: 'ACCOUNT_INACTIVE' }, { status: 401 })
+  let memberships
+  if (session.user.actualRole === Role.SUPER_ADMIN) {
+    const organization = await db.organization.findFirst({ where: { id: tenantId, active: true }, select: { id: true } })
+    if (!organization) return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
+    canManage = true
+    memberships = await db.organizationMembership.findMany({
+      where: { organizationId: tenantId },
+      select: { id: true, organizationId: true, userId: true, role: true, active: true, user: { select: { name: true, email: true } } },
+      orderBy: { createdAt: 'asc' },
+    })
+  } else {
+    const ownMembership = await db.organizationMembership.findUnique({
+      where: { userId_organizationId: { userId: session.user.id, organizationId: tenantId } },
+      select: { id: true, organizationId: true, userId: true, role: true, active: true, user: { select: { name: true, email: true, isActive: true } }, organization: { select: { active: true } } },
+    })
+    if (!ownMembership?.active || !ownMembership.user.isActive || !ownMembership.organization.active) {
+      return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
+    }
+    canManage = ownMembership.role === Role.ADMIN
+    memberships = canManage
+      ? await db.organizationMembership.findMany({
+          where: { organizationId: tenantId },
+          select: { id: true, organizationId: true, userId: true, role: true, active: true, user: { select: { name: true, email: true } } },
+          orderBy: { createdAt: 'asc' },
+        })
+      : [ownMembership]
   }
-  if (!organizations.some((organization) => organization.id === tenantId)) {
-    return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
-  }
-
-  const memberships = await db.organizationMembership.findMany({
-    where: {
-      organizationId: tenantId,
-      ...(canManage ? {} : { userId: session.user.id }),
-    },
-    select: {
-      id: true,
-      organizationId: true,
-      userId: true,
-      role: true,
-      active: true,
-      user: { select: { name: true, email: true } },
-    },
-    orderBy: { createdAt: 'asc' },
-  })
 
   return NextResponse.json({
     memberships: memberships.map((membership) => ({

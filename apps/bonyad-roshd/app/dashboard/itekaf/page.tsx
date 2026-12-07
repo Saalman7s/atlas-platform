@@ -1,11 +1,10 @@
 import { redirect } from 'next/navigation'
-import { getServerSession } from 'next-auth'
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
-import { authOptions } from '@/lib/auth'
+import { getBonyadSession } from '@/lib/session'
 import { db } from '@/lib/db'
 
 export default async function ItekafPage() {
-  const session = await getServerSession(authOptions)
+  const session = await getBonyadSession()
   if (!session?.user?.id) redirect('/login')
   const application = await db.registrationApplication.findUnique({ where: { userId: session.user.id }, select: { status: true, wantsItekaf: true } })
   if (application?.status !== 'APPROVED' || !application.wantsItekaf) redirect('/dashboard/registration')

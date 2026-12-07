@@ -4,6 +4,11 @@ import type { JWT } from 'next-auth/jwt'
 import { createAuthOptions } from '@atlas/auth'
 import { db, Role } from '@/lib/db'
 
+if (!process.env.NEXTAUTH_URL && process.env.BONYAD_ROSHD_NEXTAUTH_URL) {
+  process.env.NEXTAUTH_URL = process.env.BONYAD_ROSHD_NEXTAUTH_URL
+}
+const secureSessionCookie = (process.env.NEXTAUTH_URL ?? '').startsWith('https://')
+
 const baseAuthOptions = createAuthOptions({
   db: db as unknown as Parameters<typeof createAuthOptions>[0]['db'],
   loginPage: '/login',
@@ -13,6 +18,14 @@ const baseJwt = baseAuthOptions.callbacks?.jwt
 
 export const authOptions: NextAuthOptions = {
   ...baseAuthOptions,
+  cookies: {
+    sessionToken: {
+      // localhost cookies are shared across ports. A unique name prevents other
+      // Atlas dev apps from causing decryption failures and session reload loops.
+      name: `${secureSessionCookie ? '__Secure-' : ''}bonyad-roshd.session-token`,
+      options: { httpOnly: true, sameSite: 'lax', path: '/', secure: secureSessionCookie },
+    },
+  },
   callbacks: {
     ...baseAuthOptions.callbacks,
     async jwt(params) {
@@ -32,7 +45,7 @@ export const authOptions: NextAuthOptions = {
 
       const account = await db.user.findUnique({
         where: { id: userId },
-        select: { role: true, isActive: true },
+        select: { role: true, isActive: true, organizationId: true },
       })
       if (!account?.isActive) throw new Error('حساب کاربری غیرفعال است')
       token.actualRole = account.role
@@ -50,6 +63,13 @@ export const authOptions: NextAuthOptions = {
           token.organizationId = organization?.id
         }
       } else {
+        if (typeof token.organizationId !== 'string') {
+          const defaultOrganizationId =
+            typeof requestedOrganizationId === 'string'
+              ? requestedOrganizationId
+              : account.organizationId
+          if (defaultOrganizationId) token.organizationId = defaultOrganizationId
+        }
         if (typeof token.organizationId === 'string') {
           const membership = await db.organizationMembership.findUnique({
             where: {

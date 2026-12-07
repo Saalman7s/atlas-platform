@@ -1,12 +1,11 @@
 import { branding } from '@/config/branding'
 import Link from 'next/link'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { getBonyadSession } from '@/lib/session'
 import { db } from '@/lib/db'
 import { Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
 
 export default async function DashboardPage() {
-  const session = await getServerSession(authOptions)
+  const session = await getBonyadSession()
   const application = session?.user?.id ? await db.registrationApplication.findUnique({ where: { userId: session.user.id }, select: { status: true, wantsItekaf: true } }) : null
   return (
     <div className="container mx-auto p-6">
