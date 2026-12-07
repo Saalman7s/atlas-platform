@@ -42,7 +42,7 @@ export default async function DepositPrintPage({ params }: PageProps) {
 
       <div className="mx-auto min-h-screen max-w-3xl p-8 print:bg-white print:p-0">
         <div className="print-hidden mx-auto mb-4 flex max-w-3xl items-center justify-between">
-          <Link href="/dashboard/deposits" className="rounded-md border border-border bg-background px-4 py-2 text-sm">بازگشت</Link>
+          <Link href="/dashboard/hosting/deposits" className="rounded-md border border-border bg-background px-4 py-2 text-sm">بازگشت</Link>
           <PrintButton />
         </div>
 
