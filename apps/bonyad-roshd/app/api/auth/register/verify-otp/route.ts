@@ -33,14 +33,13 @@ export async function POST(request: Request) {
   if (!mobile || !code || !/^\d{6}$/.test(code)) {
     return NextResponse.json({ error: 'شماره همراه یا کد شش‌رقمی معتبر نیست.' }, { status: 422 })
   }
-  if (await db.user.findUnique({ where: { phone: mobile }, select: { id: true } })) {
-    return NextResponse.json({ error: 'این شماره قبلاً حساب دارد؛ از صفحهٔ ورود استفاده کنید.' }, { status: 409 })
-  }
-
   const result = await verifyRegistrationOtp(mobile, code)
   if (!result.ok) return NextResponse.json({ error: result.message }, { status: 400 })
 
-  const response = NextResponse.json({ success: true })
+  const existingUser = await db.user.findUnique({ where: { phone: mobile }, select: { id: true } })
+  if (existingUser) return NextResponse.json({ success: true, existing: true, mobile })
+
+  const response = NextResponse.json({ success: true, existing: false, mobile })
   response.cookies.set({
     name: REGISTRATION_VERIFICATION_COOKIE,
     value: issueRegistrationVerificationToken(mobile, result.otpId),
