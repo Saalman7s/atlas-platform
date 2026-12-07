@@ -1,49 +1,30 @@
-import { getServerSession } from 'next-auth/next'
-import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { requireAuth, type CurrentUser } from '@/lib/hosting/current-user'
 import { Role } from '@/lib/hosting/db'
 
 export type TenantScope = { user: CurrentUser; tenantId: string | null }
 
-async function ensureTenant(organizationId: string) {
-  const organization = await db.organization.findFirst({ where: { id: organizationId, active: true } })
-  if (!organization) throw new Error('مجموعهٔ جاری معتبر نیست')
-  await db.tenant.upsert({
-    where: { organizationId },
-    update: { name: organization.name, slug: organization.slug, active: organization.active },
-    create: { id: organization.id, organizationId, name: organization.name, slug: organization.slug, active: organization.active },
-  })
-  await db.tenantSettings.upsert({
-    where: { tenantId: organizationId },
-    update: {},
-    create: { tenantId: organizationId, venueName: organization.name },
-  })
-  return organization.id
-}
-
 export async function getTenantScope(): Promise<TenantScope> {
   const user = await requireAuth()
-  if (!user.tenantId) return { user, tenantId: null }
-  return { user, tenantId: await ensureTenant(user.tenantId) }
+  // The host migration backfills one tenant per organization with identical IDs;
+  // tenant creation keeps that invariant. The auth callback also revalidates the
+  // active membership and organization for every session request.
+  return { user, tenantId: user.tenantId ?? null }
 }
 
 export async function requireTenantId(requestedTenantId?: string): Promise<string> {
-  const session = await getServerSession(authOptions)
-  const sessionUser = session?.user as (NonNullable<typeof session>['user'] & { id: string; organizationId?: string; actualRole?: string }) | undefined
-  if (!sessionUser?.id) throw new Error('UNAUTHENTICATED')
-
-  const selectedOrganizationId = sessionUser.organizationId
-  const isPlatformAdmin = sessionUser.actualRole === 'SUPER_ADMIN' || sessionUser.role === 'SUPER_ADMIN'
-  const organizationId = isPlatformAdmin ? requestedTenantId ?? selectedOrganizationId : selectedOrganizationId
+  const user = await requireAuth()
+  const organizationId = user.role === Role.SUPERADMIN ? requestedTenantId ?? user.tenantId : user.tenantId
   if (!organizationId) throw new Error('مجموعهٔ جاری را انتخاب کنید')
-  if (!isPlatformAdmin && requestedTenantId && requestedTenantId !== organizationId) throw new Error('دسترسی به این مجموعه مجاز نیست')
-  if (!isPlatformAdmin) {
-    const membership = await db.organizationMembership.findUnique({
-      where: { userId_organizationId: { userId: sessionUser.id, organizationId } },
-      select: { active: true, organization: { select: { active: true } } },
-    })
-    if (!membership?.active || !membership.organization.active) throw new Error('عضویت فعال برای این مجموعه پیدا نشد')
+  if (user.role !== Role.SUPERADMIN && requestedTenantId && requestedTenantId !== organizationId) {
+    throw new Error('دسترسی به این مجموعه مجاز نیست')
   }
-  return ensureTenant(organizationId)
+  if (user.role === Role.SUPERADMIN && requestedTenantId) {
+    const organization = await db.organization.findFirst({
+      where: { id: organizationId, active: true },
+      select: { id: true },
+    })
+    if (!organization) throw new Error('مجموعهٔ جاری معتبر نیست')
+  }
+  return organizationId
 }

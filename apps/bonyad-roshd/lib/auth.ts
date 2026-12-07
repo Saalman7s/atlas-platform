@@ -4,6 +4,10 @@ import type { JWT } from 'next-auth/jwt'
 import { createAuthOptions } from '@atlas/auth'
 import { db, Role } from '@/lib/db'
 
+if (!process.env.NEXTAUTH_URL && process.env.BONYAD_ROSHD_NEXTAUTH_URL) {
+  process.env.NEXTAUTH_URL = process.env.BONYAD_ROSHD_NEXTAUTH_URL
+}
+
 const baseAuthOptions = createAuthOptions({
   db: db as unknown as Parameters<typeof createAuthOptions>[0]['db'],
   loginPage: '/login',
@@ -13,6 +17,13 @@ const baseJwt = baseAuthOptions.callbacks?.jwt
 
 export const authOptions: NextAuthOptions = {
   ...baseAuthOptions,
+  cookies: {
+    ...baseAuthOptions.cookies,
+    sessionToken: {
+      name: `${process.env.NEXTAUTH_URL?.startsWith('https://') ? '__Secure-' : ''}bonyad-roshd.session-token`,
+      options: { httpOnly: true, sameSite: 'lax', path: '/', secure: process.env.NEXTAUTH_URL?.startsWith('https://') ?? false },
+    },
+  },
   callbacks: {
     ...baseAuthOptions.callbacks,
     async jwt(params) {

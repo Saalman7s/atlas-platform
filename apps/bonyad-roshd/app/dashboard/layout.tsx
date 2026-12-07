@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { HostingShell } from '@/components/hosting/hosting-shell'
+import { AuthSessionProvider } from '@/components/providers/session-provider'
 
 export default async function DashboardLayout({
   children,
@@ -12,10 +13,12 @@ export default async function DashboardLayout({
   if (!session) redirect('/login')
 
   return (
-    <HostingShell>
-      <main className="min-h-full" role="main">
-        {children}
-      </main>
-    </HostingShell>
+    <AuthSessionProvider session={session}>
+      <HostingShell>
+        <main className="min-h-full" role="main">
+          {children}
+        </main>
+      </HostingShell>
+    </AuthSessionProvider>
   )
 }
