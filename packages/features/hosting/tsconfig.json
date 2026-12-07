@@ -1,0 +1,9 @@
+{
+  "extends": "../../core/tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "jsx": "react-jsx"
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "gallery/**/*.tsx"]
+}

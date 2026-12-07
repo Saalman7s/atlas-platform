@@ -1,0 +1,122 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import { useHosting } from '../provider';
+import type { TenantMembershipRole } from '../core';
+
+const roles: Array<{ value: TenantMembershipRole; label: string }> = [
+  { value: 'tenant-admin', label: 'مدیر مجموعه' },
+  { value: 'operator', label: 'اپراتور' },
+  { value: 'personnel', label: 'پرسنل' },
+];
+
+export function MembershipManager() {
+  const {
+    currentTenant,
+    memberships,
+    canManageMemberships,
+    loading,
+    error,
+    upsertMembership,
+    updateMembershipRole,
+    setMembershipActive,
+  } = useHosting();
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<TenantMembershipRole>('operator');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  if (!currentTenant || !canManageMemberships) return null;
+
+  async function addMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!currentTenant) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await upsertMembership({ tenantId: currentTenant.id, email: email.trim(), role });
+      setEmail('');
+      setMessage('عضویت ذخیره شد');
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : 'ذخیرهٔ عضویت ناموفق بود');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="mt-4 rounded-xl border bg-background p-5">
+      <summary className="cursor-pointer text-sm font-medium">مدیریت اعضای {currentTenant.name}</summary>
+      <h2 id="hosting-members-title" className="mt-4 text-lg font-semibold">اعضای مجموعه</h2>
+      <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={addMember}>
+        <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm">
+          <span>ایمیل کاربر موجود</span>
+          <input
+            className="h-9 rounded-md border bg-background px-3"
+            type="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        <label className="flex min-w-40 flex-col gap-1 text-sm">
+          <span>نقش</span>
+          <select className="h-9 rounded-md border bg-background px-3" value={role} onChange={(event) => setRole(event.target.value as TenantMembershipRole)}>
+            {roles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+        <button className="h-9 rounded-md bg-primary px-4 text-primary-foreground disabled:opacity-50" disabled={busy} type="submit">
+          افزودن عضو
+        </button>
+      </form>
+      {message || error ? <p className="mt-3 text-sm" role="status">{message ?? error}</p> : null}
+      <ul className="mt-4 divide-y">
+        {memberships.map((membership) => (
+          <li key={membership.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+            <span>{membership.displayName || membership.email || membership.userId}</span>
+            <select
+              aria-label={`نقش ${membership.displayName || membership.email || membership.userId}`}
+              className="h-8 rounded-md border bg-background px-2"
+              disabled={busy || !membership.active}
+              value={membership.role === 'platform-admin' ? 'tenant-admin' : membership.role}
+              onChange={async (event) => {
+                setBusy(true);
+                setMessage(null);
+                try {
+                  await updateMembershipRole(membership.id, event.target.value as TenantMembershipRole);
+                  setMessage('نقش عضو تغییر کرد');
+                } catch (cause) {
+                  setMessage(cause instanceof Error ? cause.message : 'تغییر نقش ناموفق بود');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {roles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+            <button
+              className="text-destructive disabled:opacity-50"
+              disabled={busy || !membership.active}
+              onClick={async () => {
+                setBusy(true);
+                setMessage(null);
+                try {
+                  await setMembershipActive(membership.id, false);
+                  setMessage('عضویت غیرفعال شد');
+                } catch (cause) {
+                  setMessage(cause instanceof Error ? cause.message : 'تغییر عضویت ناموفق بود');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              type="button"
+            >
+              {membership.active ? 'غیرفعال‌کردن' : 'غیرفعال'}
+            </button>
+          </li>
+        ))}
+        {!loading && memberships.length === 0 ? <li className="py-3 text-muted-foreground">عضوی ثبت نشده است.</li> : null}
+      </ul>
+    </details>
+  );
+}

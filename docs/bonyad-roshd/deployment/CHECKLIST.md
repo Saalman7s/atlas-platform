@@ -4,7 +4,7 @@
 
 ## پیش از deploy
 
-- [ ] `pnpm typecheck` سبز (۴۳/۴۳ baseline)
+- [x] `pnpm typecheck` سبز (آخرین اجرا: ۴۵/۴۵؛ build بنیاد هم سبز)
 - [ ] `pnpm --filter @atlas/bonyad-roshd build` موفق
 - [ ] `.env` ریشه تنظیم شده (`DATABASE_URL`, `NEXTAUTH_*`)
 - [ ] `pnpm install` روی هاست (نه فقط در کانتینر)

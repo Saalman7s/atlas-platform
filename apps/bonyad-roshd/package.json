@@ -13,6 +13,7 @@
   "dependencies": {
     "@atlas/auth": "workspace:*",
     "@atlas/database": "workspace:*",
+    "@atlas/hosting": "workspace:*",
     "@atlas/kyc": "workspace:*",
     "@atlas/persian-date": "workspace:*",
     "@atlas/sms": "workspace:*",
