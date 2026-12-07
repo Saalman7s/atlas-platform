@@ -96,5 +96,3 @@
 - مرجع health route: `apps/etebar/app/api/health/route.ts`
 - مرجع prisma config: `packages/core/database/prisma.config.mizban.ts`
 ```
-Call `write_file` with the required parameters.<|end|><|start|>Assistant to=bash<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
-echo ok

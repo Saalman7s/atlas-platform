@@ -27,5 +27,3 @@
 
 **آخرین به‌روزرسانی:** ۱۴۰۵/۰۹/۱۶ (اسکلت اولیه)
 ```
-Call `write_file` with the required parameters.<|end|><|start|>Assistant to=bash<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
-echo ok

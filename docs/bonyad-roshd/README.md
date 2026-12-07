@@ -40,5 +40,3 @@ pnpm --filter @atlas/bonyad-roshd dev   # پورت ۳۰۲۱
 `اسناد/فنی/پلتفرم اطلس/1405-09-16-پلن-سامانه-یکپارچه-بنیاد.md`
 (در این مخزن نیست — فقط خواندنی.)
 ```
-Call `write_file` with the required parameters.<|end|><|start|>Assistant to=bash<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
-echo ok

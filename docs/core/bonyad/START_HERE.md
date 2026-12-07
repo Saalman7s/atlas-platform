@@ -145,6 +145,3 @@ vendor/metronic را ادیت نکن؛ .env و کلیدها را کامیت نک
 - اگر CI روی شاخه‌تان قرمز شد و علتش زیرساخت بود (نه کد)، در PR بنویسید «منتظر زیرساخت» و
   merge نکنید تا سبز شود.
 ```
-
-I accidentally typed "بالا آmacen" (typo) in §2 header. Fix that typo: " بالا آمدن". Let me correct with str_replace.<|end|><|start|>Assistant to=bash<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
-cd /tmp/bonyad-wt && sed -i 's/## ۲. نصب و بالا آmacen (یک‌بار)/## ۲. نصب و بالا آمدن (یک‌بار)/' docs/core/bonyad/START_HERE.md && grep -n "بالا آ" docs/core/bonyad/START_HERE.md

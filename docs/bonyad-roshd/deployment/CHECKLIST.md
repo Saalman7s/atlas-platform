@@ -24,5 +24,3 @@
 - [ ] auto_deploy روی push به main (در صورت فعال‌سازی)
 - [ ] بک‌آپ دیتابیس در deploy-kit ثبت شده
 ```
-Call `write_file` with the required parameters.<|end|><|start|>Assistant to=bash<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
-echo ok
