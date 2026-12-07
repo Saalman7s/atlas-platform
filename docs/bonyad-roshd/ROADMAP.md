@@ -21,7 +21,7 @@
 ## وابستگی‌ها / مسدودکننده‌ها
 
 - ✅ Q1: multi-tenant مثل mizban (شناسهٔ مستأجر bonyad-roshd)
-- ✅ Q2: نام تجاری ثبت نشده؛ شناسهٔ `bonyad-roshd` ثابت
+- ✅ Q2: نام تجاری **رشدانه**؛ شناسهٔ `bonyad-roshd` ثابت
 - ✅ Q3: پورت dev = `3021`
 - ✅ Q4: فاز ۱ = hosting + auth + tenant + Metronic shell + Prisma schema
 - ✅ Q5: auth = `@atlas/auth` (هسته)
