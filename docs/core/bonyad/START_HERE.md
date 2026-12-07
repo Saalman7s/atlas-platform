@@ -16,7 +16,7 @@
 دسترسی: اعضای تیم `atlas-dev` روی هر دو مخزن **write** دارند. `main` محافظت‌شده است و
 **push مستقیم ندارد**؛ هر نفر روی شاخهٔ خودش کار می‌کند و PR می‌دهد.
 
-## ۲. نصب و بالا آmacen (یک‌بار)
+## ۲. نصب و بالا آمدن (یک‌بار)
 
 ```bash
 git clone --recurse-submodules https://git.bonyad-roshd.ir/bonyad-roshd/atlas-platform.git
