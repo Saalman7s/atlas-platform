@@ -33,7 +33,28 @@ export async function GET() {
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions)
   if (!session?.user?.id) return NextResponse.json({ error: 'UNAUTHENTICATED' }, { status: 401 })
-  const parsed = schema.safeParse(await request.json().catch(() => null))
+  const form = await request.formData().catch(() => null)
+  if (!form) return NextResponse.json({ error: 'فرم درخواست قابل خواندن نیست.' }, { status: 400 })
+  const file = form.get('identityDocument')
+  if (!(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024) {
+    return NextResponse.json({ error: 'تصویر مدرک هویتی را با حجم حداکثر ۵ مگابایت انتخاب کنید.' }, { status: 422 })
+  }
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    return NextResponse.json({ error: 'فرمت مدرک باید JPEG، PNG یا WebP باشد.' }, { status: 422 })
+  }
+  const identityDocument = Buffer.from(await file.arrayBuffer())
+  const isJpeg = identityDocument.length >= 3 && identityDocument[0] === 0xff && identityDocument[1] === 0xd8 && identityDocument[2] === 0xff
+  const isPng = identityDocument.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  const isWebp = identityDocument.toString('ascii', 0, 4) === 'RIFF' && identityDocument.toString('ascii', 8, 12) === 'WEBP'
+  if ((file.type === 'image/jpeg' && !isJpeg) || (file.type === 'image/png' && !isPng) || (file.type === 'image/webp' && !isWebp)) {
+    return NextResponse.json({ error: 'محتوای فایل با فرمت اعلام‌شده هم‌خوانی ندارد.' }, { status: 422 })
+  }
+  const parsed = schema.safeParse({
+    organizationId: form.get('organizationId'), nationalCode: form.get('nationalCode'), birthDate: form.get('birthDate'),
+    gender: form.get('gender'), membershipKind: form.get('membershipKind'), clubs: form.getAll('clubs'),
+    membershipReason: form.get('membershipReason'), wantsSpecialAccess: form.get('wantsSpecialAccess') === 'on',
+    wantsItekaf: form.get('wantsItekaf') === 'on', consent: form.get('consent') === 'on',
+  })
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || 'اطلاعات درخواست معتبر نیست.' }, { status: 422 })
   const value = parsed.data
   const organization = await db.organization.findFirst({ where: { id: value.organizationId, active: true }, select: { id: true } })
@@ -46,11 +67,10 @@ export async function POST(request: Request) {
   const birthDate = value.birthDate ? new Date(value.birthDate) : null
   if (birthDate && Number.isNaN(birthDate.getTime())) return NextResponse.json({ error: 'تاریخ تولد معتبر نیست.' }, { status: 422 })
   const { consent: _consent, ...applicationData } = value
-
   const application = await db.registrationApplication.upsert({
     where: { userId: session.user.id },
-    update: { ...applicationData, birthDate, consentAt: new Date(), status: 'PENDING', reviewNote: null, reviewedById: null, reviewedAt: null },
-    create: { ...applicationData, userId: session.user.id, birthDate, consentAt: new Date(), status: 'PENDING' },
+    update: { ...applicationData, birthDate, consentAt: new Date(), identityDocument, identityDocumentMime: file.type, status: 'PENDING', reviewNote: null, reviewedById: null, reviewedAt: null },
+    create: { ...applicationData, userId: session.user.id, birthDate, consentAt: new Date(), identityDocument, identityDocumentMime: file.type, status: 'PENDING' },
     select: { id: true, status: true },
   })
   return NextResponse.json({ application }, { status: 201 })

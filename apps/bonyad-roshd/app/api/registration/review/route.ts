@@ -11,7 +11,7 @@ export async function GET() {
   const applications = await db.registrationApplication.findMany({
     where: { organizationId: session.user.organizationId, status: 'PENDING' },
     orderBy: { createdAt: 'asc' },
-    select: { id: true, nationalCode: true, gender: true, membershipKind: true, clubs: true, membershipReason: true, wantsSpecialAccess: true, wantsItekaf: true, createdAt: true, user: { select: { name: true, phone: true } } },
+    select: { id: true, nationalCode: true, gender: true, membershipKind: true, clubs: true, membershipReason: true, wantsSpecialAccess: true, wantsItekaf: true, identityDocumentMime: true, createdAt: true, user: { select: { name: true, phone: true } } },
   })
   return NextResponse.json({ applications })
 }

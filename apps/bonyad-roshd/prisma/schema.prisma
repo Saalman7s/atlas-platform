@@ -78,6 +78,8 @@ model RegistrationApplication {
   clubs              String[]           @default([])
   membershipReason   String
   consentAt          DateTime
+  identityDocument   Bytes?
+  identityDocumentMime String?
   wantsSpecialAccess Boolean            @default(false)
   wantsItekaf        Boolean            @default(false)
   status             RegistrationStatus @default(PENDING)

@@ -33,15 +33,13 @@ export default function RegistrationPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(''); setSuccess(''); setSaving(true)
     const form = new FormData(event.currentTarget)
-    const response = await fetch('/api/registration', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      organizationId: form.get('organizationId'), nationalCode: form.get('nationalCode'), birthDate: form.get('birthDate'),
-      gender: form.get('gender'), membershipKind: form.get('membershipKind'), clubs: form.getAll('clubs'), membershipReason: form.get('membershipReason'),
-      wantsSpecialAccess: form.get('wantsSpecialAccess') === 'on', wantsItekaf: form.get('wantsItekaf') === 'on', consent: form.get('consent') === 'on',
-    }) })
+    const file = form.get('identityDocument')
+    if (file instanceof File && file.size > 5 * 1024 * 1024) { setSaving(false); return setError('حجم تصویر مدرک نباید بیشتر از ۵ مگابایت باشد.') }
+    const response = await fetch('/api/registration', { method: 'POST', body: form })
     const body = await response.json().catch(() => ({}))
     setSaving(false)
     if (!response.ok) return setError(body.error || 'ثبت درخواست انجام نشد.')
-    setApplication({ ...body.application, ...Object.fromEntries(form.entries()) } as Application)
+    setApplication({ ...body.application, ...Object.fromEntries(form.entries()), clubs: form.getAll('clubs') } as Application)
     setSuccess('درخواست تکمیلی شما ثبت شد و برای بررسی ارسال شد.')
   }
 
@@ -74,6 +72,7 @@ export default function RegistrationPage() {
           <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="wantsSpecialAccess" defaultChecked={application?.wantsSpecialAccess} className="mt-1" /><span>درخواست استفاده از امکانات ویژهٔ سامانه را دارم.</span></label>
           <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="wantsItekaf" defaultChecked={application?.wantsItekaf} className="mt-1" /><span>می‌خواهم برای اعتکاف ثبت‌نام کنم یا اطلاعات آن را دریافت کنم.</span></label>
         </fieldset>
+        <label className="block space-y-1.5 text-sm">تصویر کارت ملی یا شناسنامه<input name="identityDocument" type="file" accept="image/jpeg,image/png,image/webp" required className="block w-full rounded-md border bg-background p-3 file:me-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1" /><span className="block text-xs text-muted-foreground">JPEG، PNG یا WebP؛ حداکثر ۵ مگابایت. فقط مدیران مجموعه می‌توانند آن را دریافت کنند.</span></label>
         <label className="flex items-start gap-3 text-sm leading-6"><input type="checkbox" name="consent" required className="mt-1" /><span>درستی اطلاعات را تأیید می‌کنم و با بررسی درخواست توسط بنیاد موافقم.</span></label>
         <Button type="submit" variant="primary" disabled={saving}>{saving ? 'در حال ثبت...' : application ? 'اصلاح و ارسال دوباره' : 'ارسال برای بررسی'}</Button>
       </form>
