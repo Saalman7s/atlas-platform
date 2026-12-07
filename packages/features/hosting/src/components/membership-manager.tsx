@@ -26,7 +26,14 @@ export function MembershipManager() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  if (!currentTenant || !canManageMemberships) return null;
+  if (!currentTenant) return null;
+  if (!canManageMemberships) {
+    return (
+      <p className="rounded-xl border bg-background p-5 text-sm text-muted-foreground" role="status">
+        برای مدیریت اعضای این سازمان دسترسی مدیر لازم است.
+      </p>
+    );
+  }
 
   async function addMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,9 +52,8 @@ export function MembershipManager() {
   }
 
   return (
-    <details className="mt-4 rounded-xl border bg-background p-5">
-      <summary className="cursor-pointer text-sm font-medium">مدیریت اعضای {currentTenant.name}</summary>
-      <h2 id="hosting-members-title" className="mt-4 text-lg font-semibold">اعضای مجموعه</h2>
+    <section aria-labelledby="hosting-members-title" className="rounded-xl border bg-background p-5">
+      <h2 id="hosting-members-title" className="text-lg font-semibold">مدیریت اعضای {currentTenant.name}</h2>
       <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={addMember}>
         <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm">
           <span>ایمیل کاربر موجود</span>
@@ -117,6 +123,6 @@ export function MembershipManager() {
         ))}
         {!loading && memberships.length === 0 ? <li className="py-3 text-muted-foreground">عضوی ثبت نشده است.</li> : null}
       </ul>
-    </details>
+    </section>
   );
 }
