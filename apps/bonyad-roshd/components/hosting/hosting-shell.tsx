@@ -76,12 +76,12 @@ function HostingNavigation({ onNavigate }: { onNavigate?: () => void }) {
     .filter((group) => group.items.length > 0 && (!group.roles || group.roles.includes(role) || (group.modules && (isAdmin || group.modules.some((module) => modules.includes(module))))))
 
   return (
-    <nav aria-label="منوی رشدانه" className="kt-scrollable-y-hover flex grow shrink-0 px-5 py-5 lg:max-h-[calc(100vh-5.5rem)]">
-      <div className="space-y-5">
+    <nav aria-label="منوی رشدانه" className="kt-scrollable-y-hover flex grow shrink-0 py-5 lg:ps-1 lg:max-h-[calc(100vh-5.5rem)]">
+      <div className="space-y-3">
         {visibleGroups.map((group) => (
           <section key={group.label}>
-            <h2 className="mb-2 text-2xs font-medium uppercase text-muted-foreground/70">{group.label}</h2>
-            <ul className="space-y-0.5">
+            <h2 className="mb-1 pt-2.5 text-xs font-medium uppercase text-muted-foreground/70">{group.label}</h2>
+            <ul className="flex flex-col gap-px">
               {group.items.map((item) => {
                 const active = isActiveHref(pathname, item.href)
                 return (
@@ -144,8 +144,7 @@ function HostingModuleLayout({ children, adapter }: { children: ReactNode; adapt
       <CoreSidebar
         logo={
           <Link href="/dashboard/growth/overview" className="default-logo flex items-center gap-2 py-5">
-            <span className="text-lg font-bold text-foreground">{branding.shortName}</span>
-            <Badge variant="outline" className="text-2xs">پلاس</Badge>
+            <span className="text-lg font-bold text-foreground">{branding.name}</span>
           </Link>
         }
         isCollapsed={isCollapsed}
@@ -158,7 +157,7 @@ function HostingModuleLayout({ children, adapter }: { children: ReactNode; adapt
         <header className="header fixed top-0 z-10 start-0 flex items-stretch shrink-0 border-b border-border bg-background end-0">
           <Container className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2 lg:hidden">
-              <Link href="/dashboard/growth/overview" className="shrink-0 font-bold text-foreground">{branding.shortName}</Link>
+              <Link href="/dashboard/growth/overview" className="shrink-0 font-bold text-foreground">{branding.name}</Link>
               <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
                 <SheetTrigger asChild>
                   <Button variant="ghost" mode="icon" aria-label="باز کردن منوی رشدانه">

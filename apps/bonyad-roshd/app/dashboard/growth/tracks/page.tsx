@@ -59,7 +59,7 @@ export default async function GrowthTracksPage() {
                         {track.stepCount} گام · {track.learnerCount} یادگیرنده
                       </p>
                     </div>
-                    <Badge variant={levelVariants[track.level] ?? 'secondary'} className="text-2xs">
+                    <Badge variant={levelVariants[track.level] ?? 'secondary'}>
                       {levelLabels[track.level] ?? track.level}
                     </Badge>
                   </div>

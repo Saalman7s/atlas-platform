@@ -1,14 +1,12 @@
 import Link from 'next/link'
 import { Sparkles, Trophy, Route, GraduationCap, Users, ArrowLeft, CalendarDays, UserCheck } from 'lucide-react'
 import {
-  Badge, Button, Card, CardContent, CardHeader, CardTitle, Container, EmptyState, Progress,
+  Badge, Button, Card, CardContent, CardHeading, CardHeader, CardTitle, CardToolbar, Container, EmptyState, Progress,
   Toolbar, ToolbarActions, ToolbarHeading, ToolbarTitle,
 } from '@atlas/ui'
-import { StatBox } from '@/components/common/stat-box'
+import { GrowthStatCard } from '../_components/stat-card'
 import { getGrowthScope } from '@/lib/roshdaneh/scope'
 import { getGrowthOverview, listTracks } from '@/lib/roshdaneh/service'
-
-export const metadata = { title: 'رشدانه+' }
 
 const levelLabels: Record<string, string> = {
   FOUNDATION: 'پایه',
@@ -25,6 +23,7 @@ export default async function GrowthOverviewPage() {
 
   const myTracks = tracks.filter((track) => track.enrolled)
   const suggestions = tracks.filter((track) => !track.enrolled).slice(0, 3)
+  const totalSteps = tracks.reduce((sum, track) => sum + track.stepCount, 0)
 
   return (
     <>
@@ -49,17 +48,45 @@ export default async function GrowthOverviewPage() {
 
       <Container className="flex flex-col gap-5">
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-5">
-          <StatBox label="امتیاز رشد" value={overview.points} hint="از گام‌های تکمیل‌شده" icon={Sparkles} color="primary" />
-          <StatBox label="مسیرهای فعال" value={overview.activeTracks} hint={`${overview.completedTracks} مسیر تکمیل‌شده`} icon={Route} color="info" />
-          <StatBox label="گام‌های تکمیل‌شده" value={overview.completedSteps} hint={`از ${overview.availableTracks} مسیر موجود`} icon={Trophy} color="success" />
-          <StatBox label="باشگاه‌های من" value={overview.joinedClubs} hint={`${overview.availableClubs} باشگاه فعال`} icon={GraduationCap} color="warning" />
+          <GrowthStatCard
+            icon={Sparkles}
+            label="امتیاز رشد"
+            value={String(overview.points)}
+            sub="از گام‌های تکمیل‌شده"
+            color="text-primary bg-primary/10"
+          />
+          <GrowthStatCard
+            icon={Route}
+            label="مسیرهای فعال"
+            value={String(overview.activeTracks)}
+            sub={`${overview.completedTracks} مسیر تکمیل‌شده`}
+            color="text-info bg-info/10"
+          />
+          <GrowthStatCard
+            icon={Trophy}
+            label="گام‌های تکمیل‌شده"
+            value={String(overview.completedSteps)}
+            sub={`از ${totalSteps} گام در ${overview.availableTracks} مسیر`}
+            color="text-success bg-success/10"
+          />
+          <GrowthStatCard
+            icon={GraduationCap}
+            label="باشگاه‌های من"
+            value={String(overview.joinedClubs)}
+            sub={`${overview.availableClubs} باشگاه فعال`}
+            color="text-warning bg-warning/10"
+          />
         </div>
 
         <div className="grid gap-5 lg:grid-cols-3">
           <Card className="lg:col-span-2">
-            <CardHeader className="flex-row items-center justify-between gap-3">
-              <CardTitle>مسیرهای رشد من</CardTitle>
-              <Link href="/dashboard/growth/tracks" className="text-xs font-medium text-primary hover:underline">همهٔ مسیرها</Link>
+            <CardHeader>
+              <CardHeading>
+                <CardTitle>مسیرهای رشد من</CardTitle>
+              </CardHeading>
+              <CardToolbar>
+                <Link href="/dashboard/growth/tracks" className="text-xs font-medium text-primary hover:underline">همهٔ مسیرها</Link>
+              </CardToolbar>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               {myTracks.length === 0 ? (
@@ -83,11 +110,11 @@ export default async function GrowthOverviewPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-foreground">{track.title}</span>
-                          <Badge variant={track.enrollmentStatus === 'COMPLETED' ? 'success' : 'secondary'} className="text-2xs">
+                          <Badge variant={track.enrollmentStatus === 'COMPLETED' ? 'success' : 'secondary'}>
                             {track.enrollmentStatus === 'COMPLETED' ? 'تکمیل‌شده' : `${track.percent}٪`}
                           </Badge>
                         </div>
-                        <span className="text-2xs text-muted-foreground">{track.completedSteps} از {track.stepCount} گام</span>
+                        <span className="text-xs text-muted-foreground">{track.completedSteps} از {track.stepCount} گام</span>
                       </div>
                       <Progress value={track.percent} className="mt-3" />
                       <p className="mt-2 text-xs text-muted-foreground">
@@ -103,7 +130,9 @@ export default async function GrowthOverviewPage() {
           <div className="flex flex-col gap-5">
             <Card>
               <CardHeader>
-                <CardTitle>پیوند با اکوسیستم</CardTitle>
+                <CardHeading>
+                  <CardTitle>پیوند با اکوسیستم</CardTitle>
+                </CardHeading>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <div className="flex items-center justify-between gap-2">
@@ -124,7 +153,7 @@ export default async function GrowthOverviewPage() {
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-muted-foreground">نظرسنجی میهمانان</span>
-                  <Badge variant={overview.ecosystem.surveyEnabled ? 'success' : 'outline'} className="text-2xs">
+                  <Badge variant={overview.ecosystem.surveyEnabled ? 'success' : 'outline'}>
                     {overview.ecosystem.surveyEnabled ? 'فعال' : 'غیرفعال'}
                   </Badge>
                 </div>
@@ -136,7 +165,9 @@ export default async function GrowthOverviewPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>ادامهٔ مسیر</CardTitle>
+                <CardHeading>
+                  <CardTitle>ادامهٔ مسیر</CardTitle>
+                </CardHeading>
               </CardHeader>
               <CardContent>
                 {overview.continueTrack ? (
@@ -161,7 +192,9 @@ export default async function GrowthOverviewPage() {
         {suggestions.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle>پیشنهاد برای شروع</CardTitle>
+              <CardHeading>
+                <CardTitle>پیشنهاد برای شروع</CardTitle>
+              </CardHeading>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {suggestions.map((track) => (
@@ -172,10 +205,10 @@ export default async function GrowthOverviewPage() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">{track.title}</span>
-                    <Badge variant="outline" className="text-2xs">{levelLabels[track.level] ?? track.level}</Badge>
+                    <Badge variant="outline">{levelLabels[track.level] ?? track.level}</Badge>
                   </div>
                   <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{track.summary}</p>
-                  <p className="mt-3 text-2xs text-muted-foreground">{track.stepCount} گام · {track.learnerCount} یادگیرنده</p>
+                  <p className="mt-3 text-xs text-muted-foreground">{track.stepCount} گام · {track.learnerCount} یادگیرنده</p>
                 </Link>
               ))}
             </CardContent>

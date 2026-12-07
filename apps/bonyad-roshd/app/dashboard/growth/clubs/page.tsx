@@ -54,15 +54,15 @@ export default async function GrowthClubsPage() {
                       <h3 className="text-base font-semibold text-foreground">{club.name}</h3>
                       <p className="mt-1 text-xs text-muted-foreground">{club.summary}</p>
                     </div>
-                    <Badge variant={club.joined ? 'success' : club.status === 'OPEN' ? 'outline' : 'secondary'} className="text-2xs">
+                    <Badge variant={club.joined ? 'success' : club.status === 'OPEN' ? 'outline' : 'secondary'}>
                       {club.joined ? 'عضو' : club.status === 'OPEN' ? 'باز' : club.status === 'FULL' ? 'تکمیل' : 'بسته'}
                     </Badge>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 text-2xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{club.memberCount} عضو{club.capacity ? ` از ${club.capacity}` : ''}</span>
                     {club.meetingDay && <span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{club.meetingDay}</span>}
-                    <Badge variant="secondary" className="text-2xs">{categoryLabels[club.category] ?? club.category}</Badge>
+                    <Badge variant="secondary">{categoryLabels[club.category] ?? club.category}</Badge>
                   </div>
 
                   {club.description && <p className="line-clamp-3 text-sm text-muted-foreground">{club.description}</p>}

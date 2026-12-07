@@ -31,7 +31,7 @@ export function StepChecklist({ steps, enrolled }: { steps: Step[]; enrolled: bo
             <div className="min-w-0 grow">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-medium text-foreground">{step.title}</p>
-                <span className="text-2xs text-muted-foreground">{step.points} امتیاز</span>
+                <span className="text-xs text-muted-foreground">{step.points} امتیاز</span>
               </div>
               {step.description && <p className="mt-1 text-xs text-muted-foreground">{step.description}</p>}
             </div>

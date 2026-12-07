@@ -34,7 +34,7 @@ export default async function GrowthTrackPage({ params }: PageProps) {
           <ToolbarHeading>
             <div className="flex flex-wrap items-center gap-2">
               <ToolbarTitle>{track.title}</ToolbarTitle>
-              <Badge variant="outline" className="text-2xs">{levelLabels[track.level] ?? track.level}</Badge>
+              <Badge variant="outline">{levelLabels[track.level] ?? track.level}</Badge>
             </div>
             <p className="text-sm text-muted-foreground">{track.summary}</p>
           </ToolbarHeading>
@@ -77,11 +77,11 @@ export default async function GrowthTrackPage({ params }: PageProps) {
               </div>
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-md bg-muted/50 p-3">
-                  <dt className="text-2xs text-muted-foreground">گام‌ها</dt>
+                  <dt className="text-xs text-muted-foreground">گام‌ها</dt>
                   <dd className="font-semibold">{track.completedSteps} از {track.stepCount}</dd>
                 </div>
                 <div className="rounded-md bg-muted/50 p-3">
-                  <dt className="text-2xs text-muted-foreground">امتیاز</dt>
+                  <dt className="text-xs text-muted-foreground">امتیاز</dt>
                   <dd className="font-semibold">{earnedPoints} از {totalPoints}</dd>
                 </div>
               </dl>
