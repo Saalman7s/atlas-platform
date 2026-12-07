@@ -108,7 +108,7 @@ export default function LoginPage() {
   return (
     <Card className="w-full border-0 shadow-none">
       <CardHeader className="text-center pb-2">
-        <CardTitle className="text-xl">{step === 'phone' ? 'ورود به رشدانه' : 'ورود با رمز عبور'}</CardTitle>
+        <CardTitle className="text-xl">{step === 'phone' ? 'ورود / ثبت‌نام در رشدانه' : 'ورود با رمز عبور'}</CardTitle>
         <p className="text-muted-foreground text-sm">
           {step === 'phone' ? 'شمارهٔ موبایل خود را وارد کنید و روش ورود را انتخاب کنید.' : <>حساب <span dir="ltr" className="font-medium">{mobile}</span></>}
         </p>
@@ -127,7 +127,7 @@ export default function LoginPage() {
               <Input id="mobile" value={mobileInput} onChange={(event) => setMobileInput(event.target.value)} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" required placeholder="09123456789" className="text-left" />
             </div>
             <Button type="button" variant="primary" className="w-full" disabled={loading} onClick={choosePassword}>ورود با رمز عبور</Button>
-            <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={requestOtp}>{loading ? 'در حال ارسال کد...' : 'دریافت کد ورود با بله'}</Button>
+            <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={requestOtp}>{loading ? 'در حال ارسال کد...' : 'ورود یا ثبت‌نام با کد بله'}</Button>
           </div>
         ) : (
           <form onSubmit={handlePasswordSubmit} className="space-y-4">
