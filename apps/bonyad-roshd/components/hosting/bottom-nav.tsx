@@ -2,11 +2,12 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Building2, House } from 'lucide-react'
+import { Building2, House, UserRoundCheck } from 'lucide-react'
 
 const items = [
   { href: '/dashboard', label: 'خانه', Icon: House },
   { href: '/dashboard/members', label: 'اعضای سازمان', Icon: Building2 },
+  { href: '/dashboard/registration', label: 'ثبت‌نام تکمیلی', Icon: UserRoundCheck },
 ]
 
 export function BottomNav() {

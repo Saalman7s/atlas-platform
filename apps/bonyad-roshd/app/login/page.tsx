@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { Alert, AlertDescription, AlertIcon, Button, Card, CardContent, CardHeader, CardTitle, Input, KeenIcon, Label } from '@atlas/ui'
 
 export default function LoginPage() {
@@ -65,6 +66,7 @@ export default function LoginPage() {
             {loading ? 'در حال ورود...' : 'ورود'}
           </Button>
         </form>
+        <p className="mt-5 text-center text-sm text-muted-foreground">حساب ندارید؟ <Link className="font-medium text-primary" href="/signup">ثبت‌نام با شمارهٔ همراه</Link></p>
       </CardContent>
     </Card>
   )
