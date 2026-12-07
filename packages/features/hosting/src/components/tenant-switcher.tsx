@@ -5,8 +5,16 @@ import { useHosting } from '../provider';
 export function TenantSwitcher({ label = 'مجموعهٔ فعال' }: { label?: string }) {
   const { tenants, currentTenant, loading, error, selectTenant } = useHosting();
 
+  if (loading && !currentTenant) return <p role="status" className="text-sm text-muted-foreground">در حال دریافت مجموعه…</p>;
+  if (error) return <p role="alert" className="text-sm text-destructive">{error}</p>;
+  if (!currentTenant) return <p role="status" className="text-sm text-muted-foreground">مجموعهٔ فعالی در دسترس نیست.</p>;
   if (tenants.length < 2) {
-    return error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null;
+    return (
+      <div className="flex min-w-40 flex-col gap-1 text-sm" aria-label={label}>
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-medium">{currentTenant.name}</span>
+      </div>
+    );
   }
 
   return (

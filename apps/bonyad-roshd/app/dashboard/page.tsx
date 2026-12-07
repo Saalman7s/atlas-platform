@@ -20,6 +20,7 @@ export default async function DashboardPage() {
           </p>
           <div className="mt-5 flex flex-wrap gap-3 text-sm">
             <Link className="rounded-md bg-primary px-4 py-2 text-primary-foreground" href="/dashboard/registration">{application ? 'پیگیری ثبت‌نام تکمیلی' : 'تکمیل ثبت‌نام'}</Link>
+            {session?.user?.role === 'ADMIN' || session?.user?.role === 'SUPER_ADMIN' ? <Link className="rounded-md border px-4 py-2" href="/dashboard/members">مدیریت اعضای سازمان</Link> : null}
             {application?.status === 'APPROVED' && application.wantsItekaf && <Link className="rounded-md border px-4 py-2" href="/dashboard/itekaf">بخش اعتکاف</Link>}
             {session?.user?.role === 'ADMIN' || session?.user?.role === 'SUPER_ADMIN' ? <Link className="rounded-md border px-4 py-2" href="/dashboard/registration/review">بررسی درخواست‌ها</Link> : null}
           </div>
