@@ -5,7 +5,7 @@ import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { Alert, AlertDescription, AlertIcon, Button, Card, CardContent, CardHeader, CardTitle, Input, KeenIcon, Label } from '@atlas/ui'
 
-type LoginMethod = 'otp' | 'password'
+type LoginStep = 'phone' | 'password'
 
 function normalizeMobile(value: string) {
   const digits = value.trim()
@@ -19,50 +19,36 @@ function normalizeMobile(value: string) {
 
 export default function LoginPage() {
   const router = useRouter()
-  const [method, setMethod] = useState<LoginMethod>('otp')
+  const [step, setStep] = useState<LoginStep>('phone')
+  const [mobileInput, setMobileInput] = useState('')
+  const [mobile, setMobile] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  function getMobile() {
+    const normalized = normalizeMobile(mobileInput)
+    if (!normalized) {
+      setError('شمارهٔ موبایل معتبر وارد کنید؛ شماره باید با ۰۹ شروع شود و ۱۱ رقم باشد.')
+      return null
+    }
+    setMobile(normalized)
+    setError('')
+    return normalized
+  }
+
+  function choosePassword() {
+    const normalized = getMobile()
+    if (!normalized) return
+    setStep('password')
+  }
+
+  async function requestOtp() {
     setError('')
     setLoading(true)
-
-    const form = new FormData(event.currentTarget)
-    const mobile = normalizeMobile(String(form.get('mobile') ?? ''))
-    if (!mobile) {
-      setError('شمارهٔ موبایل معتبر وارد کنید.')
+    const normalized = getMobile()
+    if (!normalized) {
       setLoading(false)
-      return
-    }
-
-    if (method === 'password') {
-      const password = String(form.get('password') ?? '')
-      if (!password) {
-        setError('رمز عبور را وارد کنید.')
-        setLoading(false)
-        return
-      }
-      try {
-        const result = await signIn('password', { identifier: mobile, password, redirect: false })
-        if (result?.error) {
-          let message = 'شمارهٔ موبایل یا رمز عبور درست نیست.'
-          try {
-            const parsed = JSON.parse(result.error) as { message?: string }
-            if (parsed.message === 'حساب کاربری غیرفعال است') message = parsed.message
-          } catch {
-            // Keep the generic credential error for unstructured responses.
-          }
-          setError(message)
-          return
-        }
-        router.replace('/dashboard')
-        router.refresh()
-      } catch {
-        setError('ارتباط با سامانه برقرار نشد؛ دوباره تلاش کنید.')
-      } finally {
-        setLoading(false)
-      }
       return
     }
 
@@ -70,14 +56,14 @@ export default function LoginPage() {
       const response = await fetch('/api/auth/register/otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mobile }),
+        body: JSON.stringify({ mobile: normalized }),
       })
       const body = await response.json().catch(() => ({}))
       if (!response.ok) {
         setError(body.error || 'ارسال کد ورود انجام نشد.')
         return
       }
-      sessionStorage.setItem('bonyad-signup-mobile', mobile)
+      sessionStorage.setItem('bonyad-signup-mobile', normalized)
       router.push('/login/verify-otp')
     } catch {
       setError('ارتباط با سامانه برقرار نشد؛ دوباره تلاش کنید.')
@@ -86,11 +72,46 @@ export default function LoginPage() {
     }
   }
 
+  async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setLoading(true)
+    try {
+      const result = await signIn('password', { identifier: mobile, password, redirect: false })
+      if (result?.error) {
+        let message = 'شمارهٔ موبایل یا رمز عبور درست نیست.'
+        try {
+          const parsed = JSON.parse(result.error) as { message?: string }
+          if (parsed.message === 'حساب کاربری غیرفعال است') message = parsed.message
+        } catch {
+          // Keep the generic credential error for unstructured responses.
+        }
+        setError(message)
+        setPassword('')
+        return
+      }
+      router.replace('/dashboard')
+      router.refresh()
+    } catch {
+      setError('ارتباط با سامانه برقرار نشد؛ دوباره تلاش کنید.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function backToPhone() {
+    setStep('phone')
+    setPassword('')
+    setError('')
+  }
+
   return (
     <Card className="w-full border-0 shadow-none">
       <CardHeader className="text-center pb-2">
-        <CardTitle className="text-xl">ورود یا ثبت‌نام</CardTitle>
-        <p className="text-muted-foreground text-sm">ورود با کد بله یا رمز عبور حساب خود را انتخاب کنید.</p>
+        <CardTitle className="text-xl">{step === 'phone' ? 'ورود به رشدانه' : 'ورود با رمز عبور'}</CardTitle>
+        <p className="text-muted-foreground text-sm">
+          {step === 'phone' ? 'شمارهٔ موبایل خود را وارد کنید و روش ورود را انتخاب کنید.' : <>حساب <span dir="ltr" className="font-medium">{mobile}</span></>}
+        </p>
       </CardHeader>
       <CardContent>
         {error && (
@@ -99,29 +120,25 @@ export default function LoginPage() {
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <div className="mb-4 grid grid-cols-2 gap-2 rounded-lg bg-muted p-1">
-          <button type="button" aria-pressed={method === 'otp'} onClick={() => { setMethod('otp'); setError('') }} className={`rounded-md px-3 py-2 text-sm font-medium transition ${method === 'otp' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>
-            کد یکبارمصرف بله
-          </button>
-          <button type="button" aria-pressed={method === 'password'} onClick={() => { setMethod('password'); setError('') }} className={`rounded-md px-3 py-2 text-sm font-medium transition ${method === 'password' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>
-            رمز عبور
-          </button>
-        </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="mobile" variant="primary">شمارهٔ موبایل</Label>
-            <Input id="mobile" name="mobile" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" required placeholder="09123456789" className="text-left" />
+        {step === 'phone' ? (
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="mobile" variant="primary">شمارهٔ موبایل</Label>
+              <Input id="mobile" value={mobileInput} onChange={(event) => setMobileInput(event.target.value)} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" required placeholder="09123456789" className="text-left" />
+            </div>
+            <Button type="button" variant="primary" className="w-full" disabled={loading} onClick={choosePassword}>ورود با رمز عبور</Button>
+            <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={requestOtp}>{loading ? 'در حال ارسال کد...' : 'دریافت کد ورود با بله'}</Button>
           </div>
-          {method === 'password' && (
+        ) : (
+          <form onSubmit={handlePasswordSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="password" variant="primary">رمز عبور</Label>
-              <Input id="password" name="password" type="password" autoComplete="current-password" dir="ltr" required className="text-left" />
+              <Input id="password" value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="current-password" dir="ltr" required placeholder="••••••••" className="text-left" autoFocus />
             </div>
-          )}
-          <Button type="submit" variant="primary" className="w-full" disabled={loading}>
-            {loading ? (method === 'otp' ? 'در حال ارسال کد...' : 'در حال ورود...') : (method === 'otp' ? 'دریافت کد ورود' : 'ورود با رمز عبور')}
-          </Button>
-        </form>
+            <Button type="submit" variant="primary" className="w-full" disabled={loading}>{loading ? 'در حال ورود...' : 'ورود به سامانه'}</Button>
+            <Button type="button" variant="ghost" className="w-full" disabled={loading} onClick={backToPhone}>بازگشت و انتخاب روش دیگر</Button>
+          </form>
+        )}
       </CardContent>
     </Card>
   )
