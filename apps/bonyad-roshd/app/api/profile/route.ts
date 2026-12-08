@@ -23,12 +23,13 @@ export async function GET() {
   })
   if (!user) return NextResponse.json({ error: 'حساب پیدا نشد.' }, { status: 404 })
   const organization = user.organizationId ? await db.organization.findFirst({ where: { id: user.organizationId, active: true }, select: { id: true, name: true } }) : null
-  const [posts, clubs, likesReceived] = organization ? await Promise.all([
+  const [posts, clubs, likesReceived, assessmentsReviewed] = organization ? await Promise.all([
     db.growthPost.count({ where: { authorId: user.id, organizationId: organization.id, status: 'PUBLISHED' } }),
     db.growthClubMember.count({ where: { userId: user.id, status: 'ACTIVE', club: { organizationId: organization.id } } }),
     db.growthPostReaction.count({ where: { post: { authorId: user.id, organizationId: organization.id, status: 'PUBLISHED' } } }),
-  ]) : [0, 0, 0]
-  return NextResponse.json({ profile: { ...user, organization, hasAvatar: Boolean(user.avatarMimeType), stats: { posts, clubs, likesReceived } } })
+    db.growthAssessmentSubmission.count({ where: { userId: user.id, organizationId: organization.id, status: 'REVIEWED' } }),
+  ]) : [0, 0, 0, 0]
+  return NextResponse.json({ profile: { ...user, organization, hasAvatar: Boolean(user.avatarMimeType), stats: { posts, clubs, likesReceived, assessmentsReviewed } } })
 }
 
 export async function PATCH(request: Request) {

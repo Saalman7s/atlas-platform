@@ -32,6 +32,8 @@ model Organization {
   itekafPrograms           ItekafProgram[]
   itekafApplications        ItekafApplication[]
   growthPosts              GrowthPost[]
+  growthAssessments        GrowthAssessment[]
+  growthAssessmentSubmissions GrowthAssessmentSubmission[]
 }
 
 model User {
@@ -61,6 +63,9 @@ model User {
   growthPosts             GrowthPost[]
   growthPostComments      GrowthPostComment[]
   growthPostReactions     GrowthPostReaction[]
+  growthAssessmentSubmissions GrowthAssessmentSubmission[]
+  growthAssessmentReviews GrowthAssessmentSubmission[] @relation("AssessmentReviewer")
+  growthAssessmentsCreated GrowthAssessment[] @relation("AssessmentCreator")
 
   @@index([organizationId])
   @@index([role])
@@ -943,4 +948,88 @@ model GrowthPostReaction {
 
   @@unique([postId, userId])
   @@index([userId, createdAt])
+}
+
+enum GrowthAssessmentStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum GrowthAssessmentQuestionType {
+  RATING
+  TEXT
+}
+
+enum GrowthAssessmentSubmissionStatus {
+  SUBMITTED
+  REVIEWED
+}
+
+model GrowthAssessment {
+  id             String                @id @default(cuid())
+  organizationId String
+  title          String                @db.VarChar(120)
+  description    String?               @db.VarChar(1000)
+  status         GrowthAssessmentStatus @default(DRAFT)
+  createdById    String
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  organization Organization                @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User                        @relation("AssessmentCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  questions    GrowthAssessmentQuestion[]
+  submissions  GrowthAssessmentSubmission[]
+
+  @@index([organizationId, status, createdAt])
+}
+
+model GrowthAssessmentQuestion {
+  id           String                       @id @default(cuid())
+  assessmentId String
+  prompt       String                       @db.VarChar(500)
+  dimension    String?                      @db.VarChar(100)
+  type         GrowthAssessmentQuestionType
+  order        Int                          @default(0)
+
+  assessment GrowthAssessment       @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  answers    GrowthAssessmentAnswer[]
+
+  @@unique([assessmentId, order])
+  @@index([assessmentId])
+}
+
+model GrowthAssessmentSubmission {
+  id             String                           @id @default(cuid())
+  organizationId String
+  assessmentId   String
+  userId         String
+  status         GrowthAssessmentSubmissionStatus @default(SUBMITTED)
+  score          Int?
+  reviewNote     String?                          @db.VarChar(1000)
+  reviewerId     String?
+  submittedAt    DateTime                         @default(now())
+  reviewedAt     DateTime?
+
+  organization Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assessment   GrowthAssessment             @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  user         User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewer     User?                         @relation("AssessmentReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  answers      GrowthAssessmentAnswer[]
+
+  @@unique([assessmentId, userId])
+  @@index([organizationId, status, submittedAt])
+}
+
+model GrowthAssessmentAnswer {
+  id           String @id @default(cuid())
+  submissionId String
+  questionId   String
+  value        String @db.VarChar(1000)
+
+  submission GrowthAssessmentSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question   GrowthAssessmentQuestion  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, questionId])
+  @@index([questionId])
 }
