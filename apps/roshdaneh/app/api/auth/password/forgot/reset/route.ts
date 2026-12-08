@@ -15,11 +15,9 @@ export async function POST(request: Request) {
   const parsed = readPasswordResetToken(resetToken)
   if (!parsed || parsed.mobile !== mobile) return NextResponse.json({ error: 'توکن بازنشانی معتبر نیست یا منقضی شده.' }, { status: 400 })
 
-  const user = await db.user.findUnique({ where: { phone: mobile } })
-  if (!user) return NextResponse.json({ error: 'کاربری با این شماره یافت نشد.' }, { status: 404 })
-
   const hashed = await bcrypt.hash(password, 10)
-  await db.user.update({ where: { id: user.id }, data: { password: hashed } })
+  const result = await db.$executeRaw`UPDATE "User" SET password = ${hashed} WHERE phone = ${mobile}`
+  if (result === 0) return NextResponse.json({ error: 'کاربری با این شماره یافت نشد.' }, { status: 404 })
 
   return NextResponse.json({ success: true })
 }
