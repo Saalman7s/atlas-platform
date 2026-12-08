@@ -2,23 +2,60 @@ import { getServerSession } from 'next-auth'
 import { NextResponse } from 'next/server'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { shouldPromoteItekafWaitlist } from '@/lib/itekaf/waitlist'
 
 export async function DELETE(_request: Request, context: { params: Promise<{ programId: string }> }) {
   const session = await getServerSession(authOptions)
   if (!session?.user?.id) return NextResponse.json({ error: 'برای ادامه وارد حساب شوید.' }, { status: 401 })
   const { programId } = await context.params
-  const application = await db.itekafApplication.findUnique({
-    where: { programId_userId: { programId, userId: session.user.id } },
-    select: { id: true, status: true, program: { select: { startsAt: true } } },
-  })
-  if (!application) return NextResponse.json({ error: 'درخواست ثبت‌نام پیدا نشد.' }, { status: 404 })
-  if (application.status === 'CANCELLED') return NextResponse.json({ application: { status: 'CANCELLED' } })
-  if (application.program.startsAt <= new Date()) return NextResponse.json({ error: 'پس از شروع برنامه امکان لغو ثبت‌نام وجود ندارد.' }, { status: 409 })
 
-  const updated = await db.itekafApplication.update({
-    where: { id: application.id },
-    data: { status: 'CANCELLED', reviewNote: null, reviewedById: null, reviewedAt: null },
-    select: { status: true },
-  })
-  return NextResponse.json({ application: updated })
+  try {
+    const result = await db.$transaction(async (tx) => {
+      const application = await tx.itekafApplication.findUnique({
+        where: { programId_userId: { programId, userId: session.user.id } },
+        select: { id: true, status: true, program: { select: { startsAt: true, capacity: true } } },
+      })
+      if (!application) throw new Error('ITEKAF_APPLICATION_NOT_FOUND')
+      if (application.status === 'CANCELLED') return { status: 'CANCELLED' as const, promoted: false }
+      if (application.program.startsAt <= new Date()) throw new Error('ITEKAF_PROGRAM_STARTED')
+
+      await tx.itekafApplication.update({
+        where: { id: application.id },
+        data: { status: 'CANCELLED', reviewNote: null, reviewedById: null, reviewedAt: null },
+      })
+
+      const activeApplications = await tx.itekafApplication.count({ where: { programId, status: { in: ['PENDING', 'APPROVED'] } } })
+      const nextApplicant = await tx.itekafApplication.findFirst({
+        where: { programId, status: 'WAITLISTED' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+      })
+      let promoted = false
+      if (nextApplicant && shouldPromoteItekafWaitlist({
+        capacity: application.program.capacity,
+        activeApplications,
+        waitlistedApplications: 1,
+      })) {
+        await tx.itekafApplication.update({
+          where: { id: nextApplicant.id },
+          data: { status: 'PENDING', reviewNote: null, reviewedById: null, reviewedAt: null },
+        })
+        promoted = true
+      }
+      return { status: 'CANCELLED' as const, promoted }
+    }, { isolationLevel: 'Serializable' })
+
+    return NextResponse.json({ application: { status: result.status }, promoted: result.promoted })
+  } catch (error) {
+    if (error instanceof Error && error.message === 'ITEKAF_APPLICATION_NOT_FOUND') {
+      return NextResponse.json({ error: 'درخواست ثبت‌نام پیدا نشد.' }, { status: 404 })
+    }
+    if (error instanceof Error && error.message === 'ITEKAF_PROGRAM_STARTED') {
+      return NextResponse.json({ error: 'پس از شروع برنامه امکان لغو ثبت‌نام وجود ندارد.' }, { status: 409 })
+    }
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'P2034') {
+      return NextResponse.json({ error: 'هم‌زمان ظرفیت برنامه تغییر کرد؛ صفحه را تازه‌سازی کنید.' }, { status: 409 })
+    }
+    return NextResponse.json({ error: 'لغو درخواست با خطا روبه‌رو شد؛ دوباره تلاش کنید.' }, { status: 500 })
+  }
 }

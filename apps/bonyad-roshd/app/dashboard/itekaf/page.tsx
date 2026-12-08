@@ -59,7 +59,9 @@ export default function ItekafPage() {
     const body = await response.json().catch(() => ({}))
     if (!response.ok) return setError(body.error || 'لغو درخواست انجام نشد.')
     setApplications((items) => items.map((item) => item.programId === programId ? { ...item, status: 'CANCELLED', reviewNote: null } : item))
-    setSuccess('درخواست ثبت‌نام لغو شد؛ اگر مهلت باز باشد می‌توانید دوباره درخواست دهید.')
+    setSuccess(body.promoted
+      ? 'درخواست لغو شد و نفر بعدی فهرست انتظار برای بررسی دعوت شد.'
+      : 'درخواست ثبت‌نام لغو شد؛ اگر مهلت باز باشد می‌توانید دوباره درخواست دهید.')
   }
 
   if (loading) return <p className="p-6 text-sm text-muted-foreground">در حال دریافت برنامه‌های اعتکاف…</p>
