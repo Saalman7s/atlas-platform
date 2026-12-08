@@ -3,10 +3,17 @@ import type { NextAuthOptions } from 'next-auth'
 import type { JWT } from 'next-auth/jwt'
 import { createAuthOptions } from '@atlas/auth'
 import { db, Role } from '@/lib/db'
+import { normalizeDigits, normalizeMobile } from '@/lib/registration'
 
 const baseAuthOptions = createAuthOptions({
   db: db as unknown as Parameters<typeof createAuthOptions>[0]['db'],
   loginPage: '/login',
+  normalizeOtpCredentials(phone, code) {
+    const mobile = normalizeMobile(phone)
+    const normalizedCode = normalizeDigits(code)
+    if (!mobile || !normalizedCode || !/^\d{6}$/.test(normalizedCode)) return null
+    return { phone: mobile, code: normalizedCode }
+  },
 })
 
 const baseJwt = baseAuthOptions.callbacks?.jwt
