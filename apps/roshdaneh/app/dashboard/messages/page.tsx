@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
 import {
@@ -51,6 +51,22 @@ const tabs = ['همه', 'شخصی', 'گروه‌ها', 'کانال‌ها', 'م�
 export default function MessagesPage() {
   const [activeTab, setActiveTab] = useState(0)
   const [search, setSearch] = useState('')
+  const [conversations, setConversations] = useState<Conversation[]>([])
+  const [loadingConvs, setLoadingConvs] = useState(true)
+
+  useEffect(() => {
+    fetch('/api/messages')
+      .then((r) => r.json())
+      .then((d) => {
+        const list = (d.conversations || []).map((c: any) => ({
+          id: c.id, name: c.name, lastMessage: c.lastMessage, time: c.time,
+          unread: c.unread ?? 0, isMine: false,
+        }))
+        setConversations(list)
+      })
+      .catch(() => {})
+      .finally(() => setLoadingConvs(false))
+  }, [])
 
   const roomIcon = (kind: string) => {
     if (kind === 'channel') return Megaphone
