@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json()
-    const { membershipKind, gender, orgUnit, gradeLevel, arkanDepartment, arkanRole, positionTitle, intro, joinReason, eitaaId, isForeignNational, foreignNationalCode, nationalityCountry, clubs, children } = body
+    const { membershipKind, gender, orgUnit, gradeLevel, arkanDepartment, arkanRole, teachingGrades, positionTitle, intro, joinReason, eitaaId, nationalCode, isForeignNational, foreignNationalCode, nationalityCountry, clubs, children, documentPath } = body
 
     const user = await db.user.update({
       where: { id: session.user.id },
@@ -23,6 +23,8 @@ export async function POST(req: NextRequest) {
           gradeLevel: gradeLevel ?? null,
           arkanDepartment: arkanDepartment ?? null,
           arkanRole: arkanRole ?? null,
+          teachingGrades: teachingGrades ?? [],
+          nationalCode: nationalCode ?? null,
           positionTitle: positionTitle ?? null,
           intro: intro ?? null,
           joinReason: joinReason ?? null,
@@ -32,6 +34,7 @@ export async function POST(req: NextRequest) {
           nationalityCountry: nationalityCountry ?? null,
           clubs: clubs ?? [],
           children: children ?? [],
+          documentPath: documentPath ?? null,
           submittedAt: new Date().toISOString(),
         },
       },

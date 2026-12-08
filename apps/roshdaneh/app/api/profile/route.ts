@@ -2,6 +2,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { z } from 'zod'
+
+const patchSchema = z.object({
+  displayName: z.string().max(80).optional(),
+  bio: z.string().max(500).optional(),
+  avatarUrl: z.string().url().optional().or(z.literal('')),
+  bannerUrl: z.string().url().optional().or(z.literal('')),
+  username: z.string().regex(/^[A-Za-z0-9_.]{3,32}$/).optional(),
+  libraryVisibility: z.enum(['public', 'followers', 'private']).optional(),
+})
 
 export async function GET() {
   const session = await getServerSession(authOptions)
@@ -12,12 +22,16 @@ export async function GET() {
       where: { id: session.user.id },
       select: {
         id: true, username: true, displayName: true, bio: true, avatarUrl: true,
-        createdAt: true,
-        _count: { select: { posts: true, followers: true, following: true } },
+        avatarKey: true, bannerUrl: true, role: true, requestedRole: true,
+        approvalStatus: true, accountStatus: true, libraryVisibility: true,
+        createdAt: true, updatedAt: true, lastLoginAt: true,
+        _count: { select: { posts: true, followers: true, following: true, comments: true } },
       },
     })
+    if (!user) return NextResponse.json({ user: null }, { status: 404 })
     return NextResponse.json({ user })
-  } catch {
+  } catch (e) {
+    console.error('profile GET error', e)
     return NextResponse.json({ user: null }, { status: 200 })
   }
 }
@@ -26,18 +40,42 @@ export async function PATCH(req: NextRequest) {
   const session = await getServerSession(authOptions)
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const body = await req.json()
-  const { displayName, bio, avatarUrl } = body
+  let body: unknown
+  try { body = await req.json() } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
 
-  const user = await db.user.update({
-    where: { id: session.user.id },
-    data: {
-      displayName: displayName ?? undefined,
-      bio: bio ?? undefined,
-      avatarUrl: avatarUrl ?? undefined,
-    },
-    select: { id: true, username: true, displayName: true, bio: true, avatarUrl: true },
-  })
+  const parsed = patchSchema.safeParse(body)
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'اطلاعات نامعتبر است', issues: parsed.error.flatten() }, { status: 422 })
+  }
+  const data = parsed.data
 
-  return NextResponse.json({ user })
+  // username uniqueness check
+  if (data.username) {
+    const existing = await db.user.findFirst({
+      where: { username: data.username, NOT: { id: session.user.id } },
+      select: { id: true },
+    })
+    if (existing) {
+      return NextResponse.json({ error: 'این نام کاربری قبلاً گرفته شده است.' }, { status: 409 })
+    }
+  }
+
+  try {
+    const user = await db.user.update({
+      where: { id: session.user.id },
+      data: {
+        displayName: data.displayName ?? undefined,
+        bio: data.bio ?? undefined,
+        avatarUrl: data.avatarUrl === '' ? null : data.avatarUrl ?? undefined,
+        bannerUrl: data.bannerUrl === '' ? null : data.bannerUrl ?? undefined,
+        username: data.username ?? undefined,
+        libraryVisibility: data.libraryVisibility ?? undefined,
+      },
+      select: { id: true, username: true, displayName: true, bio: true, avatarUrl: true, bannerUrl: true, libraryVisibility: true },
+    })
+    return NextResponse.json({ user })
+  } catch (e) {
+    console.error('profile PATCH error', e)
+    return NextResponse.json({ error: 'خطا در ذخیره' }, { status: 500 })
+  }
 }
