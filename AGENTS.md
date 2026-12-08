@@ -84,5 +84,5 @@ The project's working directory on the user's machine. Changes are already saved
 
 ## Pending pushes tracker
 If origin (git.bonyad-roshd.ir) is unreachable, record the pending branch/commit here and retry on next session:
-- feat/salman/bonyad-bale-otp @ 9448ab7f (pushed to GitHub; internal origin has divergent commits through b62ec835 and requires history reconciliation before a safe push)
+- feat/salman/bonyad-bale-otp @ d35c1493d (origin unreachable - needs office VPN)
 - Submodule packages/core, feat/salman/hosting-module @ 43894f7 (pushed to internal origin; GitHub mirror is not available)
