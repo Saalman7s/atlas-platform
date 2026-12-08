@@ -3,10 +3,11 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { isValidIranianNationalCode, normalizeIranianDigits } from '@/lib/iranian-identity'
 
 const schema = z.object({
   organizationId: z.string().min(1),
-  nationalCode: z.string().trim().regex(/^\d{10}$/).optional().or(z.literal('')),
+  nationalCode: z.string().trim().optional().transform((value) => normalizeIranianDigits(value || '')).refine((value) => !value || isValidIranianNationalCode(value), 'کد ملی واردشده معتبر نیست.'),
   birthDate: z.string().optional().or(z.literal('')),
   gender: z.enum(['WOMAN', 'MAN', 'PREFER_NOT_TO_SAY']),
   membershipKind: z.enum(['TRAINEE', 'PARENT', 'ARKAN', 'BASIJ', 'PRAYER', 'PERSONAL']),
