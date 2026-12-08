@@ -1,12 +1,17 @@
-export const metadata = { title: 'نوشتن پست — رشدانه' }
-
-export default function Page() {
+'use client'
+import { useState } from 'react'
+import { Card, CardContent } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { Textarea } from '@atlas/ui'
+export default function ComposePage() {
+  const [body, setBody] = useState('')
   return (
-    <div className="container mx-auto p-6">
-      <h1 className="text-2xl font-bold mb-4">نوشتن پست</h1>
-      <p className="text-muted-foreground">
-        این صفحه در گام نخست یکپارچه‌سازی ایجاد شده است. پیاده‌سازی کامل در مراحل بعد.
-      </p>
+    <div className="container mx-auto p-6 max-w-2xl">
+      <h1 className="text-2xl font-bold mb-6">نوشتن پست</h1>
+      <Card><CardContent className="p-4 space-y-3">
+        <Textarea placeholder="چه می‌خوانید؟ یادداشت، نقل قول یا نقد…" value={body} onChange={(e) => setBody(e.target.value)} rows={6} />
+        <Button>انتشار</Button>
+      </CardContent></Card>
     </div>
   )
 }
