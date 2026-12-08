@@ -1,42 +1,79 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { Card, CardContent } from '@atlas/ui'
-import { Bell, ChevronLeft, Check, Trash2 } from 'lucide-react'
+import { Card, CardContent, Button } from '@atlas/ui'
+import { Bell, ChevronLeft, Check, Trash2, Loader2 } from 'lucide-react'
 
 interface Notification {
   id: string
-  title: string
+  type: string
+  title: string | null
   body: string
-  time: string
-  read: boolean
-  type: 'info' | 'success' | 'warning'
+  isRead: boolean
+  createdAt: string
 }
 
-const initialNotifs: Notification[] = [
-  { id: '1', title: 'پیام جدید', body: 'علی رضایی به شما پیام داد', time: '۱۰ دقیقه پیش', read: false, type: 'info' },
-  { id: '2', title: 'چالش جدید', body: 'چالش ۳۰ روزهٔ مطالعه شروع شد', time: '۱ ساعت پیش', read: false, type: 'success' },
-  { id: '3', title: 'یادآوری', body: 'جلسهٔ حلقهٔ مطالعاتی فردا ساعت ۱۸', time: '۳ ساعت پیش', read: true, type: 'warning' },
-  { id: '4', title: 'پست جدید', body: 'فاطمه محمدی پست جدیدی منتشر کرد', time: 'دیروز', read: true, type: 'info' },
-]
+function timeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime()
+  const mins = Math.floor(diff / 60000)
+  if (mins < 1) return 'همین الان'
+  if (mins < 60) return `${mins} دقیقه پیش`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours} ساعت پیش`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days} روز پیش`
+  return new Date(dateStr).toLocaleDateString('fa-IR')
+}
+
+const typeColor = (type: string) => {
+  if (type === 'like') return 'bg-red-500/10 text-red-500'
+  if (type === 'comment' || type === 'comment_like') return 'bg-blue-500/10 text-blue-500'
+  if (type === 'follow') return 'bg-emerald-500/10 text-emerald-500'
+  if (type === 'message') return 'bg-cyan-500/10 text-cyan-500'
+  return 'bg-amber-500/10 text-amber-500'
+}
 
 export default function NotificationsPage() {
-  const [notifs, setNotifs] = useState(initialNotifs)
+  const [notifs, setNotifs] = useState<Notification[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const fetchNotifs = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/notifications')
+      if (!res.ok) {
+        if (res.status === 401) throw new Error('برای دیدن اعلان‌ها باید وارد شوید')
+        throw new Error('خطا در دریافت اعلان‌ها')
+      }
+      const data = await res.json()
+      setNotifs(data.notifications ?? [])
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'خطا')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchNotifs()
+  }, [])
 
   const markRead = (id: string) => {
-    setNotifs((n) => n.map((x) => (x.id === id ? { ...x, read: true } : x)))
+    setNotifs((n) => n.map((x) => (x.id === id ? { ...x, isRead: true } : x)))
   }
 
   const markAllRead = () => {
-    setNotifs((n) => n.map((x) => ({ ...x, read: true })))
+    setNotifs((n) => n.map((x) => ({ ...x, isRead: true })))
   }
 
   const remove = (id: string) => {
     setNotifs((n) => n.filter((x) => x.id !== id))
   }
 
-  const unreadCount = notifs.filter((n) => !n.read).length
+  const unreadCount = notifs.filter((n) => !n.isRead).length
 
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
@@ -50,54 +87,71 @@ export default function NotificationsPage() {
         )}
       </div>
 
-      <div className="flex gap-2">
-        <button onClick={markAllRead} className="text-sm text-primary">
-          خواندن همه
-        </button>
-      </div>
+      {loading && (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      )}
 
-      <div className="space-y-2">
-        {notifs.map((n) => (
-          <Card key={n.id} className={!n.read ? 'border-primary/50' : ''}>
-            <CardContent className="flex items-start gap-3 p-4">
-              <div
-                className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                  n.type === 'success' ? 'bg-emerald-500/10 text-emerald-500' : n.type === 'warning' ? 'bg-amber-500/10 text-amber-500' : 'bg-blue-500/10 text-blue-500'
-                }`}
-              >
-                <Bell className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <p className={`font-bold text-sm ${!n.read ? 'text-foreground' : 'text-muted-foreground'}`}>
-                    {n.title}
-                  </p>
-                  {!n.read && <span className="h-2 w-2 rounded-full bg-red-500" />}
-                </div>
-                <p className="text-xs text-muted-foreground">{n.body}</p>
-                <p className="text-xs text-muted-foreground mt-1">{n.time}</p>
-              </div>
-              <div className="flex gap-1">
-                {!n.read && (
-                  <button onClick={() => markRead(n.id)} className="p-1 text-muted-foreground hover:text-primary">
-                    <Check className="h-4 w-4" />
-                  </button>
-                )}
-                <button onClick={() => remove(n.id)} className="p-1 text-muted-foreground hover:text-red-500">
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-        {notifs.length === 0 && (
-          <Card>
-            <CardContent className="p-6 text-center text-sm text-muted-foreground">
-              اعلانی وجود ندارد.
-            </CardContent>
-          </Card>
-        )}
-      </div>
+      {error && (
+        <Card>
+          <CardContent className="p-6 text-center">
+            <p className="text-sm text-red-500 mb-2">{error}</p>
+            <Button size="sm" onClick={fetchNotifs}>تلاش مجدد</Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {!loading && !error && (
+        <>
+          {unreadCount > 0 && (
+            <div className="flex gap-2">
+              <button onClick={markAllRead} className="text-sm text-primary">
+                خواندن همه
+              </button>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            {notifs.map((n) => (
+              <Card key={n.id} className={!n.isRead ? 'border-primary/50' : ''}>
+                <CardContent className="flex items-start gap-3 p-4">
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${typeColor(n.type)}`}>
+                    <Bell className="h-5 w-5" />
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className={`font-bold text-sm ${!n.isRead ? 'text-foreground' : 'text-muted-foreground'}`}>
+                        {n.title || n.type}
+                      </p>
+                      {!n.isRead && <span className="h-2 w-2 rounded-full bg-red-500" />}
+                    </div>
+                    <p className="text-xs text-muted-foreground">{n.body}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{timeAgo(n.createdAt)}</p>
+                  </div>
+                  <div className="flex gap-1">
+                    {!n.isRead && (
+                      <button onClick={() => markRead(n.id)} className="p-1 text-muted-foreground hover:text-primary">
+                        <Check className="h-4 w-4" />
+                      </button>
+                    )}
+                    <button onClick={() => remove(n.id)} className="p-1 text-muted-foreground hover:text-red-500">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+            {notifs.length === 0 && (
+              <Card>
+                <CardContent className="p-6 text-center text-sm text-muted-foreground">
+                  اعلانی وجود ندارد.
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </>
+      )}
     </div>
   )
 }
