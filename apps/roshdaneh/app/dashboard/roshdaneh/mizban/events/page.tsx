@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
-import { Calendar, ChevronLeft, Plus, Users, MapPin, Clock, CheckCircle, XCircle } from 'lucide-react'
+import { Calendar, ChevronLeft, Plus, Users, MapPin, Clock, CheckCircle, XCircle, Loader2 } from 'lucide-react'
 
 interface Event {
   id: string
@@ -16,15 +16,9 @@ interface Event {
   status: 'active' | 'completed' | 'cancelled'
 }
 
-const initialEvents: Event[] = [
-  { id: '1', title: 'اعتکاف رمضان', date: '۲۰-۲۲ رمضان', time: '۲۰:۰۰', location: 'مسجد جامع', capacity: 50, registered: 42, status: 'active' },
-  { id: '2', title: 'اردوی تربیتی', date: '۲۵ تیر', time: '۰۸:۰۰', location: 'پارک شهر', capacity: 30, registered: 30, status: 'active' },
-  { id: '3', title: 'جلسهٔ هفتگی', date: '۱۸ تیر', time: '۱۸:۰۰', location: 'حسینیه', capacity: 20, registered: 18, status: 'completed' },
-  { id: '4', title: 'کلاس قرآن', date: '۱۰ تیر', time: '۱۶:۰۰', location: 'سالن اجتماعات', capacity: 25, registered: 0, status: 'cancelled' },
-]
-
 export default function EventsPage() {
-  const [events, setEvents] = useState(initialEvents)
+  const [events, setEvents] = useState<Event[]>([])
+  const [loading, setLoading] = useState(true)
   const [showAdd, setShowAdd] = useState(false)
   const [newTitle, setNewTitle] = useState('')
   const [newDate, setNewDate] = useState('')
@@ -32,25 +26,34 @@ export default function EventsPage() {
   const [newLocation, setNewLocation] = useState('')
   const [newCapacity, setNewCapacity] = useState('')
 
-  const addEvent = () => {
+  useEffect(() => {
+    fetch('/api/mizban/events')
+      .then((r) => r.json())
+      .then((d) => setEvents(d.events ?? []))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const addEvent = async () => {
     if (!newTitle.trim()) return
-    setEvents((e) => [
-      { id: Date.now().toString(), title: newTitle.trim(), date: newDate.trim() || 'امروز', time: newTime.trim() || '00:00', location: newLocation.trim() || '-', capacity: parseInt(newCapacity) || 20, registered: 0, status: 'active' },
-      ...e,
-    ])
-    setNewTitle('')
-    setNewDate('')
-    setNewTime('')
-    setNewLocation('')
-    setNewCapacity('')
-    setShowAdd(false)
+    const res = await fetch('/api/mizban/events', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: newTitle, date: newDate, time: newTime, location: newLocation, capacity: newCapacity }),
+    })
+    const d = await res.json()
+    if (d.event) {
+      setEvents((e) => [{ id: d.event.id, title: newTitle.trim(), date: newDate.trim() || 'امروز', time: newTime.trim() || '00:00', location: newLocation.trim() || '-', capacity: parseInt(newCapacity) || 20, registered: 0, status: 'active' }, ...e])
+    }
+    setNewTitle(''); setNewDate(''); setNewTime(''); setNewLocation(''); setNewCapacity(''); setShowAdd(false)
   }
 
-  const cancelEvent = (id: string) => {
+  const cancelEvent = async (id: string) => {
+    await fetch('/api/mizban/events', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status: 'cancelled' }) })
     setEvents((e) => e.map((x) => (x.id === id ? { ...x, status: 'cancelled' } : x)))
   }
 
-  const completeEvent = (id: string) => {
+  const completeEvent = async (id: string) => {
+    await fetch('/api/mizban/events', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status: 'completed' }) })
     setEvents((e) => e.map((x) => (x.id === id ? { ...x, status: 'completed' } : x)))
   }
 
@@ -97,6 +100,7 @@ export default function EventsPage() {
         </Card>
       )}
 
+      {loading && <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>}
       <div className="space-y-3">
         {events.map((e) => (
           <Card key={e.id} className={e.status === 'cancelled' ? 'opacity-60' : ''}>
