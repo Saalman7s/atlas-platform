@@ -9,7 +9,7 @@ export const branding = {
     'شبکهٔ اجتماعی کتاب‌خوانی',
   description:
     process.env.NEXT_PUBLIC_BRAND_DESCRIPTION ||
-    'شبکهٔ اجتماعی کتاب‌خوانی یکپارچه‌شده در پلتفرم اطلس',
+    'شبکهٔ اجتماعی یکپارچه سازی موسسات',
   logo: process.env.NEXT_PUBLIC_BRAND_LOGO || '/assets/media/app/logo.png',
   logoMini:
     process.env.NEXT_PUBLIC_BRAND_LOGO_MINI || '/assets/media/app/logo-mini.png',
