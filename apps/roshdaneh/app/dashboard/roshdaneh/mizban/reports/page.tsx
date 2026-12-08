@@ -1,20 +1,42 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent } from '@atlas/ui'
-import { BarChart3, ChevronLeft, Download, Users, Package, DoorOpen, Calendar } from 'lucide-react'
+import { BarChart3, ChevronLeft, Users, Package, DoorOpen, Calendar, Car } from 'lucide-react'
 
-const reportCards = [
-  { title: 'گزارش مهمان‌ها', desc: 'لیست مهمان‌ها به تفکیک گروه', icon: Users, color: 'text-cyan-500', bg: 'bg-cyan-500/10' },
-  { title: 'گزارش امانات', desc: 'امانات در انتظار و بازگردانده شده', icon: Package, color: 'text-orange-500', bg: 'bg-orange-500/10' },
-  { title: 'گزارش پذیرش', desc: 'پذیرفته / رد شده / در انتظار', icon: DoorOpen, color: 'text-amber-500', bg: 'bg-amber-500/10' },
-  { title: 'گزارش رویدادها', desc: 'ثبت‌نام و حضور در رویدادها', icon: Calendar, color: 'text-purple-500', bg: 'bg-purple-500/10' },
-  { title: 'گزارش خادم‌ها', desc: 'حضور و غیاب خادم‌ها', icon: Users, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-]
+interface Report { eventName: string; persons: number; guests: number; khadems: number; deposits: number; entries: number; vehicles: number }
 
 export default function ReportsPage() {
-  const [selectedReport, setSelectedReport] = useState<string | null>(null)
+  const [report, setReport] = useState<Report | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/mizban/reports')
+      if (!res.ok) throw new Error('fetch failed')
+      const data = await res.json()
+      setReport(data.report ?? null)
+    } catch {
+      setError('بارگذاری ناموفق بود')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { load() }, [])
+
+  const cards = report ? [
+    { title: 'کل افراد', value: report.persons, icon: Users, color: 'text-cyan-500', bg: 'bg-cyan-500/10' },
+    { title: 'مهمان‌ها', value: report.guests, icon: Users, color: 'text-blue-500', bg: 'bg-blue-500/10' },
+    { title: 'خادم‌ها', value: report.khadems, icon: Users, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+    { title: 'امانات', value: report.deposits, icon: Package, color: 'text-orange-500', bg: 'bg-orange-500/10' },
+    { title: 'ترددها', value: report.entries, icon: DoorOpen, color: 'text-amber-500', bg: 'bg-amber-500/10' },
+    { title: 'وسایل نقلیه', value: report.vehicles, icon: Car, color: 'text-purple-500', bg: 'bg-purple-500/10' },
+  ] : []
 
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
@@ -25,65 +47,33 @@ export default function ReportsPage() {
         <h1 className="text-xl font-black">گزارش‌ها</h1>
       </div>
 
-      {!selectedReport ? (
-        <div className="grid grid-cols-1 gap-3">
-          {reportCards.map((r, i) => {
-            const Icon = r.icon
-            return (
-              <Card key={i} className="cursor-pointer hover:shadow-md" onClick={() => setSelectedReport(r.title)}>
-                <CardContent className="flex items-center gap-3 p-4">
-                  <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${r.bg}`}>
-                    <Icon className={`h-6 w-6 ${r.color}`} />
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-bold">{r.title}</p>
-                    <p className="text-xs text-muted-foreground">{r.desc}</p>
-                  </div>
-                  <BarChart3 className="h-5 w-5 text-muted-foreground" />
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
-      ) : (
+      {loading && <p className="text-sm text-muted-foreground">در حال بارگذاری…</p>}
+      {error && <p className="text-sm text-red-500">{error} <button className="underline" onClick={load}>تلاش مجدد</button></p>}
+
+      {!loading && report && (
         <>
-          <button onClick={() => setSelectedReport(null)} className="text-sm text-primary flex items-center gap-1">
-            <ChevronLeft className="h-4 w-4" /> بازگشت
-          </button>
-          <Card>
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold">{selectedReport}</h3>
-                <button className="flex items-center gap-1 text-sm text-primary">
-                  <Download className="h-4 w-4" /> دانلود CSV
-                </button>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th className="text-right py-2 px-3">ردیف</th>
-                      <th className="text-right py-2 px-3">عنوان</th>
-                      <th className="text-right py-2 px-3">مقدار</th>
-                      <th className="text-right py-2 px-3">تاریخ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[1, 2, 3, 4, 5].map((i) => (
-                      <tr key={i} className="border-b border-border/50">
-                        <td className="py-2 px-3">{i}</td>
-                        <td className="py-2 px-3">نمونه {i}</td>
-                        <td className="py-2 px-3">{Math.floor(Math.random() * 100)}</td>
-                        <td className="py-2 px-3 text-muted-foreground">۱۶ تیر</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
+          <p className="text-sm text-muted-foreground">رویداد: {report.eventName}</p>
+          <div className="grid grid-cols-2 gap-3">
+            {cards.map((c, i) => {
+              const Icon = c.icon
+              return (
+                <Card key={i}>
+                  <CardContent className="flex items-center gap-3 p-4">
+                    <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${c.bg}`}>
+                      <Icon className={`h-6 w-6 ${c.color}`} />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-2xl font-black">{c.value}</p>
+                      <p className="text-xs text-muted-foreground">{c.title}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
         </>
       )}
+      {!loading && !report && !error && <p className="text-center text-sm text-muted-foreground py-6">گزارشی یافت نشد.</p>}
     </div>
   )
 }

@@ -1,39 +1,48 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
-import { Building2, Plus, ChevronLeft, ToggleLeft, ToggleRight } from 'lucide-react'
+import { Building2, Plus, ChevronLeft } from 'lucide-react'
 
-interface Department {
-  id: string
-  name: string
-  active: boolean
-  members: number
-}
-
-const initialDepts: Department[] = [
-  { id: '1', name: 'پذیرش', active: true, members: 8 },
-  { id: '2', name: 'آشپزخانه', active: true, members: 5 },
-  { id: '3', name: 'نگهبانی', active: true, members: 4 },
-  { id: '4', name: 'نظافت', active: false, members: 3 },
-  { id: '5', name: 'فرهنگی', active: true, members: 6 },
-]
+interface Department { id: string; name: string; supervisor: string | null; count: number; parentId: string | null }
 
 export default function KhademDepartmentsPage() {
-  const [depts, setDepts] = useState(initialDepts)
+  const [depts, setDepts] = useState<Department[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [showAdd, setShowAdd] = useState(false)
   const [newName, setNewName] = useState('')
 
-  const toggle = (id: string) => {
-    setDepts((d) => d.map((x) => (x.id === id ? { ...x, active: !x.active } : x)))
+  const load = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/mizban/khadem-departments')
+      if (!res.ok) throw new Error('fetch failed')
+      const data = await res.json()
+      setDepts(data.departments ?? [])
+    } catch {
+      setError('بارگذاری ناموفق بود')
+    } finally {
+      setLoading(false)
+    }
   }
 
-  const addDept = () => {
+  useEffect(() => { load() }, [])
+
+  const addDept = async () => {
     if (!newName.trim()) return
-    setDepts((d) => [...d, { id: Date.now().toString(), name: newName.trim(), active: true, members: 0 }])
-    setNewName('')
-    setShowAdd(false)
+    try {
+      await fetch('/api/mizban/khadem-departments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newName.trim() }),
+      })
+      setNewName('')
+      setShowAdd(false)
+      load()
+    } catch {}
   }
 
   return (
@@ -45,9 +54,10 @@ export default function KhademDepartmentsPage() {
         <h1 className="text-xl font-black">بخش‌های خادمان</h1>
       </div>
 
-      <p className="text-sm text-muted-foreground">
-        بخش‌ها بین دوره‌ها باقی می‌مانند و هرگز حذف نمی‌شوند؛ فقط می‌توانید غیرفعالشان کنید.
-      </p>
+      <p className="text-sm text-muted-foreground">بخش‌ها بین دوره‌ها باقی می‌مانند و هرگز حذف نمی‌شوند.</p>
+
+      {loading && <p className="text-sm text-muted-foreground">در حال بارگذاری…</p>}
+      {error && <p className="text-sm text-red-500">{error} <button className="underline" onClick={load}>تلاش مجدد</button></p>}
 
       <Button variant="secondary" className="w-full" onClick={() => setShowAdd(!showAdd)}>
         <Plus className="h-4 w-4 ml-1" /> بخش جدید
@@ -56,41 +66,30 @@ export default function KhademDepartmentsPage() {
       {showAdd && (
         <Card>
           <CardContent className="p-4 flex gap-2">
-            <input
-              className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              placeholder="نام بخش"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-            />
-            <Button size="sm" onClick={addDept}>
-              افزودن
-            </Button>
+            <input className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="نام بخش" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <Button size="sm" onClick={addDept}>افزودن</Button>
           </CardContent>
         </Card>
       )}
 
-      <div className="space-y-2">
-        {depts.map((d) => (
-          <Card key={d.id} className={!d.active ? 'opacity-60' : ''}>
-            <CardContent className="flex items-center gap-3 p-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-                <Building2 className="h-5 w-5 text-primary" />
-              </div>
-              <div className="flex-1">
-                <p className="font-bold">{d.name}</p>
-                <p className="text-xs text-muted-foreground">{d.members} عضو</p>
-              </div>
-              <button onClick={() => toggle(d.id)}>
-                {d.active ? (
-                  <ToggleRight className="h-6 w-6 text-emerald-500" />
-                ) : (
-                  <ToggleLeft className="h-6 w-6 text-muted-foreground" />
-                )}
-              </button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {!loading && (
+        <div className="space-y-2">
+          {depts.map((d) => (
+            <Card key={d.id}>
+              <CardContent className="flex items-center gap-3 p-4">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                  <Building2 className="h-5 w-5 text-primary" />
+                </div>
+                <div className="flex-1">
+                  <p className="font-bold">{d.name}</p>
+                  <p className="text-xs text-muted-foreground">{d.count} عضو {d.supervisor ? `• سرپرست: ${d.supervisor}` : ''}</p>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+          {depts.length === 0 && <p className="text-center text-sm text-muted-foreground py-6">بخشی یافت نشد.</p>}
+        </div>
+      )}
     </div>
   )
 }
