@@ -13,6 +13,8 @@ import {
   BookOpen,
   Shield,
   ChevronLeft,
+  Home,
+  DoorOpen,
 } from 'lucide-react'
 import { Card, CardContent } from '@atlas/ui'
 import { Button } from '@atlas/ui'
@@ -80,6 +82,15 @@ const features = [
     bgColor: 'bg-emerald-500/10',
     href: '/dashboard/roshdaneh/programs',
     badge: '۱ ثبت‌نام',
+  },
+  {
+    title: 'میزبان',
+    description: 'سامانهٔ مدیریت اسکان و میزبانی',
+    icon: Home,
+    color: 'text-blue-500',
+    bgColor: 'bg-blue-500/10',
+    href: '/dashboard/roshdaneh/mizban',
+    badge: '۳ رویداد',
   },
 ]
 

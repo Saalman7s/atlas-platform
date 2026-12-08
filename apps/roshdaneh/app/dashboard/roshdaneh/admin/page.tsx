@@ -1,36 +1,285 @@
 'use client'
 
-import { Card, CardContent } from '@atlas/ui'
-import { Shield, Users, Bell, BarChart3 } from 'lucide-react'
+import { useState } from 'react'
+import Link from 'next/link'
+import { Card, CardContent, Button } from '@atlas/ui'
+import {
+  Shield,
+  Users,
+  Bell,
+  BarChart3,
+  CheckCircle,
+  XCircle,
+  Download,
+  Megaphone,
+  ClipboardCheck,
+  FileText,
+  UserCheck,
+  UserPlus,
+} from 'lucide-react'
 
-const sections = [
-  { title: 'اعضا', icon: Users, desc: 'مدیریت اعضا و نقش‌ها' },
-  { title: 'اطلاعیه‌ها', icon: Bell, desc: 'ارسال و مدیریت اطلاعیه‌ها' },
-  { title: 'گزارش عملکرد', icon: BarChart3, desc: 'آمار و گزارش باشگاه' },
+interface PendingReg {
+  id: string
+  name: string
+  username: string
+  role: string
+  phone: string
+  nationalCode: string
+}
+
+const pendingRegs: PendingReg[] = [
+  { id: '1', name: 'رضا احمدی', username: 'reza_a', role: 'متربی', phone: '09121234567', nationalCode: '1234567890' },
+  { id: '2', name: 'زهرا حسینی', username: 'zahra_h', role: 'عضو', phone: '09129876543', nationalCode: '0987654321' },
+]
+
+const members = [
+  { name: 'علی رضایی', present: true },
+  { name: 'فاطمه محمدی', present: false },
+  { name: 'حسین کریمی', present: true },
+  { name: 'مریم احمدی', present: true },
 ]
 
 export default function AdminPage() {
+  const [regs, setRegs] = useState<PendingReg[]>(pendingRegs)
+  const [membersList, setMembersList] = useState(members)
+  const [announceText, setAnnounceText] = useState('')
+  const [showAnnounce, setShowAnnounce] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const approve = (id: string) => {
+    setRegs((r) => r.filter((x) => x.id !== id))
+    setMessage('درخواست تأیید شد.')
+  }
+
+  const reject = (id: string) => {
+    setRegs((r) => r.filter((x) => x.id !== id))
+    setMessage('درخواست رد شد.')
+  }
+
+  const sendAnnounce = () => {
+    if (!announceText.trim()) return
+    setMessage('اطلاعیه ارسال شد.')
+    setAnnounceText('')
+    setShowAnnounce(false)
+  }
+
+  const exportCsv = () => {
+    const csv = regs.map((r) => `${r.name},${r.username},${r.role},${r.phone}`).join('\n')
+    const blob = new Blob([csv], { type: 'text/csv' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'registrations.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
       <div className="flex items-center gap-3">
         <Shield className="h-6 w-6 text-amber-500" />
         <h1 className="text-xl font-black">پنل مدیریت مجموعه</h1>
       </div>
-      <div className="space-y-3">
-        {sections.map((s) => (
-          <Card key={s.title}>
-            <CardContent className="flex items-center gap-4 p-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500/10">
-                <s.icon className="h-6 w-6 text-amber-500" />
-              </div>
-              <div className="flex-1">
-                <h3 className="font-bold">{s.title}</h3>
-                <p className="text-sm text-muted-foreground">{s.desc}</p>
+
+      {message && (
+        <Card>
+          <CardContent className="p-3 text-center text-sm text-emerald-500">{message}</CardContent>
+        </Card>
+      )}
+
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-2">
+        <Card>
+          <CardContent className="p-3 text-center">
+            <p className="text-2xl font-black text-emerald-500">{membersList.length}</p>
+            <p className="text-xs text-muted-foreground">اعضا</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3 text-center">
+            <p className="text-2xl font-black text-cyan-500">
+              {membersList.filter((m) => m.present).length}
+            </p>
+            <p className="text-xs text-muted-foreground">حاضر امروز</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3 text-center">
+            <p className="text-2xl font-black text-amber-500">{regs.length}</p>
+            <p className="text-xs text-muted-foreground">ثبت‌نام‌ها</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Access check */}
+      <Card>
+        <CardContent className="p-4 text-sm text-muted-foreground">
+          دسترسی: مدیر / راهبر برنامه
+        </CardContent>
+      </Card>
+
+      {/* Actions */}
+      <div className="space-y-2">
+        <Card className="cursor-pointer hover:shadow-md" onClick={() => setShowAnnounce(!showAnnounce)}>
+          <CardContent className="flex items-center gap-4 p-4">
+            <Megaphone className="h-5 w-5 text-cyan-500" />
+            <div className="flex-1">
+              <h3 className="font-bold">ارسال اطلاعیه</h3>
+              <p className="text-xs text-muted-foreground">پیام به همهٔ اعضای باشگاه</p>
+            </div>
+          </CardContent>
+        </Card>
+        {showAnnounce && (
+          <Card>
+            <CardContent className="p-4 space-y-2">
+              <textarea
+                className="w-full rounded-lg border border-border bg-background p-2 text-sm"
+                rows={3}
+                placeholder="متن اطلاعیه..."
+                value={announceText}
+                onChange={(e) => setAnnounceText(e.target.value)}
+              />
+              <div className="flex gap-2">
+                <Button size="sm" onClick={sendAnnounce}>
+                  ارسال
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setShowAnnounce(false)}>
+                  انصراف
+                </Button>
               </div>
             </CardContent>
           </Card>
-        ))}
+        )}
+
+        <Link href="/dashboard/roshdaneh/attendance">
+          <Card className="cursor-pointer hover:shadow-md">
+            <CardContent className="flex items-center gap-4 p-4">
+              <ClipboardCheck className="h-5 w-5 text-emerald-500" />
+              <div className="flex-1">
+                <h3 className="font-bold">ثبت حضور و غیاب</h3>
+                <p className="text-xs text-muted-foreground">جلسهٔ امروز حلقهٔ مطالعاتی</p>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+
+        <Link href="/dashboard/roshdaneh/exams">
+          <Card className="cursor-pointer hover:shadow-md">
+            <CardContent className="flex items-center gap-4 p-4">
+              <FileText className="h-5 w-5 text-amber-500" />
+              <div className="flex-1">
+                <h3 className="font-bold">آزمون جدید</h3>
+                <p className="text-xs text-muted-foreground">ساخت آزمون تستی برای اعضا</p>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+
+        <Link href="/dashboard/roshdaneh/programs">
+          <Card className="cursor-pointer hover:shadow-md">
+            <CardContent className="flex items-center gap-4 p-4">
+              <UserCheck className="h-5 w-5 text-purple-500" />
+              <div className="flex-1">
+                <h3 className="font-bold">مدیریت ثبت‌نام‌ها</h3>
+                <p className="text-xs text-muted-foreground">ظرفیت، هزینه و فهرست شرکت‌کنندگان</p>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
       </div>
+
+      {/* Pending Registrations */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-lg font-bold">درخواست‌های ثبت‌نام</h2>
+          {regs.length > 0 && (
+            <span className="text-xs font-bold text-amber-500 bg-amber-500/10 px-2 py-1 rounded-full">
+              {regs.length} منتظر بررسی
+            </span>
+          )}
+          <Button size="sm" variant="ghost" onClick={exportCsv}>
+            <Download className="h-4 w-4" />
+          </Button>
+        </div>
+        {regs.length === 0 ? (
+          <Card>
+            <CardContent className="p-4 text-center text-sm text-muted-foreground">
+              درخواست ثبت‌نامی در انتظار بررسی نیست.
+            </CardContent>
+          </Card>
+        ) : (
+          regs.map((r) => (
+            <Card key={r.id}>
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500/10 text-amber-500">
+                    <UserPlus className="h-5 w-5" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-bold">{r.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      @{r.username} • {r.role}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <p>تلفن: {r.phone}</p>
+                  <p>کد ملی: {r.nationalCode}</p>
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" className="flex-1" onClick={() => approve(r.id)}>
+                    <CheckCircle className="h-4 w-4 ml-1" /> تأیید
+                  </Button>
+                  <Button size="sm" variant="outline" className="flex-1 text-red-500" onClick={() => reject(r.id)}>
+                    <XCircle className="h-4 w-4 ml-1" /> رد
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))
+        )}
+      </div>
+
+      {/* Members Management */}
+      <div className="space-y-2">
+        <h2 className="text-lg font-bold px-1">اعضای باشگاه</h2>
+        {membersList.length === 0 ? (
+          <Card>
+            <CardContent className="p-4 text-center text-sm text-muted-foreground">
+              هنوز عضوی ثبت نشده است.
+            </CardContent>
+          </Card>
+        ) : (
+          membersList.map((m, i) => (
+            <Card key={i}>
+              <CardContent className="flex items-center gap-3 p-4">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500 text-sm font-bold">
+                  {m.name.charAt(0)}
+                </div>
+                <span className="flex-1 font-medium">{m.name}</span>
+                <span
+                  className={`text-xs font-bold px-2 py-1 rounded-full ${
+                    m.present ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'
+                  }`}
+                >
+                  {m.present ? 'حاضر' : 'غایب'}
+                </span>
+              </CardContent>
+            </Card>
+          ))
+        )}
+      </div>
+
+      {/* Discounts */}
+      <Card>
+        <CardContent className="p-4">
+          <h2 className="font-bold mb-2">تخفیف‌ها</h2>
+          <p className="text-sm text-muted-foreground">مدیریت کدهای تخفیف برای دوره‌ها و اردوها.</p>
+          <Button size="sm" variant="secondary" className="mt-2">
+            افزودن تخفیف
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   )
 }
