@@ -14,17 +14,58 @@ interface Person {
   isMe: boolean
 }
 
+interface Conv {
+  id: string
+  name: string
+  lastMessage: string
+  time: string
+  unread: number
+}
+
 export default function DashboardHome() {
   const [people, setPeople] = useState<Person[]>([])
+  const [convs, setConvs] = useState<Conv[]>([])
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
+  const [testMsg, setTestMsg] = useState('')
+  const [sending, setSending] = useState(false)
+  const [sendStatus, setSendStatus] = useState('')
 
   useEffect(() => {
     fetch('/api/home/people')
       .then((r) => r.json())
       .then((d) => setPeople(d.people ?? []))
       .finally(() => setLoading(false))
+    fetch('/api/messages')
+      .then((r) => r.json())
+      .then((d) => setConvs(d.conversations ?? []))
+      .catch(() => {})
   }, [])
+
+  const sendTest = async () => {
+    const target = people.find((p) => !p.isMe)
+    if (!target) { setSendStatus('گیرنده‌ای یافت نشد'); return }
+    const content = testMsg.trim() || 'پیام آزمایشی از صفحهٔ خانه'
+    setSending(true)
+    setSendStatus('')
+    try {
+      const res = await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ toUserId: target.id, content }),
+      })
+      if (!res.ok) throw new Error('failed')
+      setSendStatus('پیام آزمایشی ارسال شد.')
+      setTestMsg('')
+      const r = await fetch('/api/messages')
+      const d = await r.json()
+      setConvs(d.conversations ?? [])
+    } catch {
+      setSendStatus('خطا در ارسال پیام آزمایشی')
+    } finally {
+      setSending(false)
+    }
+  }
 
   const normalized = (v: string) => v.trim().toLowerCase()
   const q = normalized(query)
@@ -117,6 +158,52 @@ export default function DashboardHome() {
           </div>
         </>
       )}
+
+      {/* Test messenger (Flutter style) */}
+      <Card>
+        <CardContent className="p-4 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-500">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+            </div>
+            <div className="flex-1">
+              <h3 className="font-bold">پیام‌رسان آزمایشی</h3>
+              <p className="text-xs text-muted-foreground">گفتگوی سریع به سبک فلاتر</p>
+            </div>
+            <Link href="/dashboard/messages">
+              <Button size="sm" variant="outline">باز کردن</Button>
+            </Link>
+          </div>
+          {convs.length > 0 && (
+            <div className="space-y-1">
+              {convs.slice(0, 3).map((c) => (
+                <div key={c.id} className="flex items-center gap-2 rounded-lg bg-muted/40 px-3 py-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold">
+                    {c.name.charAt(0)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-bold truncate">{c.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">{c.lastMessage || '...'}</p>
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">{c.time}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <Input
+              value={testMsg}
+              onChange={(e) => setTestMsg(e.target.value)}
+              placeholder="پیام آزمایشی..."
+              className="flex-1"
+            />
+            <Button size="sm" onClick={sendTest} disabled={sending}>
+              {sending ? '...' : 'ارسال'}
+            </Button>
+          </div>
+          {sendStatus && <p className="text-xs text-emerald-500">{sendStatus}</p>}
+        </CardContent>
+      </Card>
 
       <p className="text-xs text-muted-foreground text-center pt-4">
         این فهرست از فعالیت‌های قابل‌مشاهده و پست‌های اخیر ساخته می‌شود.

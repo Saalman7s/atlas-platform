@@ -9,9 +9,14 @@ interface Notification {
   id: string
   type: string
   title: string | null
-  body: string
+  body?: string
+  snippet?: string | null
   isRead: boolean
   createdAt: string
+}
+
+function notifBody(n: Notification): string {
+  return (n.body || n.snippet || '').toString()
 }
 
 function timeAgo(dateStr: string): string {
@@ -38,6 +43,27 @@ export default function NotificationsPage() {
   const [notifs, setNotifs] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [pushEnabled, setPushEnabled] = useState(false)
+  const [pushStatus, setPushStatus] = useState('')
+
+  const enablePush = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setPushStatus('مرورگر شما از اعلان‌های سیستمی پشتیبانی نمی‌کند.')
+      return
+    }
+    try {
+      const perm = await Notification.requestPermission()
+      if (perm === 'granted') {
+        setPushEnabled(true)
+        setPushStatus('اعلان‌های خارج از اپ فعال شد.')
+        new Notification('رشدانه', { body: 'اعلان‌های مرورگر فعال شدند.' })
+      } else {
+        setPushStatus('مجوز اعلان داده نشد.')
+      }
+    } catch (e) {
+      setPushStatus('خطا در فعال‌سازی اعلان‌ها.')
+    }
+  }
 
   const fetchNotifs = async () => {
     setLoading(true)
@@ -102,6 +128,20 @@ export default function NotificationsPage() {
         </Card>
       )}
 
+      <Card>
+        <CardContent className="p-4 flex items-center gap-3">
+          <Bell className="h-5 w-5 text-primary" />
+          <div className="flex-1">
+            <p className="font-bold text-sm">اعلان‌های خارج از اپ</p>
+            <p className="text-xs text-muted-foreground">فعال‌سازی اعلان‌های مرورگر (push)</p>
+            {pushStatus && <p className="text-xs text-emerald-500 mt-1">{pushStatus}</p>}
+          </div>
+          <Button size="sm" variant={pushEnabled ? 'secondary' : 'primary'} onClick={enablePush}>
+            {pushEnabled ? 'فعال' : 'فعال‌سازی'}
+          </Button>
+        </CardContent>
+      </Card>
+
       {!loading && !error && (
         <>
           {unreadCount > 0 && (
@@ -126,7 +166,7 @@ export default function NotificationsPage() {
                       </p>
                       {!n.isRead && <span className="h-2 w-2 rounded-full bg-red-500" />}
                     </div>
-                    <p className="text-xs text-muted-foreground">{n.body}</p>
+                    <p className="text-xs text-muted-foreground">{notifBody(n)}</p>
                     <p className="text-xs text-muted-foreground mt-1">{timeAgo(n.createdAt)}</p>
                   </div>
                   <div className="flex gap-1">
