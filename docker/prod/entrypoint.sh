@@ -54,6 +54,13 @@ if [ "$APP_NAME" = "mizban" ]; then
   MIZBAN_DATABASE_URL="$MIZBAN_DATABASE_URL" node ./prisma/mizban/seed-prod.js
 fi
 
+if [ "$APP_NAME" = "bonyad-roshd" ]; then
+  resolve_failed_migrations ./prisma.config.bonyad-roshd.ts
+  echo "⏳ Running bonyad-roshd migrations..."
+  node_modules/.bin/prisma migrate deploy \
+    --config=./prisma.config.bonyad-roshd.ts
+fi
+
 if [ "$APP_NAME" = "aatilis-panel" ]; then
   resolve_failed_migrations ./prisma.config.aatilis.ts
   echo "⏳ Running aatilis-panel migrations..."

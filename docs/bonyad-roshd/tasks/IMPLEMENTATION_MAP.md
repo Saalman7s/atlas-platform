@@ -10,7 +10,7 @@
 | BNY-04 | Prisma schema + `prisma.config.bonyad-roshd.ts` | ✅ |
 | BNY-05 | `db:generate:bonyad-roshd` در `db:generate:all` | ✅ |
 | BNY-06 | typecheck + build | ✅ (`pnpm typecheck`: 45/45؛ build بنیاد موفق) |
-| BNY-07 | compose dev/prod + پورت | 🟡 dev حاضر؛ prod compose در این مخزن ثبت نشده |
+| BNY-07 | compose dev/prod + پورت | ✅ dev روی ۳۰۲۱؛ prod profile روی ۳۰۱۹ پشت reverse proxy |
 | BNY-08 | PR اول (اسکلت + پلن) | ✅ شاخه push شده؛ PR را مالک مخزن باز می‌کند |
 
 ## پورت ماژول میزبان

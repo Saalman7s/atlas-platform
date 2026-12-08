@@ -90,20 +90,31 @@ export async function sendRegistrationOtp(mobile: string): Promise<{ ok: true } 
 
   const code = String(randomInt(100000, 1000000))
   const expiresAt = new Date(Date.now() + OTP_LIFETIME_MS)
-  await db.oTP.create({ data: { mobile, code, expiresAt } })
+  const otp = await db.oTP.create({ data: { mobile, code, expiresAt } })
 
   if (config.devMode) {
     console.info(`[bonyad-roshd][otp][dev] ${mobile}: ${code}`)
     return { ok: true }
   }
 
+  async function invalidateUnsentOtp() {
+    await db.oTP.update({ where: { id: otp.id }, data: { isUsed: true } })
+  }
+
   try {
     const provider = createAppSMSProvider('bonyad-roshd')
-    if (!provider) return { ok: false, status: 503, message: 'سرویس سفیر بله در دسترس نیست.' }
+    if (!provider) {
+      await invalidateUnsentOtp()
+      return { ok: false, status: 503, message: 'سرویس سفیر بله در دسترس نیست.' }
+    }
     const result = await provider.sendOTP({ mobile, code })
-    if (!result.success) return { ok: false, status: 502, message: result.error || 'ارسال کد از طریق بله انجام نشد.' }
+    if (!result.success) {
+      await invalidateUnsentOtp()
+      return { ok: false, status: 502, message: result.error || 'ارسال کد از طریق بله انجام نشد.' }
+    }
     return { ok: true }
   } catch (error) {
+    await invalidateUnsentOtp()
     return { ok: false, status: 503, message: error instanceof Error ? error.message : 'پیکربندی سفیر بله معتبر نیست.' }
   }
 }
