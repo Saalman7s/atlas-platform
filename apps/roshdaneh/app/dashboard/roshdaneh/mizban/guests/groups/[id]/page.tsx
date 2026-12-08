@@ -1,74 +1,93 @@
-'use client'
-
-import { useParams } from 'next/navigation'
+// Source: vendor/metronic/.../account/members/team-info/content.tsx (چیدمان ۲ ستونی جزئیات تیم)
 import Link from 'next/link'
-import { Card, CardContent } from '@atlas/ui'
-import { Users, ChevronLeft } from 'lucide-react'
+import { notFound } from 'next/navigation'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { requireAuth } from '@/lib/mizban-current-user'
+import { getActiveEvent } from '@/lib/services/event-service'
+import { getGroupDetail } from '@/lib/services/group-service'
+import { GroupSupervisorCard } from './_components/group-supervisor-card'
+import { GroupMembersTable } from './_components/group-members-table'
+import { GroupVehiclesCard } from './_components/group-vehicles-card'
+import { GroupDepositsCard } from './_components/group-deposits-card'
+import { GroupDetailActions } from './_components/group-detail-actions'
+import { GroupScheduleCard } from './_components/group-schedule-card'
 
-interface GroupMember {
-  id: string
-  name: string
-  phone: string
-  admitted: boolean
+interface PageProps {
+  params: Promise<{ id: string }>
 }
 
-const groups: Record<string, { name: string; members: GroupMember[] }> = {
-  '1': {
-    name: 'گروه ۱',
-    members: [
-      { id: '1', name: 'علی رضایی', phone: '09121234567', admitted: true },
-      { id: '2', name: 'فاطمه محمدی', phone: '09129876543', admitted: true },
-    ],
-  },
-  '2': {
-    name: 'گروه ۲',
-    members: [
-      { id: '3', name: 'حسین کریمی', phone: '09121112233', admitted: false },
-      { id: '4', name: 'مریم احمدی', phone: '09124445566', admitted: false },
-    ],
-  },
+export async function generateMetadata({ params }: PageProps) {
+  const user = await requireAuth()
+  const { id } = await params
+  if (!user.tenantId) return { title: 'گروه' }
+
+  const event = await getActiveEvent(user.tenantId)
+  if (!event) return { title: 'گروه' }
+
+  const group = await getGroupDetail(user.tenantId, event.id, id)
+  return { title: group ? `گروه شماره ${group.code}` : 'گروه' }
 }
 
-export default function GuestGroupPage() {
-  const params = useParams<{ id: string }>()
-  const group = groups[params.id || ''] || { name: `گروه ${params.id}`, members: [] }
+export default async function GroupDetailPage({ params }: PageProps) {
+  const user = await requireAuth()
+  const { id } = await params
+  if (!user.tenantId) notFound()
+
+  const event = await getActiveEvent(user.tenantId)
+  if (!event) notFound()
+
+  const group = await getGroupDetail(user.tenantId, event.id, id)
+  if (!group) notFound()
+
+  const members = group.members.filter((m) => !m.isSupervisor)
+  const hasAdmitted = group.supervisor?.status === 'ADMITTED' || members.some((m) => m.status === 'ADMITTED')
 
   return (
-    <div className="space-y-4 p-4 md:p-6" dir="rtl">
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard/roshdaneh/mizban/guests" className="text-muted-foreground">
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="text-xl font-black">{group.name}</h1>
-      </div>
-
-      <div className="space-y-2">
-        {group.members.map((m) => (
-          <Card key={m.id}>
-            <CardContent className="flex items-center gap-3 p-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan-500/10 text-cyan-500 text-sm font-bold">
-                {m.name.charAt(0)}
-              </div>
-              <div className="flex-1">
-                <p className="font-bold">{m.name}</p>
-                <p className="text-xs text-muted-foreground">{m.phone}</p>
-              </div>
-              <span
-                className={`text-xs font-bold px-2 py-1 rounded-full ${m.admitted ? 'bg-emerald-500/10 text-emerald-500' : 'bg-muted text-muted-foreground'}`}
-              >
-                {m.admitted ? 'پذیرفته شد' : 'در انتظار'}
-              </span>
-            </CardContent>
-          </Card>
-        ))}
-        {group.members.length === 0 && (
-          <Card>
-            <CardContent className="p-4 text-center text-sm text-muted-foreground">
-              عضوی در این گروه نیست.
-            </CardContent>
-          </Card>
-        )}
-      </div>
-    </div>
+    <>
+      <Container>
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarTitle>گروه شماره {group.code}</ToolbarTitle>
+            <p className="text-sm text-secondary-foreground">جزئیات گروه، اعضا و وسایل نقلیه</p>
+          </ToolbarHeading>
+          <ToolbarActions>
+            <GroupDetailActions groupId={group.id} hasAdmitted={hasAdmitted} />
+            <Link href="/dashboard/roshdaneh/mizban/guests">
+              <Button variant="outline" size="sm">
+                <KeenIcon icon="arrow-right" className="me-1.5" />
+                بازگشت به فهرست میهمانان
+              </Button>
+            </Link>
+          </ToolbarActions>
+        </Toolbar>
+      </Container>
+      <Container>
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 lg:gap-7.5">
+          <div className="col-span-1 xl:col-span-2">
+            <div className="flex flex-col gap-5 lg:gap-7.5">
+              {group.supervisor && <GroupSupervisorCard groupId={group.id} supervisor={group.supervisor} />}
+              <GroupMembersTable groupId={group.id} members={members} />
+            </div>
+          </div>
+          <div className="col-span-1">
+            <div className="flex flex-col gap-5 lg:gap-7.5">
+              <GroupScheduleCard
+                groupId={group.id}
+                schedule={{ entryDate: group.entryDate, entrySlot: group.entrySlot, exitDate: group.exitDate, exitSlot: group.exitSlot }}
+                eventStartDate={event.startDate.toISOString().slice(0, 10)}
+                eventEndDate={event.endDate.toISOString().slice(0, 10)}
+                eventStartSlot={event.startSlot}
+                eventEndSlot={event.endSlot}
+              />
+              <GroupVehiclesCard groupId={group.id} vehicles={group.vehicles} />
+              <GroupDepositsCard groupId={group.id} />
+            </div>
+          </div>
+        </div>
+      </Container>
+    </>
   )
 }

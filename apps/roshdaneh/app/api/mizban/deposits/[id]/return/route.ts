@@ -1,27 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { mizbanDb } from '@/lib/mizban-db'
+import { Module } from '@/lib/mizban-db'
+import { hasModuleAccess } from '@/lib/mizban-current-user'
+import { getTenantScope } from '@/lib/tenant-scope'
+import { getActiveEvent } from '@/lib/services/event-service'
+import { DepositAlreadyReturnedError, DepositNotFoundError, returnDeposit } from '@/lib/services/deposit-service'
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { user, tenantId } = await getTenantScope()
+  if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
+  if (!hasModuleAccess(user, Module.DEPOSIT)) {
+    return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
+  }
 
   const { id } = await params
+  const event = await getActiveEvent(tenantId)
+  if (!event) return NextResponse.json({ success: false, error: 'دوره‌ی فعالی وجود ندارد' }, { status: 400 })
 
   try {
-    const deposit = await mizbanDb.deposit.update({
-      where: { id },
-      data: {
-        status: 'RETURNED',
-        returnedAt: new Date(),
-        returnedById: session.user.id,
-      },
-      include: { items: true },
-    })
-    return NextResponse.json({ deposit })
+    const deposit = await returnDeposit(tenantId, event.id, id, user.id)
+    return NextResponse.json({ success: true, data: deposit })
   } catch (e) {
-    console.error('Deposit return error:', e)
-    return NextResponse.json({ error: 'failed to return deposit' }, { status: 500 })
+    if (e instanceof DepositNotFoundError) return NextResponse.json({ success: false, error: e.message }, { status: 404 })
+    if (e instanceof DepositAlreadyReturnedError) return NextResponse.json({ success: false, error: e.message }, { status: 409 })
+    throw e
   }
 }

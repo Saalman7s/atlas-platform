@@ -15,16 +15,16 @@ import {
 } from 'lucide-react'
 
 const mainItems = [
-  { href: '/dashboard', label: 'خانه', Icon: Home },
-  { href: '/dashboard/search', label: 'جستجو', Icon: Search },
-  { href: '/dashboard/compose/note', label: 'ثبت', Icon: Plus, compose: true },
-  { href: '/dashboard/library', label: 'کتابخانه', Icon: Library },
-  { href: '/dashboard/roshdaneh', label: 'رشدانه+', Icon: Sparkles },
+  { href: '/dashboard/roshdaneh/mizban', label: 'خانه', Icon: Home },
+  { href: '/dashboard/roshdaneh/mizban/search', label: 'جستجو', Icon: Search },
+  { href: '/dashboard/roshdaneh/mizban/compose/note', label: 'ثبت', Icon: Plus, compose: true },
+  { href: '/dashboard/roshdaneh/mizban/library', label: 'کتابخانه', Icon: Library },
+  { href: '/dashboard/roshdaneh/mizban/roshdaneh', label: 'رشدانه+', Icon: Sparkles },
 ]
 
 const moreItems = [
-  { href: '/dashboard/shop', label: 'فروشگاه', Icon: ShoppingBag },
-  { href: '/dashboard/profile', label: 'پروفایل', Icon: User },
+  { href: '/dashboard/roshdaneh/mizban/shop', label: 'فروشگاه', Icon: ShoppingBag },
+  { href: '/dashboard/roshdaneh/mizban/profile', label: 'پروفایل', Icon: User },
 ]
 
 export function BottomNav() {
@@ -32,7 +32,7 @@ export function BottomNav() {
   const [moreOpen, setMoreOpen] = useState(false)
 
   const isActive = (href: string) =>
-    href === '/dashboard' ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
+    href === '/dashboard/roshdaneh/mizban' ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
 
   return (
     <>

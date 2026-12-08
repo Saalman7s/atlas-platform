@@ -1,70 +1,45 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { mizbanDb } from '@/lib/mizban-db'
+import { Role } from '@/lib/mizban-db'
+import { getTenantScope } from '@/lib/tenant-scope'
+import { createUserSchema } from '@/lib/validations/user'
+import { createUser, findUserByUsername, listUsers } from '@/lib/services/user-service'
 
 export async function GET(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  try {
-    const tenant = await mizbanDb.tenant.findFirst()
-    if (!tenant) return NextResponse.json({ users: [] })
-
-    const users = await mizbanDb.user.findMany({
-      where: { tenantId: tenant.id },
-      orderBy: { createdAt: 'desc' },
-    })
-
-    return NextResponse.json({
-      users: users.map((u) => ({
-        id: u.id,
-        fullName: u.fullName,
-        username: u.username,
-        role: u.role,
-        modules: u.modules,
-        active: u.active,
-        createdAt: u.createdAt.toISOString(),
-      })),
-      tenantId: tenant.id,
-    })
-  } catch (e) {
-    console.error('Users fetch error:', e)
-    return NextResponse.json({ users: [], error: 'unavailable' }, { status: 503 })
+  const { user, tenantId } = await getTenantScope()
+  if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
+  if (user.role !== Role.ADMIN) {
+    return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
   }
+
+  const { searchParams } = new URL(req.url)
+  const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1)
+  const pageSize = Math.min(100, Math.max(1, parseInt(searchParams.get('pageSize') ?? '10', 10) || 10))
+  const search = searchParams.get('search')?.trim() ?? ''
+
+  const result = await listUsers(tenantId, { page, pageSize, search })
+  return NextResponse.json({
+    success: true,
+    data: { ...result, viewerIsPrimaryAdmin: user.id === result.primaryAdminId },
+  })
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  try {
-    const tenant = await mizbanDb.tenant.findFirst()
-    if (!tenant) return NextResponse.json({ error: 'tenant not found' }, { status: 400 })
-
-    const body = await req.json()
-    const { fullName, username, password, role, modules } = body
-    if (!fullName?.trim() || !username?.trim() || !password) {
-      return NextResponse.json({ error: 'required fields missing' }, { status: 400 })
-    }
-
-    const bcrypt = await import('bcryptjs')
-    const passwordHash = await bcrypt.hash(password, 10)
-
-    const user = await mizbanDb.user.create({
-      data: {
-        tenantId: tenant.id,
-        fullName: fullName.trim(),
-        username: username.trim(),
-        passwordHash,
-        role: (role ?? 'OPERATOR') as any,
-        modules: modules ?? [],
-      },
-    })
-
-    return NextResponse.json({ user: { id: user.id, username: user.username } }, { status: 201 })
-  } catch (e) {
-    console.error('User create error:', e)
-    return NextResponse.json({ error: 'failed' }, { status: 500 })
+  const { user, tenantId } = await getTenantScope()
+  if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
+  if (user.role !== Role.ADMIN) {
+    return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
   }
+
+  const parsed = createUserSchema.safeParse(await req.json())
+  if (!parsed.success) {
+    return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
+  }
+
+  const existing = await findUserByUsername(parsed.data.username)
+  if (existing) {
+    return NextResponse.json({ success: false, error: 'این نام کاربری قبلاً استفاده شده است' }, { status: 409 })
+  }
+
+  const created = await createUser(tenantId, parsed.data)
+  return NextResponse.json({ success: true, data: created }, { status: 201 })
 }

@@ -18,4 +18,7 @@ export const mizbanDb =
 
 if (process.env.NODE_ENV !== 'production') globalForMizban.mizbanDb = mizbanDb
 
+// Alias for compatibility with mizban app code
+export const db = mizbanDb
+
 export * from '@prisma/mizban-client'

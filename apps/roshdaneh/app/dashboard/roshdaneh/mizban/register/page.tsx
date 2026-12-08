@@ -19,7 +19,7 @@ export default function RegisterPage() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch('/api/mizban/register')
+      const res = await fetch('/api/mizban/mizban/register')
       if (!res.ok) throw new Error('fetch failed')
       const data = await res.json()
       setRegs(data.pending ?? [])
@@ -35,7 +35,7 @@ export default function RegisterPage() {
   const submit = async () => {
     if (!form.firstName.trim() || !form.lastName.trim()) return
     try {
-      await fetch('/api/mizban/register', {
+      await fetch('/api/mizban/mizban/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ firstName: form.firstName.trim(), lastName: form.lastName.trim(), gender: form.gender, mobile: form.mobile.trim() }),
@@ -51,7 +51,7 @@ export default function RegisterPage() {
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
       <div className="flex items-center gap-3">
-        <Link href="/dashboard/roshdaneh/mizban" className="text-muted-foreground">
+        <Link href="/dashboard/roshdaneh/mizban/roshdaneh/mizban" className="text-muted-foreground">
           <ChevronLeft className="h-5 w-5" />
         </Link>
         <h1 className="text-xl font-black">ثبت‌نام عمومی</h1>
