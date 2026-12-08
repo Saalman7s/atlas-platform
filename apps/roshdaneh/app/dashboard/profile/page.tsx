@@ -11,7 +11,7 @@ type User = {
   displayName: string | null
   bio: string | null
   avatarUrl: string | null
-  _count: { shelfEntries: number; posts: number; followers: number; following: number }
+  _count: { posts: number; followers: number; following: number }
 }
 
 export default function ProfilePage() {
@@ -62,7 +62,6 @@ export default function ProfilePage() {
           </div>
 
           <div className="grid grid-cols-4 gap-3 mb-6 text-center">
-            <div><p className="text-lg font-bold">{user._count.shelfEntries}</p><p className="text-xs text-muted-foreground">کتاب</p></div>
             <div><p className="text-lg font-bold">{user._count.posts}</p><p className="text-xs text-muted-foreground">پست</p></div>
             <div><p className="text-lg font-bold">{user._count.followers}</p><p className="text-xs text-muted-foreground">دنبال‌کننده</p></div>
             <div><p className="text-lg font-bold">{user._count.following}</p><p className="text-xs text-muted-foreground">دنبال‌شونده</p></div>

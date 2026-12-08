@@ -7,16 +7,19 @@ export async function GET() {
   const session = await getServerSession(authOptions)
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const user = await db.user.findUnique({
-    where: { id: session.user.id },
-    select: {
-      id: true, username: true, displayName: true, bio: true, avatarUrl: true,
-      createdAt: true,
-      _count: { select: { shelfEntries: true, posts: true, followers: true, following: true } },
-    },
-  })
-
-  return NextResponse.json({ user })
+  try {
+    const user = await db.user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        id: true, username: true, displayName: true, bio: true, avatarUrl: true,
+        createdAt: true,
+        _count: { select: { posts: true, followers: true, following: true } },
+      },
+    })
+    return NextResponse.json({ user })
+  } catch {
+    return NextResponse.json({ user: null }, { status: 200 })
+  }
 }
 
 export async function PATCH(req: NextRequest) {
