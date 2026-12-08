@@ -2,13 +2,14 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, BookOpen, Library, Users, User } from 'lucide-react'
+import { Home, BookOpen, Library, Users, User, Building2 } from 'lucide-react'
 
 const items = [
   { href: '/dashboard', label: 'خانه', Icon: Home },
   { href: '/dashboard/books', label: 'کتاب‌ها', Icon: BookOpen },
   { href: '/dashboard/library', label: 'کتابخانه', Icon: Library },
   { href: '/dashboard/feed', label: 'فید', Icon: Users },
+  { href: '/dashboard/roshdaneh-plus', label: 'رشدواره پلاس', Icon: Building2 },
   { href: '/dashboard/profile', label: 'پروفایل', Icon: User },
 ]
 
