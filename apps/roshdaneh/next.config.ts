@@ -17,9 +17,13 @@ const nextConfig: NextConfig = {
  // @prisma/client-runtime-utils are handled separately in
  // docker/prod/Dockerfile via `pnpm deploy` (NOT included here — Next's
  // partial trace of them collides with that deploy's copy at build time).
- outputFileTracingIncludes: {
-    '/**': ['../../node_modules/@prisma/roshdaneh-client/**/*'],
- },
+   outputFileTracingIncludes: {
+    '/**': [
+      '../../node_modules/@prisma/roshdaneh-client/**/*',
+      '../../node_modules/@prisma/mizban-client/**/*',
+      '../../node_modules/@prisma/bonyad-roshd-client/**/*',
+    ],
+  },
  images: {},
  transpilePackages: [
    '@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config',
