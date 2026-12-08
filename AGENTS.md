@@ -84,4 +84,4 @@ The project's working directory on the user's machine. Changes are already saved
 
 ## Pending pushes tracker
 If origin (git.bonyad-roshd.ir) is unreachable, record the pending branch/commit here and retry on next session:
-- feat/salman/bonyad-bale-otp @ 5c952eeb (origin unreachable - needs office VPN)
+- feat/salman/bonyad-bale-otp @ 32dc81d8 (origin unreachable - needs office VPN)
