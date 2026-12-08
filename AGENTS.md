@@ -65,7 +65,7 @@ The project's working directory on the user's machine. Changes are already saved
 - If the server is unreachable (office VPN needed), REMEMBER the pending changes and push as soon as the server is back online. Do NOT skip or forget.
 
 ## 3. GitHub
-- Account: GitHub user `Saalman7s` (SSH key `~/.ssh/id_ed25519_github`); do not store passwords in this file.
+- Account: GitHub user `Saalman7s` (SSH key `~/.ssh/id_ed25519_github`); never store passwords in this file.
 - Remote name: `github` (git@github.com:Saalman7s/atlas-platform.git, key ~/.ssh/id_ed25519_github)
 - Push all branches: `git push github --all`
 

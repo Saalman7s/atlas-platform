@@ -1,6 +1,6 @@
 'use client'
 
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { Alert, AlertDescription, AlertIcon, Button, Card, CardContent, CardHeader, CardTitle, InputOTP, InputOTPGroup, InputOTPSlot, KeenIcon } from '@atlas/ui'
@@ -14,7 +14,7 @@ function westernDigits(value: string) {
 
 export default function VerifyLoginOtpPage() {
   const router = useRouter()
-  const [mobile, setMobile] = useState('')
+  const mobileRef = useRef('')
   const [code, setCode] = useState('')
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
   const [error, setError] = useState('')
@@ -26,7 +26,7 @@ export default function VerifyLoginOtpPage() {
       router.replace('/login')
       return
     }
-    setMobile(storedMobile)
+    mobileRef.current = storedMobile
   }, [router])
 
   useEffect(() => {
@@ -37,6 +37,7 @@ export default function VerifyLoginOtpPage() {
 
   async function verifyCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const mobile = mobileRef.current
     if (code.length !== 6 || !mobile) return
     setError('')
     setLoading(true)
@@ -76,6 +77,7 @@ export default function VerifyLoginOtpPage() {
   }
 
   async function resendCode() {
+    const mobile = mobileRef.current
     if (!mobile || countdown > 0) return
     setError('')
     setLoading(true)
@@ -106,7 +108,7 @@ export default function VerifyLoginOtpPage() {
       <CardHeader className="pb-2 text-center">
         <CardTitle className="text-xl">کد ورود یکبارمصرف</CardTitle>
         <p className="text-sm text-muted-foreground">
-          کد شش‌رقمی ارسال‌شده با بله به <span dir="ltr" className="font-semibold">{mobile || '...'}</span> را وارد کنید.
+          کد شش‌رقمی ارسال‌شده با بله به شماره‌ای که وارد کردید را وارد کنید.
         </p>
       </CardHeader>
       <CardContent>
@@ -127,7 +129,11 @@ export default function VerifyLoginOtpPage() {
           <Button type="submit" variant="primary" className="w-full" disabled={loading || code.length !== 6}>
             {loading ? 'در حال بررسی...' : 'تأیید و ادامه'}
           </Button>
-          <button type="button" className="w-full text-sm text-muted-foreground underline" onClick={() => router.replace('/login')}>ویرایش شمارهٔ موبایل</button>
+          <button type="button" className="w-full text-sm text-muted-foreground underline" onClick={() => {
+            mobileRef.current = ''
+            sessionStorage.removeItem('bonyad-signup-mobile')
+            router.replace('/login')
+          }}>ویرایش شمارهٔ موبایل</button>
         </form>
       </CardContent>
     </Card>
