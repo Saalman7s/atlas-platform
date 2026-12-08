@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
 import {
@@ -14,7 +14,17 @@ import {
   Camera,
   Award,
   Users,
+  Loader2,
 } from 'lucide-react'
+
+interface UserProfile {
+  id: string
+  username: string
+  displayName: string | null
+  bio: string | null
+  avatarUrl: string | null
+  _count: { posts: number; followers: number; following: number }
+}
 
 const badges = [
   { name: 'خوانندهٔ فعال', icon: BookOpen, color: 'text-blue-500', bg: 'bg-blue-500/10' },
@@ -29,9 +39,76 @@ const clubs = [
 ]
 
 export default function ProfilePage() {
+  const [user, setUser] = useState<UserProfile | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
-  const [name, setName] = useState('علی رضایی')
-  const [bio, setBio] = useState('علاقه‌مند به مطالعه و رشد فردی')
+  const [name, setName] = useState('')
+  const [bio, setBio] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/profile')
+      .then((r) => {
+        if (!r.ok) throw new Error('خطا')
+        return r.json()
+      })
+      .then((data) => {
+        setUser(data.user)
+        setName(data.user?.displayName || data.user?.username || '')
+        setBio(data.user?.bio || '')
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const saveProfile = async () => {
+    setSaving(true)
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: name, bio }),
+      })
+      if (!res.ok) throw new Error('خطا')
+      const data = await res.json()
+      setUser((u) => (u ? { ...u, displayName: data.user.displayName, bio: data.user.bio } : u))
+      setEditing(false)
+    } catch {
+      setError('خطا در ذخیره')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    )
+  }
+
+  if (error || !user) {
+    return (
+      <div className="space-y-4 p-4 md:p-6" dir="rtl">
+        <div className="flex items-center gap-3">
+          <Link href="/dashboard" className="text-muted-foreground">
+            <ChevronLeft className="h-5 w-5" />
+          </Link>
+          <h1 className="text-xl font-black">پروفایل</h1>
+        </div>
+        <Card>
+          <CardContent className="p-6 text-center">
+            <p className="text-sm text-red-500 mb-2">{error || 'کاربر یافت نشد'}</p>
+            <p className="text-xs text-muted-foreground">برای دیدن پروفایل باید وارد شوید.</p>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const displayName = user.displayName || user.username
 
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
@@ -47,7 +124,7 @@ export default function ProfilePage() {
         <CardContent className="flex flex-col items-center p-6 gap-3">
           <div className="relative">
             <div className="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500 text-3xl font-bold text-white">
-              {name.charAt(0)}
+              {displayName.charAt(0)}
             </div>
             <button className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow">
               <Camera className="h-4 w-4" />
@@ -67,8 +144,8 @@ export default function ProfilePage() {
                 rows={2}
               />
               <div className="flex gap-2 justify-center">
-                <Button size="sm" onClick={() => setEditing(false)}>
-                  ذخیره
+                <Button size="sm" onClick={saveProfile} disabled={saving}>
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'ذخیره'}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setEditing(false)}>
                   انصراف
@@ -77,8 +154,9 @@ export default function ProfilePage() {
             </div>
           ) : (
             <>
-              <h2 className="text-xl font-bold">{name}</h2>
-              <p className="text-sm text-muted-foreground">{bio}</p>
+              <h2 className="text-xl font-bold">{displayName}</h2>
+              <p className="text-sm text-muted-foreground">{user.bio || 'بدون بیوگرافی'}</p>
+              <p className="text-xs text-muted-foreground">@{user.username}</p>
               <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
                 <Edit3 className="h-4 w-4 ml-1" /> ویرایش
               </Button>
@@ -91,20 +169,20 @@ export default function ProfilePage() {
       <div className="grid grid-cols-3 gap-3">
         <Card>
           <CardContent className="p-3 text-center">
-            <p className="text-2xl font-black text-primary">۲۴</p>
-            <p className="text-xs text-muted-foreground">کتاب خوانده</p>
+            <p className="text-2xl font-black text-primary">{user._count.posts}</p>
+            <p className="text-xs text-muted-foreground">پست</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-3 text-center">
-            <p className="text-2xl font-black text-emerald-500">۱۲</p>
-            <p className="text-xs text-muted-foreground">فعالیت</p>
+            <p className="text-2xl font-black text-emerald-500">{user._count.followers}</p>
+            <p className="text-xs text-muted-foreground">دنبال‌کننده</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-3 text-center">
-            <p className="text-2xl font-black text-amber-500">۸</p>
-            <p className="text-xs text-muted-foreground">نشان</p>
+            <p className="text-2xl font-black text-amber-500">{user._count.following}</p>
+            <p className="text-xs text-muted-foreground">دنبال‌شده</p>
           </CardContent>
         </Card>
       </div>
