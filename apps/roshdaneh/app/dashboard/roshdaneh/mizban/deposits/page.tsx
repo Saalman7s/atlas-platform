@@ -1,125 +1,130 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
-import { Package, Plus, ChevronLeft, Search, Printer, CheckCircle, X, Filter } from 'lucide-react'
+import {
+  Package,
+  ChevronLeft,
+  Plus,
+  Search,
+  Printer,
+  Loader2,
+  CheckCircle,
+  Clock,
+} from 'lucide-react'
+
+interface DepositItem {
+  id: string
+  title: string
+  quantity: number
+  note: string | null
+}
 
 interface Deposit {
   id: string
-  depositor: string
-  phone: string
-  items: string
-  quantity: number
-  date: string
-  time: string
-  returned: boolean
-  returnedDate?: string
-  note?: string
+  receiptNumber: number
+  depositorName: string
+  depositorNc: string | null
+  phone: string | null
+  status: string
+  storedAt: string
+  returnedAt: string | null
+  note: string | null
+  items: DepositItem[]
 }
 
-const initialDeposits: Deposit[] = [
-  { id: '1', depositor: 'علی رضایی', phone: '09121234567', items: 'کیف، کفش', quantity: 2, date: '۱۵ تیر', time: '۱۴:۳۰', returned: false, note: 'کیف مشکی' },
-  { id: '2', depositor: 'فاطمه محمدی', phone: '09129876543', items: 'کتاب، شال', quantity: 2, date: '۱۴ تیر', time: '۱۰:۱۵', returned: true, returnedDate: '۱۵ تیر', note: '' },
-  { id: '3', depositor: 'حسین کریمی', phone: '09121112233', items: 'گوشی، کیف پول', quantity: 2, date: '۱۶ تیر', time: '۰۹:۴۵', returned: false, note: 'گوشی سامسونگ' },
-  { id: '4', depositor: 'مریم احمدی', phone: '09124445566', items: 'لباس', quantity: 3, date: '۱۶ تیر', time: '۱۶:۲۰', returned: false, note: '' },
-  { id: '5', depositor: 'رضا حسینی', phone: '09127778899', items: 'کوله پشتی', quantity: 1, date: '۱۳ تیر', time: '۱۱:۰۰', returned: true, returnedDate: '۱۴ تیر', note: '' },
-]
-
 export default function DepositsPage() {
-  const [deposits, setDeposits] = useState(initialDeposits)
-  const [showAdd, setShowAdd] = useState(false)
+  const [deposits, setDeposits] = useState<Deposit[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
-  const [filterReturned, setFilterReturned] = useState<'all' | 'pending' | 'returned'>('all')
-  const [newDepositor, setNewDepositor] = useState('')
+  const [statusFilter, setStatusFilter] = useState<string>('')
+  const [showAdd, setShowAdd] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newNc, setNewNc] = useState('')
   const [newPhone, setNewPhone] = useState('')
-  const [newItems, setNewItems] = useState('')
-  const [newQuantity, setNewQuantity] = useState('1')
-  const [newNote, setNewNote] = useState('')
+  const [newItems, setNewItems] = useState([{ title: '', quantity: 1 }])
+  const [saving, setSaving] = useState(false)
+  const [returning, setReturning] = useState<string | null>(null)
 
-  const filtered = useMemo(() => {
-    return deposits.filter((d) => {
-      const matchSearch =
-        !search ||
-        d.depositor.includes(search) ||
-        d.phone.includes(search) ||
-        d.items.includes(search) ||
-        d.note?.includes(search)
-      const matchFilter =
-        filterReturned === 'all' ||
-        (filterReturned === 'pending' && !d.returned) ||
-        (filterReturned === 'returned' && d.returned)
-      return matchSearch && matchFilter
-    })
-  }, [deposits, search, filterReturned])
-
-  const stats = useMemo(() => ({
-    total: deposits.length,
-    pending: deposits.filter((d) => !d.returned).length,
-    returned: deposits.filter((d) => d.returned).length,
-  }), [deposits])
-
-  const addDeposit = () => {
-    if (!newDepositor.trim() || !newItems.trim()) return
-    const now = new Date()
-    setDeposits((d) => [
-      {
-        id: Date.now().toString(),
-        depositor: newDepositor.trim(),
-        phone: newPhone.trim(),
-        items: newItems.trim(),
-        quantity: parseInt(newQuantity) || 1,
-        date: 'امروز',
-        time: now.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
-        returned: false,
-        note: newNote.trim(),
-      },
-      ...d,
-    ])
-    setNewDepositor('')
-    setNewPhone('')
-    setNewItems('')
-    setNewQuantity('1')
-    setNewNote('')
-    setShowAdd(false)
+  const fetchDeposits = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const params = new URLSearchParams()
+      if (statusFilter) params.set('status', statusFilter)
+      if (search) params.set('search', search)
+      const res = await fetch(`/api/mizban/deposits?${params}`)
+      if (!res.ok) throw new Error('خطا در دریافت امانات')
+      const data = await res.json()
+      setDeposits(data.deposits ?? [])
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'خطا')
+    } finally {
+      setLoading(false)
+    }
   }
 
-  const markReturned = (id: string) => {
-    const now = new Date()
-    setDeposits((d) =>
-      d.map((x) =>
-        x.id === id
-          ? { ...x, returned: true, returnedDate: 'امروز', time: now.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) }
-          : x,
-      ),
-    )
+  useEffect(() => {
+    fetchDeposits()
+  }, [statusFilter])
+
+  const handleSearch = () => fetchDeposits()
+
+  const handleAdd = async () => {
+    if (!newName.trim()) return
+    setSaving(true)
+    try {
+      const res = await fetch('/api/mizban/deposits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          depositorName: newName.trim(),
+          depositorNc: newNc.trim() || undefined,
+          phone: newPhone.trim() || undefined,
+          items: newItems.filter((i) => i.title.trim()),
+        }),
+      })
+      if (!res.ok) throw new Error('خطا')
+      const data = await res.json()
+      setDeposits((d) => [data.deposit, ...d])
+      setNewName('')
+      setNewNc('')
+      setNewPhone('')
+      setNewItems([{ title: '', quantity: 1 }])
+      setShowAdd(false)
+    } catch {
+      setError('خطا در ثبت امانات')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const removeDeposit = (id: string) => {
-    setDeposits((d) => d.filter((x) => x.id !== id))
+  const handleReturn = async (id: string) => {
+    setReturning(id)
+    try {
+      const res = await fetch(`/api/mizban/deposits/${id}/return`, { method: 'POST' })
+      if (!res.ok) throw new Error('خطا')
+      const data = await res.json()
+      setDeposits((d) => d.map((dep) => (dep.id === id ? data.deposit : dep)))
+    } catch {
+      setError('خطا در عودت امانات')
+    } finally {
+      setReturning(null)
+    }
   }
 
-  const handlePrint = (deposit: Deposit) => {
-    const printWindow = window.open('', '_blank')
-    if (!printWindow) return
-    printWindow.document.write(`
-      <html dir="rtl"><head><title>قبض امانت</title>
-      <style>body{font-family:tahoma,sans-serif;padding:20px;direction:rtl} .box{border:2px solid #333;padding:20px;max-width:400px;margin:0 auto} h2{text-align:center} .row{display:flex;justify-content:space-between;margin:8px 0;border-bottom:1px dashed #ccc;padding-bottom:4px} .label{font-weight:bold}</style>
-      </head><body><div class="box">
-      <h2>قبض امانت</h2>
-      <div class="row"><span class="label">نام سپارنده:</span><span>${deposit.depositor}</span></div>
-      <div class="row"><span class="label">شماره تماس:</span><span>${deposit.phone || '-'}</span></div>
-      <div class="row"><span class="label">اقلام:</span><span>${deposit.items}</span></div>
-      <div class="row"><span class="label">تعداد:</span><span>${deposit.quantity}</span></div>
-      <div class="row"><span class="label">تاریخ:</span><span>${deposit.date} - ${deposit.time}</span></div>
-      ${deposit.note ? `<div class="row"><span class="label">توضیحات:</span><span>${deposit.note}</span></div>` : ''}
-      <div class="row"><span class="label">وضعیت:</span><span>${deposit.returned ? 'بازگردانده شد' : 'در امانت'}</span></div>
-      ${deposit.returned && deposit.returnedDate ? `<div class="row"><span class="label">تاریخ بازگشت:</span><span>${deposit.returnedDate}</span></div>` : ''}
-      <p style="text-align:center;margin-top:20px;font-size:12px;color:#666">لطفاً این قبض را نگه دارید</p>
-      </div></body></html>
-    `)
-    printWindow.document.close()
-    printWindow.print()
+  const statusLabel = (s: string) => {
+    if (s === 'STORED') return 'نگهداری'
+    if (s === 'RETURNED') return 'عودت‌شده'
+    return s
+  }
+
+  const statusColor = (s: string) => {
+    if (s === 'STORED') return 'bg-amber-500/10 text-amber-600'
+    if (s === 'RETURNED') return 'bg-emerald-500/10 text-emerald-600'
+    return 'bg-muted text-muted-foreground'
   }
 
   return (
@@ -132,100 +137,116 @@ export default function DepositsPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <Card>
           <CardContent className="p-3 text-center">
-            <p className="text-2xl font-black text-primary">{stats.total}</p>
-            <p className="text-xs text-muted-foreground">کل</p>
+            <p className="text-2xl font-black text-amber-500">
+              {deposits.filter((d) => d.status === 'STORED').length}
+            </p>
+            <p className="text-xs text-muted-foreground">در نگهداری</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-3 text-center">
-            <p className="text-2xl font-black text-amber-500">{stats.pending}</p>
-            <p className="text-xs text-muted-foreground">در امانت</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-3 text-center">
-            <p className="text-2xl font-black text-emerald-500">{stats.returned}</p>
-            <p className="text-xs text-muted-foreground">بازگردانده</p>
+            <p className="text-2xl font-black text-emerald-500">
+              {deposits.filter((d) => d.status === 'RETURNED').length}
+            </p>
+            <p className="text-xs text-muted-foreground">عودت‌شده</p>
           </CardContent>
         </Card>
       </div>
 
       {/* Search + Filter */}
       <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <div className="flex-1 flex gap-2">
           <input
-            className="w-full rounded-lg border border-border bg-background pr-10 pl-3 py-2 text-sm"
-            placeholder="جستجوی نام، شماره، اقلام..."
+            className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            placeholder="جست‌وجوی امانت‌گیرنده..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
           />
+          <Button size="sm" onClick={handleSearch}>
+            <Search className="h-4 w-4" />
+          </Button>
         </div>
-        <div className="flex gap-1">
-          {(['all', 'pending', 'returned'] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilterReturned(f)}
-              className={`px-3 py-2 rounded-lg text-xs font-medium ${
-                filterReturned === f ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
-              }`}
-            >
-              {f === 'all' ? 'همه' : f === 'pending' ? 'در امانت' : 'بازگردانده'}
-            </button>
-          ))}
-        </div>
+        <select
+          className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="">همه</option>
+          <option value="STORED">نگهداری</option>
+          <option value="RETURNED">عودت‌شده</option>
+        </select>
       </div>
 
-      {/* Add Button */}
+      {/* Add button */}
       <Button variant="secondary" className="w-full" onClick={() => setShowAdd(!showAdd)}>
-        <Plus className="h-4 w-4 ml-1" /> امانات جدید
+        <Plus className="h-4 w-4 ml-1" /> ثبت امانات جدید
       </Button>
 
-      {/* Add Form */}
       {showAdd && (
         <Card>
-          <CardContent className="p-4 space-y-2">
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                placeholder="نام سپارنده *"
-                value={newDepositor}
-                onChange={(e) => setNewDepositor(e.target.value)}
-              />
-              <input
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                placeholder="شماره تماس"
-                value={newPhone}
-                onChange={(e) => setNewPhone(e.target.value)}
-              />
-            </div>
+          <CardContent className="p-4 space-y-3">
             <input
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              placeholder="اقلام سپرده‌شده *"
-              value={newItems}
-              onChange={(e) => setNewItems(e.target.value)}
+              placeholder="نام امانت‌گیرنده"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
             />
             <div className="grid grid-cols-2 gap-2">
               <input
                 className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                placeholder="تعداد"
-                type="number"
-                value={newQuantity}
-                onChange={(e) => setNewQuantity(e.target.value)}
+                placeholder="کد ملی"
+                value={newNc}
+                onChange={(e) => setNewNc(e.target.value)}
               />
               <input
                 className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                placeholder="توضیحات"
-                value={newNote}
-                onChange={(e) => setNewNote(e.target.value)}
+                placeholder="تلفن"
+                value={newPhone}
+                onChange={(e) => setNewPhone(e.target.value)}
               />
             </div>
+            <div className="space-y-2">
+              <p className="text-sm font-medium">اقلام:</p>
+              {newItems.map((item, i) => (
+                <div key={i} className="flex gap-2">
+                  <input
+                    className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                    placeholder="عنوان قلم"
+                    value={item.title}
+                    onChange={(e) => {
+                      const updated = [...newItems]
+                      updated[i].title = e.target.value
+                      setNewItems(updated)
+                    }}
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    className="w-20 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                    value={item.quantity}
+                    onChange={(e) => {
+                      const updated = [...newItems]
+                      updated[i].quantity = Number(e.target.value) || 1
+                      setNewItems(updated)
+                    }}
+                  />
+                </div>
+              ))}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setNewItems([...newItems, { title: '', quantity: 1 }])}
+              >
+                <Plus className="h-4 w-4 ml-1" /> قلم جدید
+              </Button>
+            </div>
             <div className="flex gap-2">
-              <Button size="sm" onClick={addDeposit} disabled={!newDepositor.trim() || !newItems.trim()}>
-                ثبت امانت
+              <Button size="sm" onClick={handleAdd} disabled={saving}>
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'ثبت'}
               </Button>
               <Button size="sm" variant="outline" onClick={() => setShowAdd(false)}>
                 انصراف
@@ -235,62 +256,78 @@ export default function DepositsPage() {
         </Card>
       )}
 
-      {/* List */}
-      <div className="space-y-2">
-        {filtered.length === 0 ? (
-          <Card>
-            <CardContent className="p-6 text-center text-sm text-muted-foreground">
-              {search || filterReturned !== 'all' ? 'نتیجه‌ای یافت نشد.' : 'هنوز امانتی ثبت نشده است.'}
-            </CardContent>
-          </Card>
-        ) : (
-          filtered.map((d) => (
-            <Card key={d.id} className={d.returned ? 'opacity-70' : ''}>
+      {loading && (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      )}
+
+      {error && (
+        <Card>
+          <CardContent className="p-6 text-center">
+            <p className="text-sm text-red-500 mb-2">{error}</p>
+            <Button size="sm" onClick={fetchDeposits}>تلاش مجدد</Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {!loading && !error && (
+        <div className="space-y-3">
+          {deposits.map((dep) => (
+            <Card key={dep.id}>
               <CardContent className="p-4 space-y-2">
-                <div className="flex items-start gap-3">
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${d.returned ? 'bg-emerald-500/10' : 'bg-amber-500/10'}`}>
-                    <Package className={`h-5 w-5 ${d.returned ? 'text-emerald-500' : 'text-amber-500'}`} />
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10">
+                    <Package className="h-5 w-5 text-amber-500" />
                   </div>
                   <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="font-bold">{d.depositor}</p>
-                      {d.returned ? (
-                        <span className="text-xs font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                          بازگردانده شد
-                        </span>
-                      ) : (
-                        <span className="text-xs font-bold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full">
-                          در امانت
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground">{d.items} (×{d.quantity})</p>
-                    {d.phone && <p className="text-xs text-muted-foreground">📞 {d.phone}</p>}
-                    {d.note && <p className="text-xs text-muted-foreground">📝 {d.note}</p>}
+                    <p className="font-bold">{dep.depositorName}</p>
                     <p className="text-xs text-muted-foreground">
-                      {d.date} • {d.time}
-                      {d.returned && d.returnedDate && ` → بازگشت: ${d.returnedDate}`}
+                      رسید #{dep.receiptNumber} • {new Date(dep.storedAt).toLocaleDateString('fa-IR')}
                     </p>
                   </div>
+                  <span className={`text-xs px-2 py-1 rounded-full ${statusColor(dep.status)}`}>
+                    {statusLabel(dep.status)}
+                  </span>
                 </div>
-                <div className="flex gap-2 pt-2 border-t border-border/50">
-                  {!d.returned && (
-                    <Button size="sm" onClick={() => markReturned(d.id)}>
-                      <CheckCircle className="h-4 w-4 ml-1" /> بازگردانی
-                    </Button>
-                  )}
-                  <Button size="sm" variant="outline" onClick={() => handlePrint(d)}>
-                    <Printer className="h-4 w-4 ml-1" /> چاپ قبض
+                {dep.items.length > 0 && (
+                  <div className="text-xs text-muted-foreground space-y-1">
+                    {dep.items.map((item) => (
+                      <p key={item.id}>
+                        • {item.title} (×{item.quantity})
+                        {item.note ? ` — ${item.note}` : ''}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {dep.status === 'STORED' && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleReturn(dep.id)}
+                    disabled={returning === dep.id}
+                  >
+                    {returning === dep.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <>
+                        <CheckCircle className="h-4 w-4 ml-1" /> عودت
+                      </>
+                    )}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => removeDeposit(d.id)}>
-                    <X className="h-4 w-4 text-red-500" />
-                  </Button>
-                </div>
+                )}
               </CardContent>
             </Card>
-          ))
-        )}
-      </div>
+          ))}
+          {deposits.length === 0 && (
+            <Card>
+              <CardContent className="p-6 text-center text-sm text-muted-foreground">
+                اماناتی یافت نشد.
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
     </div>
   )
 }

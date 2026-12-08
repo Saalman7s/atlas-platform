@@ -10,6 +10,7 @@ const baseAuthOptions = createAuthOptions({
 
 export const authOptions: NextAuthOptions = {
   ...baseAuthOptions,
+  secret: process.env.NEXTAUTH_SECRET,
 }
 
 export default NextAuth(authOptions)
