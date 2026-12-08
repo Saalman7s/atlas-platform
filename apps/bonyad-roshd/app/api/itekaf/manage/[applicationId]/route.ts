@@ -11,14 +11,14 @@ export async function PATCH(request: Request, context: { params: Promise<{ appli
   const { applicationId } = await context.params
   const parsed = reviewSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || 'اطلاعات بررسی معتبر نیست.' }, { status: 422 })
-  const application = await db.itekafApplication.findFirst({
-    where: { id: applicationId, organizationId: manager.organizationId },
-    select: { id: true, programId: true, status: true, program: { select: { capacity: true } } },
-  })
-  if (!application) return NextResponse.json({ error: 'درخواست در مجموعهٔ جاری پیدا نشد.' }, { status: 404 })
-  if (application.status === 'CANCELLED') return NextResponse.json({ error: 'درخواست لغوشده قابل بررسی نیست.' }, { status: 409 })
   try {
     const updated = await db.$transaction(async (tx) => {
+      const application = await tx.itekafApplication.findFirst({
+        where: { id: applicationId, organizationId: manager.organizationId },
+        select: { id: true, programId: true, status: true, program: { select: { capacity: true } } },
+      })
+      if (!application) throw new Error('ITEKAF_APPLICATION_NOT_FOUND')
+      if (application.status === 'CANCELLED') throw new Error('ITEKAF_APPLICATION_CANCELLED')
       if (parsed.data.status === 'APPROVED' && application.program.capacity !== null) {
         const accepted = await tx.itekafApplication.count({ where: { programId: application.programId, status: 'APPROVED', id: { not: application.id } } })
         if (accepted >= application.program.capacity) throw new Error('ITEKAF_CAPACITY_REACHED')
@@ -31,6 +31,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ appli
     }, { isolationLevel: 'Serializable' })
     return NextResponse.json({ application: updated })
   } catch (error) {
+    if (error instanceof Error && error.message === 'ITEKAF_APPLICATION_NOT_FOUND') {
+      return NextResponse.json({ error: 'درخواست در مجموعهٔ جاری پیدا نشد.' }, { status: 404 })
+    }
+    if (error instanceof Error && error.message === 'ITEKAF_APPLICATION_CANCELLED') {
+      return NextResponse.json({ error: 'درخواست لغوشده قابل بررسی نیست.' }, { status: 409 })
+    }
     if (error instanceof Error && error.message === 'ITEKAF_CAPACITY_REACHED') {
       return NextResponse.json({ error: 'ظرفیت پذیرش تکمیل است؛ درخواست را در فهرست انتظار قرار دهید.' }, { status: 409 })
     }
