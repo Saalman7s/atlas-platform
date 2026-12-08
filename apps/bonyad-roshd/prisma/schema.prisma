@@ -773,6 +773,12 @@ enum GrowthClubMemberStatus {
   INACTIVE
 }
 
+enum GrowthClubRole {
+  MEMBER
+  MANAGER
+  OWNER
+}
+
 model GrowthTrack {
   id             String            @id @default(cuid())
   organizationId String
@@ -869,7 +875,7 @@ model GrowthClubMember {
   id       String                 @id @default(cuid())
   clubId   String
   userId   String
-  role     String                 @default("MEMBER")
+  role     GrowthClubRole         @default(MEMBER)
   status   GrowthClubMemberStatus @default(ACTIVE)
   joinedAt DateTime               @default(now())
 
