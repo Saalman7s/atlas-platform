@@ -125,9 +125,11 @@ export default function LoginPage() {
     <Card className="w-full border-0 shadow-none">
       <CardHeader className="text-center pb-2">
         <CardTitle className="text-xl">{step === 'phone' ? 'ورود / ثبت‌نام در رشدانه' : 'ورود با رمز عبور'}</CardTitle>
-        <p className="text-muted-foreground text-sm">
-          {step === 'phone' ? 'شمارهٔ موبایل را وارد کنید؛ اگر حساب داشته باشید رمز می‌گیریم، وگرنه کد ثبت‌نام می‌فرستیم.' : <>حساب <span dir="ltr" className="font-medium">{mobile}</span></>}
-        </p>
+        {step === 'phone' ? null : (
+          <p className="text-muted-foreground text-sm">
+            <>حساب <span dir="ltr" className="font-medium">{mobile}</span></>
+          </p>
+        )}
       </CardHeader>
       <CardContent>
         {error && (
