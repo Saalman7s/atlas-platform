@@ -14,24 +14,29 @@ function westernDigits(value: string) {
 
 export default function VerifyLoginOtpPage() {
   const router = useRouter()
-  const [mobile, setMobile] = useState('')
+  const [mobile, setMobile] = useState(() => {
+    if (typeof window === 'undefined') return ''
+    const fromUrl = new URLSearchParams(window.location.search).get('mobile')
+    if (fromUrl) return fromUrl
+    return sessionStorage.getItem('bonyad-signup-mobile') || ''
+  })
   const [code, setCode] = useState('')
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    let active = true
-    const storedMobile = sessionStorage.getItem('bonyad-signup-mobile')
+    if (mobile) {
+      sessionStorage.setItem('bonyad-signup-mobile', mobile)
+      return
+    }
+    const storedMobile = typeof window !== 'undefined' ? sessionStorage.getItem('bonyad-signup-mobile') : null
     if (!storedMobile) {
       router.replace('/login')
       return
     }
-    queueMicrotask(() => {
-      if (active) setMobile(storedMobile)
-    })
-    return () => { active = false }
-  }, [router])
+    setMobile(storedMobile)
+  }, [mobile, router])
 
   useEffect(() => {
     if (countdown <= 0) return

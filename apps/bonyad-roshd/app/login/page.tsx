@@ -80,7 +80,7 @@ export default function LoginPage() {
         return
       }
       sessionStorage.setItem('bonyad-signup-mobile', normalized)
-      router.push('/login/verify-otp')
+      router.push(`/login/verify-otp?mobile=${encodeURIComponent(normalized)}`)
     } catch {
       setError('ارتباط با سامانه برقرار نشد؛ دوباره تلاش کنید.')
     } finally {
