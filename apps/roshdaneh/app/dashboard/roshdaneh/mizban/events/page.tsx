@@ -3,41 +3,67 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
-import { Calendar, Plus, ChevronLeft, Play, Square, AlertCircle } from 'lucide-react'
+import { Calendar, ChevronLeft, Plus, Users, MapPin, Clock, CheckCircle, XCircle } from 'lucide-react'
 
 interface Event {
   id: string
-  name: string
-  startDate: string
-  endDate: string
+  title: string
+  date: string
+  time: string
+  location: string
   capacity: number
   registered: number
-  active: boolean
+  status: 'active' | 'completed' | 'cancelled'
 }
 
 const initialEvents: Event[] = [
-  { id: '1', name: 'اعتکاف تابستانی', startDate: '۱۵ تیر', endDate: '۱۸ تیر', capacity: 60, registered: 45, active: true },
-  { id: '2', name: 'اردوی پاییزی', startDate: '۲۰ مهر', endDate: '۲۲ مهر', capacity: 40, registered: 12, active: false },
-  { id: '3', name: 'کارگاه آموزشی', startDate: '۵ آبان', endDate: '۵ آبان', capacity: 30, registered: 28, active: false },
+  { id: '1', title: 'اعتکاف رمضان', date: '۲۰-۲۲ رمضان', time: '۲۰:۰۰', location: 'مسجد جامع', capacity: 50, registered: 42, status: 'active' },
+  { id: '2', title: 'اردوی تربیتی', date: '۲۵ تیر', time: '۰۸:۰۰', location: 'پارک شهر', capacity: 30, registered: 30, status: 'active' },
+  { id: '3', title: 'جلسهٔ هفتگی', date: '۱۸ تیر', time: '۱۸:۰۰', location: 'حسینیه', capacity: 20, registered: 18, status: 'completed' },
+  { id: '4', title: 'کلاس قرآن', date: '۱۰ تیر', time: '۱۶:۰۰', location: 'سالن اجتماعات', capacity: 25, registered: 0, status: 'cancelled' },
 ]
 
 export default function EventsPage() {
   const [events, setEvents] = useState(initialEvents)
   const [showAdd, setShowAdd] = useState(false)
-  const [newName, setNewName] = useState('')
-
-  const toggleActive = (id: string) => {
-    setEvents((e) => e.map((x) => (x.id === id ? { ...x, active: !x.active } : { ...x, active: false })))
-  }
+  const [newTitle, setNewTitle] = useState('')
+  const [newDate, setNewDate] = useState('')
+  const [newTime, setNewTime] = useState('')
+  const [newLocation, setNewLocation] = useState('')
+  const [newCapacity, setNewCapacity] = useState('')
 
   const addEvent = () => {
-    if (!newName.trim()) return
+    if (!newTitle.trim()) return
     setEvents((e) => [
+      { id: Date.now().toString(), title: newTitle.trim(), date: newDate.trim() || 'امروز', time: newTime.trim() || '00:00', location: newLocation.trim() || '-', capacity: parseInt(newCapacity) || 20, registered: 0, status: 'active' },
       ...e,
-      { id: Date.now().toString(), name: newName.trim(), startDate: '—', endDate: '—', capacity: 30, registered: 0, active: false },
     ])
-    setNewName('')
+    setNewTitle('')
+    setNewDate('')
+    setNewTime('')
+    setNewLocation('')
+    setNewCapacity('')
     setShowAdd(false)
+  }
+
+  const cancelEvent = (id: string) => {
+    setEvents((e) => e.map((x) => (x.id === id ? { ...x, status: 'cancelled' } : x)))
+  }
+
+  const completeEvent = (id: string) => {
+    setEvents((e) => e.map((x) => (x.id === id ? { ...x, status: 'completed' } : x)))
+  }
+
+  const statusLabel = (s: string) => {
+    if (s === 'active') return 'فعال'
+    if (s === 'completed') return 'تکمیل شده'
+    return 'لغو شده'
+  }
+
+  const statusColor = (s: string) => {
+    if (s === 'active') return 'bg-emerald-500/10 text-emerald-500'
+    if (s === 'completed') return 'bg-blue-500/10 text-blue-500'
+    return 'bg-red-500/10 text-red-500'
   }
 
   return (
@@ -56,58 +82,63 @@ export default function EventsPage() {
       {showAdd && (
         <Card>
           <CardContent className="p-4 space-y-2">
-            <input
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              placeholder="نام رویداد"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-            />
+            <input className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="عنوان رویداد *" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+            <div className="grid grid-cols-2 gap-2">
+              <input className="rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="تاریخ" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+              <input className="rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="ساعت" value={newTime} onChange={(e) => setNewTime(e.target.value)} />
+            </div>
+            <input className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="مکان" value={newLocation} onChange={(e) => setNewLocation(e.target.value)} />
+            <input className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="ظرفیت" type="number" value={newCapacity} onChange={(e) => setNewCapacity(e.target.value)} />
             <div className="flex gap-2">
-              <Button size="sm" onClick={addEvent}>
-                ایجاد
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setShowAdd(false)}>
-                انصراف
-              </Button>
+              <Button size="sm" onClick={addEvent} disabled={!newTitle.trim()}>ایجاد</Button>
+              <Button size="sm" variant="outline" onClick={() => setShowAdd(false)}>انصراف</Button>
             </div>
           </CardContent>
         </Card>
       )}
 
       <div className="space-y-3">
-        {events.map((ev) => (
-          <Card key={ev.id} className={ev.active ? 'border-emerald-500/50' : ''}>
+        {events.map((e) => (
+          <Card key={e.id} className={e.status === 'cancelled' ? 'opacity-60' : ''}>
             <CardContent className="p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold">{ev.name}</h3>
-                {ev.active && (
-                  <span className="text-xs font-bold text-emerald-500 bg-emerald-500/10 px-2 py-1 rounded-full">
-                    فعال
-                  </span>
-                )}
+              <div className="flex items-start gap-3">
+                <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${e.status === 'active' ? 'bg-emerald-500/10' : e.status === 'completed' ? 'bg-blue-500/10' : 'bg-red-500/10'}`}>
+                  <Calendar className={`h-6 w-6 ${e.status === 'active' ? 'text-emerald-500' : e.status === 'completed' ? 'text-blue-500' : 'text-red-500'}`} />
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-bold">{e.title}</h3>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${statusColor(e.status)}`}>
+                      {statusLabel(e.status)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
+                    <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {e.date}</span>
+                    <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {e.time}</span>
+                    <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {e.location}</span>
+                  </div>
+                </div>
               </div>
-              <p className="text-sm text-muted-foreground">
-                {ev.startDate} تا {ev.endDate}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                ثبت‌نام: {ev.registered}/{ev.capacity}
-              </p>
-              <div className="flex gap-2">
-                <Button size="sm" variant={ev.active ? 'outline' : 'primary'} onClick={() => toggleActive(ev.id)}>
-                  {ev.active ? (
-                    <>
-                      <Square className="h-3 w-3 ml-1" /> غیرفعال
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-3 w-3 ml-1" /> فعال‌سازی
-                    </>
-                  )}
-                </Button>
-                <Button size="sm" variant="secondary">
-                  جزئیات
-                </Button>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Users className="h-3 w-3" />
+                <span>{e.registered} / {e.capacity} ثبت‌نام</span>
               </div>
+              <div className="w-full bg-muted rounded-full h-2">
+                <div
+                  className={`h-2 rounded-full ${e.status === 'active' ? 'bg-emerald-500' : 'bg-muted-foreground'}`}
+                  style={{ width: `${(e.registered / e.capacity) * 100}%` }}
+                />
+              </div>
+              {e.status === 'active' && (
+                <div className="flex gap-2 pt-2 border-t border-border/50">
+                  <Button size="sm" onClick={() => completeEvent(e.id)}>
+                    <CheckCircle className="h-4 w-4 ml-1" /> تکمیل
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => cancelEvent(e.id)}>
+                    <XCircle className="h-4 w-4 ml-1" /> لغو
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         ))}
