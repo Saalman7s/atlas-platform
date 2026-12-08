@@ -20,8 +20,9 @@ export async function GET(req: NextRequest) {
       orderBy: { updatedAt: 'desc' },
     })
     return NextResponse.json({ entries })
-  } catch {
-    return NextResponse.json({ entries: [] })
+  } catch (e) {
+    console.error('library GET error', e)
+    return NextResponse.json({ error: 'خطا در بارگذاری کتابخانه' }, { status: 500 })
   }
 }
 

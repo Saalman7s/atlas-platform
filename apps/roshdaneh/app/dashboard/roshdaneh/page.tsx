@@ -140,9 +140,7 @@ export default function RoshdanehPage() {
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <span className={`text-xs font-bold ${feature.color}`}>
-                    {feature.badge}
-                  </span>
+                  <span className="text-[10px] text-muted-foreground">نمونه</span>
                   <ChevronLeft className="h-4 w-4 text-muted-foreground" />
                 </div>
               </CardContent>

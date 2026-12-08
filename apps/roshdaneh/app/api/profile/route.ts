@@ -32,7 +32,7 @@ export async function GET() {
     return NextResponse.json({ user })
   } catch (e) {
     console.error('profile GET error', e)
-    return NextResponse.json({ user: null }, { status: 200 })
+    return NextResponse.json({ error: 'خطا در بارگذاری پروفایل' }, { status: 500 })
   }
 }
 
