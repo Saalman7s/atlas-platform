@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
 
 type Comment = { id: string; content: string; createdAt: string; author: { id: string; name: string } }
@@ -21,27 +21,33 @@ export default function ExploreFeed({ viewerId, organizationName, isAdmin }: { v
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const feedRequestId = useRef(0)
 
   async function loadFeed(clubFilter = '', nextCursor?: string, append = false) {
+    const requestId = ++feedRequestId.current
     const params = new URLSearchParams()
     if (clubFilter) params.set('club', clubFilter)
     if (nextCursor) params.set('cursor', nextCursor)
     const response = await fetch(`/api/explore?${params}`)
+    if (requestId !== feedRequestId.current) return
     const body = await response.json()
     if (!response.ok) throw new Error(body.error || 'بارگذاری اکسپلور انجام نشد.')
-    setPosts((current) => append ? [...current, ...body.posts] : body.posts)
+    setPosts((current) => append
+      ? [...current, ...body.posts.filter((post: Post) => !current.some((item) => item.id === post.id))]
+      : body.posts)
     setClubs(body.clubs)
     setCursor(body.nextCursor)
   }
   useEffect(() => {
     let active = true
+    const requestId = ++feedRequestId.current
     fetch('/api/explore').then(async (response) => {
       const body = await response.json()
       if (!response.ok) throw new Error(body.error || 'بارگذاری اکسپلور انجام نشد.')
-      if (active) { setPosts(body.posts); setClubs(body.clubs); setCursor(body.nextCursor) }
-    }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'خطا در دریافت اکسپلور') })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
+      if (active && requestId === feedRequestId.current) { setPosts(body.posts); setClubs(body.clubs); setCursor(body.nextCursor) }
+    }).catch((cause) => { if (active && requestId === feedRequestId.current) setError(cause instanceof Error ? cause.message : 'خطا در دریافت اکسپلور') })
+      .finally(() => { if (active && requestId === feedRequestId.current) setLoading(false) })
+    return () => { active = false; feedRequestId.current += 1 }
   }, [])
 
   async function createPost(event: FormEvent<HTMLFormElement>) {
