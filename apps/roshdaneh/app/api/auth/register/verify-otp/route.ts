@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { db } from '@/bonyad/lib/db'
 import {
   issueRegistrationVerificationToken,
   normalizeDigits,
@@ -9,7 +9,7 @@ import {
   REGISTRATION_VERIFICATION_COOKIE,
   REGISTRATION_VERIFICATION_TTL_SECONDS,
   verifyRegistrationOtp,
-} from '@/lib/registration'
+} from '@/bonyad/lib/registration'
 
 export async function GET() {
   const cookieStore = await cookies()

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { normalizeMobile, sendRegistrationOtp } from '@/lib/registration'
+import { normalizeMobile, sendRegistrationOtp } from '@/bonyad/lib/registration'
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
