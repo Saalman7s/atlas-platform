@@ -5,7 +5,7 @@ import { ChangeEvent, FormEvent, useEffect, useState } from 'react'
 import { Alert, AlertDescription, Button, Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
 import { UserAvatar } from '@/components/ui/user-avatar'
 
-type Profile = { id: string; name: string; phone: string | null; bio: string | null; location: string | null; website: string | null; hasAvatar: boolean; organization: { id: string; name: string } | null; stats: { posts: number; clubs: number; likesReceived: number } }
+type Profile = { id: string; name: string; phone: string | null; bio: string | null; location: string | null; website: string | null; hasAvatar: boolean; organization: { id: string; name: string } | null; stats: { posts: number; clubs: number; likesReceived: number; assessmentsReviewed: number } }
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -72,7 +72,7 @@ export default function ProfilePage() {
       <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1 text-sm">شهر یا منطقه<input name="location" maxLength={100} defaultValue={profile.location || ''} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="space-y-1 text-sm">پیوند شخصی<input name="website" type="url" maxLength={200} defaultValue={profile.website || ''} className="h-10 w-full rounded-md border bg-background px-3" placeholder="https://example.com" /></label></div>
       <Button variant="primary" disabled={saving}>{saving ? 'در حال ذخیره…' : 'ذخیرهٔ پروفایل'}</Button>
     </form></CardContent></Card>
-    <Card><CardHeader><CardTitle className="text-base">فعالیت در رشدانه</CardTitle></CardHeader><CardContent className="grid grid-cols-3 gap-3 text-center"><div className="rounded-lg bg-muted/40 p-3"><p className="text-xl font-semibold">{profile.stats.posts}</p><p className="text-xs text-muted-foreground">نوشته</p></div><div className="rounded-lg bg-muted/40 p-3"><p className="text-xl font-semibold">{profile.stats.clubs}</p><p className="text-xs text-muted-foreground">باشگاه</p></div><div className="rounded-lg bg-muted/40 p-3"><p className="text-xl font-semibold">{profile.stats.likesReceived}</p><p className="text-xs text-muted-foreground">پسند دریافتی</p></div></CardContent></Card>
+    <Card><CardHeader><CardTitle className="text-base">فعالیت در رشدانه</CardTitle></CardHeader><CardContent className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4"><div className="rounded-lg bg-muted/40 p-3"><p className="text-xl font-semibold">{profile.stats.posts}</p><p className="text-xs text-muted-foreground">نوشته</p></div><div className="rounded-lg bg-muted/40 p-3"><p className="text-xl font-semibold">{profile.stats.clubs}</p><p className="text-xs text-muted-foreground">باشگاه</p></div><div className="rounded-lg bg-muted/40 p-3"><p className="text-xl font-semibold">{profile.stats.likesReceived}</p><p className="text-xs text-muted-foreground">پسند دریافتی</p></div><div className="rounded-lg bg-muted/40 p-3"><p className="text-xl font-semibold">{profile.stats.assessmentsReviewed}</p><p className="text-xs text-muted-foreground">ارزیابی بازبینی‌شده</p></div></CardContent></Card>
     <div><Link className="text-sm text-primary underline" href={`/dashboard/profile/${profile.id}`}>نمایش پروفایل در جمع</Link></div>
   </div>
 }
