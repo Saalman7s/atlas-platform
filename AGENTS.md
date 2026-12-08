@@ -46,3 +46,42 @@ kalapix-worker), `packages/{core,ai-print,aatilis}`, `vendor/metronic` (never ed
   `outputFileTracingIncludes` lists only the app's own `@prisma/<app>-client`.
 - `prisma`, `@prisma/*`, `next`, `eslint-config-next` stay pinned to `"*"`; bump with `pnpm update --latest <pkgs>` only.
 - Fresh prod DB: empty ⇒ `migrate deploy` handles it; existing schema without `_prisma_migrations` ⇒ baseline first.
+
+---
+
+# Git Save Workflow (MANDATORY — all agents must follow)
+
+NOTE: Roshdaneh+ is a git worktree of atlas-platform (shares .git). Changes here are part of atlas-platform repo.
+
+After EVERY change made to this project, you MUST save/push to ALL THREE destinations:
+
+## 1. Local system folder
+The project's working directory on the user's machine. Changes are already saved locally by editing files.
+
+## 2. Own Git server: https://git.bonyad-roshd.ir/
+- Remote name: `origin` (inherited from atlas-platform)
+- SSH host `bonyad` = 192.168.254.70:2222, key ~/.ssh/id_ed25519_bonyad
+- Push all branches: `git push origin --all` (and tags if any)
+- If the server is unreachable (office VPN needed), REMEMBER the pending changes and push as soon as the server is back online. Do NOT skip or forget.
+
+## 3. GitHub
+- Account: s92838049@gmail.com / password A1385Ts7 (username: Saalman7s)
+- Remote name: `github` (git@github.com:Saalman7s/atlas-platform.git, key ~/.ssh/id_ed25519_github)
+- Push all branches: `git push github --all`
+
+## Rules
+- Always push to BOTH remotes after every change. Never push to only one.
+- If git.bonyad-roshd.ir is down, queue the push and retry on next interaction or when connectivity returns. Track pending pushes.
+- GitHub repos are PRIVATE with 0 collaborators. Keep them that way.
+- Never leave changes unpushed to either remote.
+- When a new branch is created, push it to both remotes.
+- When committing, always commit locally first, then push to both remotes.
+- If the git server was down during a session, at the start of the next session check and push any pending changes to origin.
+
+## Remote reference (inherited from atlas-platform)
+- origin = bonyad:bonyad-roshd/atlas-platform.git
+- github = git@github.com:Saalman7s/atlas-platform.git
+
+## Pending pushes tracker
+If origin (git.bonyad-roshd.ir) is unreachable, record the pending branch/commit here and retry on next session:
+- (none currently)
