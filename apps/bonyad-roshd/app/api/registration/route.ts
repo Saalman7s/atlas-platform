@@ -4,6 +4,10 @@ import { z } from 'zod'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { isValidIranianNationalCode, normalizeIranianDigits } from '@/lib/iranian-identity'
+import { readFormDataWithLimit, RequestBodyTooLargeError } from '@/lib/form-data'
+
+const MAX_IDENTITY_DOCUMENT_BYTES = 5 * 1024 * 1024
+const MAX_REGISTRATION_BODY_BYTES = MAX_IDENTITY_DOCUMENT_BYTES + 128 * 1024
 
 const schema = z.object({
   organizationId: z.string().min(1),
@@ -34,10 +38,19 @@ export async function GET() {
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions)
   if (!session?.user?.id) return NextResponse.json({ error: 'UNAUTHENTICATED' }, { status: 401 })
-  const form = await request.formData().catch(() => null)
+  const contentLength = Number(request.headers.get('content-length'))
+  if (Number.isFinite(contentLength) && contentLength > MAX_REGISTRATION_BODY_BYTES) {
+    return NextResponse.json({ error: 'حجم فرم ثبت‌نام بیشتر از حد مجاز است.' }, { status: 413 })
+  }
+  let form: FormData | null = null
+  try {
+    form = await readFormDataWithLimit(request, MAX_REGISTRATION_BODY_BYTES)
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) return NextResponse.json({ error: 'حجم فرم ثبت‌نام بیشتر از حد مجاز است.' }, { status: 413 })
+  }
   if (!form) return NextResponse.json({ error: 'فرم درخواست قابل خواندن نیست.' }, { status: 400 })
   const file = form.get('identityDocument')
-  if (!(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024) {
+  if (!(file instanceof File) || file.size === 0 || file.size > MAX_IDENTITY_DOCUMENT_BYTES) {
     return NextResponse.json({ error: 'تصویر مدرک هویتی را با حجم حداکثر ۵ مگابایت انتخاب کنید.' }, { status: 422 })
   }
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
@@ -66,7 +79,7 @@ export async function POST(request: Request) {
   if (prior?.status === 'APPROVED') return NextResponse.json({ error: 'درخواست شما قبلاً تأیید شده است.' }, { status: 409 })
   if (prior?.status === 'PENDING') return NextResponse.json({ error: 'درخواست شما در حال بررسی است و فعلاً قابل ویرایش نیست.' }, { status: 409 })
   const birthDate = value.birthDate ? new Date(value.birthDate) : null
-  if (birthDate && Number.isNaN(birthDate.getTime())) return NextResponse.json({ error: 'تاریخ تولد معتبر نیست.' }, { status: 422 })
+  if (birthDate && (Number.isNaN(birthDate.getTime()) || birthDate > new Date())) return NextResponse.json({ error: 'تاریخ تولد معتبر نیست.' }, { status: 422 })
   const { consent: _consent, ...applicationData } = value
   const application = await db.registrationApplication.upsert({
     where: { userId: session.user.id },
