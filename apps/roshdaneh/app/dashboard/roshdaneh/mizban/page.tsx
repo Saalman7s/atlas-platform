@@ -13,6 +13,13 @@ import {
   UserCheck,
   ClipboardList,
   ChevronLeft,
+  Package,
+  Scan,
+  Building2,
+  Star,
+  Building,
+  Shield,
+  Car,
 } from 'lucide-react'
 
 const features = [
@@ -24,6 +31,13 @@ const features = [
   { title: 'گزارش‌ها', desc: 'گزارش‌ها و آمار', icon: BarChart3, href: '/dashboard/roshdaneh/mizban/reports', color: 'text-rose-500', bg: 'bg-rose-500/10' },
   { title: 'ثبت‌نام عمومی', desc: 'فرم ثبت‌نام عمومی', icon: ClipboardList, href: '/dashboard/roshdaneh/mizban/register', color: 'text-indigo-500', bg: 'bg-indigo-500/10' },
   { title: 'تنظیمات', desc: 'تنظیمات سامانه', icon: Settings, href: '/dashboard/roshdaneh/mizban/settings', color: 'text-gray-500', bg: 'bg-gray-500/10' },
+  { title: 'امانات', desc: 'ثبت قبض امانت', icon: Package, href: '/dashboard/roshdaneh/mizban/deposits', color: 'text-orange-500', bg: 'bg-orange-500/10' },
+  { title: 'تردد', desc: 'ثبت ورود و خروج', icon: Scan, href: '/dashboard/roshdaneh/mizban/gate', color: 'text-teal-500', bg: 'bg-teal-500/10' },
+  { title: 'بخش‌های خادمان', desc: 'مدیریت بخش‌ها', icon: Building2, href: '/dashboard/roshdaneh/mizban/khadem-departments', color: 'text-violet-500', bg: 'bg-violet-500/10' },
+  { title: 'نظرسنجی', desc: 'نتایج نظرسنجی', icon: Star, href: '/dashboard/roshdaneh/mizban/survey', color: 'text-yellow-500', bg: 'bg-yellow-500/10' },
+  { title: 'مستأجرها', desc: 'مدیریت مستأجرها', icon: Building, href: '/dashboard/roshdaneh/mizban/tenants', color: 'text-pink-500', bg: 'bg-pink-500/10' },
+  { title: 'کاربران', desc: 'مدیریت کاربران', icon: Shield, href: '/dashboard/roshdaneh/mizban/users', color: 'text-red-500', bg: 'bg-red-500/10' },
+  { title: 'وسایل نقلیه', desc: 'جستجوی خودرو', icon: Car, href: '/dashboard/roshdaneh/mizban/vehicles', color: 'text-slate-500', bg: 'bg-slate-500/10' },
 ]
 
 export default function MizbanPage() {
