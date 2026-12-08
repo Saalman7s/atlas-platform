@@ -65,10 +65,22 @@ export default function LoginPage() {
         return
       }
       if (identifyBody.exists) {
-        router.push(`/login/forgot-password?mobile=${encodeURIComponent(normalized)}`)
+        await sendLoginOtp(normalized)
         return
       }
 
+      await sendLoginOtp(normalized)
+    } catch {
+      setError('ارتباط با سامانه برقرار نشد؛ دوباره تلاش کنید.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function sendLoginOtp(normalized: string) {
+    setError('')
+    setLoading(true)
+    try {
       const response = await fetch('/api/auth/register/otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -154,6 +166,7 @@ export default function LoginPage() {
             <div className="text-center">
               <Link href={`/login/forgot-password?mobile=${encodeURIComponent(mobile)}`} className="text-sm text-primary hover:underline">فراموشی رمز عبور</Link>
             </div>
+            <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={() => void sendLoginOtp(mobile)}>ورود با کد یکبارمصرف بله</Button>
             <Button type="button" variant="ghost" className="w-full" disabled={loading} onClick={backToPhone}>بازگشت و انتخاب روش دیگر</Button>
           </form>
         )}

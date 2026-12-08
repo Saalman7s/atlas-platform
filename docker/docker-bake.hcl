@@ -187,6 +187,21 @@ target "mizban" {
   cache-to   = ["type=local,dest=.buildcache/mizban,mode=min"]
 }
 
+# Bonyad Roshd unified platform Next.js app
+target "bonyad-roshd" {
+  inherits   = ["common"]
+  dockerfile = "docker/prod/Dockerfile"
+  tags = [
+    "${REGISTRY}/bonyad-roshd:${TAG}",
+    "${REGISTRY}/bonyad-roshd:latest"
+  ]
+  args = {
+    APP_NAME = "bonyad-roshd"
+  }
+  cache-from = ["type=local,src=.buildcache/bonyad-roshd"]
+  cache-to   = ["type=local,dest=.buildcache/bonyad-roshd,mode=min"]
+}
+
 # Vakil-Yar / «وکالت خانه» — law-office platform Next.js app.
 # Schema dir matches APP_NAME exactly, so PRISMA_APP is left at its default.
 target "vakil-yar" {

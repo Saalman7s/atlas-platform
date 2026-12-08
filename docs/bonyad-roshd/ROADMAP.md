@@ -10,7 +10,7 @@
 | ۱ | احراز هویت و tenant | ✅ انجام‌شده در توسعه | login، عضویت سازمانی، انتخاب امن tenant، پوستهٔ موبایل و مدیریت اعضا آماده؛ migration روی DB توسعه اجرا و backfill بررسی شد |
 | ۲ | ماژول hosting (`apps/mizban` → `packages/features/hosting`) | ✅ فاز نخست | قرارداد، scope خالص، role mapping، provider/switcher، gallery و CRUD عضویت در Mizban/Bonyad پیاده شده |
 | ۳ | فیچرهای سامانهٔ یکپارچه | 🟡 شروع شده | نخستین جریان دامنه: ثبت‌نام پایه، درخواست عضویت/امکانات ویژه و مسیر اعتکاف؛ دامنه‌های بعدی از سند مرجع استخراج می‌شوند |
-| ۴ | استقرار روی LXC `services` | 🔴 شروع نشده | deploy-kit میزبان، compose، `auto_deploy` |
+| ۴ | استقرار روی LXC `services` | 🟡 آماده‌سازی | prod compose profile، build target و migration entrypoint آماده؛ rollout، secrets، backup و `auto_deploy` هنوز نیازمند دسترسی محیط هستند |
 
 ## کار بعدی (Next)
 
