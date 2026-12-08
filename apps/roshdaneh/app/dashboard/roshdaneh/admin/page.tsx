@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { Card, CardContent, Button } from '@atlas/ui'
+import { Card, CardContent, Button, Input } from '@atlas/ui'
 import {
   Shield,
   Users,
@@ -16,55 +16,103 @@ import {
   FileText,
   UserCheck,
   UserPlus,
+  Loader2,
+  Ban,
+  Trash2,
+  Eye,
 } from 'lucide-react'
 
-interface PendingReg {
+interface AdminUser {
   id: string
-  name: string
   username: string
+  email: string
+  displayName: string | null
+  phone: string | null
   role: string
-  phone: string
-  nationalCode: string
+  requestedRole: string
+  approvalStatus: string
+  accountStatus: string
+  isSuperuser: boolean
+  profileData: any
+  createdAt: string
 }
 
-const pendingRegs: PendingReg[] = [
-  { id: '1', name: 'رضا احمدی', username: 'reza_a', role: 'متربی', phone: '09121234567', nationalCode: '1234567890' },
-  { id: '2', name: 'زهرا حسینی', username: 'zahra_h', role: 'عضو', phone: '09129876543', nationalCode: '0987654321' },
-]
-
-const members = [
-  { name: 'علی رضایی', present: true },
-  { name: 'فاطمه محمدی', present: false },
-  { name: 'حسین کریمی', present: true },
-  { name: 'مریم احمدی', present: true },
-]
-
 export default function AdminPage() {
-  const [regs, setRegs] = useState<PendingReg[]>(pendingRegs)
-  const [membersList, setMembersList] = useState(members)
+  const [users, setUsers] = useState<AdminUser[]>([])
+  const [loading, setLoading] = useState(true)
+  const [message, setMessage] = useState('')
   const [announceText, setAnnounceText] = useState('')
   const [showAnnounce, setShowAnnounce] = useState(false)
-  const [message, setMessage] = useState('')
 
-  const approve = (id: string) => {
-    setRegs((r) => r.filter((x) => x.id !== id))
+  const load = async () => {
+    setLoading(true)
+    try {
+      const res = await fetch('/api/admin/users')
+      const d = await res.json()
+      setUsers(d.users ?? [])
+    } catch {
+      setUsers([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { load() }, [])
+
+  const regs = users.filter((u) => u.approvalStatus === 'pending')
+  const members = users.filter((u) => u.approvalStatus === 'approved')
+
+  const approve = async (id: string) => {
+    await fetch('/api/admin/users', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, approvalStatus: 'approved' }),
+    })
     setMessage('درخواست تأیید شد.')
+    load()
   }
 
-  const reject = (id: string) => {
-    setRegs((r) => r.filter((x) => x.id !== id))
+  const reject = async (id: string) => {
+    await fetch('/api/admin/users', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, approvalStatus: 'rejected' }),
+    })
     setMessage('درخواست رد شد.')
+    load()
   }
 
-  const sendAnnounce = () => {
+  const toggleBlock = async (u: AdminUser) => {
+    await fetch('/api/admin/users', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: u.id, accountStatus: u.accountStatus === 'blocked' ? 'active' : 'blocked' }),
+    })
+    load()
+  }
+
+  const deleteUser = async (id: string) => {
+    if (!confirm('حذف شود؟')) return
+    await fetch(`/api/admin/users?id=${id}`, { method: 'DELETE' })
+    load()
+  }
+
+  const sendAnnounce = async () => {
     if (!announceText.trim()) return
+    try {
+      await fetch('/api/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'اطلاعیه', body: announceText.trim() }),
+      })
+    } catch {}
     setMessage('اطلاعیه ارسال شد.')
     setAnnounceText('')
     setShowAnnounce(false)
   }
 
   const exportCsv = () => {
-    const csv = regs.map((r) => `${r.name},${r.username},${r.role},${r.phone}`).join('\n')
+    const csv = regs.map((r) => `${r.displayName ?? r.username},${r.username},${r.role},${r.phone ?? ''}`).join('\n')
     const blob = new Blob([csv], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -91,15 +139,13 @@ export default function AdminPage() {
       <div className="grid grid-cols-3 gap-2">
         <Card>
           <CardContent className="p-3 text-center">
-            <p className="text-2xl font-black text-emerald-500">{membersList.length}</p>
+            <p className="text-2xl font-black text-emerald-500">{members.length}</p>
             <p className="text-xs text-muted-foreground">اعضا</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-3 text-center">
-            <p className="text-2xl font-black text-cyan-500">
-              {membersList.filter((m) => m.present).length}
-            </p>
+            <p className="text-2xl font-black text-cyan-500">{members.length}</p>
             <p className="text-xs text-muted-foreground">حاضر امروز</p>
           </CardContent>
         </Card>
@@ -186,6 +232,18 @@ export default function AdminPage() {
             </CardContent>
           </Card>
         </Link>
+
+        <Link href="/dashboard/admin/users">
+          <Card className="cursor-pointer hover:shadow-md">
+            <CardContent className="flex items-center gap-4 p-4">
+              <Users className="h-5 w-5 text-blue-500" />
+              <div className="flex-1">
+                <h3 className="font-bold">مدیریت کاربران</h3>
+                <p className="text-xs text-muted-foreground">مشاهده، تأیید، رد، مسدود و حذف</p>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
       </div>
 
       {/* Pending Registrations */}
@@ -201,73 +259,78 @@ export default function AdminPage() {
             <Download className="h-4 w-4" />
           </Button>
         </div>
-        {regs.length === 0 ? (
+        {loading && (
+          <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
+        )}
+        {!loading && regs.length === 0 && (
           <Card>
             <CardContent className="p-4 text-center text-sm text-muted-foreground">
               درخواست ثبت‌نامی در انتظار بررسی نیست.
             </CardContent>
           </Card>
-        ) : (
-          regs.map((r) => (
-            <Card key={r.id}>
-              <CardContent className="p-4 space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500/10 text-amber-500">
-                    <UserPlus className="h-5 w-5" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-bold">{r.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      @{r.username} • {r.role}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-xs text-muted-foreground space-y-1">
-                  <p>تلفن: {r.phone}</p>
-                  <p>کد ملی: {r.nationalCode}</p>
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" className="flex-1" onClick={() => approve(r.id)}>
-                    <CheckCircle className="h-4 w-4 ml-1" /> تأیید
-                  </Button>
-                  <Button size="sm" variant="outline" className="flex-1 text-red-500" onClick={() => reject(r.id)}>
-                    <XCircle className="h-4 w-4 ml-1" /> رد
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))
         )}
+        {!loading && regs.map((r) => (
+          <Card key={r.id}>
+            <CardContent className="p-4 space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500/10 text-amber-500">
+                  <UserPlus className="h-5 w-5" />
+                </div>
+                <div className="flex-1">
+                  <p className="font-bold">{r.displayName ?? r.username}</p>
+                  <p className="text-xs text-muted-foreground">
+                    @{r.username} • {r.requestedRole}
+                  </p>
+                </div>
+              </div>
+              <div className="text-xs text-muted-foreground space-y-1">
+                <p>تلفن: {r.phone ?? '-'}</p>
+                {r.profileData?.nationalCode && <p>کد ملی: {r.profileData.nationalCode}</p>}
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" className="flex-1" onClick={() => approve(r.id)}>
+                  <CheckCircle className="h-4 w-4 ml-1" /> تأیید
+                </Button>
+                <Button size="sm" variant="outline" className="flex-1 text-red-500" onClick={() => reject(r.id)}>
+                  <XCircle className="h-4 w-4 ml-1" /> رد
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       {/* Members Management */}
       <div className="space-y-2">
         <h2 className="text-lg font-bold px-1">اعضای باشگاه</h2>
-        {membersList.length === 0 ? (
+        {loading && (
+          <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
+        )}
+        {!loading && members.length === 0 && (
           <Card>
             <CardContent className="p-4 text-center text-sm text-muted-foreground">
               هنوز عضوی ثبت نشده است.
             </CardContent>
           </Card>
-        ) : (
-          membersList.map((m, i) => (
-            <Card key={i}>
-              <CardContent className="flex items-center gap-3 p-4">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500 text-sm font-bold">
-                  {m.name.charAt(0)}
-                </div>
-                <span className="flex-1 font-medium">{m.name}</span>
-                <span
-                  className={`text-xs font-bold px-2 py-1 rounded-full ${
-                    m.present ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'
-                  }`}
-                >
-                  {m.present ? 'حاضر' : 'غایب'}
-                </span>
-              </CardContent>
-            </Card>
-          ))
         )}
+        {!loading && members.map((m) => (
+          <Card key={m.id} className={m.accountStatus === 'blocked' ? 'opacity-60' : ''}>
+            <CardContent className="flex items-center gap-3 p-4">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500 text-sm font-bold">
+                {(m.displayName ?? m.username).charAt(0)}
+              </div>
+              <span className="flex-1 font-medium">{m.displayName ?? m.username}</span>
+              <div className="flex gap-1">
+                <Button size="sm" variant="ghost" onClick={() => toggleBlock(m)}>
+                  <Ban className="h-4 w-4" />
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => deleteUser(m.id)}>
+                  <Trash2 className="h-4 w-4 text-red-500" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       {/* Discounts */}
