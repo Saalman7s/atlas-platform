@@ -26,6 +26,11 @@ model Organization {
   memberships              OrganizationMembership[]
   registrationApplications RegistrationApplication[]
   hostingTenant            Tenant?
+  growthTracks             GrowthTrack[]
+  growthEnrollments        GrowthEnrollment[]
+  growthClubs              GrowthClub[]
+  itekafPrograms           ItekafProgram[]
+  itekafApplications        ItekafApplication[]
 }
 
 model User {
@@ -46,6 +51,9 @@ model User {
   organization            Organization?            @relation(fields: [organizationId], references: [id])
   memberships             OrganizationMembership[]
   registrationApplication RegistrationApplication?
+  growthEnrollments       GrowthEnrollment[]
+  growthClubMemberships   GrowthClubMember[]
+  itekafApplications      ItekafApplication[]
 
   @@index([organizationId])
   @@index([role])
@@ -68,6 +76,66 @@ enum RegistrationStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+enum ItekafProgramStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  COMPLETED
+}
+
+enum ItekafApplicationStatus {
+  PENDING
+  APPROVED
+  WAITLISTED
+  REJECTED
+  CANCELLED
+}
+
+/// A real, organization-scoped registration window for an Itekaf event.
+model ItekafProgram {
+  id             String             @id @default(cuid())
+  organizationId String
+  slug           String
+  title          String
+  description    String?
+  location       String?
+  startsAt       DateTime
+  endsAt         DateTime
+  registrationOpensAt DateTime
+  registrationClosesAt DateTime
+  capacity       Int?
+  status         ItekafProgramStatus @default(DRAFT)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  applications ItekafApplication[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status, registrationOpensAt, registrationClosesAt])
+}
+
+model ItekafApplication {
+  id             String                   @id @default(cuid())
+  organizationId String
+  programId      String
+  userId         String
+  status         ItekafApplicationStatus  @default(PENDING)
+  answers        Json                     @default("{}")
+  reviewNote     String?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  program      ItekafProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([programId, userId])
+  @@index([organizationId, status, createdAt])
 }
 
 model RegistrationApplication {
@@ -664,4 +732,150 @@ model EventIssue {
   event Event @relation(fields: [eventId], references: [id])
 
   @@index([tenantId, status])
+}
+
+// ─── رشدانه+ ────────────────────────────────────────────────────────────────
+// لایهٔ رشد، مسیرهای یادگیری و باشگاه‌های جامعهٔ رشدانه؛ tenant = organizationId.
+
+enum GrowthLevel {
+  FOUNDATION
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum GrowthTrackStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum GrowthEnrollmentStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+enum GrowthStepStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum GrowthClubStatus {
+  OPEN
+  FULL
+  CLOSED
+}
+
+enum GrowthClubMemberStatus {
+  REQUESTED
+  ACTIVE
+  INACTIVE
+}
+
+model GrowthTrack {
+  id             String            @id @default(cuid())
+  organizationId String
+  slug           String
+  title          String
+  summary        String
+  description    String?
+  level          GrowthLevel       @default(FOUNDATION)
+  status         GrowthTrackStatus @default(PUBLISHED)
+  icon           String?
+  order          Int               @default(0)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  steps        GrowthStep[]
+  enrollments  GrowthEnrollment[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status, order])
+}
+
+model GrowthStep {
+  id          String  @id @default(cuid())
+  trackId     String
+  title       String
+  description String?
+  order       Int     @default(0)
+  points      Int     @default(10)
+
+  track    GrowthTrack          @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  progress GrowthStepProgress[]
+
+  @@unique([trackId, order])
+}
+
+model GrowthEnrollment {
+  id             String               @id @default(cuid())
+  organizationId String
+  trackId        String
+  userId         String
+  status         GrowthEnrollmentStatus @default(ACTIVE)
+  points         Int                  @default(0)
+  startedAt      DateTime             @default(now())
+  completedAt    DateTime?
+  updatedAt      DateTime             @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  track        GrowthTrack          @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stepProgress GrowthStepProgress[]
+
+  @@unique([trackId, userId])
+  @@index([organizationId, userId, status])
+}
+
+model GrowthStepProgress {
+  id           String           @id @default(cuid())
+  enrollmentId String
+  stepId       String
+  status       GrowthStepStatus @default(PENDING)
+  completedAt  DateTime?
+  note         String?
+
+  enrollment GrowthEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  step       GrowthStep       @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, stepId])
+}
+
+model GrowthClub {
+  id             String           @id @default(cuid())
+  organizationId String
+  slug           String
+  name           String
+  summary        String
+  description    String?
+  category       String           @default("GENERAL")
+  capacity       Int?
+  meetingDay     String?
+  status         GrowthClubStatus @default(OPEN)
+  icon           String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      GrowthClubMember[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status])
+}
+
+model GrowthClubMember {
+  id       String                 @id @default(cuid())
+  clubId   String
+  userId   String
+  role     String                 @default("MEMBER")
+  status   GrowthClubMemberStatus @default(ACTIVE)
+  joinedAt DateTime               @default(now())
+
+  club GrowthClub @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([clubId, userId])
+  @@index([userId, status])
 }
