@@ -108,6 +108,36 @@ export async function sendRegistrationOtp(mobile: string): Promise<{ ok: true } 
   }
 }
 
+export async function sendPasswordResetOtp(mobile: string): Promise<{ ok: true } | { ok: false; status: 429 | 502 | 503; message: string }> {
+  const config = smsConfigManager.getAppConfig('bonyad-roshd')
+  if (!config) return { ok: false, status: 503, message: 'پیکربندی سرویس ارسال کد تأیید پیدا نشد.' }
+  if (!config.devMode && (!config.apiKey || !config.botId)) {
+    return { ok: false, status: 503, message: 'کلید دسترسی و شناسهٔ ربات سفیر بله تنظیم نشده‌اند.' }
+  }
+
+  const recent = await db.oTP.count({ where: { mobile, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } } })
+  if (recent >= MAX_OTP_PER_HOUR) return { ok: false, status: 429, message: 'درخواست‌های این شماره بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.' }
+
+  const code = String(randomInt(100000, 1000000))
+  const expiresAt = new Date(Date.now() + OTP_LIFETIME_MS)
+  await db.oTP.create({ data: { mobile, code, expiresAt } })
+
+  if (config.devMode) {
+    console.info(`[bonyad-roshd][otp][dev] ${mobile}: ${code}`)
+    return { ok: true }
+  }
+
+  try {
+    const provider = createAppSMSProvider('bonyad-roshd')
+    if (!provider) return { ok: false, status: 503, message: 'سرویس سفیر بله در دسترس نیست.' }
+    const result = await provider.sendOTP({ mobile, code })
+    if (!result.success) return { ok: false, status: 502, message: result.error || 'ارسال کد از طریق بله انجام نشد.' }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, status: 503, message: error instanceof Error ? error.message : 'پیکربندی سفیر بله معتبر نیست.' }
+  }
+}
+
 export async function verifyRegistrationOtp(mobile: string, code: string) {
   const otp = await db.oTP.findFirst({ where: { mobile, isUsed: false }, orderBy: { createdAt: 'desc' } })
   if (!otp) return { ok: false as const, message: 'کد معتبر پیدا نشد؛ کد تازه بگیرید.' }
@@ -118,4 +148,19 @@ export async function verifyRegistrationOtp(mobile: string, code: string) {
     return { ok: false as const, message: 'کد واردشده درست نیست.' }
   }
   return { ok: true as const, otpId: otp.id }
+}
+
+
+export async function verifyPasswordResetOtp(mobile: string, code: string) {
+  const otp = await db.oTP.findFirst({ where: { mobile, isUsed: false }, orderBy: { createdAt: 'desc' } })
+  if (!otp) return { ok: false as const, message: 'کد معتبر پیدا نشد؛ کد تازه بگیرید.' }
+  if (otp.expiresAt < new Date()) return { ok: false as const, message: 'مهلت کد پایان یافته؛ کد تازه بگیرید.' }
+  if (otp.attempts >= MAX_OTP_ATTEMPTS) return { ok: false as const, message: 'تعداد تلاش‌ها تمام شده؛ کد تازه بگیرید.' }
+  if (otp.code !== code) {
+    await db.oTP.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } })
+    return { ok: false as const, message: 'کد واردشده درست نیست.' }
+  }
+  await db.oTP.update({ where: { id: otp.id }, data: { isUsed: true } })
+  const resetToken = issuePasswordResetToken(mobile, otp.id)
+  return { ok: true as const, resetToken }
 }
