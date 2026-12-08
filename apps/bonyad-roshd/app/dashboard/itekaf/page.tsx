@@ -47,8 +47,19 @@ export default function ItekafPage() {
     const body = await response.json().catch(() => ({}))
     setBusy('')
     if (!response.ok) return setError(body.error || 'ثبت درخواست انجام نشد.')
-    setApplications((items) => [...items, { programId, status: body.application.status, reviewNote: null }])
+    setApplications((items) => items.some((item) => item.programId === programId)
+      ? items.map((item) => item.programId === programId ? { ...item, status: body.application.status, reviewNote: null } : item)
+      : [...items, { programId, status: body.application.status, reviewNote: null }])
     setSuccess(body.application.status === 'WAITLISTED' ? 'ظرفیت تکمیل است؛ درخواست شما در فهرست انتظار قرار گرفت.' : 'درخواست شما برای بررسی ثبت شد.')
+  }
+
+  async function cancel(programId: string) {
+    if (!window.confirm('درخواست ثبت‌نام شما لغو شود؟')) return
+    const response = await fetch(`/api/itekaf/applications/${programId}`, { method: 'DELETE' })
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) return setError(body.error || 'لغو درخواست انجام نشد.')
+    setApplications((items) => items.map((item) => item.programId === programId ? { ...item, status: 'CANCELLED', reviewNote: null } : item))
+    setSuccess('درخواست ثبت‌نام لغو شد؛ اگر مهلت باز باشد می‌توانید دوباره درخواست دهید.')
   }
 
   if (loading) return <p className="p-6 text-sm text-muted-foreground">در حال دریافت برنامه‌های اعتکاف…</p>
@@ -61,16 +72,19 @@ export default function ItekafPage() {
       const application = applications.find((item) => item.programId === program.id)
       const open = program.registrationOpen
       let applicationPanel: React.ReactNode
-      if (application) {
+      if (application && application.status !== 'CANCELLED') {
         applicationPanel = <div className="rounded-lg border p-4"><p>وضعیت درخواست: <strong>{statusLabel[application.status] || application.status}</strong></p>{application.reviewNote && <p className="mt-1">یادداشت مسئول ثبت‌نام: {application.reviewNote}</p>}</div>
+        if (['PENDING', 'WAITLISTED', 'APPROVED'].includes(application.status)) {
+          applicationPanel = <div className="space-y-3 rounded-lg border p-4"><div><p>وضعیت درخواست: <strong>{statusLabel[application.status] || application.status}</strong></p>{application.reviewNote && <p className="mt-1">یادداشت مسئول ثبت‌نام: {application.reviewNote}</p>}</div><Button variant="outline" size="sm" onClick={() => cancel(program.id)}>لغو درخواست</Button></div>
+        }
       } else if (open) {
-        applicationPanel = <form onSubmit={(event) => apply(event, program.id)} className="space-y-4 rounded-lg border p-4">
+        applicationPanel = <div className="space-y-3">{application?.status === 'CANCELLED' && <p className="rounded-lg border p-3 text-sm text-muted-foreground">درخواست قبلی لغو شده است.</p>}<form onSubmit={(event) => apply(event, program.id)} className="space-y-4 rounded-lg border p-4">
           <h2 className="font-medium">فرم درخواست حضور</h2>
           <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1 text-sm">شمارهٔ تماس ضروری<input required minLength={10} maxLength={15} inputMode="tel" value={emergencyContact} onChange={(event) => setEmergencyContact(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={firstParticipation} onChange={(event) => setFirstParticipation(event.target.checked)} />این نخستین تجربهٔ اعتکاف من است</label></div>
           <label className="block space-y-1 text-sm">نکتهٔ پزشکی یا نیاز ویژه (اختیاری)<textarea maxLength={500} rows={3} value={healthNotes} onChange={(event) => setHealthNotes(event.target.value)} className="w-full rounded-md border bg-background p-3" /></label>
           <label className="flex items-start gap-2 text-sm leading-6"><input type="checkbox" name="commitments" required className="mt-1" /><span>شرایط حضور و پیگیری مسئولان برنامه را می‌پذیرم. ارسال درخواست به‌تنهایی به معنی پذیرش قطعی نیست.</span></label>
           <Button type="submit" variant="primary" disabled={!!busy}>{busy === program.id ? 'در حال ثبت…' : 'ثبت درخواست اعتکاف'}</Button>
-        </form>
+        </form></div>
       } else {
         applicationPanel = <p className="rounded-lg border p-4 text-muted-foreground">{program.registrationClosed ? 'مهلت ثبت‌نام به پایان رسیده است.' : 'ثبت‌نام این برنامه هنوز آغاز نشده است.'}</p>
       }

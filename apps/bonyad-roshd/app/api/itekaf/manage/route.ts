@@ -16,6 +16,7 @@ const programSchema = z.object({
   status: z.enum(['DRAFT', 'OPEN', 'CLOSED']),
 }).refine((value) => new Date(value.startsAt) < new Date(value.endsAt), { message: 'زمان پایان برنامه باید پس از شروع باشد.' })
   .refine((value) => new Date(value.registrationOpensAt) < new Date(value.registrationClosesAt), { message: 'بازهٔ ثبت‌نام معتبر نیست.' })
+  .refine((value) => new Date(value.registrationClosesAt) <= new Date(value.startsAt), { message: 'ثبت‌نام باید پیش از شروع برنامه بسته شود.' })
 
 export async function GET() {
   const manager = await getItekafManagerScope()
