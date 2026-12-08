@@ -1,61 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { mizbanDb } from '@/lib/mizban-db'
+import { Role } from '@/lib/mizban-db'
+import { getTenantScope } from '@/lib/tenant-scope'
+import { updateSettingsSchema } from '@/lib/validations/settings'
+import { getSettings, updateSettings } from '@/lib/services/settings-service'
 
-export async function GET(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  try {
-    const tenant = await mizbanDb.tenant.findFirst({ include: { settings: true } })
-    if (!tenant) return NextResponse.json({ tenant: null, settings: null })
-
-    return NextResponse.json({
-      tenant: { id: tenant.id, name: tenant.name, city: tenant.city, venueType: tenant.venueType, active: tenant.active },
-      settings: tenant.settings,
-    })
-  } catch (e) {
-    console.error('Settings fetch error:', e)
-    return NextResponse.json({ error: 'unavailable' }, { status: 503 })
+export async function GET() {
+  const { user, tenantId } = await getTenantScope()
+  if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
+  if (user.role !== Role.ADMIN && user.role !== Role.SUPERADMIN) {
+    return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
   }
+
+  const settings = await getSettings(tenantId)
+  return NextResponse.json({ success: true, data: settings })
 }
 
 export async function PATCH(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  try {
-    const body = await req.json()
-    const tenant = await mizbanDb.tenant.findFirst()
-    if (!tenant) return NextResponse.json({ error: 'tenant not found' }, { status: 400 })
-
-    const { venueName, enableDeposits, enableSurvey, enableCameraScan, maleCapacity, femaleCapacity } = body
-
-    const settings = await mizbanDb.tenantSettings.upsert({
-      where: { tenantId: tenant.id },
-      create: {
-        tenantId: tenant.id,
-        venueName: venueName ?? tenant.name,
-        enableDeposits: enableDeposits ?? true,
-        enableSurvey: enableSurvey ?? true,
-        enableCameraScan: enableCameraScan ?? false,
-        maleCapacity: maleCapacity ?? null,
-        femaleCapacity: femaleCapacity ?? null,
-      },
-      update: {
-        ...(venueName !== undefined && { venueName }),
-        ...(enableDeposits !== undefined && { enableDeposits }),
-        ...(enableSurvey !== undefined && { enableSurvey }),
-        ...(enableCameraScan !== undefined && { enableCameraScan }),
-        ...(maleCapacity !== undefined && { maleCapacity }),
-        ...(femaleCapacity !== undefined && { femaleCapacity }),
-      },
-    })
-
-    return NextResponse.json({ settings })
-  } catch (e) {
-    console.error('Settings update error:', e)
-    return NextResponse.json({ error: 'failed' }, { status: 500 })
+  const { user, tenantId } = await getTenantScope()
+  if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
+  if (user.role !== Role.ADMIN) {
+    return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
   }
+
+  const parsed = updateSettingsSchema.safeParse(await req.json())
+  if (!parsed.success) {
+    return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
+  }
+
+  const updated = await updateSettings(tenantId, parsed.data)
+  return NextResponse.json({ success: true, data: updated })
 }

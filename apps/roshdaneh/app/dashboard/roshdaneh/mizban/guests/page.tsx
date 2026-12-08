@@ -1,95 +1,95 @@
-'use client'
-
-import { useEffect, useState } from 'react'
+// Source: apps/mizban/app/dashboard/page.tsx
+import { Suspense } from 'react'
 import Link from 'next/link'
-import { Card, CardContent, Button } from '@atlas/ui'
-import { Users, ChevronLeft, Search, UserPlus } from 'lucide-react'
+import { Skeleton } from '@atlas/ui'
+import { Container } from '@atlas/ui'
+import { Toolbar, ToolbarHeading, ToolbarTitle, ToolbarActions } from '@atlas/ui'
+import { Alert, AlertTitle, AlertDescription } from '@atlas/ui'
+import { EmptyState } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { KeenIcon } from '@atlas/ui'
+import { requireAuth } from '@/lib/mizban-current-user'
+import { getActiveEvent, getEventOrThrow } from '@/lib/services/event-service'
+import { getTenantOrThrow } from '@/lib/services/tenant-service'
+import { PersonsTable } from './_components/persons-table'
 
-interface Guest {
-  id: string
-  name: string
-  phone: string
-  group: string
-  status: string
+export const metadata = { title: 'میهمانان' }
+
+interface PageProps {
+  searchParams: Promise<{ eventId?: string; presenceStatus?: string }>
 }
 
-export default function GuestsPage() {
-  const [guests, setGuests] = useState<Guest[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
+export default async function GuestsPage({ searchParams }: PageProps) {
+  const user = await requireAuth()
+  const { eventId: eventIdParam, presenceStatus: presenceStatusParam } = await searchParams
 
-  const load = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch('/api/mizban/guests')
-      if (!res.ok) throw new Error('fetch failed')
-      const data = await res.json()
-      setGuests(
-        (data.persons ?? data.guests ?? []).map((p: any) => ({
-          id: p.id,
-          name: p.name ?? `${p.firstName ?? ''} ${p.lastName ?? ''}`.trim(),
-          phone: p.phone ?? p.mobile ?? '',
-          group: p.groupCode ?? p.group?.code ?? 'بدون گروه',
-          status: p.status ?? '',
-        })),
-      )
-    } catch {
-      setError('بارگذاری ناموفق بود')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const showAllEvents = eventIdParam === 'all'
+  const specificEvent =
+    user.tenantId && eventIdParam && !showAllEvents ? await getEventOrThrow(user.tenantId, eventIdParam).catch(() => null) : null
 
-  useEffect(() => {
-    load()
-  }, [])
+  const [activeEvent, tenant] = await Promise.all([
+    user.tenantId && !eventIdParam ? getActiveEvent(user.tenantId) : null,
+    user.tenantId ? getTenantOrThrow(user.tenantId) : null,
+  ])
 
-  const filtered = guests.filter(
-    (g) => g.name.includes(search) || g.phone.includes(search) || g.group.includes(search),
-  )
+  const targetEvent = showAllEvents ? null : specificEvent ?? activeEvent
+  // برای eventId مشخص/all همیشه جدول را نشان بده؛ فقط حالت پیش‌فرض (بدون پارامتر) به دوره‌ی فعال نیاز دارد
+  const canShowTable = showAllEvents || (eventIdParam ? !!specificEvent : !!activeEvent)
 
   return (
-    <div className="space-y-4 p-4 md:p-6" dir="rtl">
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard/roshdaneh/mizban" className="text-muted-foreground">
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="text-xl font-black">میهمان‌ها</h1>
-      </div>
-
-      {loading && <p className="text-sm text-muted-foreground">در حال بارگذاری…</p>}
-      {error && <p className="text-sm text-red-500">{error} <button className="underline" onClick={load}>تلاش مجدد</button></p>}
-
-      {!loading && (
-        <>
-          <div className="relative">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <input className="w-full rounded-lg border border-border bg-background pr-10 pl-3 py-2 text-sm" placeholder="جستجو..." value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-
-          <div className="space-y-2">
-            {filtered.map((g) => (
-              <Card key={g.id}>
-                <CardContent className="flex items-center gap-3 p-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary text-sm font-bold">
-                    {g.name.charAt(0) || '?'}
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-bold text-sm">{g.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {g.phone && `${g.phone} • `}{g.group}
-                    </p>
-                  </div>
-                  {g.status && <span className="text-xs text-muted-foreground">{g.status}</span>}
-                </CardContent>
-              </Card>
-            ))}
-            {filtered.length === 0 && <p className="text-center text-sm text-muted-foreground py-6">هیچ میهمانی یافت نشد.</p>}
-          </div>
-        </>
-      )}
-    </div>
+    <>
+      <Container>
+        <Toolbar>
+          <ToolbarHeading>
+            <ToolbarTitle>میهمانان</ToolbarTitle>
+            <p className="text-sm text-muted-foreground">
+              {showAllEvents
+                ? 'فهرست افراد همه‌ی دوره‌ها'
+                : targetEvent
+                  ? `فهرست افراد دوره‌ی: ${targetEvent.name}`
+                  : 'خوش آمدید به سامانه میزبان'}
+            </p>
+          </ToolbarHeading>
+          {user.tenantId && !eventIdParam && (
+            <ToolbarActions>
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/dashboard/roshdaneh/mizban/reception">
+                  <KeenIcon icon="user-tick" className="me-1" />
+                  پذیرش
+                </Link>
+              </Button>
+              {tenant && (
+                <Button variant="primary" size="sm" asChild>
+                  <Link href={`/register/${tenant.slug}`} target="_blank" rel="noopener noreferrer">
+                    <KeenIcon icon="exit-up" className="me-1" />
+                    لینک ثبت‌نام
+                  </Link>
+                </Button>
+              )}
+            </ToolbarActions>
+          )}
+        </Toolbar>
+      </Container>
+      <Container className="flex flex-col gap-5">
+        {!user.tenantId ? (
+          <Alert variant="destructive">
+            <AlertTitle>دسترسی به فهرست میهمانان</AlertTitle>
+            <AlertDescription>فهرست میهمانان فقط برای کاربران یک مستأجر مشخص نمایش داده می‌شود.</AlertDescription>
+          </Alert>
+        ) : !canShowTable ? (
+          <EmptyState
+            illustration="2"
+            title="دوره‌ی فعالی وجود ندارد"
+            description="برای مشاهده‌ی فهرست میهمانان، ابتدا از بخش «مدیریت دوره‌ها» یک دوره را فعال کنید."
+            actionLabel="مدیریت دوره‌ها"
+            actionHref="/dashboard/roshdaneh/mizban/events"
+          />
+        ) : (
+          <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+            <PersonsTable eventId={showAllEvents ? 'all' : targetEvent?.id} initialPresenceFilter={presenceStatusParam} />
+          </Suspense>
+        )}
+      </Container>
+    </>
   )
 }

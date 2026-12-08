@@ -55,6 +55,12 @@
       ],
       "next-auth/*": [
         "../../node_modules/next-auth/*"
+      ],
+      "@atlas/sms": [
+        "../../packages/core/sms/src/index.ts"
+      ],
+      "@atlas/hosting/core": [
+        "../../packages/features/hosting/src/core/index.ts"
       ]
     }
   },
