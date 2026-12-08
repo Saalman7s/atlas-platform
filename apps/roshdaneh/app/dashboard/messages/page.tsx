@@ -24,29 +24,7 @@ interface Conversation {
   isMine: boolean
 }
 
-interface Room {
-  id: string
-  title: string
-  kind: 'group' | 'channel' | 'institution'
-  lastMessage: string
-  members: number
-  unread: number
-  time: string
-}
-
-const conversations: Conversation[] = [
-  { id: '1', name: 'علی رضایی', lastMessage: 'سلام، کتاب رو خوندی؟', time: '۱۰:۳۰', unread: 2, isMine: false },
-  { id: '2', name: 'فاطمه محمدی', lastMessage: 'بله، فردا می‌آم', time: 'دیروز', unread: 0, isMine: true },
-  { id: '3', name: 'حسین کریمی', lastMessage: 'پیام حذف شد', time: '۲ روز پیش', unread: 0, isMine: false },
-]
-
-const rooms: Room[] = [
-  { id: 'r1', title: 'حلقهٔ مطالعاتی حرکت', kind: 'group', lastMessage: 'جلسهٔ فردا ساعت ۱۸', members: 12, unread: 3, time: '۱ ساعت پیش' },
-  { id: 'r2', title: 'کانال اطلاعیه‌ها', kind: 'channel', lastMessage: 'اطلاعیهٔ جدید', members: 45, unread: 1, time: '۳ ساعت پیش' },
-  { id: 'r3', title: 'صندوق پیام مؤسسه', kind: 'institution', lastMessage: 'پیام جدید', members: 8, unread: 0, time: 'دیروز' },
-]
-
-const tabs = ['همه', 'شخصی', 'گروه‌ها', 'کانال‌ها', 'مؤسسات']
+const tabs = ['همه', 'شخصی']
 
 export default function MessagesPage() {
   const [activeTab, setActiveTab] = useState(0)
@@ -75,14 +53,10 @@ export default function MessagesPage() {
   }
 
   const filteredConvs = conversations.filter((c) => c.name.includes(search))
-  const filteredRooms = rooms.filter((r) => r.title.includes(search))
 
   const showConvs = activeTab === 0 || activeTab === 1
-  const showGroups = activeTab === 0 || activeTab === 2
-  const showChannels = activeTab === 0 || activeTab === 3
-  const showInstitutions = activeTab === 0 || activeTab === 4
 
-  const totalUnread = conversations.reduce((s, c) => s + c.unread, 0) + rooms.reduce((s, r) => s + r.unread, 0)
+  const totalUnread = conversations.reduce((s, c) => s + c.unread, 0)
 
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
@@ -180,123 +154,8 @@ export default function MessagesPage() {
             </Link>
           ))}
 
-        {showGroups &&
-          filteredRooms
-            .filter((r) => r.kind === 'group')
-            .map((r) => (
-              <Link key={r.id} href={`/dashboard/room/${r.id}`}>
-                <Card className="cursor-pointer hover:shadow-md">
-                  <CardContent className="flex items-center gap-3 p-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500">
-                      <Users className="h-6 w-6 text-white" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        {r.unread > 0 && <span className="h-2 w-2 rounded-full bg-amber-500" />}
-                        <p className="font-bold truncate">{r.title}</p>
-                        <span className="text-xs text-muted-foreground">گروه</span>
-                      </div>
-                      <p className="text-sm text-muted-foreground truncate">{r.lastMessage}</p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1">
-                      <span className="text-xs text-muted-foreground">{r.time}</span>
-                      {r.unread > 0 ? (
-                        <span className="text-xs font-bold bg-amber-500 text-white px-2 py-0.5 rounded-full">
-                          {r.unread}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">{r.members} عضو</span>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
 
-        {showChannels &&
-          filteredRooms
-            .filter((r) => r.kind === 'channel')
-            .map((r) => (
-              <Link key={r.id} href={`/dashboard/room/${r.id}`}>
-                <Card className="cursor-pointer hover:shadow-md">
-                  <CardContent className="flex items-center gap-3 p-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500">
-                      <Megaphone className="h-6 w-6 text-white" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        {r.unread > 0 && <span className="h-2 w-2 rounded-full bg-amber-500" />}
-                        <p className="font-bold truncate">{r.title}</p>
-                        <span className="text-xs text-muted-foreground">کانال</span>
-                      </div>
-                      <p className="text-sm text-muted-foreground truncate">{r.lastMessage}</p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1">
-                      <span className="text-xs text-muted-foreground">{r.time}</span>
-                      {r.unread > 0 && (
-                        <span className="text-xs font-bold bg-amber-500 text-white px-2 py-0.5 rounded-full">
-                          {r.unread}
-                        </span>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
-
-        {showInstitutions &&
-          filteredRooms
-            .filter((r) => r.kind === 'institution')
-            .map((r) => (
-              <Link key={r.id} href={`/dashboard/room/${r.id}`}>
-                <Card className="cursor-pointer hover:shadow-md">
-                  <CardContent className="flex items-center gap-3 p-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500">
-                      <Building2 className="h-6 w-6 text-white" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold truncate">{r.title}</p>
-                      <p className="text-sm text-muted-foreground truncate">{r.lastMessage}</p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1">
-                      <span className="text-xs text-muted-foreground">{r.time}</span>
-                      {r.unread > 0 && (
-                        <span className="text-xs font-bold bg-amber-500 text-white px-2 py-0.5 rounded-full">
-                          {r.unread}
-                        </span>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
-
-        {/* Institution cards */}
-        {activeTab === 4 && (
-          <Card>
-            <CardContent className="p-4">
-              <p className="text-sm text-muted-foreground mb-3">
-                برای پیام‌دادن به یک مؤسسه یا باشگاه، صندوق پیام آن را باز کن.
-              </p>
-              {['مؤسسه تربیتی حرکت', 'ادبستان جوانه‌ها'].map((name, i) => (
-                <div key={i} className="flex items-center gap-3 py-2 border-b border-border/50 last:border-0">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
-                    <Building2 className="h-5 w-5" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-bold text-sm">{name}</p>
-                    <p className="text-xs text-muted-foreground">صندوق پیام مؤسسه</p>
-                  </div>
-                  <Button size="sm" variant="secondary">
-                    باز کردن
-                  </Button>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        )}
-
-        {filteredConvs.length === 0 && filteredRooms.length === 0 && activeTab !== 4 && (
+        {filteredConvs.length === 0 && (
           <Card>
             <CardContent className="p-6 text-center text-sm text-muted-foreground">
               هنوز گفتگویی نداری. از «گفتگوی تازه» شروع کن.

@@ -28,17 +28,12 @@ interface UserProfile {
   _count: { posts: number; followers: number; following: number; comments?: number }
 }
 
-const badges = [
-  { name: 'خوانندهٔ فعال', icon: BookOpen, color: 'text-blue-500', bg: 'bg-blue-500/10' },
-  { name: 'شرکت‌کننده', icon: Users, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-  { name: 'ستارهٔ رشد', icon: Star, color: 'text-amber-500', bg: 'bg-amber-500/10' },
-  { name: 'قهرمان چالش', icon: Trophy, color: 'text-purple-500', bg: 'bg-purple-500/10' },
-]
-
-const clubs = [
-  { name: 'حلقهٔ مطالعاتی حرکت', role: 'عضو', members: 12 },
-  { name: 'باشگاه کتاب‌خوانی', role: 'مدیر', members: 8 },
-]
+interface ClubMembership {
+  id: string
+  name: string
+  memberCount: number
+  membershipStatus: string | null
+}
 
 const isVerified = (u: UserProfile) => u.isSuperuser === true || u.role === 'admin' || u.role === 'guide'
 
@@ -55,6 +50,8 @@ export default function ProfilePage() {
   const [visibility, setVisibility] = useState('public')
   const [saving, setSaving] = useState(false)
   const [tab, setTab] = useState<'posts' | 'about' | 'activity'>('posts')
+  const [clubs, setClubs] = useState<ClubMembership[]>([])
+  const [loadingClubs, setLoadingClubs] = useState(true)
 
   useEffect(() => {
     fetch('/api/profile')
@@ -70,6 +67,12 @@ export default function ProfilePage() {
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false))
+
+    fetch('/api/clubs')
+      .then((r) => r.json())
+      .then((d) => setClubs((d.clubs || []).filter((c: ClubMembership) => c.membershipStatus)))
+      .catch(() => setClubs([]))
+      .finally(() => setLoadingClubs(false))
   }, [])
 
   const saveProfile = async () => {
@@ -235,39 +238,27 @@ export default function ProfilePage() {
       <div className="p-4 md:p-6 space-y-4">
         {tab === 'posts' && (
           <>
-            {/* Badges */}
+            {/* Clubs (real data) */}
             <Card>
               <CardContent className="p-4">
-                <h3 className="font-bold mb-3 flex items-center gap-2"><Award className="h-4 w-4 text-amber-500" /> نشان‌ها</h3>
-                <div className="grid grid-cols-2 gap-2">
-                  {badges.map((b, i) => {
-                    const Icon = b.icon
-                    return (
-                      <div key={i} className={`flex items-center gap-2 p-2 rounded-lg ${b.bg}`}>
-                        <Icon className={`h-5 w-5 ${b.color}`} />
-                        <span className="text-sm font-medium">{b.name}</span>
+                <h3 className="font-bold mb-3 flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> باشگاه‌های من</h3>
+                {loadingClubs ? (
+                  <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
+                ) : clubs.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">هنوز عضو باشگاهی نیستید.</p>
+                ) : (
+                  clubs.map((c) => (
+                    <Link key={c.id} href={`/dashboard/roshdaneh/clubs/${c.id}`} className="flex items-center gap-3 py-2 border-b border-border/50 last:border-0 hover:bg-muted/30 rounded">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                        <Users className="h-5 w-5 text-primary" />
                       </div>
-                    )
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Clubs */}
-            <Card>
-              <CardContent className="p-4">
-                <h3 className="font-bold mb-3 flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> باشگاه‌ها</h3>
-                {clubs.map((c, i) => (
-                  <div key={i} className="flex items-center gap-3 py-2 border-b border-border/50 last:border-0">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-                      <Users className="h-5 w-5 text-primary" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-bold text-sm">{c.name}</p>
-                      <p className="text-xs text-muted-foreground">{c.role} • {c.members} عضو</p>
-                    </div>
-                  </div>
-                ))}
+                      <div className="flex-1">
+                        <p className="font-bold text-sm">{c.name}</p>
+                        <p className="text-xs text-muted-foreground">{c.membershipStatus} • {c.memberCount} عضو</p>
+                      </div>
+                    </Link>
+                  ))
+                )}
               </CardContent>
             </Card>
 
