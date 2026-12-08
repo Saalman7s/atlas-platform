@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getClubScope, hasApprovedOrganizationAccess } from '@/lib/clubs/access'
 import { db } from '@/lib/db'
+import { decodeExploreCursor, encodeExploreCursor } from '@/lib/explore/pagination'
 
 const postSchema = z.object({ content: z.string().trim().min(1).max(2000), clubId: z.string().min(1).nullable().optional() })
 
@@ -13,7 +14,9 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url)
   const clubId = url.searchParams.get('club') || undefined
-  const cursor = url.searchParams.get('cursor') || undefined
+  const rawCursor = url.searchParams.get('cursor')
+  const cursor = rawCursor ? decodeExploreCursor(rawCursor) : null
+  if (rawCursor && !cursor) return NextResponse.json({ error: 'نشانگر صفحه‌بندی معتبر نیست؛ فید را تازه‌سازی کنید.' }, { status: 422 })
   const memberships = await db.growthClubMember.findMany({ where: { userId: scope.userId, status: 'ACTIVE', club: { organizationId: scope.organizationId } }, select: { clubId: true } })
   const clubIds = memberships.map((item) => item.clubId)
   if (clubId && !isOrgAdmin && !clubIds.includes(clubId)) return NextResponse.json({ error: 'عضویت فعال در این باشگاه لازم است.' }, { status: 403 })
@@ -21,19 +24,25 @@ export async function GET(request: Request) {
     organizationId: scope.organizationId,
     status: 'PUBLISHED' as const,
     ...(clubId ? { clubId } : { OR: [{ clubId: null }, ...(clubIds.length ? [{ clubId: { in: clubIds } }] : [])] }),
+    ...(cursor ? { AND: [{ OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] }] } : {}),
   }
-  const [posts, clubs] = await Promise.all([db.growthPost.findMany({
-    where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20,
-    ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+  const [rows, clubs] = await Promise.all([db.growthPost.findMany({
+    where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 21,
     select: {
       id: true, content: true, createdAt: true, authorId: true,
       author: { select: { id: true, name: true } }, club: { select: { id: true, name: true } },
-      comments: { take: 3, orderBy: { createdAt: 'asc' }, select: { id: true, content: true, createdAt: true, author: { select: { id: true, name: true } } } },
+      comments: { take: 3, orderBy: { createdAt: 'desc' }, select: { id: true, content: true, createdAt: true, author: { select: { id: true, name: true } } } },
       _count: { select: { comments: true, reactions: true } },
       reactions: { where: { userId: scope.userId }, select: { id: true } },
     },
   }), db.growthClub.findMany({ where: isOrgAdmin ? { organizationId: scope.organizationId } : { id: { in: clubIds } }, select: { id: true, name: true }, orderBy: { name: 'asc' } })])
-  return NextResponse.json({ posts: posts.map(({ reactions, ...post }) => ({ ...post, viewerLiked: reactions.length > 0 })), nextCursor: posts.length === 20 ? posts[posts.length - 1]?.id : null, clubs })
+  const posts = rows.slice(0, 20)
+  const lastPost = posts[posts.length - 1]
+  return NextResponse.json({
+    posts: posts.map(({ reactions, ...post }) => ({ ...post, comments: post.comments.reverse(), viewerLiked: reactions.length > 0 })),
+    nextCursor: rows.length > 20 && lastPost ? encodeExploreCursor({ id: lastPost.id, createdAt: lastPost.createdAt }) : null,
+    clubs,
+  })
 }
 
 export async function POST(request: Request) {
