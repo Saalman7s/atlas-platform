@@ -21,11 +21,8 @@ type HostingNavItem = { label: string; href: string; icon: string; roles?: strin
 type HostingNavGroup = { label: string; items: HostingNavItem[]; roles?: string[]; modules?: string[] }
 
 const groups: HostingNavGroup[] = [
-  { label: 'رشدانه+', items: [
-    { label: 'نمای کلی رشدانه+', href: '/dashboard/growth/overview', icon: 'home-2' },
-    { label: 'مسیرهای رشد', href: '/dashboard/growth/tracks', icon: 'chart-line' },
-    { label: 'باشگاه‌ها', href: '/dashboard/growth/clubs', icon: 'people' },
-    { label: 'جامعهٔ رشدانه', href: '/dashboard/growth/community', icon: 'user-square' },
+  { label: 'رشد من', items: [
+    { label: 'مسیر رشد', href: '/dashboard/growth/overview', icon: 'chart-line' },
   ] },
   { label: 'پیشخوان میزبان', items: [
     { label: 'داشبورد', href: '/dashboard/hosting/overview', icon: 'home-2' },
