@@ -102,14 +102,19 @@ export default function ClubsPage() {
                     {club.memberCount} عضو • {club.postCount} پست
                   </p>
                 </div>
-                <Button
-                  size="sm"
-                  variant={club.membershipStatus ? 'outline' : 'secondary'}
-                  onClick={() => handleJoin(club.id)}
-                  disabled={joining === club.id}
-                >
-                  {joining === club.id ? <Loader2 className="h-4 w-4 animate-spin" /> : statusLabel(club.membershipStatus)}
-                </Button>
+                <div className="flex gap-1">
+                  <Link href={`/dashboard/roshdaneh/clubs/${club.id}`}>
+                    <Button size="sm" variant="ghost">ورود</Button>
+                  </Link>
+                  <Button
+                    size="sm"
+                    variant={club.membershipStatus ? 'outline' : 'secondary'}
+                    onClick={() => handleJoin(club.id)}
+                    disabled={joining === club.id}
+                  >
+                    {joining === club.id ? <Loader2 className="h-4 w-4 animate-spin" /> : statusLabel(club.membershipStatus)}
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ))}

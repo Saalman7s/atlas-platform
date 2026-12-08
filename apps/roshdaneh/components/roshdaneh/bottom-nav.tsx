@@ -11,7 +11,6 @@ import {
   Sparkles,
   ShoppingBag,
   User,
-  Flag,
   MoreHorizontal,
 } from 'lucide-react'
 
@@ -26,7 +25,6 @@ const mainItems = [
 const moreItems = [
   { href: '/dashboard/shop', label: 'فروشگاه', Icon: ShoppingBag },
   { href: '/dashboard/profile', label: 'پروفایل', Icon: User },
-  { href: '/dashboard/roshdaneh/challenges', label: 'چالش‌ها', Icon: Flag },
 ]
 
 export function BottomNav() {
