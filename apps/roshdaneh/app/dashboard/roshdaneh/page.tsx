@@ -4,7 +4,6 @@ import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import {
   Users,
-  TrendingUp,
   Flag,
   HelpCircle,
   Calendar,
@@ -30,21 +29,12 @@ const features = [
     badge: '۴ باشگاه',
   },
   {
-    title: 'مسیر رشد و کارنامه',
-    description: 'نمودار رشد، کارنامه و همهٔ فعالیت‌های ثبت‌شده',
-    icon: TrendingUp,
-    color: 'text-cyan-500',
-    bgColor: 'bg-cyan-500/10',
-    href: '/dashboard/growth',
-    badge: '۱۲ فعالیت',
-  },
-  {
     title: 'چالش‌ها',
     description: 'چالش‌های کتاب‌خوانی و تربیتی با امتیاز و نشان',
     icon: Flag,
     color: 'text-orange-500',
     bgColor: 'bg-orange-500/10',
-    href: '/dashboard/challenges',
+    href: '/dashboard/roshdaneh/challenges',
     badge: '۳ تکمیل',
   },
   {

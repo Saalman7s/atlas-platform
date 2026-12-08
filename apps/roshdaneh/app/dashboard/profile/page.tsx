@@ -49,7 +49,7 @@ export default function ProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState('')
   const [visibility, setVisibility] = useState('public')
   const [saving, setSaving] = useState(false)
-  const [tab, setTab] = useState<'posts' | 'about' | 'activity'>('posts')
+  const [tab, setTab] = useState<'posts' | 'replies' | 'media' | 'likes'>('posts')
   const [clubs, setClubs] = useState<ClubMembership[]>([])
   const [loadingClubs, setLoadingClubs] = useState(true)
 
@@ -222,14 +222,14 @@ export default function ProfilePage() {
 
       {/* Tabs */}
       <div className="mt-4 border-b border-border px-4 md:px-6">
-        <div className="flex gap-6">
-          {(['posts', 'about', 'activity'] as const).map((t) => (
+        <div className="flex gap-6 overflow-x-auto">
+          {(['posts', 'replies', 'media', 'likes'] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`pb-2 text-sm font-bold border-b-2 transition ${tab === t ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+              className={`pb-2 text-sm font-bold border-b-2 transition whitespace-nowrap ${tab === t ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
             >
-              {t === 'posts' ? 'پست‌ها' : t === 'about' ? 'درباره' : 'فعالیت'}
+              {t === 'posts' ? 'پست‌ها' : t === 'replies' ? 'پاسخ‌ها' : t === 'media' ? 'رسانه' : 'لایک‌ها'}
             </button>
           ))}
         </div>
@@ -262,6 +262,25 @@ export default function ProfilePage() {
               </CardContent>
             </Card>
 
+            {/* GitHub-style contribution grid */}
+            <Card>
+              <CardContent className="p-4">
+                <h3 className="font-bold mb-3">فعالیت‌های سال (GitHub style)</h3>
+                <div className="flex gap-1 overflow-x-auto pb-2">
+                  {Array.from({ length: 52 }).map((_, w) => (
+                    <div key={w} className="flex flex-col gap-1">
+                      {Array.from({ length: 7 }).map((_, d) => {
+                        const level = (w * 7 + d) % 5
+                        const cls = ['bg-muted', 'bg-emerald-500/20', 'bg-emerald-500/40', 'bg-emerald-500/60', 'bg-emerald-500'][level]
+                        return <div key={d} className={`h-3 w-3 rounded-sm ${cls}`} />
+                      })}
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground mt-2">نمونهٔ فعالیت‌های سال گذشته</p>
+              </CardContent>
+            </Card>
+
             <Card>
               <CardContent className="p-6 text-center text-sm text-muted-foreground">
                 هنوز پستی ثبت نشده است. اولین پست خود را بنویسید.
@@ -270,37 +289,26 @@ export default function ProfilePage() {
           </>
         )}
 
-        {tab === 'about' && (
+        {tab === 'replies' && (
           <Card>
-            <CardContent className="p-4 space-y-3">
-              <h3 className="font-bold">دربارهٔ من</h3>
-              <p className="text-sm text-muted-foreground">{u.bio || 'بدون بیوگرافی'}</p>
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                <div className="rounded-lg bg-muted/40 p-3">
-                  <p className="text-xs text-muted-foreground">جایگاه</p>
-                  <p className="font-bold">{u.role}</p>
-                </div>
-                <div className="rounded-lg bg-muted/40 p-3">
-                  <p className="text-xs text-muted-foreground">وضعیت حساب</p>
-                  <p className="font-bold">{u.accountStatus}</p>
-                </div>
-                <div className="rounded-lg bg-muted/40 p-3">
-                  <p className="text-xs text-muted-foreground">تأیید</p>
-                  <p className="font-bold">{u.approvalStatus}</p>
-                </div>
-                <div className="rounded-lg bg-muted/40 p-3">
-                  <p className="text-xs text-muted-foreground">نمایش کتابخانه</p>
-                  <p className="font-bold">{u.libraryVisibility}</p>
-                </div>
-              </div>
+            <CardContent className="p-6 text-center text-sm text-muted-foreground">
+              پاسخ‌های شما اینجا نمایش داده می‌شود.
             </CardContent>
           </Card>
         )}
 
-        {tab === 'activity' && (
+        {tab === 'media' && (
           <Card>
             <CardContent className="p-6 text-center text-sm text-muted-foreground">
-              فعالیت‌های اخیر اینجا نمایش داده می‌شود.
+              رسانه‌های (تصاویر و ویدیوها) شما اینجا نمایش داده می‌شود.
+            </CardContent>
+          </Card>
+        )}
+
+        {tab === 'likes' && (
+          <Card>
+            <CardContent className="p-6 text-center text-sm text-muted-foreground">
+              پست‌های لایک‌شدهٔ شما اینجا نمایش داده می‌شود.
             </CardContent>
           </Card>
         )}
