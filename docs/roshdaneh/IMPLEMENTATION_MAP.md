@@ -1,11 +1,12 @@
 # رشدانه — نقشهٔ پیاده‌سازی (گام نخست)
 
-## وضعیت
-گام نخست انجام شد: اپ `apps/roshdaneh` ایجاد شد (کپی از bonyad-roshd، rebrand شده).
-- Prisma schema: `packages/core/database/prisma/roshdaneh/schema.prisma` (تمام entityهای roshdaneh)
-- Routes: placeholder برای همهٔ فیچرها
-- Auth: @atlas/auth (NextAuth) — ثبتنام Roshdaneh+ حفظ شده
-- Build: ✅ passes
+## وضعیت (به‌روزرسانی)
+پورت کامل انجام شد: اپ `apps/roshdaneh` شامل تمام فیچرهای roshdaneh + تب میزبان (پورت کامل از apps/mizban).
+- Prisma schema: `packages/core/database/prisma/roshdaneh/schema.prisma` (تمام entityهای roshdaneh) + mizban DB جداگانه
+- Routes: پیاده‌سازی شده (101 مسیر در build)
+- Auth: @atlas/auth (NextAuth) — ثبتنام Bale SMS OTP حفظ شده
+- Mizban: APIهای `/api/mizban/*` + صفحات `/dashboard/roshdaneh/mizban/*`
+- Build: ✅ passes (typecheck + next build)
 
 ## فیچرهای roshdaneh (برای پیاده‌سازی توسط Copilot/Kilo/Buffy)
 
