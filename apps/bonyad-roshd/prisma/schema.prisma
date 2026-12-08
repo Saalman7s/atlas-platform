@@ -34,6 +34,7 @@ model Organization {
   growthPosts              GrowthPost[]
   growthAssessments        GrowthAssessment[]
   growthAssessmentSubmissions GrowthAssessmentSubmission[]
+  growthPostReports          GrowthPostReport[]
 }
 
 model User {
@@ -66,6 +67,8 @@ model User {
   growthAssessmentSubmissions GrowthAssessmentSubmission[]
   growthAssessmentReviews GrowthAssessmentSubmission[] @relation("AssessmentReviewer")
   growthAssessmentsCreated GrowthAssessment[] @relation("AssessmentCreator")
+  growthPostReports        GrowthPostReport[] @relation("GrowthPostReporter")
+  growthPostReportsReviewed GrowthPostReport[] @relation("GrowthPostReportReviewer")
 
   @@index([organizationId])
   @@index([role])
@@ -904,6 +907,20 @@ enum GrowthPostStatus {
   HIDDEN
 }
 
+enum GrowthPostReportReason {
+  SPAM
+  HARASSMENT
+  INAPPROPRIATE
+  MISINFORMATION
+  OTHER
+}
+
+enum GrowthPostReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
 model GrowthPost {
   id             String           @id @default(cuid())
   organizationId String
@@ -919,6 +936,7 @@ model GrowthPost {
   club         GrowthClub?          @relation(fields: [clubId], references: [id], onDelete: SetNull)
   comments     GrowthPostComment[]
   reactions    GrowthPostReaction[]
+  reports      GrowthPostReport[]
 
   @@index([organizationId, status, createdAt])
   @@index([clubId, status, createdAt])
@@ -948,6 +966,30 @@ model GrowthPostReaction {
 
   @@unique([postId, userId])
   @@index([userId, createdAt])
+}
+
+model GrowthPostReport {
+  id             String                 @id @default(cuid())
+  organizationId String
+  postId         String
+  reporterId     String
+  reason         GrowthPostReportReason
+  details        String?                @db.VarChar(1000)
+  status         GrowthPostReportStatus @default(OPEN)
+  reviewNote     String?                @db.VarChar(1000)
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  post         GrowthPost   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reporter     User         @relation("GrowthPostReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reviewer     User?        @relation("GrowthPostReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([postId, reporterId])
+  @@index([organizationId, status, createdAt])
+  @@index([postId, status])
 }
 
 enum GrowthAssessmentStatus {
