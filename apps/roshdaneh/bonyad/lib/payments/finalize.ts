@@ -21,6 +21,14 @@ export type FinalizeOutcome =
   | 'AMOUNT_MISMATCH'
   | 'IGNORED'
 
+/** compare-and-set helper: only PENDING/FAILED rows can move to a terminal state. */
+async function markFailed(trackId: string, gatewayStatus: number | null): Promise<void> {
+  await db.paymentTransaction.updateMany({
+    where: { trackId, status: { in: PROCESSABLE } },
+    data: { status: 'FAILED', gatewayStatus },
+  })
+}
+
 export interface FinalizePaymentInput {
   trackId: string
   /** `true` فقط از verify؛ هرگز از پارامترهای callback. */
@@ -47,19 +55,13 @@ export async function finalizePaymentTransaction(input: FinalizePaymentInput): P
   if (current.status === 'PAID') return 'ALREADY_PAID'
 
   if (!paid) {
-    await db.paymentTransaction.updateMany({
-      where: { trackId, status: { in: PROCESSABLE } },
-      data: { status: 'FAILED', gatewayStatus: gatewayStatus ?? null },
-    })
+    await markFailed(trackId, gatewayStatus ?? null)
     return 'FAILED'
   }
 
   if (input.verifiedAmountRial != null && input.verifiedAmountRial !== current.amountRial) {
     // پول با مبلغ دیگری تایید شد — پرداخت را PAID نکن؛ بررسی دستی لازم است.
-    await db.paymentTransaction.updateMany({
-      where: { trackId, status: { in: PROCESSABLE } },
-      data: { status: 'FAILED', gatewayStatus: gatewayStatus ?? null },
-    })
+    await markFailed(trackId, gatewayStatus ?? null)
     console.error(
       `[payments] amount mismatch trackId=${trackId}: expected ${current.amountRial}, verified ${input.verifiedAmountRial}`,
     )

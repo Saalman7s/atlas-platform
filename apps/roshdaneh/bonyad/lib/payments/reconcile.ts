@@ -39,15 +39,11 @@ async function reconcileOne(
   if (action === 'WAIT') return 'wait'
 
   if (action === 'MARK_FAILED') {
-    const outcome = await finalizePaymentTransaction({
+    await finalizePaymentTransaction({
       trackId: transaction.trackId,
       paid: false,
       gatewayStatus: inquiry.status ?? null,
     })
-    return outcome === 'FAILED' || outcome === 'ALREADY_PAID' ? 'failed' : 'wait'
-  }
-  if (action === 'EXPIRE') {
-    await finalizePaymentTransaction({ trackId: transaction.trackId, paid: false, gatewayStatus: -1 })
     return 'failed'
   }
 
@@ -66,6 +62,7 @@ async function reconcileOne(
 
 /** یک تیک reconcile. صدا زدن هم‌زمان ایمن است. */
 export async function runPaymentReconcile(): Promise<void> {
+  console.log('[payments-reconcile] tick')
   if (reconcileRunning) return
   reconcileRunning = true
   try {
