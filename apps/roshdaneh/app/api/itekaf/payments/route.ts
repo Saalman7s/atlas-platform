@@ -1,10 +1,9 @@
 import { getServerSession } from 'next-auth'
 import { NextResponse } from 'next/server'
-import { requestZibalPayment } from '@aatilis/zibal'
 import { authOptions } from '@/bonyad/lib/auth'
 import { db } from '@/bonyad/lib/db'
-import { isZibalConfigured } from '@/bonyad/lib/payment-config'
 import { itekafFeeRial } from '@/bonyad/lib/itekaf/pricing'
+import { startPayment } from '@/bonyad/lib/payments/service'
 
 export const runtime = 'nodejs'
 
@@ -21,15 +20,12 @@ export async function GET() {
       program: { select: { id: true, title: true } },
     },
   })
-  return NextResponse.json({ payments, gatewayReady: isZibalConfigured() })
+  return NextResponse.json({ payments, gatewayReady: Boolean(process.env.ZIBAL_MERCHANT_ID || process.env.ETEBAR_ZIBAL_MERCHANT) })
 }
 
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions)
   if (!session?.user?.id) return NextResponse.json({ error: 'برای پرداخت وارد حساب شوید.' }, { status: 401 })
-  if (!isZibalConfigured()) {
-    return NextResponse.json({ error: 'درگاه زیبال هنوز برای این محیط پیکربندی نشده است.' }, { status: 503 })
-  }
 
   const body = await request.json().catch(() => null) as { programId?: unknown } | null
   if (typeof body?.programId !== 'string' || body.programId.length < 1 || body.programId.length > 100) {
@@ -56,53 +52,17 @@ export async function POST(request: Request) {
   })
   if (alreadyPaid) return NextResponse.json({ error: 'هزینهٔ این ثبت‌نام قبلاً پرداخت شده است.' }, { status: 409 })
 
-  const reusable = await db.paymentTransaction.findFirst({
-    where: {
-      applicationId: application.id, status: 'PENDING', trackId: { not: null },
-      createdAt: { gt: new Date(Date.now() - 15 * 60 * 1000) },
-    },
-    orderBy: { createdAt: 'desc' }, select: { trackId: true },
+  const result = await startPayment({
+    organizationId: application.organizationId,
+    userId: application.userId,
+    amountRial: feeAmountRial,
+    description: `هزینهٔ اعتکاف - ${application.program.title}`,
+    purpose: 'ITEKAF',
+    programId: application.programId,
+    applicationId: application.id,
+    callbackPath: '/api/itekaf/payment-callback',
+    requestUrl: request.url,
   })
-  if (reusable?.trackId) {
-    return NextResponse.json({ paymentUrl: `https://gateway.zibal.ir/start/${encodeURIComponent(reusable.trackId)}` })
-  }
-
-  const payment = await db.paymentTransaction.create({
-    data: {
-      organizationId: application.organizationId,
-      programId: application.programId,
-      applicationId: application.id,
-      userId: application.userId,
-      amountRial: feeAmountRial,
-      description: `هزینهٔ اعتکاف - ${application.program.title}`.slice(0, 250),
-    },
-    select: { id: true, amountRial: true, description: true },
-  })
-
-  const callbackUrl = new URL('/api/itekaf/payment-callback', request.url).toString()
-  let gateway: Awaited<ReturnType<typeof requestZibalPayment>>
-  try {
-    gateway = await requestZibalPayment({
-      amountRial: payment.amountRial,
-      callbackUrl,
-      description: payment.description,
-      orderId: `itekaf:${payment.id}`,
-    })
-  } catch {
-    await db.paymentTransaction.update({ where: { id: payment.id }, data: { status: 'FAILED' } })
-    return NextResponse.json({ error: 'اتصال به درگاه پرداخت ناموفق بود؛ دوباره تلاش کنید.' }, { status: 502 })
-  }
-
-  if (!gateway.ok || !gateway.trackId || !gateway.paymentUrl) {
-    await db.paymentTransaction.update({ where: { id: payment.id }, data: { status: 'FAILED' } })
-    return NextResponse.json({ error: gateway.error || 'ساخت درخواست پرداخت در درگاه ممکن نشد.' }, { status: 502 })
-  }
-
-  try {
-    await db.paymentTransaction.update({ where: { id: payment.id }, data: { trackId: gateway.trackId } })
-  } catch {
-    return NextResponse.json({ error: 'ثبت شناسهٔ پرداخت انجام نشد؛ با پشتیبانی تماس بگیرید.' }, { status: 503 })
-  }
-
-  return NextResponse.json({ paymentUrl: gateway.paymentUrl })
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status })
+  return NextResponse.json({ paymentUrl: result.paymentUrl })
 }
