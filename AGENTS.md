@@ -86,4 +86,4 @@ The project's working directory on the user's machine. Changes are already saved
 If origin (git.bonyad-roshd.ir) is unreachable, record the pending branch/commit here and retry on next session:
 - Previous pending history through d35c1493d is now available on feat/salman/roshdaneh-audit-20261209 at both remotes. The original internal branch remains divergent and was not rewritten.
 - Submodule packages/core, feat/salman/hosting-module @ 43894f7 (pushed to internal origin; GitHub mirror is not available)
-- feat/salman/bonyad-bale-otp @ 1cb204690 (pushed to GitHub; origin rejects it as non-fast-forward because the branch diverged — needs a merge/force decision before the next push)
+- feat/salman/bonyad-bale-otp @ 8212df21a and later docs commits (pushed to GitHub; origin rejects the branch as non-fast-forward because it diverged — needs a merge/force decision before the next push)
