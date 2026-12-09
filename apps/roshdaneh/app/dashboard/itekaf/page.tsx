@@ -50,12 +50,13 @@ export default function ItekafPage() {
   const [notice, setNotice] = useState('')
   const [gatewayReady, setGatewayReady] = useState(false)
   const [canManage, setCanManage] = useState(false)
+  const [level2Approved, setLevel2Approved] = useState(false)
 
   const fetchData = useCallback(async () => {
     const response = await fetch('/api/itekaf/applications', { cache: 'no-store' })
-    const body = await response.json() as ApiError & { programs?: Program[]; applications?: Application[]; gatewayReady?: boolean; canManage?: boolean }
+    const body = await response.json() as ApiError & { programs?: Program[]; applications?: Application[]; gatewayReady?: boolean; canManage?: boolean; level2Approved?: boolean }
     if (!response.ok) throw new Error(body.error || 'دریافت برنامه‌های اعتکاف ممکن نشد.')
-    return { programs: body.programs ?? [], applications: body.applications ?? [], gatewayReady: Boolean(body.gatewayReady), canManage: Boolean(body.canManage) }
+    return { programs: body.programs ?? [], applications: body.applications ?? [], gatewayReady: Boolean(body.gatewayReady), canManage: Boolean(body.canManage), level2Approved: Boolean(body.level2Approved) }
   }, [])
 
   const load = useCallback(async () => {
@@ -82,6 +83,7 @@ export default function ItekafPage() {
       setApplications(data.applications)
       setGatewayReady(data.gatewayReady)
       setCanManage(data.canManage)
+      setLevel2Approved(data.level2Approved)
       setError('')
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : 'ارتباط با سامانه برقرار نشد.')
@@ -160,11 +162,19 @@ export default function ItekafPage() {
             <p className="text-sm text-muted-foreground">برنامه‌های مجموعهٔ شما</p>
           </div>
         </div>
-        {canManage && <Link href="/dashboard/itekaf/manage" className="text-sm text-primary">پنل مدیریت اعتکاف</Link>}
+        {canManage && <div className="flex flex-wrap gap-3 text-sm"><Link href="/dashboard/itekaf/manage" className="text-primary">پنل راهبر اعتکاف</Link><Link href="/dashboard/registration/review" className="text-primary">بررسی ثبت‌نام اولیه</Link></div>}
       </header>
 
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
       {error && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error} <button className="mr-2 underline" onClick={() => void load()}>تلاش دوباره</button></div>}
+
+      {!loading && !level2Approved && (
+        <Card><CardContent className="space-y-3 p-5">
+          <h2 className="font-bold">احراز هویت سطح ۲ لازم است</h2>
+          <p className="text-sm leading-7 text-muted-foreground">برای ورود به فرم ثبت‌نام اعتکاف، ابتدا احراز هویت سطح ۲ و تأیید راهبر را کامل کنید. پس از تأیید، فرم ثبت‌نام برای شما باز می‌شود.</p>
+          <Link href="/dashboard/registration"><Button>تکمیل احراز هویت سطح ۲</Button></Link>
+        </CardContent></Card>
+      )}
 
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div> : programs.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">هنوز برنامهٔ اعتکافی برای مجموعهٔ شما منتشر نشده است.</CardContent></Card>
@@ -190,6 +200,7 @@ export default function ItekafPage() {
                 <span className="flex items-center gap-2"><MapPin className="h-4 w-4" />{program.location || 'محل اعلام نشده'}</span>
                 <span className="flex items-center gap-2"><Users className="h-4 w-4" />{program._count.applications}{program.capacity === null ? ' ثبت‌نام' : ` از ${program.capacity} ظرفیت`}</span>
                 <span>هزینه: {program.feeAmountRial > 0 ? `${Math.round(program.feeAmountRial / 10).toLocaleString('fa-IR')} تومان` : 'رایگان'}</span>
+                <span className="text-xs sm:col-span-2 text-muted-foreground">اعضای باشگاه حرکت: ۱٬۰۰۰٬۰۰۰ تومان · افراد خارج از باشگاه حرکت: ۱٬۵۰۰٬۰۰۰ تومان</span>
                 <span>پایان مهلت: {formatDate(program.registrationClosesAt)}</span>
               </div>
               {application?.reviewNote && <p className="rounded-md bg-muted p-3 text-sm">یادداشت مدیر: {application.reviewNote}</p>}
@@ -205,7 +216,7 @@ export default function ItekafPage() {
               ) : program.registrationOpen && program.applicationEligible ? (
                 <Button onClick={() => { setSelected(selected === program.id ? null : program.id); setError('') }}>درخواست ثبت‌نام</Button>
               ) : !application && !program.applicationEligible ? (
-                <p className="text-sm text-muted-foreground">ثبت‌نام فقط برای اعضای تأییدشدهٔ حرکت، ادبستان جوانه‌ها یا بسیج خواهران همین مجموعه است. ابتدا درخواست عضویت و پیش‌ثبت‌نام اعتکاف را ارسال کنید. <Link className="text-primary underline" href="/dashboard/registration">تکمیل اطلاعات عضویت</Link></p>
+                <p className="text-sm text-muted-foreground">{!level2Approved ? 'ابتدا احراز هویت سطح ۲ را تکمیل و تأیید کنید.' : 'این برنامه برای مجموعهٔ شما فعال نیست.'} <Link className="text-primary underline" href="/dashboard/registration">تکمیل اطلاعات سطح ۲</Link></p>
               ) : <p className="text-sm text-muted-foreground">{capacityFull ? 'ظرفیت تکمیل شده؛ درخواست جدید در فهرست انتظار قرار می‌گیرد.' : 'مهلت ثبت‌نام این برنامه باز نیست.'}</p>}
               {selected === program.id ? (
                 <form className="space-y-3 rounded-xl border p-4" onSubmit={(event) => { event.preventDefault(); void apply(program.id) }}>

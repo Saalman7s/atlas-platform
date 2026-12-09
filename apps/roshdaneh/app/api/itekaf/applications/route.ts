@@ -5,7 +5,8 @@ import { authOptions } from '@/bonyad/lib/auth'
 import { db } from '@/bonyad/lib/db'
 import { normalizeMobile } from '@/bonyad/lib/registration'
 import { getItekafManagerScope } from '@/bonyad/lib/itekaf/access'
-import { hasItekafClubAccess } from '@/bonyad/lib/itekaf/eligibility'
+import { isLevel2Approved } from '@/bonyad/lib/itekaf/eligibility'
+import { itekafFeeRial } from '@/bonyad/lib/itekaf/pricing'
 import { isZibalConfigured } from '@/bonyad/lib/payment-config'
 
 const applicationSchema = z.object({
@@ -19,6 +20,8 @@ const applicationSchema = z.object({
     commitments: z.boolean().refine(Boolean, 'تأیید مقررات برنامه الزامی است.'),
   }),
 })
+
+const membershipSelect = { organizationId: true, status: true, clubs: true } as const
 
 export async function GET() {
   const session = await getServerSession(authOptions)
@@ -36,16 +39,22 @@ export async function GET() {
       },
     }),
     db.itekafApplication.findMany({ where: { userId: session.user.id }, select: { programId: true, status: true, reviewNote: true, payments: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, amountRial: true, refNumber: true } } } }),
-    db.registrationApplication.findUnique({ where: { userId: session.user.id }, select: { organizationId: true, status: true, wantsItekaf: true, clubs: true } }),
+    db.registrationApplication.findUnique({ where: { userId: session.user.id }, select: membershipSelect }),
     getItekafManagerScope(),
   ])
   const now = new Date()
+  const level2Approved = isLevel2Approved(registration)
+  const feeAmountRial = itekafFeeRial(registration?.clubs)
   return NextResponse.json({
     gatewayReady: isZibalConfigured(),
     canManage: Boolean(manager),
+    level2Approved,
+    feeAmountRial,
+    membership: registration ? { status: registration.status, clubs: registration.clubs } : null,
     programs: programs.map((program) => ({
       ...program,
-      applicationEligible: registration?.organizationId === program.organizationId && registration.status === 'APPROVED' && registration.wantsItekaf && hasItekafClubAccess(registration.clubs),
+      feeAmountRial,
+      applicationEligible: level2Approved && registration?.organizationId === program.organizationId,
       registrationOpen: program.status === 'OPEN' && now >= program.registrationOpensAt && now <= program.registrationClosesAt,
       registrationClosed: program.status === 'CLOSED' || now > program.registrationClosesAt,
     })),
@@ -65,10 +74,10 @@ export async function POST(request: Request) {
 
   const membershipApplication = await db.registrationApplication.findUnique({
     where: { userId: session.user.id },
-    select: { organizationId: true, status: true, wantsItekaf: true, clubs: true },
+    select: membershipSelect,
   })
-  if (membershipApplication?.organizationId !== program.organizationId || membershipApplication.status !== 'APPROVED' || !membershipApplication.wantsItekaf || !hasItekafClubAccess(membershipApplication.clubs)) {
-    return NextResponse.json({ error: 'ثبت‌نام فقط برای عضو تأییدشدهٔ حرکت، ادبستان جوانه‌ها یا بسیج خواهران همین مجموعه فعال است.' }, { status: 403 })
+  if (!isLevel2Approved(membershipApplication) || membershipApplication?.organizationId !== program.organizationId) {
+    return NextResponse.json({ error: 'برای ثبت‌نام در اعتکاف، ابتدا احراز هویت سطح ۲ شما باید تأیید شود.' }, { status: 403 })
   }
 
   const now = new Date()
@@ -84,10 +93,10 @@ export async function POST(request: Request) {
         throw new Error('ITEKAF_REGISTRATION_CLOSED')
       }
       const currentMembership = await tx.registrationApplication.findUnique({
-        where: { userId: session.user.id }, select: { organizationId: true, status: true, wantsItekaf: true, clubs: true },
+        where: { userId: session.user.id }, select: membershipSelect,
       })
-      if (currentMembership?.organizationId !== current.organizationId || currentMembership.status !== 'APPROVED' || !currentMembership.wantsItekaf || !hasItekafClubAccess(currentMembership.clubs)) {
-        throw new Error('ITEKAF_MEMBERSHIP_UNAVAILABLE')
+      if (!isLevel2Approved(currentMembership) || currentMembership?.organizationId !== current.organizationId) {
+        throw new Error('ITEKAF_LEVEL2_REQUIRED')
       }
       const previous = await tx.itekafApplication.findUnique({ where: { programId_userId: { programId: current.id, userId: session.user.id } }, select: { id: true, status: true } })
       if (previous && previous.status !== 'CANCELLED') throw new Error('ITEKAF_APPLICATION_EXISTS')
@@ -103,8 +112,8 @@ export async function POST(request: Request) {
     if (error instanceof Error && error.message === 'ITEKAF_REGISTRATION_CLOSED') {
       return NextResponse.json({ error: 'مهلت ثبت‌نام این برنامه بسته شد؛ صفحه را تازه‌سازی کنید.' }, { status: 409 })
     }
-    if (error instanceof Error && error.message === 'ITEKAF_MEMBERSHIP_UNAVAILABLE') {
-      return NextResponse.json({ error: 'مجوز عضویت یا ثبت‌نام اعتکاف شما تغییر کرده است.' }, { status: 403 })
+    if (error instanceof Error && error.message === 'ITEKAF_LEVEL2_REQUIRED') {
+      return NextResponse.json({ error: 'احراز هویت سطح ۲ شما تأیید نشده یا مجموعه تغییر کرده است.' }, { status: 403 })
     }
     if (error instanceof Error && error.message === 'ITEKAF_APPLICATION_EXISTS') {
       return NextResponse.json({ error: 'برای این برنامه قبلاً درخواست ثبت کرده‌اید.' }, { status: 409 })

@@ -65,7 +65,8 @@ export async function requireAuth(): Promise<CurrentUser> {
 export async function requireRole(roles: Role[]): Promise<CurrentUser> {
   const user = await requireAuth()
   if (user.role === Role.SUPERADMIN && roles.includes(Role.ADMIN)) return user
-  if (!roles.includes(user.role)) throw new Error('FORBIDDEN')
+  // کاربر بدون نقش یا مجموعه باید پیام «دسترسی ندارید» ببیند، نه خطای ۵۰۰.
+  if (!roles.includes(user.role)) redirect('/dashboard/hosting/no-access')
   return user
 }
 
@@ -75,6 +76,6 @@ export function hasModuleAccess(user: CurrentUser, module: Module): boolean {
 
 export async function requireModule(module: Module): Promise<CurrentUser> {
   const user = await requireAuth()
-  if (!hasModuleAccess(user, module)) throw new Error('FORBIDDEN')
+  if (!hasModuleAccess(user, module)) redirect('/dashboard/hosting/no-access')
   return user
 }

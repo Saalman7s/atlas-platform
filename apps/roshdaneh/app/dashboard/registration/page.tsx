@@ -52,7 +52,7 @@ export default function RegistrationPage() {
   if (loading) return <p className="p-6 text-sm text-muted-foreground">در حال بارگذاری…</p>
 
   return <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
-    <header><h1 className="text-2xl font-semibold">ثبت‌نام تکمیلی</h1><p className="mt-2 text-sm leading-7 text-muted-foreground">برای عضویت در مجموعه و استفاده از امکانات ویژه یا ثبت‌نام اعتکاف، این درخواست را تکمیل کنید. دسترسی‌ها پس از بررسی فعال می‌شوند.</p></header>
+    <header><h1 className="text-2xl font-semibold">احراز هویت سطح ۲ و ثبت‌نام اولیه</h1><p className="mt-2 text-sm leading-7 text-muted-foreground">برای ورود به فرم ثبت‌نام اعتکاف، ابتدا این مرحله را کامل کنید. پس از بررسی مدرک هویتی و تأیید راهبر، فرم ثبت‌نام اعتکاف برای شما باز می‌شود. هزینهٔ اعتکاف برای اعضای باشگاه حرکت ۱٬۰۰۰٬۰۰۰ تومان و برای افراد خارج از باشگاه حرکت ۱٬۵۰۰٬۰۰۰ تومان است.</p></header>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {success && <Alert><AlertDescription>{success}</AlertDescription></Alert>}
     {application && <Card><CardHeader><CardTitle className="flex items-center justify-between text-base"><span>وضعیت درخواست</span><span className="rounded-full bg-muted px-3 py-1 text-sm">{labels[application.status]}</span></CardTitle></CardHeader><CardContent className="space-y-3 text-sm leading-7">
@@ -73,7 +73,7 @@ export default function RegistrationPage() {
         </div>
         <label className="block space-y-1.5 text-sm">دلیل درخواست و توضیح ارتباط شما<textarea name="membershipReason" minLength={15} maxLength={1000} rows={4} required defaultValue={application?.membershipReason || ''} className="w-full rounded-md border bg-background p-3" placeholder="کوتاه توضیح دهید چرا درخواست عضویت دارید." /></label>
         <fieldset className="space-y-3 rounded-lg border p-4"><legend className="px-1 text-sm font-medium">باشگاه‌های مرتبط</legend>
-          <p className="text-xs leading-6 text-muted-foreground">برای پیش‌ثبت‌نام اعتکاف راه رشد، انتخاب یکی از این سه باشگاه الزامی است. درخواست نهایی پس از تأیید عضویت و انتشار تاریخ برنامه فعال می‌شود.</p>
+          <p className="text-xs leading-6 text-muted-foreground">اعضای باشگاه حرکت هزینهٔ کمتر (۱٬۰۰۰٬۰۰۰ تومان) و افراد خارج از باشگاه حرکت هزینهٔ کامل (۱٬۵۰۰٬۰۰۰ تومان) می‌پردازند. انتخاب باشگاه اختیاری است؛ درخواست نهایی پس از تأیید سطح ۲ و انتشار برنامه فعال می‌شود.</p>
           {[['harakat', 'مؤسسه تربیتی حرکت'], ['javanaha', 'ادبستان جوانه‌ها'], ['basij_sisters', 'بسیج خواهران مسجد امام حسن علیه‌السلام']].map(([value, label]) => <label key={value} className="flex items-start gap-3 text-sm"><input type="checkbox" name="clubs" value={value} defaultChecked={application?.clubs?.includes(value)} className="mt-1" /><span>{label}</span></label>)}
         </fieldset>
         <fieldset className="space-y-3 rounded-lg border p-4"><legend className="px-1 text-sm font-medium">نیازهای شما</legend>

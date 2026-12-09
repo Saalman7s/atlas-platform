@@ -22,11 +22,18 @@ const programSchema = z.object({
 export async function GET() {
   const manager = await getItekafManagerScope()
   if (!manager) return NextResponse.json({ error: 'دسترسی مدیر مجموعه لازم است.' }, { status: 403 })
-  const programs = await db.itekafProgram.findMany({
-    where: { organizationId: manager.organizationId }, orderBy: { startsAt: 'desc' },
-    include: { applications: { orderBy: { createdAt: 'asc' }, select: { id: true, status: true, reviewNote: true, createdAt: true, answers: true, user: { select: { id: true, name: true, phone: true, registrationApplication: { select: { clubs: true, status: true } } } }, payments: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, amountRial: true, refNumber: true } } } } },
-  })
-  return NextResponse.json({ programs })
+  const [programs, registrations] = await Promise.all([
+    db.itekafProgram.findMany({
+      where: { organizationId: manager.organizationId }, orderBy: { startsAt: 'desc' },
+      include: { applications: { orderBy: { createdAt: 'asc' }, select: { id: true, status: true, reviewNote: true, createdAt: true, answers: true, user: { select: { id: true, name: true, phone: true, registrationApplication: { select: { clubs: true, status: true, membershipKind: true, createdAt: true } } } }, payments: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, amountRial: true, refNumber: true } } } } },
+    }),
+    db.registrationApplication.findMany({
+      where: { organizationId: manager.organizationId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, status: true, clubs: true, membershipKind: true, wantsItekaf: true, createdAt: true, user: { select: { id: true, name: true, phone: true } } },
+    }),
+  ])
+  return NextResponse.json({ programs, registrations })
 }
 
 export async function POST(request: Request) {
