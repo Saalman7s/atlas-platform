@@ -46,7 +46,7 @@ export function PaymentResultDialog() {
                 succeeded ? 'bg-success/10 text-success' : pending ? 'bg-warning/10 text-warning' : 'bg-destructive/10 text-destructive'
               }`}
             >
-              <KeenIcon icon={succeeded ? 'check-circle' : pending ? 'information-2' : 'information-2'} className="text-lg" />
+              <KeenIcon icon={succeeded ? 'check-circle' : 'information-2'} className="text-lg" />
             </div>
             <p className="text-sm text-secondary-foreground">
               {succeeded

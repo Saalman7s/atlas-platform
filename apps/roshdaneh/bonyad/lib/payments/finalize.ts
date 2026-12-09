@@ -9,10 +9,10 @@
  */
 import { db, Prisma } from '@/bonyad/lib/db'
 
+type PaymentStatusLike = 'PENDING' | 'PAID' | 'FAILED'
+
 /** وضعیت‌هایی که نتیجهٔ تازهٔ درگاه می‌تواند عوضشان کند. PAID پایانه است. */
 const PROCESSABLE: PaymentStatusLike[] = ['PENDING', 'FAILED']
-
-type PaymentStatusLike = 'PENDING' | 'PAID' | 'FAILED'
 
 export type FinalizeOutcome =
   | 'PAID'
