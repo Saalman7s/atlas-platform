@@ -4,6 +4,7 @@ import type { JWT } from 'next-auth/jwt'
 import { createAuthOptions } from '@atlas/auth'
 import { db, Role } from '@/bonyad/lib/db'
 import { normalizeDigits, normalizeMobile } from '@/bonyad/lib/registration'
+import { ensureMirroredAccount } from '@/bonyad/lib/account-bridge'
 
 const baseAuthOptions = createAuthOptions({
   db: db as unknown as Parameters<typeof createAuthOptions>[0]['db'],
@@ -37,10 +38,20 @@ export const authOptions: NextAuthOptions = {
         throw new Error('شناسهٔ مجموعه نامعتبر است')
       }
 
-      const account = await db.user.findUnique({
+      let account = await db.user.findUnique({
         where: { id: userId },
         select: { role: true, isActive: true, organizationId: true },
       })
+      // ورود اصلی سامانه هنوز نشست را با client اجتماعی می‌سازد. کاربران قدیمی ممکن است
+      // پیش از تکمیل پل دو پایگاه داده وارد شده باشند؛ در اولین درخواست Bonyad، shadow
+      // account را با همان id و شماره تلفن ایجاد می‌کنیم تا APIها نشست را گم نکنند.
+      if (!account && typeof token.phone === 'string') {
+        await ensureMirroredAccount(token.phone)
+        account = await db.user.findUnique({
+          where: { id: userId },
+          select: { role: true, isActive: true, organizationId: true },
+        })
+      }
       if (!account?.isActive) throw new Error('حساب کاربری غیرفعال است')
       token.actualRole = account.role
 
