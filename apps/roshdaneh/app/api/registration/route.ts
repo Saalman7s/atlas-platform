@@ -21,6 +21,7 @@ const schema = z.object({
   wantsItekaf: z.boolean(),
   consent: z.literal(true),
 }).refine((value) => value.wantsSpecialAccess || value.wantsItekaf, { message: 'یک مورد از امکانات ویژه یا اعتکاف را انتخاب کنید.' })
+  .refine((value) => !value.wantsItekaf || value.clubs.length > 0, { message: 'برای درخواست اعتکاف، یکی از باشگاه‌های مجاز را انتخاب کنید.' })
 
 export async function GET() {
   const session = await getServerSession(authOptions)

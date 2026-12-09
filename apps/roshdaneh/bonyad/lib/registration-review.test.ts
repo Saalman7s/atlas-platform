@@ -5,6 +5,8 @@ import { hasIdentityEvidence, registrationReviewSchema } from './registration-re
 test('requires a manager attestation before approving an application', () => {
   assert.equal(registrationReviewSchema.safeParse({ status: 'APPROVED' }).success, false)
   assert.equal(registrationReviewSchema.safeParse({ status: 'APPROVED', identityVerified: true }).success, true)
+  assert.equal(registrationReviewSchema.safeParse({ status: 'APPROVED', identityVerified: true, wantsItekaf: true }).success, false)
+  assert.equal(registrationReviewSchema.safeParse({ status: 'APPROVED', identityVerified: true, wantsItekaf: true, clubMembershipVerified: true }).success, true)
   assert.equal(registrationReviewSchema.safeParse({ status: 'REJECTED' }).success, true)
 })
 

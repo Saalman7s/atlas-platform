@@ -12,7 +12,7 @@ type Applicant = {
   createdAt: string
   answers: { emergencyContact?: string; healthNotes?: string; firstParticipation?: boolean }
   payments: { status: string; amountRial: number; refNumber: string | null }[]
-  user: { id: string; name: string | null; phone: string | null }
+  user: { id: string; name: string | null; phone: string | null; registrationApplication: { clubs: string[]; status: string } | null }
 }
 type Program = {
   id: string
@@ -44,10 +44,11 @@ type ProgramForm = {
 }
 
 const initialForm: ProgramForm = {
-  title: '', slug: '', location: '', description: '', startsAt: '', endsAt: '',
+  title: 'اعتکاف معنوی راه رشد', slug: 'rah-e-roshd-mashhad', location: 'مشهد، مسجد امام حسن مجتبی علیه‌السلام', description: 'سه روز فاصله گرفتن از دغدغه‌های روزمره برای مکث، خودشناسی، تقویت رابطه با خدا، ساختن رفاقت‌های تازه و قدم برداشتن در مسیر رشد؛ همراه با مربیان و تجربه‌های تربیتی. ویژهٔ اعضای تأییدشدهٔ مؤسسه تربیتی حرکت، ادبستان جوانه‌ها و بسیج خواهران مسجد امام حسن مجتبی علیه‌السلام. برای اطلاع و پیش‌ثبت‌نام اولیه: @TheMeysam110', startsAt: '', endsAt: '',
   registrationOpensAt: '', registrationClosesAt: '', capacity: '', feeAmountToman: '', status: 'DRAFT',
 }
 const statusLabel: Record<string, string> = { DRAFT: 'پیش‌نویس', OPEN: 'ثبت‌نام باز', CLOSED: 'بسته', PENDING: 'در انتظار بررسی', APPROVED: 'پذیرفته‌شده', WAITLISTED: 'فهرست انتظار', REJECTED: 'ردشده', CANCELLED: 'لغوشده' }
+const clubLabels: Record<string, string> = { harakat: 'مؤسسهٔ تربیتی حرکت', javanaha: 'ادبستان جوانه‌ها', basij_sisters: 'بسیج خواهران' }
 const date = (value: string) => new Date(value).toLocaleDateString('fa-IR', { dateStyle: 'medium' })
 const toIso = (value: string) => new Date(value).toISOString()
 
@@ -158,6 +159,7 @@ export default function ItekafManagementPage() {
 
       {showForm && <Card><CardContent className="p-5"><form className="space-y-4" onSubmit={createProgram}>
         <h2 className="font-bold">ساخت برنامهٔ اعتکاف</h2>
+        <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm leading-6">مشخصات معرفی‌شده برای «راه رشد» از قبل درج شده است. پیش‌نویس تا وارد کردن تاریخ برنامه، مهلت ثبت‌نام، ظرفیت و هزینه (در صورت وجود) قابل انتشار نیست؛ این مقادیر را با برگزارکننده نهایی کنید.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm"><span>عنوان برنامه</span><input required minLength={3} maxLength={120} className={fieldClass} value={form.title} onChange={(event) => updateForm('title', event.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>شناسهٔ کوتاه انگلیسی</span><input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={80} className={fieldClass} placeholder="ramadan-1448" value={form.slug} onChange={(event) => updateForm('slug', event.target.value.toLowerCase())} /></label>
@@ -181,6 +183,7 @@ export default function ItekafManagementPage() {
           {program.applications.length === 0 ? <p className="text-sm text-muted-foreground">هنوز درخواستی ثبت نشده است.</p> : <div className="space-y-3">{program.applications.map((application) => (
             <div key={application.id} className="space-y-2 rounded-lg border p-3">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-medium">{application.user.name || 'بدون نام'}</p><p className="text-xs text-muted-foreground">{statusLabel[application.status] ?? application.status} · {date(application.createdAt)}</p></div>{application.status !== 'CANCELLED' && <span className="text-xs text-muted-foreground">{application.answers.firstParticipation ? 'اولین حضور' : 'سابقهٔ حضور دارد'}</span>}</div>
+              {application.status !== 'CANCELLED' && <p className="text-xs text-muted-foreground">باشگاه‌های تأییدشده: {application.user.registrationApplication?.status === 'APPROVED' ? application.user.registrationApplication.clubs.map((club) => clubLabels[club] || club).join('، ') || 'ثبت نشده' : 'وضعیت عضویت احراز نشده'}</p>}
               {application.status !== 'CANCELLED' && <>
                 {application.answers.emergencyContact && <p className="text-sm">تماس اضطراری: <span dir="ltr">{application.answers.emergencyContact}</span></p>}
                 {application.answers.healthNotes && <p className="text-sm">نکتهٔ سلامت: {application.answers.healthNotes}</p>}
