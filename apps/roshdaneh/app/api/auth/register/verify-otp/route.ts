@@ -67,8 +67,8 @@ export async function POST(request: Request) {
     name: REGISTRATION_VERIFICATION_COOKIE,
     value: issueRegistrationVerificationToken(mobile, result.otpId),
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
+    secure: (process.env.NEXTAUTH_URL ?? '').startsWith('https://'),
+    sameSite: 'lax',
     path: '/api/auth/register',
     maxAge: REGISTRATION_VERIFICATION_TTL_SECONDS,
   })
