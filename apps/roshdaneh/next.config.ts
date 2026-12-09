@@ -5,6 +5,13 @@ import { fileURLToPath } from 'node:url'
 const currentDir = dirname(fileURLToPath(import.meta.url))
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      { source: '/dashboard/roshdaneh/mizban', destination: '/dashboard/hosting/overview', permanent: false },
+      { source: '/dashboard/roshdaneh/mizban/register', destination: '/dashboard/hosting/reception', permanent: false },
+      { source: '/dashboard/roshdaneh/mizban/:path*', destination: '/dashboard/hosting/:path*', permanent: false },
+    ]
+  },
   // dev از مبدأ غیر localhost (LAN دفتر، WG مثل http://10.0.0.11:41xx — CORE-M106): بی این، Next 16 سوکت HMR را
   // 403 می‌کند و صفحه بعد از ۲۵ تلاش خودش reload می‌شود. فقط روی dev server اثر دارد (الگوی bazaar).
   allowedDevOrigins: ['127.0.0.1', 'localhost', '192.168.*.*', '10.*.*.*', '172.*.*.*'],

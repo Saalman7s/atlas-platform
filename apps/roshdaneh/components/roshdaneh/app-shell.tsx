@@ -31,7 +31,6 @@ const navigation = [
     title: 'برنامه‌ها و حساب',
     items: [
       { href: '/dashboard/payment', label: 'پرداخت‌ها', Icon: CreditCard },
-      { href: '/dashboard/payment', label: 'پرداخت‌ها', Icon: CreditCard },
       { href: '/dashboard/hosting', label: 'پنل‌های سازمانی', Icon: ShieldCheck },
       { href: '/dashboard/settings', label: 'تنظیمات', Icon: Settings },
     ],
@@ -46,6 +45,12 @@ export function RoshdanehAppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { data: session } = useSession()
   const name = session?.user?.name || 'حساب من'
+
+  // صفحه‌های میزبان پوستهٔ کامل خودشان را دارند؛ پوستهٔ رشدانه نباید دوباره دورشان بنشیند
+  // (وگرنه دو منو و دو سرصفحه روی هم می‌افتد).
+  if (pathname.startsWith('/dashboard/hosting')) {
+    return <div className="min-h-screen bg-muted/20 text-foreground" dir="rtl">{children}</div>
+  }
 
   return (
     <div className="min-h-screen bg-muted/30 text-foreground" dir="rtl">

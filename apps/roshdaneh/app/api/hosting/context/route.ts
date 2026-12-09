@@ -19,6 +19,7 @@ export async function GET() {
           id: true,
           organizationId: true,
           userId: true,
+          createdAt: true,
           role: true,
           active: true,
           hostingModules: true,
@@ -34,7 +35,10 @@ export async function GET() {
     ? await db.organization.findMany({ where: { active: true }, select: { id: true, name: true, slug: true, active: true }, orderBy: { name: 'asc' } })
     : account.memberships.map(({ organization }) => organization).sort((a, b) => a.name.localeCompare(b.name, 'fa'))
   const sessionTenantId = organizations.some((item) => item.id === session.user.organizationId) ? session.user.organizationId : null
-  const currentTenantId = sessionTenantId ?? (organizations.length === 1 ? organizations[0].id : null)
+  const defaultTenantId = account.role === Role.SUPER_ADMIN
+    ? organizations[0]?.id
+    : account.memberships[0]?.organizationId
+  const currentTenantId = sessionTenantId ?? defaultTenantId ?? null
 
   const ownMembership = account.memberships.find((membership) => membership.organizationId === currentTenantId)
   const canManage = account.role === Role.SUPER_ADMIN || ownMembership?.role === Role.ADMIN

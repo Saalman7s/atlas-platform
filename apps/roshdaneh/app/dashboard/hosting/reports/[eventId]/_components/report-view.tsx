@@ -499,7 +499,7 @@ export function ReportView({ eventId }: { eventId: string }) {
                 <CardHeader>
                   <SectionTitle icon={Users} color="primary" title={reportSectionLabels.overview} />
                   <Button variant="outline" size="sm" className="no-print" asChild>
-                    <Link href={`/dashboard/guests?eventId=${eventId}`}>
+                    <Link href={`/dashboard/hosting/guests?eventId=${eventId}`}>
                       <Users className="me-1.5 size-3.5" />
                       فهرست شرکت‌کنندگان
                     </Link>

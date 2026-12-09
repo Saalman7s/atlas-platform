@@ -364,7 +364,7 @@ export function PersonsTable({
             {row.original.status === 'ADMITTED' && (
               <DropdownMenuItem variant="destructive" onClick={() => setExitPersonId(row.original.id)}>خروج</DropdownMenuItem>
             )}
-            <DropdownMenuItem onClick={() => router.push(`/dashboard/guests/groups/${row.original.group.id}`)}>
+            <DropdownMenuItem onClick={() => router.push(`/dashboard/hosting/guests/groups/${row.original.group.id}`)}>
               مشاهده‌ی گروه
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -414,7 +414,7 @@ export function PersonsTable({
         table={table}
         recordCount={total}
         isLoading={isLoading}
-        onRowClick={(row) => router.push(`/dashboard/guests/groups/${row.group.id}`)}
+        onRowClick={(row) => router.push(`/dashboard/hosting/guests/groups/${row.group.id}`)}
         tableLayout={{
           columnsResizable: true,
           columnsPinnable: true,

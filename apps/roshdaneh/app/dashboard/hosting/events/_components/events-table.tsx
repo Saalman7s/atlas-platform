@@ -205,7 +205,7 @@ export function EventsTable() {
                   اتمام دوره
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onClick={() => router.push(`/dashboard/reports/${e.id}`)}>
+              <DropdownMenuItem onClick={() => router.push(`/dashboard/hosting/reports/${e.id}`)}>
                 <KeenIcon icon="chart-line" className="me-2 size-4" />
                 گزارش دوره
               </DropdownMenuItem>
@@ -301,7 +301,7 @@ export function EventsTable() {
                 await closeMutation.mutateAsync(closeTarget.id)
                 const id = closeTarget.id
                 setCloseTarget(null)
-                router.push(`/dashboard/reports/${id}`)
+                router.push(`/dashboard/hosting/reports/${id}`)
               }}
             >
               اتمام دوره

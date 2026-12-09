@@ -83,7 +83,7 @@ export function GroupSupervisorCard({ groupId, supervisor }: { groupId: string; 
           )}
           {canChangeRegistrationStatus && supervisor.nationalCode && (
             <Button variant="primary" size="sm" asChild>
-              <Link href={`/dashboard/reception?nationalCode=${supervisor.nationalCode}`}>
+              <Link href={`/dashboard/hosting/reception?nationalCode=${supervisor.nationalCode}`}>
                 <KeenIcon icon="user-tick" className="me-1 text-xs" />
                 پذیرش
               </Link>
