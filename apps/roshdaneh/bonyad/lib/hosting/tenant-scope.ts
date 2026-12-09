@@ -35,7 +35,16 @@ export async function requireTenantId(requestedTenantId?: string): Promise<strin
 
   const selectedOrganizationId = sessionUser.organizationId
   const isPlatformAdmin = sessionUser.actualRole === 'SUPER_ADMIN' || sessionUser.role === 'SUPER_ADMIN'
-  const organizationId = isPlatformAdmin ? requestedTenantId ?? selectedOrganizationId : selectedOrganizationId
+  let organizationId = isPlatformAdmin ? requestedTenantId ?? selectedOrganizationId : selectedOrganizationId
+  if (!organizationId && !isPlatformAdmin) {
+    const memberships = await db.organizationMembership.findMany({
+      where: { userId: sessionUser.id, active: true, organization: { active: true } },
+      select: { organizationId: true },
+      take: 2,
+      orderBy: { createdAt: 'asc' },
+    })
+    if (memberships.length === 1) organizationId = memberships[0].organizationId
+  }
   if (!organizationId) throw new Error('مجموعهٔ جاری را انتخاب کنید')
   if (!isPlatformAdmin && requestedTenantId && requestedTenantId !== organizationId) throw new Error('دسترسی به این مجموعه مجاز نیست')
   if (!isPlatformAdmin) {
