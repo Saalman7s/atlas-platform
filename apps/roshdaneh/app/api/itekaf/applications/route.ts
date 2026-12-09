@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { authOptions } from '@/bonyad/lib/auth'
 import { db } from '@/bonyad/lib/db'
 import { normalizeMobile } from '@/bonyad/lib/registration'
+import { getItekafManagerScope } from '@/bonyad/lib/itekaf/access'
 
 const applicationSchema = z.object({
   programId: z.string().min(1),
@@ -21,7 +22,7 @@ export async function GET() {
   const session = await getServerSession(authOptions)
   if (!session?.user?.id) return NextResponse.json({ error: 'برای ادامه وارد حساب شوید.' }, { status: 401 })
 
-  const [programs, applications] = await Promise.all([
+  const [programs, applications, registration, manager] = await Promise.all([
     db.itekafProgram.findMany({
       where: { status: { in: ['OPEN', 'CLOSED'] }, organization: { active: true } },
       orderBy: { startsAt: 'asc' },
@@ -33,12 +34,16 @@ export async function GET() {
       },
     }),
     db.itekafApplication.findMany({ where: { userId: session.user.id }, select: { programId: true, status: true, reviewNote: true, payments: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, amountRial: true, refNumber: true } } } }),
+    db.registrationApplication.findUnique({ where: { userId: session.user.id }, select: { organizationId: true, status: true, wantsItekaf: true } }),
+    getItekafManagerScope(),
   ])
   const now = new Date()
   return NextResponse.json({
     gatewayReady: Boolean(process.env.ZIBAL_MERCHANT_ID),
+    canManage: Boolean(manager),
     programs: programs.map((program) => ({
       ...program,
+      applicationEligible: registration?.organizationId === program.organizationId && registration.status === 'APPROVED' && registration.wantsItekaf,
       registrationOpen: program.status === 'OPEN' && now >= program.registrationOpensAt && now <= program.registrationClosesAt,
       registrationClosed: program.status === 'CLOSED' || now > program.registrationClosesAt,
     })),

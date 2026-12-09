@@ -8,7 +8,7 @@ import {
   Badge, Container, Footer, HeaderBreadcrumb, HeaderUserMenu, Sidebar,
   Sheet, SheetBody, SheetContent, SheetHeader, SheetTrigger, Button, KeenIcon,
 } from '@atlas/ui'
-import { HostingProvider, TenantSwitcher } from '@atlas/hosting'
+import { HostingProvider, TenantSwitcher, useHosting } from '@atlas/hosting'
 import { createHostingAdapter } from '@/bonyad/lib/adapters/hosting-client'
 import { BottomNav } from './bottom-nav'
 import { Menu } from 'lucide-react'
@@ -49,9 +49,11 @@ const routeTitles = groups.flatMap((group) => group.items).map(({ label, href })
 function HostingNavigation({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
   const { data } = useSession()
-  const role = data?.user?.role ?? ''
-  const modules = (data?.user as { modules?: string[] } | undefined)?.modules ?? []
-  const isAdmin = role === 'ADMIN' || role === 'SUPER_ADMIN'
+  const { memberships, canManageMemberships, loading } = useHosting()
+  const ownMembership = memberships.find((membership) => membership.userId === data?.user?.id)
+  const role = canManageMemberships ? (ownMembership?.role === 'platform-admin' ? 'SUPER_ADMIN' : 'ADMIN') : 'OPERATOR'
+  const modules = ownMembership?.modules ?? []
+  const isAdmin = canManageMemberships
   const canSee = (item: HostingNavItem) => {
     if (item.roles?.includes(role)) return true
     if (item.modules?.some((module) => modules.includes(module))) return true
@@ -61,6 +63,7 @@ function HostingNavigation({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <nav aria-label="منوی میزبان" className="space-y-5 px-4 py-5">
+      {loading && <p role="status" className="px-2 text-xs text-muted-foreground">در حال دریافت دسترسی‌ها…</p>}
       {visibleGroups.filter((group) => group.items.length > 0 && (!group.roles || group.roles.includes(role) || (group.modules && (isAdmin || group.modules.some((module) => modules.includes(module)))))).map((group) => (
         <section key={group.label}>
           <h2 className="mb-2 px-2 text-xs font-semibold text-muted-foreground">{group.label}</h2>

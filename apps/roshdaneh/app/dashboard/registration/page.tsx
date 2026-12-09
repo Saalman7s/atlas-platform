@@ -8,7 +8,7 @@ type Organization = { id: string; name: string }
 type Application = {
   id: string; organizationId: string; nationalCode: string | null; birthDate: string | null; gender: string | null
   membershipKind: string; clubs: string[]; membershipReason: string; wantsSpecialAccess: boolean; wantsItekaf: boolean
-  status: 'PENDING' | 'APPROVED' | 'REJECTED'; reviewNote: string | null
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'; reviewNote: string | null; reviewedAt?: string | null; reviewerName?: string | null; organization?: { name: string }
 }
 
 const labels: Record<string, string> = { PENDING: 'در انتظار بررسی', APPROVED: 'تأیید شده', REJECTED: 'نیازمند اصلاح' }
@@ -52,6 +52,8 @@ export default function RegistrationPage() {
     {success && <Alert><AlertDescription>{success}</AlertDescription></Alert>}
     {application && <Card><CardHeader><CardTitle className="flex items-center justify-between text-base"><span>وضعیت درخواست</span><span className="rounded-full bg-muted px-3 py-1 text-sm">{labels[application.status]}</span></CardTitle></CardHeader><CardContent className="space-y-3 text-sm leading-7">
       {application.reviewNote && <p>یادداشت بررسی: {application.reviewNote}</p>}
+      {application.reviewerName && <p>بررسی‌شده توسط {application.reviewerName}{application.reviewedAt ? ` در ${new Date(application.reviewedAt).toLocaleDateString('fa-IR')}` : ''}</p>}
+      {application.status === 'APPROVED' && <p>جایگاه ثبت‌شده: {{ TRAINEE: 'متربی', PARENT: 'والدین', ARKAN: 'ارکان', BASIJ: 'بسیج', PRAYER: 'نمازگزار', PERSONAL: 'کاربر شخصی' }[application.membershipKind] || application.membershipKind}{application.organization?.name ? ` · ${application.organization.name}` : ''}</p>}
       {application.status === 'APPROVED' && <p>عضویت شما تأیید شده است. {application.wantsItekaf && <Link className="text-primary underline" href="/dashboard/itekaf">مشاهدهٔ بخش اعتکاف</Link>}</p>}
       {application.status === 'PENDING' && <p>پس از بررسی مدیر مجموعه، نتیجه در همین صفحه نمایش داده می‌شود.</p>}
     </CardContent></Card>}

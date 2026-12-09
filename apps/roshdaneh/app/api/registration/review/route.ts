@@ -9,9 +9,11 @@ export async function GET() {
     return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
   }
   const applications = await db.registrationApplication.findMany({
-    where: { organizationId: session.user.organizationId, status: 'PENDING' },
+    where: { organizationId: session.user.organizationId },
     orderBy: { createdAt: 'asc' },
-    select: { id: true, nationalCode: true, gender: true, membershipKind: true, clubs: true, membershipReason: true, wantsSpecialAccess: true, wantsItekaf: true, identityDocumentMime: true, createdAt: true, user: { select: { name: true, phone: true } } },
+    select: { id: true, nationalCode: true, gender: true, membershipKind: true, clubs: true, membershipReason: true, wantsSpecialAccess: true, wantsItekaf: true, identityDocumentMime: true, status: true, reviewNote: true, reviewedById: true, reviewedAt: true, createdAt: true, user: { select: { name: true, phone: true } } },
   })
-  return NextResponse.json({ applications })
+  const reviewers = await db.user.findMany({ where: { id: { in: applications.map((item) => item.reviewedById).filter((id): id is string => Boolean(id)) } }, select: { id: true, name: true } })
+  const reviewerNames = new Map(reviewers.map((reviewer) => [reviewer.id, reviewer.name]))
+  return NextResponse.json({ applications: applications.map((item) => ({ ...item, reviewerName: item.reviewedById ? reviewerNames.get(item.reviewedById) || null : null })) })
 }

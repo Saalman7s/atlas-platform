@@ -12,6 +12,11 @@ import {
   ShoppingBag,
   User,
   MoreHorizontal,
+  CalendarDays,
+  Users,
+  Activity,
+  ShieldCheck,
+  CreditCard,
 } from 'lucide-react'
 
 const mainItems = [
@@ -23,6 +28,11 @@ const mainItems = [
 ]
 
 const moreItems = [
+  { href: '/dashboard/itekaf', label: 'ثبت‌نام اعتکاف', Icon: CalendarDays },
+  { href: '/dashboard/roshdaneh/attendance', label: 'حضور و غیاب', Icon: Activity },
+  { href: '/dashboard/clubs', label: 'باشگاه‌ها', Icon: Users },
+  { href: '/dashboard/assessments', label: 'ارزیابی‌ها', Icon: ShieldCheck },
+  { href: '/dashboard/payment', label: 'پرداخت‌ها', Icon: CreditCard },
   { href: '/dashboard/shop', label: 'فروشگاه', Icon: ShoppingBag },
   { href: '/dashboard/profile', label: 'پروفایل', Icon: User },
 ]
@@ -42,7 +52,7 @@ export function BottomNav() {
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="absolute bottom-20 left-3 right-3 rounded-2xl bg-background p-3 shadow-xl"
+            className="absolute bottom-20 left-3 right-3 max-h-[70vh] overflow-y-auto rounded-2xl bg-background p-3 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <ul className="space-y-1">

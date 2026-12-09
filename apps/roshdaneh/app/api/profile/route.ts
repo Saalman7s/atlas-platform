@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { db as bonyadDb } from '@/bonyad/lib/db'
 import { z } from 'zod'
 
 const patchSchema = z.object({
@@ -29,7 +30,17 @@ export async function GET() {
       },
     })
     if (!user) return NextResponse.json({ user: null }, { status: 404 })
-    return NextResponse.json({ user })
+    let organizationalProfile: { membershipKind: string | null; organizationName: string | null; organizationRole: string | null; registrationStatus: string | null; reviewNote: string | null } = { membershipKind: null, organizationName: null, organizationRole: null, registrationStatus: null, reviewNote: null }
+    try {
+      const bonyadUser = await bonyadDb.user.findFirst({
+        where: { id: user.id },
+        select: { registrationApplication: { select: { membershipKind: true, status: true, reviewNote: true, organization: { select: { name: true } } } }, memberships: { where: { active: true }, orderBy: { createdAt: 'asc' }, take: 1, select: { role: true, organization: { select: { name: true } } } } },
+      })
+      const application = bonyadUser?.registrationApplication
+      const membership = bonyadUser?.memberships[0]
+      organizationalProfile = { membershipKind: application?.membershipKind || null, organizationName: membership?.organization.name || application?.organization.name || null, organizationRole: membership?.role || null, registrationStatus: application?.status || null, reviewNote: application?.reviewNote || null }
+    } catch (bridgeError) { console.warn('Bonyad profile details unavailable', bridgeError) }
+    return NextResponse.json({ user: { ...user, ...organizationalProfile } })
   } catch (e) {
     console.error('profile GET error', e)
     return NextResponse.json({ error: 'خطا در بارگذاری پروفایل' }, { status: 500 })

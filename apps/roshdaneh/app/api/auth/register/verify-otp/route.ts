@@ -1,6 +1,8 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { db } from '@/bonyad/lib/db'
+import { db as socialDb } from '@/lib/db'
+import { ensureMirroredAccount } from '@/bonyad/lib/account-bridge'
 import {
   issueRegistrationVerificationToken,
   normalizeDigits,
@@ -36,8 +38,29 @@ export async function POST(request: Request) {
   const result = await verifyRegistrationOtp(mobile, code)
   if (!result.ok) return NextResponse.json({ error: result.message }, { status: 400 })
 
-  const existingUser = await db.user.findUnique({ where: { phone: mobile }, select: { id: true } })
-  if (existingUser) return NextResponse.json({ success: true, existing: true, mobile })
+  const [foundationUser, socialUser] = await Promise.all([
+    db.user.findUnique({ where: { phone: mobile }, select: { id: true } }),
+    socialDb.user.findUnique({ where: { phone: mobile }, select: { id: true } }),
+  ])
+  if (foundationUser || socialUser) {
+    try {
+      await ensureMirroredAccount(mobile)
+      const verifiedOtp = await db.oTP.findUnique({ where: { id: result.otpId }, select: { code: true, attempts: true, expiresAt: true, isUsed: true } })
+      if (!verifiedOtp || verifiedOtp.isUsed || verifiedOtp.expiresAt <= new Date() || verifiedOtp.attempts >= 3) {
+        return NextResponse.json({ error: 'مهلت کد پایان یافته؛ کد تازه بگیرید.' }, { status: 400 })
+      }
+      const legacyOtp = await socialDb.oTP.create({ data: { mobile, code: verifiedOtp.code, attempts: verifiedOtp.attempts, expiresAt: verifiedOtp.expiresAt } })
+      const consumed = await db.oTP.updateMany({ where: { id: result.otpId, isUsed: false, attempts: { lt: 3 }, expiresAt: { gt: new Date() } }, data: { isUsed: true } })
+      if (consumed.count !== 1) {
+        await socialDb.oTP.update({ where: { id: legacyOtp.id }, data: { isUsed: true } })
+        return NextResponse.json({ error: 'کد تأیید قبلاً مصرف شده یا مهلتش پایان یافته است.' }, { status: 400 })
+      }
+      return NextResponse.json({ success: true, existing: true, mobile })
+    } catch (error) {
+      console.error('[roshdaneh][otp] account mirror unavailable', error instanceof Error ? error.message : 'unknown')
+      return NextResponse.json({ error: 'ورود این حساب کامل نشد؛ دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.' }, { status: 503 })
+    }
+  }
 
   const response = NextResponse.json({ success: true, existing: false, mobile })
   response.cookies.set({

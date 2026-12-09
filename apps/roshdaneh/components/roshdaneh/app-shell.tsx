@@ -24,6 +24,7 @@ const navigation = [
     items: [
       { href: '/dashboard/roshdaneh', label: 'زیست‌بوم رشدانه', Icon: Sparkles },
       { href: '/dashboard/clubs', label: 'باشگاه‌ها', Icon: Users },
+      { href: '/dashboard/roshdaneh/attendance', label: 'حضور و غیاب', Icon: Activity },
       { href: '/dashboard/assessments', label: 'ارزیابی‌ها', Icon: Activity },
       { href: '/dashboard/library', label: 'کتابخانه', Icon: BookOpen },
     ],

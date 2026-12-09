@@ -18,6 +18,7 @@ type Program = {
   capacity: number | null
   status: 'OPEN' | 'CLOSED'
   feeAmountRial: number
+  applicationEligible: boolean
   organization: { name: string }
   _count: { applications: number }
 }
@@ -48,12 +49,13 @@ export default function ItekafPage() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [gatewayReady, setGatewayReady] = useState(false)
+  const [canManage, setCanManage] = useState(false)
 
   const fetchData = useCallback(async () => {
     const response = await fetch('/api/itekaf/applications', { cache: 'no-store' })
-    const body = await response.json() as ApiError & { programs?: Program[]; applications?: Application[]; gatewayReady?: boolean }
+    const body = await response.json() as ApiError & { programs?: Program[]; applications?: Application[]; gatewayReady?: boolean; canManage?: boolean }
     if (!response.ok) throw new Error(body.error || 'دریافت برنامه‌های اعتکاف ممکن نشد.')
-    return { programs: body.programs ?? [], applications: body.applications ?? [], gatewayReady: Boolean(body.gatewayReady) }
+    return { programs: body.programs ?? [], applications: body.applications ?? [], gatewayReady: Boolean(body.gatewayReady), canManage: Boolean(body.canManage) }
   }, [])
 
   const load = useCallback(async () => {
@@ -63,6 +65,7 @@ export default function ItekafPage() {
       setPrograms(data.programs)
       setApplications(data.applications)
       setGatewayReady(data.gatewayReady)
+      setCanManage(data.canManage)
       setError('')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'ارتباط با سامانه برقرار نشد.')
@@ -78,6 +81,7 @@ export default function ItekafPage() {
       setPrograms(data.programs)
       setApplications(data.applications)
       setGatewayReady(data.gatewayReady)
+      setCanManage(data.canManage)
       setError('')
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : 'ارتباط با سامانه برقرار نشد.')
@@ -156,7 +160,7 @@ export default function ItekafPage() {
             <p className="text-sm text-muted-foreground">برنامه‌های مجموعهٔ شما</p>
           </div>
         </div>
-        <Link href="/dashboard/itekaf/manage" className="text-sm text-primary">پنل مدیر</Link>
+        {canManage && <Link href="/dashboard/itekaf/manage" className="text-sm text-primary">پنل مدیریت اعتکاف</Link>}
       </header>
 
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
@@ -198,8 +202,10 @@ export default function ItekafPage() {
               {application?.payments[0]?.status === 'PAID' && <p className="text-sm font-medium text-emerald-700">هزینهٔ برنامه پرداخت شده است.</p>}
               {application && application.status !== 'CANCELLED' ? (
                 <Button variant="outline" disabled={busy || new Date(program.startsAt) <= new Date() || application.payments[0]?.status === 'PAID'} onClick={() => void cancel(program.id)}>لغو درخواست</Button>
-              ) : program.registrationOpen ? (
+              ) : program.registrationOpen && program.applicationEligible ? (
                 <Button onClick={() => { setSelected(selected === program.id ? null : program.id); setError('') }}>درخواست ثبت‌نام</Button>
+              ) : !application && !program.applicationEligible ? (
+                <p className="text-sm text-muted-foreground">برای ثبت‌نام اعتکاف، ابتدا عضویت مجموعه و درخواست اعتکاف شما باید تأیید شود. <Link className="text-primary underline" href="/dashboard/registration">تکمیل ثبت‌نام مجموعه</Link></p>
               ) : <p className="text-sm text-muted-foreground">{capacityFull ? 'ظرفیت تکمیل شده؛ درخواست جدید در فهرست انتظار قرار می‌گیرد.' : 'مهلت ثبت‌نام این برنامه باز نیست.'}</p>}
               {selected === program.id ? (
                 <form className="space-y-3 rounded-xl border p-4" onSubmit={(event) => { event.preventDefault(); void apply(program.id) }}>
