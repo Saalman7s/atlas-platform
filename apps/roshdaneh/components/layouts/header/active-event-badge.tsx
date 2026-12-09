@@ -15,14 +15,14 @@ export function ActiveEventBadge() {
 
   if (!event) {
     return (
-      <Link href="/dashboard/roshdaneh/mizban/events">
+      <Link href="/dashboard/hosting/events">
         <Badge variant="outline" className="hidden sm:inline-flex">بدون دوره‌ی فعال</Badge>
       </Link>
     )
   }
 
   return (
-    <Link href="/dashboard/roshdaneh/mizban/events">
+    <Link href="/dashboard/hosting/events">
       <Badge variant="success" className="hidden sm:inline-flex">دوره‌ی فعال: {event.name}</Badge>
     </Link>
   )

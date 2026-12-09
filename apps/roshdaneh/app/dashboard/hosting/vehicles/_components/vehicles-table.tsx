@@ -214,7 +214,7 @@ export function VehiclesTable() {
       table={table}
       recordCount={total}
       isLoading={isLoading}
-      onRowClick={(row) => router.push(`/dashboard/guests/groups/${row.group.id}`)}
+      onRowClick={(row) => router.push(`/dashboard/hosting/guests/groups/${row.group.id}`)}
       tableLayout={{
         columnsResizable: true,
         columnsPinnable: true,

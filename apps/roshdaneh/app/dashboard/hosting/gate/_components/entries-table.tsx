@@ -209,7 +209,7 @@ export function EntriesTable() {
       table={table}
       recordCount={total}
       isLoading={isLoading}
-      onRowClick={(row) => row.person?.group && router.push(`/dashboard/guests/groups/${row.person.group.id}`)}
+      onRowClick={(row) => row.person?.group && router.push(`/dashboard/hosting/guests/groups/${row.person.group.id}`)}
       tableLayout={{
         columnsResizable: true,
         columnsPinnable: true,

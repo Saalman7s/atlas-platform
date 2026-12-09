@@ -38,7 +38,7 @@ export function useCreateDeposit() {
       toast.success(`قبض امانت شماره ${res.data.receiptNumber} با موفقیت ثبت شد`, {
         action: {
           label: 'چاپ قبض',
-          onClick: () => window.open(`/dashboard/deposits/${res.data.id}/print`, '_blank'),
+          onClick: () => window.open(`/dashboard/hosting/deposits/${res.data.id}/print`, '_blank'),
         },
       })
     },

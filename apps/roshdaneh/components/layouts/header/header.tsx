@@ -55,7 +55,7 @@ export function Header() {
     >
       <Container className="flex justify-between items-stretch lg:gap-4">
         <div className="flex gap-1 lg:hidden items-center gap-2.5 order-first">
-          <Link href="/dashboard/roshdaneh/mizban" className="shrink-0 font-bold text-foreground">
+          <Link href="/dashboard/hosting/overview" className="shrink-0 font-bold text-foreground">
             میزبان
           </Link>
           <div className="flex items-center">

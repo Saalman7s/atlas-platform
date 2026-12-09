@@ -77,20 +77,38 @@ export const authOptions: NextAuthOptions = {
         if (typeof token.organizationId !== 'string' && account.organizationId) {
           token.organizationId = account.organizationId
         }
+        // نشست ساخته‌شده در اپ اجتماعی ممکن است شناسهٔ مجموعه‌ای از پایگاه دادهٔ دیگر را
+        // همراه داشته باشد. چنین شناسه‌ای در این پایگاه عضویت ندارد و قبلاً همین باعث
+        // خطای JWT و بیرون انداختن کاربر از همهٔ صفحه‌های میزبان می‌شد؛ حالا فقط پاک می‌شود.
         if (typeof token.organizationId === 'string') {
-          const membership = await db.organizationMembership.findUnique({
-            where: {
-              userId_organizationId: { userId, organizationId: token.organizationId },
-            },
-            select: { organizationId: true, role: true, active: true, hostingModules: true, organization: { select: { active: true } } },
+          const organizationExists = await db.organization.findFirst({
+            where: { id: token.organizationId, active: true },
+            select: { id: true },
           })
-          if (!membership?.active || !membership.organization.active) {
-            throw new Error('عضویت فعال برای مجموعهٔ جاری کاربر پیدا نشد')
+          if (!organizationExists) {
+            const fallbackMembership = await db.organizationMembership.findFirst({
+              where: { userId, active: true, organization: { active: true } },
+              select: { organizationId: true },
+              orderBy: { createdAt: 'asc' },
+            })
+            token.organizationId = fallbackMembership?.organizationId ?? account.organizationId ?? undefined
           }
+        }
+        const membership = typeof token.organizationId === 'string'
+          ? await db.organizationMembership.findUnique({
+              where: {
+                userId_organizationId: { userId, organizationId: token.organizationId },
+              },
+              select: { organizationId: true, role: true, active: true, hostingModules: true, organization: { select: { active: true } } },
+            })
+          : null
+        if (membership?.active && membership.organization.active) {
           token.organizationId = membership.organizationId
           token.role = membership.role
           token.hostingModules = membership.hostingModules
         } else {
+          // کاربر بدون عضویت فعال: نشست معتبر می‌ماند تا بتواند مجموعهٔ خودش را انتخاب کند.
+          token.organizationId = undefined
           token.role = account.role
           token.hostingModules = []
         }

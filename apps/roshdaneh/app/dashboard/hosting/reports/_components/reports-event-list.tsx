@@ -29,7 +29,7 @@ export function ReportsEventList() {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       {items.map((event) => (
-        <Link key={event.id} href={`/dashboard/reports/${event.id}`}>
+        <Link key={event.id} href={`/dashboard/hosting/reports/${event.id}`}>
           <Card className={event.status === 'CLOSED' ? 'border-success' : undefined}>
             <CardContent className="p-5 space-y-2">
               <div className="flex items-center justify-between">

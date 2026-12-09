@@ -12,7 +12,7 @@ export function Sidebar() {
   return (
     <CoreSidebar
       logo={
-        <Link href="/dashboard/roshdaneh/mizban" className="default-logo flex items-center gap-2 py-5">
+        <Link href="/dashboard/hosting/overview" className="default-logo flex items-center gap-2 py-5">
           <span className="text-lg font-bold text-foreground">میزبان</span>
         </Link>
       }
