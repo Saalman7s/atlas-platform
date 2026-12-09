@@ -20,6 +20,11 @@ interface UserProfile {
   avatarKey: string | null
   bannerUrl: string | null
   role: string
+  membershipKind?: string | null
+  organizationName?: string | null
+  organizationRole?: string | null
+  registrationStatus?: string | null
+  reviewNote?: string | null
   isSuperuser: boolean
   approvalStatus: string
   accountStatus: string
@@ -195,6 +200,14 @@ export default function ProfilePage() {
           </div>
           <p className="text-sm text-muted-foreground">@{u.username}</p>
         </div>
+
+        {(u.membershipKind || u.organizationRole || u.registrationStatus) && <div className="mt-3 flex flex-wrap gap-2 text-xs">
+          {u.membershipKind && <span className="rounded-full bg-primary/10 px-3 py-1 font-semibold text-primary">{{ TRAINEE: 'متربی', PARENT: 'والدین', ARKAN: 'ارکان', BASIJ: 'بسیج', PRAYER: 'نمازگزار', PERSONAL: 'کاربر شخصی' }[u.membershipKind] || u.membershipKind}</span>}
+          {u.organizationRole && <span className="rounded-full bg-muted px-3 py-1">{{ ADMIN: 'مدیر مجموعه', SUPER_ADMIN: 'مدیر کل', OPERATOR: 'عضو مجموعه' }[u.organizationRole] || u.organizationRole}</span>}
+          {u.organizationName && <span className="rounded-full bg-muted px-3 py-1">{u.organizationName}</span>}
+          {u.registrationStatus && <span className="rounded-full bg-muted px-3 py-1">وضعیت احراز سطح دو: {{ PENDING: 'در انتظار بررسی', APPROVED: 'تأییدشده', REJECTED: 'نیازمند اصلاح' }[u.registrationStatus] || u.registrationStatus}</span>}
+        </div>}
+        {u.reviewNote && <p className="mt-2 text-xs text-muted-foreground">یادداشت بررسی: {u.reviewNote}</p>}
 
         {/* Bio */}
         {u.bio && <p className="mt-3 text-sm leading-7 whitespace-pre-wrap">{u.bio}</p>}

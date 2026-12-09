@@ -1,241 +1,136 @@
 'use client'
 
-import { useState } from 'react'
-import { Card, CardContent, Button } from '@atlas/ui'
-import { Users, CheckCircle, XCircle, Clock, Send, ChevronLeft } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
+import { CalendarDays, Check, ChevronLeft, Clock3, Loader2, RefreshCw, Users, X } from 'lucide-react'
 
-interface Member {
-  id: string
-  name: string
+type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
+type RosterMember = { id: string; role: string; user: { id: string; name: string } }
+type Club = { id: string; name: string; members: RosterMember[] }
+type AttendanceRecord = { id: string; membershipId: string; status: AttendanceStatus; lateMinutes: number | null; note: string | null; membership: { user: { name: string } } }
+type Session = { id: string; clubId: string; title: string; sessionDate: string; createdAt: string; club: { name: string }; createdBy: { id: string; name: string }; records: AttendanceRecord[] }
+type ApiData = { clubs: Club[]; sessions: Session[]; error?: string }
+type ApiError = { error?: string }
+
+const labels: Record<AttendanceStatus, string> = { PRESENT: 'حاضر', ABSENT: 'غایب', LATE: 'با تأخیر', EXCUSED: 'موجه' }
+const today = () => {
+  const date = new Date()
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
+  return date.toISOString().slice(0, 10)
 }
-
-interface Cohort {
-  id: string
-  title: string
-  members: Member[]
-}
-
-const cohorts: Cohort[] = [
-  {
-    id: 'c1',
-    title: 'حلقهٔ مطالعاتی حرکت',
-    members: [
-      { id: 'm1', name: 'علی رضایی' },
-      { id: 'm2', name: 'فاطمه محمدی' },
-      { id: 'm3', name: 'حسین کریمی' },
-      { id: 'm4', name: 'مریم احمدی' },
-    ],
-  },
-  {
-    id: 'c2',
-    title: 'کلاس کتاب‌خوانی جوانه‌ها',
-    members: [
-      { id: 'm5', name: 'زهرا حسینی' },
-      { id: 'm6', name: 'نرگس صادقی' },
-    ],
-  },
-]
-
-interface SessionResult {
-  sessionId: string
-  cohortTitle: string
-  date: string
-  marker: string
-  rows: { name: string; status: string; lateMinutes?: number }[]
-}
+const faDate = (value: string) => new Date(value).toLocaleDateString('fa-IR', { dateStyle: 'long', timeZone: 'UTC' })
 
 export default function AttendancePage() {
-  const [selectedCohort, setSelectedCohort] = useState(cohorts[0].id)
-  const [marks, setMarks] = useState<Record<string, string>>({})
+  const [clubs, setClubs] = useState<Club[]>([])
+  const [sessions, setSessions] = useState<Session[]>([])
+  const [clubId, setClubId] = useState('')
+  const [title, setTitle] = useState('جلسهٔ آموزشی')
+  const [sessionDate, setSessionDate] = useState(today)
+  const [marks, setMarks] = useState<Record<string, AttendanceStatus>>({})
   const [lateMinutes, setLateMinutes] = useState<Record<string, number>>({})
-  const [sending, setSending] = useState(false)
-  const [results, setResults] = useState<SessionResult[]>([])
-  const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
-  const cohort = cohorts.find((c) => c.id === selectedCohort)!
-
-  const setMark = (id: string, value: string) => {
-    setMarks((prev) => ({ ...prev, [id]: value }))
-    if (value !== 'late') {
-      setLateMinutes((prev) => {
-        const next = { ...prev }
-        delete next[id]
-        return next
-      })
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const response = await fetch('/api/attendance', { cache: 'no-store' })
+      const body = await response.json() as ApiData
+      if (!response.ok) throw new Error(body.error || 'دریافت فهرست‌ها ممکن نشد.')
+      setClubs(body.clubs)
+      setSessions(body.sessions)
+      setClubId((current) => body.clubs.some((club) => club.id === current) ? current : body.clubs[0]?.id || '')
+      setError('')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'ارتباط با سامانه برقرار نشد.')
+    } finally {
+      setLoading(false)
     }
+  }, [])
+
+  useEffect(() => { const task = window.setTimeout(() => { void load() }, 0); return () => window.clearTimeout(task) }, [load])
+
+  const club = clubs.find((item) => item.id === clubId)
+  const roster = club?.members ?? []
+  const existingSessions = useMemo(() => sessions.filter((session) => session.clubId === clubId), [sessions, clubId])
+
+  function setStatus(memberId: string, status: AttendanceStatus) {
+    setMarks((current) => ({ ...current, [memberId]: status }))
+    if (status !== 'LATE') setLateMinutes((current) => { const next = { ...current }; delete next[memberId]; return next })
   }
 
-  const submit = async () => {
-    const roster = cohort.members
-    if (roster.some((m) => !marks[m.id])) {
-      setMessage('وضعیت همهٔ اعضای فهرست را مشخص کنید.')
+  async function submit() {
+    if (!club || !roster.length) return
+    if (roster.some((member) => !marks[member.id])) {
+      setError('وضعیت همهٔ اعضای فعال را مشخص کنید.')
       return
     }
-    setSending(true)
-    setMessage('')
-    // Simulate submission
-    await new Promise((r) => setTimeout(r, 500))
-    const session: SessionResult = {
-      sessionId: Date.now().toString(),
-      cohortTitle: cohort.title,
-      date: new Date().toLocaleDateString('fa-IR'),
-      marker: 'شما',
-      rows: roster.map((m) => ({
-        name: m.name,
-        status: marks[m.id],
-        lateMinutes: marks[m.id] === 'late' ? lateMinutes[m.id] || 30 : undefined,
-      })),
+    setSaving(true); setError(''); setNotice('')
+    try {
+      const response = await fetch('/api/attendance', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clubId, title, sessionDate,
+          records: roster.map((member) => ({ membershipId: member.id, status: marks[member.id], lateMinutes: marks[member.id] === 'LATE' ? lateMinutes[member.id] || 15 : null })),
+        }),
+      })
+      const body = await response.json() as ApiError
+      if (!response.ok) throw new Error(body.error || 'ثبت حضور و غیاب انجام نشد.')
+      setNotice('حضور و غیاب در سامانه ثبت شد.')
+      setMarks({}); setLateMinutes({})
+      await load()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'ثبت حضور و غیاب انجام نشد.')
+    } finally {
+      setSaving(false)
     }
-    setResults((r) => [session, ...r])
-    setMarks({})
-    setLateMinutes({})
-    setMessage('حضور و غیاب ثبت شد.')
-    setSending(false)
-  }
-
-  const statusLabel = (status: string, late?: number) => {
-    if (status === 'present') return 'حاضر'
-    if (status === 'absent') return 'غایب'
-    if (status === 'late') return `تأخیر ${late || 0} دقیقه‌ای`
-    return status
-  }
-
-  const statusColor = (status: string) => {
-    if (status === 'present') return 'text-emerald-500'
-    if (status === 'absent') return 'text-red-500'
-    return 'text-amber-500'
   }
 
   return (
-    <div className="space-y-4 p-4 md:p-6" dir="rtl">
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard/roshdaneh" className="text-muted-foreground">
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="text-xl font-black">ثبت حضور و غیاب</h1>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6" dir="rtl">
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3"><Link href="/dashboard/roshdaneh" aria-label="بازگشت" className="text-muted-foreground"><ChevronLeft className="size-5" /></Link><div><h1 className="text-xl font-black">حضور و غیاب باشگاه</h1><p className="text-sm text-muted-foreground">ثبت ماندگار برای اعضای فعال باشگاه</p></div></div>
+        <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
+      </header>
 
-      <Card>
-        <CardContent className="p-4 space-y-3">
-          <h2 className="text-lg font-bold">ثبت حضور و غیاب</h2>
-          <div>
-            <label className="text-sm text-muted-foreground mb-1 block">فهرست مجاز شما</label>
-            <select
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              value={selectedCohort}
-              onChange={(e) => {
-                setSelectedCohort(e.target.value)
-                setMarks({})
-                setLateMinutes({})
-              }}
-            >
-              {cohorts.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-muted-foreground mt-1">
-              فقط مسئول ثبت‌شدهٔ همین فهرست می‌تواند فرم را تکمیل کند.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      {cohort.members.length === 0 ? (
-        <Card>
-          <CardContent className="p-4 text-center text-sm text-muted-foreground">
-            برای این فهرست هنوز متربیِ تأییدشده‌ای ثبت نشده است.
-          </CardContent>
-        </Card>
+      {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
+      {loading ? <div className="flex justify-center py-16"><Loader2 className="size-7 animate-spin text-primary" /></div> : !clubs.length ? (
+        <Card><CardContent className="space-y-2 p-6 text-center"><Users className="mx-auto size-8 text-muted-foreground" /><p className="font-bold">باشگاهی برای ثبت حضور در دسترس نیست.</p><p className="text-sm text-muted-foreground">برای ثبت، باید مالک یا مدیر باشگاه باشید یا مدیر مجموعه دسترسی بدهد.</p><Link className="text-sm text-primary underline" href="/dashboard/clubs/manage">مدیریت باشگاه‌ها</Link></CardContent></Card>
       ) : (
-        <div className="space-y-2">
-          {cohort.members.map((m) => (
-            <Card key={m.id}>
-              <CardContent className="p-4 space-y-2">
-                <p className="font-bold">{m.name}</p>
-                <div className="flex gap-2">
-                  {[
-                    { value: 'present', label: 'حاضر', color: 'emerald' },
-                    { value: 'absent', label: 'غایب', color: 'red' },
-                    { value: 'late', label: 'با تأخیر', color: 'amber' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.value}
-                      onClick={() => setMark(m.id, opt.value)}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
-                        marks[m.id] === opt.value
-                          ? `bg-${opt.color}-500/20 border-${opt.color}-500 text-${opt.color}-500`
-                          : 'border-border text-muted-foreground hover:bg-muted'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                {marks[m.id] === 'late' && (
-                  <select
-                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm mt-2"
-                    value={lateMinutes[m.id] || 30}
-                    onChange={(e) =>
-                      setLateMinutes((prev) => ({ ...prev, [m.id]: Number(e.target.value) }))
-                    }
-                  >
-                    {[5, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => (
-                      <option key={n} value={n}>
-                        {n} دقیقه
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-          <Button className="w-full" onClick={submit} disabled={sending}>
-            {sending ? 'در حال ثبت…' : 'ثبت نهایی فهرست'}
-          </Button>
-        </div>
-      )}
+        <>
+          <Card><CardContent className="space-y-4 p-5">
+            <h2 className="font-bold">جلسهٔ تازه</h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="space-y-1 text-sm">باشگاه<select value={clubId} onChange={(event) => { setClubId(event.target.value); setMarks({}); setLateMinutes({}) }} className="h-10 w-full rounded-md border bg-background px-3">{clubs.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <label className="space-y-1 text-sm">عنوان جلسه<input required minLength={2} maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+              <label className="space-y-1 text-sm">تاریخ جلسه<input required type="date" value={sessionDate} onChange={(event) => setSessionDate(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+            </div>
+            {!roster.length ? <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">این باشگاه عضو فعال ندارد.</p> : <div className="space-y-2">
+              {roster.map((member) => <div key={member.id} className="flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1"><p className="font-semibold">{member.user.name}</p><p className="text-xs text-muted-foreground">{member.role === 'OWNER' ? 'مالک' : member.role === 'MANAGER' ? 'مدیر' : 'عضو'}</p></div>
+                <div className="flex flex-wrap gap-2">{(['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'] as const).map((status) => <button key={status} type="button" aria-pressed={marks[member.id] === status} onClick={() => setStatus(member.id, status)} className={`rounded-lg border px-3 py-1.5 text-sm transition ${marks[member.id] === status ? 'border-primary bg-primary/10 font-bold text-primary' : 'border-border text-muted-foreground hover:bg-muted'}`}>{labels[status]}</button>)}</div>
+                {marks[member.id] === 'LATE' && <label className="flex items-center gap-2 text-sm"><Clock3 className="size-4 text-amber-600" /><select aria-label={`دقایق تأخیر ${member.user.name}`} value={lateMinutes[member.id] || 15} onChange={(event) => setLateMinutes((current) => ({ ...current, [member.id]: Number(event.target.value) }))} className="h-9 rounded-md border bg-background px-2">{[5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} دقیقه</option>)}</select></label>}
+              </div>)}
+              <div className="flex justify-end"><Button disabled={saving || roster.some((member) => !marks[member.id])} onClick={() => void submit()}>{saving ? <Loader2 className="ml-2 size-4 animate-spin" /> : <Check className="ml-2 size-4" />}ثبت نهایی حضور و غیاب</Button></div>
+            </div>}
+          </CardContent></Card>
 
-      {message && (
-        <Card>
-          <CardContent className="p-3 text-center text-sm text-emerald-500">{message}</CardContent>
-        </Card>
+          <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-lg font-bold">سوابق ثبت‌شده</h2><span className="text-xs text-muted-foreground">{existingSessions.length} جلسه</span></div>
+            {!existingSessions.length ? <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">هنوز جلسه‌ای برای این باشگاه ثبت نشده است.</CardContent></Card> : existingSessions.map((session) => {
+              const count = (status: AttendanceStatus) => session.records.filter((record) => record.status === status).length
+              return <Card key={session.id}><CardContent className="space-y-3 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-bold">{session.title}</h3><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><CalendarDays className="size-3.5" />{faDate(session.sessionDate)} · ثبت‌کننده: {session.createdBy.name}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{session.club.name}</span></div>
+                <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-emerald-500/10 px-2 py-1 text-emerald-700">حاضر {count('PRESENT')}</span><span className="rounded-full bg-destructive/10 px-2 py-1 text-destructive">غایب {count('ABSENT')}</span><span className="rounded-full bg-amber-500/10 px-2 py-1 text-amber-700">تأخیر {count('LATE')}</span><span className="rounded-full bg-sky-500/10 px-2 py-1 text-sky-700">موجه {count('EXCUSED')}</span></div>
+                <details><summary className="cursor-pointer text-sm text-primary">نمایش فهرست اعضا</summary><ul className="mt-3 space-y-2 border-t pt-3">{session.records.map((record) => <li key={record.id} className="flex items-center justify-between gap-3 text-sm"><span>{record.membership.user.name}</span><span className="flex items-center gap-1 text-muted-foreground">{record.status === 'PRESENT' ? <Check className="size-4 text-emerald-600" /> : record.status === 'ABSENT' ? <X className="size-4 text-destructive" /> : null}{labels[record.status]}{record.lateMinutes ? ` · ${record.lateMinutes} دقیقه` : ''}</span></li>)}</ul></details>
+              </CardContent></Card>
+            })}
+          </section>
+        </>
       )}
-
-      {/* Results */}
-      <div className="space-y-3">
-        <h2 className="text-lg font-bold px-1">نتایج حضور و غیاب</h2>
-        {results.length === 0 ? (
-          <Card>
-            <CardContent className="p-4 text-center text-sm text-muted-foreground">
-              هنوز نتیجه‌ای ثبت نشده است.
-            </CardContent>
-          </Card>
-        ) : (
-          results.map((r) => (
-            <Card key={r.sessionId}>
-              <CardContent className="p-4 space-y-2">
-                <p className="font-bold">{r.cohortTitle}</p>
-                <p className="text-xs text-muted-foreground">
-                  {r.date} • ثبت‌کننده: {r.marker}
-                </p>
-                <div className="border-t border-border pt-2 space-y-1">
-                  {r.rows.map((row, i) => (
-                    <div key={i} className="flex items-center justify-between text-sm">
-                      <span>{row.name}</span>
-                      <span className={`font-bold ${statusColor(row.status)}`}>
-                        {statusLabel(row.status, row.lateMinutes)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          ))
-        )}
-      </div>
     </div>
   )
 }

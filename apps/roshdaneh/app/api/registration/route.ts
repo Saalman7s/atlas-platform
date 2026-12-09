@@ -29,10 +29,11 @@ export async function GET() {
     db.organization.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     db.registrationApplication.findUnique({
       where: { userId: session.user.id },
-      select: { id: true, organizationId: true, nationalCode: true, birthDate: true, gender: true, membershipKind: true, clubs: true, membershipReason: true, wantsSpecialAccess: true, wantsItekaf: true, status: true, reviewNote: true },
+      select: { id: true, organizationId: true, nationalCode: true, birthDate: true, gender: true, membershipKind: true, clubs: true, membershipReason: true, wantsSpecialAccess: true, wantsItekaf: true, status: true, reviewNote: true, reviewedAt: true, reviewedById: true, organization: { select: { name: true } } },
     }),
   ])
-  return NextResponse.json({ organizations, application })
+  const reviewer = application?.reviewedById ? await db.user.findUnique({ where: { id: application.reviewedById }, select: { name: true } }) : null
+  return NextResponse.json({ organizations, application: application ? { ...application, reviewerName: reviewer?.name || null } : null })
 }
 
 export async function POST(request: Request) {

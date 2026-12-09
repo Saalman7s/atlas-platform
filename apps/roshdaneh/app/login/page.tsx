@@ -41,48 +41,27 @@ export default function LoginPage() {
   async function handlePhoneSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
-    setLoading(true)
     const normalized = getMobile()
-    if (!normalized) {
-      setLoading(false)
-      return
-    }
+    if (!normalized) return
+    setStep('password')
+  }
 
+  async function startOtpSignIn() {
+    const normalized = mobile || getMobile()
+    if (!normalized) return
+    setError('')
+    setLoading(true)
     try {
-      const identifyResponse = await fetch('/api/auth/identify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mobile: normalized }),
-      })
-      const identifyBody = await identifyResponse.json().catch(() => ({}))
-      if (!identifyResponse.ok) {
-        setError(identifyBody.error || 'بررسی شمارهٔ موبایل انجام نشد.')
-        return
-      }
-
-      if (identifyBody.exists && identifyBody.hasPassword) {
-        setStep('password')
-        return
-      }
-      if (identifyBody.exists) {
-        router.push(`/login/forgot-password?mobile=${encodeURIComponent(normalized)}`)
-        return
-      }
-
       const response = await fetch('/api/auth/register/otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mobile: normalized }),
       })
       const body = await response.json().catch(() => ({}))
-      if (!response.ok) {
-        setError(body.error || 'ارسال کد ورود انجام نشد.')
-        return
-      }
+      if (!response.ok) throw new Error(body.error || 'ارسال کد ورود انجام نشد.')
       sessionStorage.setItem('bonyad-signup-mobile', normalized)
       router.push('/login/verify-otp')
-    } catch {
-      setError('ارتباط با سامانه برقرار نشد؛ دوباره تلاش کنید.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'ارتباط با سامانه برقرار نشد؛ دوباره تلاش کنید.')
     } finally {
       setLoading(false)
     }
@@ -156,6 +135,9 @@ export default function LoginPage() {
             <div className="text-center">
               <Link href={`/login/forgot-password?mobile=${encodeURIComponent(mobile)}`} className="text-sm text-primary hover:underline">فراموشی رمز عبور</Link>
             </div>
+            <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={() => void startOtpSignIn()}>
+              ورود یا ثبت‌نام با کد یکبارمصرف بله
+            </Button>
             <Button type="button" variant="ghost" className="w-full" disabled={loading} onClick={backToPhone}>بازگشت و انتخاب روش دیگر</Button>
           </form>
         )}

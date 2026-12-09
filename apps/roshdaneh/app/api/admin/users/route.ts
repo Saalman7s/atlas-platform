@@ -3,9 +3,17 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 
-export async function GET(req: NextRequest) {
+async function requireAdmin() {
   const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!session) return { response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  const actor = await db.user.findUnique({ where: { id: session.user.id }, select: { isSuperuser: true, role: true } })
+  if (!actor || (!actor.isSuperuser && actor.role !== 'admin')) return { response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+  return { session }
+}
+
+export async function GET(req: NextRequest) {
+  const access = await requireAdmin()
+  if (access.response) return access.response
 
   try {
     const { searchParams } = new URL(req.url)
@@ -50,13 +58,17 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const access = await requireAdmin()
+  if (access.response) return access.response
 
   try {
     const body = await req.json()
     const { id, approvalStatus, accountStatus, role, adminNote } = body
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 })
+    if (approvalStatus !== undefined && !['pending', 'approved', 'rejected'].includes(approvalStatus)) return NextResponse.json({ error: 'invalid approvalStatus' }, { status: 422 })
+    if (accountStatus !== undefined && !['active', 'blocked', 'suspended'].includes(accountStatus)) return NextResponse.json({ error: 'invalid accountStatus' }, { status: 422 })
+    if (role !== undefined && !['personal', 'guide', 'admin'].includes(role)) return NextResponse.json({ error: 'invalid role' }, { status: 422 })
+    if (adminNote !== undefined && (typeof adminNote !== 'string' || adminNote.length > 1000)) return NextResponse.json({ error: 'invalid adminNote' }, { status: 422 })
 
     const data: Record<string, unknown> = {}
     if (approvalStatus) data.approvalStatus = approvalStatus
@@ -74,8 +86,8 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const access = await requireAdmin()
+  if (access.response) return access.response
 
   try {
     const { searchParams } = new URL(req.url)

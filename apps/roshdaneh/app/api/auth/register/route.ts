@@ -4,6 +4,7 @@ import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/bonyad/lib/db'
+import { ensureMirroredAccount } from '@/bonyad/lib/account-bridge'
 import {
   readRegistrationVerificationToken,
   REGISTRATION_VERIFICATION_COOKIE,
@@ -85,6 +86,13 @@ export async function POST(request: Request) {
       await transaction.oTP.update({ where: { id: currentOtp.id }, data: { isUsed: true } })
       return created
     })
+
+    try {
+      await ensureMirroredAccount(verified.mobile)
+    } catch (error) {
+      console.error('[roshdaneh][register] account mirror unavailable', error instanceof Error ? error.message : 'unknown')
+      return NextResponse.json({ error: 'حساب ساخته شد، اما اتصال ورود کامل نشد. با کد یکبارمصرف دوباره وارد شوید.' }, { status: 503 })
+    }
 
     const response = NextResponse.json({ success: true, userId: user.id, mobile: verified.mobile }, { status: 201 })
     response.cookies.set({ name: REGISTRATION_VERIFICATION_COOKIE, value: '', path: '/api/auth/register', maxAge: 0 })

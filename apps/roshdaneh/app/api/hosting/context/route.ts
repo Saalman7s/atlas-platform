@@ -21,6 +21,7 @@ export async function GET() {
           userId: true,
           role: true,
           active: true,
+          hostingModules: true,
           user: { select: { name: true, email: true, phone: true } },
           organization: { select: { id: true, name: true, slug: true, active: true } },
         },
@@ -41,7 +42,7 @@ export async function GET() {
   const tenantMemberships = !currentTenantId ? [] : account.role === Role.SUPER_ADMIN || ownMembership?.role === Role.ADMIN
     ? await db.organizationMembership.findMany({
         where: { organizationId: currentTenantId },
-        select: { id: true, organizationId: true, userId: true, role: true, active: true, user: { select: { name: true, email: true, phone: true } } },
+        select: { id: true, organizationId: true, userId: true, role: true, active: true, hostingModules: true, user: { select: { name: true, email: true, phone: true } } },
         orderBy: { createdAt: 'asc' },
       })
     : ownMembership ? [ownMembership] : []
@@ -64,6 +65,7 @@ export async function GET() {
       displayName: membership.user.name,
       email: membership.user.email,
       phone: membership.user.phone,
+      modules: membership.hostingModules,
     })),
   })
 }
