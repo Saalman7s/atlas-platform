@@ -8,6 +8,7 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
+  console.log('[payments] instrumentation registered')
 
   // در dev هر hot-reload دوباره صدا زده می‌شود — بدون این نگهبان، هر ذخیرهٔ فایل یک تایمر موازی می‌ساخت.
   const g = globalThis as unknown as { __paymentReconcileTimer?: NodeJS.Timeout }

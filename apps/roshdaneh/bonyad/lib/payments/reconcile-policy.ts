@@ -7,7 +7,7 @@
  *  ۱/۲ پرداخت‌شده ⇒ باید با verify تایید و نهایی شود
  *  ۳..۱۲ کد نهایی شکست
  */
-export type ReconcileAction = 'VERIFY_AND_FINALIZE' | 'MARK_FAILED' | 'WAIT' | 'EXPIRE'
+export type ReconcileAction = 'VERIFY_AND_FINALIZE' | 'MARK_FAILED' | 'WAIT'
 
 const PAID_STATUSES = new Set([1, 2])
 const STILL_AT_GATEWAY = -1
@@ -19,6 +19,6 @@ export function classifyInquiryStatus(
 ): ReconcileAction {
   if (status == null) return 'WAIT'
   if (PAID_STATUSES.has(status)) return 'VERIFY_AND_FINALIZE'
-  if (status === STILL_AT_GATEWAY) return ageMs >= sessionLifetimeMs ? 'EXPIRE' : 'WAIT'
+  if (status === STILL_AT_GATEWAY && ageMs < sessionLifetimeMs) return 'WAIT'
   return 'MARK_FAILED'
 }
