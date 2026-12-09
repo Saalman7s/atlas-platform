@@ -4,6 +4,7 @@ import { requestZibalPayment } from '@aatilis/zibal'
 import { authOptions } from '@/bonyad/lib/auth'
 import { db } from '@/bonyad/lib/db'
 import { isZibalConfigured } from '@/bonyad/lib/payment-config'
+import { itekafFeeRial } from '@/bonyad/lib/itekaf/pricing'
 
 export const runtime = 'nodejs'
 
@@ -39,14 +40,16 @@ export async function POST(request: Request) {
     where: { programId: body.programId, userId: session.user.id, status: 'APPROVED' },
     select: {
       id: true, organizationId: true, userId: true, programId: true,
-      program: { select: { title: true, feeAmountRial: true, startsAt: true } },
+      program: { select: { title: true, startsAt: true } },
+      user: { select: { registrationApplication: { select: { clubs: true, status: true } } } },
     },
   })
   if (!application) return NextResponse.json({ error: 'پرداخت پس از پذیرش درخواست اعتکاف در دسترس است.' }, { status: 403 })
   if (application.program.startsAt <= new Date()) return NextResponse.json({ error: 'پس از شروع برنامه امکان پرداخت وجود ندارد.' }, { status: 409 })
-  if (!Number.isSafeInteger(application.program.feeAmountRial) || application.program.feeAmountRial <= 0) {
-    return NextResponse.json({ error: 'برای این برنامه مبلغی جهت پرداخت ثبت نشده است.' }, { status: 409 })
+  if (application.user.registrationApplication?.status !== 'APPROVED') {
+    return NextResponse.json({ error: 'احراز هویت سطح ۲ شما تأیید نشده است؛ پرداخت ممکن نیست.' }, { status: 403 })
   }
+  const feeAmountRial = itekafFeeRial(application.user.registrationApplication.clubs)
 
   const alreadyPaid = await db.paymentTransaction.findFirst({
     where: { applicationId: application.id, status: 'PAID' }, select: { id: true },
@@ -70,7 +73,7 @@ export async function POST(request: Request) {
       programId: application.programId,
       applicationId: application.id,
       userId: application.userId,
-      amountRial: application.program.feeAmountRial,
+      amountRial: feeAmountRial,
       description: `هزینهٔ اعتکاف - ${application.program.title}`.slice(0, 250),
     },
     select: { id: true, amountRial: true, description: true },

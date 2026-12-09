@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Button, Card, CardContent } from '@atlas/ui'
 import { ChevronLeft, Loader2, Plus, RefreshCw, ShieldCheck } from 'lucide-react'
+import { formatToman, itekafFeeToman } from '@/bonyad/lib/itekaf/pricing'
 
 type Applicant = {
   id: string
@@ -12,7 +13,16 @@ type Applicant = {
   createdAt: string
   answers: { emergencyContact?: string; healthNotes?: string; firstParticipation?: boolean }
   payments: { status: string; amountRial: number; refNumber: string | null }[]
-  user: { id: string; name: string | null; phone: string | null; registrationApplication: { clubs: string[]; status: string } | null }
+  user: { id: string; name: string | null; phone: string | null; registrationApplication: { clubs: string[]; status: string; membershipKind: string; createdAt: string } | null }
+}
+type Registration = {
+  id: string
+  status: string
+  clubs: string[]
+  membershipKind: string
+  wantsItekaf: boolean
+  createdAt: string
+  user: { id: string; name: string | null; phone: string | null }
 }
 type Program = {
   id: string
@@ -54,27 +64,33 @@ const toIso = (value: string) => new Date(value).toISOString()
 
 export default function ItekafManagementPage() {
   const [programs, setPrograms] = useState<Program[]>([])
+  const [registrations, setRegistrations] = useState<Registration[]>([])
   const [form, setForm] = useState<ProgramForm>(initialForm)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [showForm, setShowForm] = useState(false)
+  const [denied, setDenied] = useState(false)
 
   const fetchPrograms = useCallback(async () => {
     const response = await fetch('/api/itekaf/manage', { cache: 'no-store' })
-    const body = await response.json() as ApiError & { programs?: Program[] }
+    const body = await response.json() as ApiError & { programs?: Program[]; registrations?: Registration[] }
     if (!response.ok) throw new Error(body.error || 'دریافت برنامه‌ها ممکن نشد.')
-    return body.programs ?? []
+    return { programs: body.programs ?? [], registrations: body.registrations ?? [] }
   }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      setPrograms(await fetchPrograms())
+      const data = await fetchPrograms()
+      setPrograms(data.programs)
+      setRegistrations(data.registrations)
       setError('')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'ارتباط با سامانه برقرار نشد.')
+      const message = reason instanceof Error ? reason.message : 'ارتباط با سامانه برقرار نشد.'
+      if (message.includes('دسترسی')) setDenied(true)
+      setError(message)
     } finally {
       setLoading(false)
     }
@@ -82,9 +98,10 @@ export default function ItekafManagementPage() {
 
   useEffect(() => {
     let active = true
-    void fetchPrograms().then((items) => {
+    void fetchPrograms().then((data) => {
       if (active) {
-        setPrograms(items)
+        setPrograms(data.programs)
+        setRegistrations(data.registrations)
         setError('')
       }
     }).catch((reason: unknown) => {
@@ -144,18 +161,53 @@ export default function ItekafManagementPage() {
   const updateForm = (key: keyof ProgramForm, value: string) => setForm((current) => ({ ...current, [key]: value }))
   const fieldClass = 'w-full rounded-md border bg-background px-3 py-2 text-sm'
 
+  if (denied) return (
+    <div className="mx-auto max-w-xl p-4 md:p-8" dir="rtl">
+      <Card><CardContent className="space-y-4 p-6 text-center">
+        <h1 className="text-lg font-black">دسترسی ندارید</h1>
+        <p className="text-sm leading-7 text-muted-foreground">این پنل فقط برای راهبر اپ و مدیران مجموعه نمایش داده می‌شود.</p>
+        <Link href="/dashboard" className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm text-primary-foreground">بازگشت به داشبورد</Link>
+      </CardContent></Card>
+    </div>
+  )
+
   return (
     <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6" dir="rtl">
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link href="/dashboard/itekaf" aria-label="بازگشت به اعتکاف" className="text-muted-foreground"><ChevronLeft className="h-5 w-5" /></Link>
-          <div><h1 className="text-xl font-black">مدیریت اعتکاف</h1><p className="text-sm text-muted-foreground">برنامه‌ها و درخواست‌های مجموعه</p></div>
+          <div><h1 className="text-xl font-black">پنل راهبر اعتکاف</h1><p className="text-sm text-muted-foreground">ثبت‌نام اولیه (سطح ۲)، ثبت‌نام اعتکاف و وضعیت پرداخت</p></div>
         </div>
-        <div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw className="ml-1 h-4 w-4" />تازه‌سازی</Button><Button size="sm" onClick={() => setShowForm((value) => !value)}><Plus className="ml-1 h-4 w-4" />برنامهٔ جدید</Button></div>
+        <div className="flex flex-wrap gap-2"><Link href="/dashboard/registration/review" className="inline-flex h-9 items-center rounded-md border px-3 text-sm">بررسی ثبت‌نام اولیه</Link><Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw className="ml-1 h-4 w-4" />تازه‌سازی</Button><Button size="sm" onClick={() => setShowForm((value) => !value)}><Plus className="ml-1 h-4 w-4" />برنامهٔ جدید</Button></div>
       </header>
 
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
       {error && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
+
+      <Card><CardContent className="space-y-3 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-bold">اعضای ثبت‌نام‌شده و وضعیت‌ها</h2>
+          <p className="text-xs text-muted-foreground">این پنل فقط برای راهبر اپ و مدیران مجموعه نمایش داده می‌شود.</p>
+        </div>
+        <div className="grid gap-2 text-sm sm:grid-cols-3">
+          <p className="rounded-lg bg-muted/50 p-3">ثبت‌نام اولیه (سطح ۲): <b>{registrations.length}</b> نفر</p>
+          <p className="rounded-lg bg-muted/50 p-3">تأییدشدهٔ سطح ۲: <b>{registrations.filter((item) => item.status === 'APPROVED').length}</b> نفر</p>
+          <p className="rounded-lg bg-muted/50 p-3">ثبت‌نام اعتکاف: <b>{programs.reduce((total, program) => total + program.applications.filter((application) => application.status !== 'CANCELLED').length, 0)}</b> نفر</p>
+        </div>
+        {registrations.length === 0 ? <p className="text-sm text-muted-foreground">هنوز کسی ثبت‌نام اولیه نکرده است.</p> : (
+          <div className="space-y-2">
+            {registrations.map((item) => (
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+                <div>
+                  <p className="font-medium">{item.user.name || 'بدون نام'} <span className="text-xs text-muted-foreground" dir="ltr">{item.user.phone || ''}</span></p>
+                  <p className="text-xs text-muted-foreground">باشگاه: {item.clubs.map((club) => clubLabels[club] || club).join('، ') || 'خارج از باشگاه'} · {date(item.createdAt)}</p>
+                </div>
+                <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{statusLabel[item.status] ?? item.status}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent></Card>
 
       {showForm && <Card><CardContent className="p-5"><form className="space-y-4" onSubmit={createProgram}>
         <h2 className="font-bold">ساخت برنامهٔ اعتکاف</h2>
@@ -178,12 +230,13 @@ export default function ItekafManagementPage() {
 
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div> : programs.length === 0 ? <Card><CardContent className="p-8 text-center text-muted-foreground">هنوز برنامه‌ای نساخته‌اید.</CardContent></Card> : programs.map((program) => (
         <Card key={program.id}><CardContent className="space-y-4 p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold">{program.title}</h2><p className="text-sm text-muted-foreground">{date(program.startsAt)} تا {date(program.endsAt)} · ظرفیت {program.capacity ?? 'نامحدود'} · هزینه {Math.round(program.feeAmountRial / 10).toLocaleString('fa-IR')} تومان</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{statusLabel[program.status] ?? program.status}</span></div>
-          <div className="flex items-center gap-2 text-sm"><ShieldCheck className="h-4 w-4 text-primary" />{program.applications.filter((application) => ['PENDING', 'APPROVED', 'WAITLISTED'].includes(application.status)).length} درخواست فعال از {program.applications.length}</div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold">{program.title}</h2><p className="text-sm text-muted-foreground">{date(program.startsAt)} تا {date(program.endsAt)} · ظرفیت {program.capacity ?? 'نامحدود'} · هزینه: حرکت ۱٬۰۰۰٬۰۰۰ تومان / سایر ۱٬۵۰۰٬۰۰۰ تومان</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{statusLabel[program.status] ?? program.status}</span></div>
+          <div className="flex items-center gap-2 text-sm"><ShieldCheck className="h-4 w-4 text-primary" />ثبت‌نام اعتکاف (ثبت‌نام ثانویه): {program.applications.filter((application) => ['PENDING', 'APPROVED', 'WAITLISTED'].includes(application.status)).length} درخواست فعال از {program.applications.length}</div>
           {program.applications.length === 0 ? <p className="text-sm text-muted-foreground">هنوز درخواستی ثبت نشده است.</p> : <div className="space-y-3">{program.applications.map((application) => (
             <div key={application.id} className="space-y-2 rounded-lg border p-3">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-medium">{application.user.name || 'بدون نام'}</p><p className="text-xs text-muted-foreground">{statusLabel[application.status] ?? application.status} · {date(application.createdAt)}</p></div>{application.status !== 'CANCELLED' && <span className="text-xs text-muted-foreground">{application.answers.firstParticipation ? 'اولین حضور' : 'سابقهٔ حضور دارد'}</span>}</div>
-              {application.status !== 'CANCELLED' && <p className="text-xs text-muted-foreground">باشگاه‌های تأییدشده: {application.user.registrationApplication?.status === 'APPROVED' ? application.user.registrationApplication.clubs.map((club) => clubLabels[club] || club).join('، ') || 'ثبت نشده' : 'وضعیت عضویت احراز نشده'}</p>}
+              {application.status !== 'CANCELLED' && <p className="text-xs text-muted-foreground">باشگاه‌های تأییدشده: {application.user.registrationApplication?.status === 'APPROVED' ? application.user.registrationApplication.clubs.map((club) => clubLabels[club] || club).join('، ') || 'خارج از باشگاه حرکت' : 'وضعیت عضویت احراز نشده'}</p>}
+              {application.user.registrationApplication && <p className="text-xs text-muted-foreground">ثبت‌نام اولیه: {date(application.user.registrationApplication.createdAt)} · هزینه: {formatToman(itekafFeeToman(application.user.registrationApplication.clubs))}</p>}
               {application.status !== 'CANCELLED' && <>
                 {application.answers.emergencyContact && <p className="text-sm">تماس اضطراری: <span dir="ltr">{application.answers.emergencyContact}</span></p>}
                 {application.answers.healthNotes && <p className="text-sm">نکتهٔ سلامت: {application.answers.healthNotes}</p>}
