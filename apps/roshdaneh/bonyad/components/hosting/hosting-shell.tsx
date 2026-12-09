@@ -51,7 +51,12 @@ function HostingNavigation({ onNavigate }: { onNavigate?: () => void }) {
   const { data } = useSession()
   const { memberships, canManageMemberships, loading } = useHosting()
   const ownMembership = memberships.find((membership) => membership.userId === data?.user?.id)
-  const role = canManageMemberships ? (ownMembership?.role === 'platform-admin' ? 'SUPER_ADMIN' : 'ADMIN') : 'OPERATOR'
+  const isPlatformAdmin = data?.user?.actualRole === 'SUPER_ADMIN' || data?.user?.role === 'SUPER_ADMIN'
+  const role = isPlatformAdmin
+    ? 'SUPER_ADMIN'
+    : canManageMemberships
+      ? (ownMembership?.role === 'platform-admin' ? 'SUPER_ADMIN' : 'ADMIN')
+      : 'OPERATOR'
   const modules = ownMembership?.modules ?? []
   const isAdmin = canManageMemberships
   const canSee = (item: HostingNavItem) => {
@@ -128,7 +133,7 @@ function HostingModuleLayout({ children, adapter }: { children: ReactNode; adapt
               </div>
               <div className="flex items-center gap-3">
                 <TenantSwitcher />
-                {data?.user?.organizationId && !activeEventLoading && <Link href="/dashboard/hosting/events"><Badge variant={activeEvent ? 'success' : 'outline'} className="hidden sm:inline-flex">{activeEvent ? `دورهٔ فعال: ${activeEvent.name}` : 'بدون دورهٔ فعال'}</Badge></Link>}
+                {!activeEventLoading && <Link href="/dashboard/hosting/events"><Badge variant={activeEvent ? 'success' : 'outline'} className="hidden sm:inline-flex">{activeEvent ? `دورهٔ فعال: ${activeEvent.name}` : 'بدون دورهٔ فعال'}</Badge></Link>}
                 <HeaderUserMenu user={{ name: data?.user?.name, subtitle: data?.user?.phone ?? '', roleLabel: data?.user?.role }} onSignOut={() => signOut({ callbackUrl: '/login' })} profileHref={null} settingsHref={null} />
               </div>
             </Container>
