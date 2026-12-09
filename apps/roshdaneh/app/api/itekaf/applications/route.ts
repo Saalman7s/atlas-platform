@@ -27,15 +27,16 @@ export async function GET() {
       orderBy: { startsAt: 'asc' },
       select: {
         id: true, organizationId: true, title: true, description: true, location: true,
-        startsAt: true, endsAt: true, registrationOpensAt: true, registrationClosesAt: true, capacity: true, status: true,
+        startsAt: true, endsAt: true, registrationOpensAt: true, registrationClosesAt: true, capacity: true, feeAmountRial: true, status: true,
         organization: { select: { name: true } },
         _count: { select: { applications: { where: { status: { in: ['PENDING', 'APPROVED'] } } } } },
       },
     }),
-    db.itekafApplication.findMany({ where: { userId: session.user.id }, select: { programId: true, status: true, reviewNote: true } }),
+    db.itekafApplication.findMany({ where: { userId: session.user.id }, select: { programId: true, status: true, reviewNote: true, payments: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, amountRial: true, refNumber: true } } } }),
   ])
   const now = new Date()
   return NextResponse.json({
+    gatewayReady: Boolean(process.env.ZIBAL_MERCHANT_ID),
     programs: programs.map((program) => ({
       ...program,
       registrationOpen: program.status === 'OPEN' && now >= program.registrationOpensAt && now <= program.registrationClosesAt,

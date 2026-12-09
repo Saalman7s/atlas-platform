@@ -17,11 +17,12 @@ type Program = {
   registrationClosed: boolean
   capacity: number | null
   status: 'OPEN' | 'CLOSED'
+  feeAmountRial: number
   organization: { name: string }
   _count: { applications: number }
 }
 
-type Application = { programId: string; status: string; reviewNote: string | null }
+type Application = { programId: string; status: string; reviewNote: string | null; payments: { status: string; amountRial: number; refNumber: string | null }[] }
 type ApiError = { error?: string }
 
 const statusLabels: Record<string, string> = {
@@ -46,12 +47,13 @@ export default function ItekafPage() {
   const [commitments, setCommitments] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [gatewayReady, setGatewayReady] = useState(false)
 
   const fetchData = useCallback(async () => {
     const response = await fetch('/api/itekaf/applications', { cache: 'no-store' })
-    const body = await response.json() as ApiError & { programs?: Program[]; applications?: Application[] }
+    const body = await response.json() as ApiError & { programs?: Program[]; applications?: Application[]; gatewayReady?: boolean }
     if (!response.ok) throw new Error(body.error || 'دریافت برنامه‌های اعتکاف ممکن نشد.')
-    return { programs: body.programs ?? [], applications: body.applications ?? [] }
+    return { programs: body.programs ?? [], applications: body.applications ?? [], gatewayReady: Boolean(body.gatewayReady) }
   }, [])
 
   const load = useCallback(async () => {
@@ -60,6 +62,7 @@ export default function ItekafPage() {
       const data = await fetchData()
       setPrograms(data.programs)
       setApplications(data.applications)
+      setGatewayReady(data.gatewayReady)
       setError('')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'ارتباط با سامانه برقرار نشد.')
@@ -74,6 +77,7 @@ export default function ItekafPage() {
       if (!active) return
       setPrograms(data.programs)
       setApplications(data.applications)
+      setGatewayReady(data.gatewayReady)
       setError('')
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : 'ارتباط با سامانه برقرار نشد.')
@@ -124,6 +128,22 @@ export default function ItekafPage() {
     }
   }
 
+  const startPayment = async (programId: string) => {
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch('/api/itekaf/payments', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ programId }),
+      })
+      const body = await response.json() as ApiError & { paymentUrl?: string }
+      if (!response.ok || !body.paymentUrl) throw new Error(body.error || 'ساخت درخواست پرداخت انجام نشد.')
+      window.location.assign(body.paymentUrl)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'ارتباط با درگاه برقرار نشد.')
+      setBusy(false)
+    }
+  }
+
   const applicationByProgram = new Map(applications.map((application) => [application.programId, application]))
 
   return (
@@ -165,11 +185,19 @@ export default function ItekafPage() {
                 <span className="flex items-center gap-2"><CalendarDays className="h-4 w-4" />{formatDate(program.startsAt)} تا {formatDate(program.endsAt)}</span>
                 <span className="flex items-center gap-2"><MapPin className="h-4 w-4" />{program.location || 'محل اعلام نشده'}</span>
                 <span className="flex items-center gap-2"><Users className="h-4 w-4" />{program._count.applications}{program.capacity === null ? ' ثبت‌نام' : ` از ${program.capacity} ظرفیت`}</span>
+                <span>هزینه: {program.feeAmountRial > 0 ? `${Math.round(program.feeAmountRial / 10).toLocaleString('fa-IR')} تومان` : 'رایگان'}</span>
                 <span>پایان مهلت: {formatDate(program.registrationClosesAt)}</span>
               </div>
               {application?.reviewNote && <p className="rounded-md bg-muted p-3 text-sm">یادداشت مدیر: {application.reviewNote}</p>}
+              {application?.status === 'APPROVED' && program.feeAmountRial > 0 && application.payments[0]?.status !== 'PAID' && (
+                <div className="space-y-2">
+                  {!gatewayReady && <p className="text-sm text-amber-700">درگاه پرداخت هنوز در این محیط راه‌اندازی نشده است.</p>}
+                  <Button disabled={busy || !gatewayReady} onClick={() => void startPayment(program.id)}>{application.payments[0]?.status === 'PENDING' ? 'ادامهٔ پرداخت' : 'پرداخت هزینهٔ اعتکاف'}</Button>
+                </div>
+              )}
+              {application?.payments[0]?.status === 'PAID' && <p className="text-sm font-medium text-emerald-700">هزینهٔ برنامه پرداخت شده است.</p>}
               {application && application.status !== 'CANCELLED' ? (
-                <Button variant="outline" disabled={busy || new Date(program.startsAt) <= new Date()} onClick={() => void cancel(program.id)}>لغو درخواست</Button>
+                <Button variant="outline" disabled={busy || new Date(program.startsAt) <= new Date() || application.payments[0]?.status === 'PAID'} onClick={() => void cancel(program.id)}>لغو درخواست</Button>
               ) : program.registrationOpen ? (
                 <Button onClick={() => { setSelected(selected === program.id ? null : program.id); setError('') }}>درخواست ثبت‌نام</Button>
               ) : <p className="text-sm text-muted-foreground">{capacityFull ? 'ظرفیت تکمیل شده؛ درخواست جدید در فهرست انتظار قرار می‌گیرد.' : 'مهلت ثبت‌نام این برنامه باز نیست.'}</p>}

@@ -11,6 +11,7 @@ type Applicant = {
   reviewNote: string | null
   createdAt: string
   answers: { emergencyContact?: string; healthNotes?: string; firstParticipation?: boolean }
+  payments: { status: string; amountRial: number; refNumber: string | null }[]
   user: { id: string; name: string | null; phone: string | null }
 }
 type Program = {
@@ -23,6 +24,7 @@ type Program = {
   registrationOpensAt: string
   registrationClosesAt: string
   capacity: number | null
+  feeAmountRial: number
   applications: Applicant[]
 }
 type ApiError = { error?: string }
@@ -37,12 +39,13 @@ type ProgramForm = {
   registrationOpensAt: string
   registrationClosesAt: string
   capacity: string
+  feeAmountToman: string
   status: 'DRAFT' | 'OPEN' | 'CLOSED'
 }
 
 const initialForm: ProgramForm = {
   title: '', slug: '', location: '', description: '', startsAt: '', endsAt: '',
-  registrationOpensAt: '', registrationClosesAt: '', capacity: '', status: 'DRAFT',
+  registrationOpensAt: '', registrationClosesAt: '', capacity: '', feeAmountToman: '', status: 'DRAFT',
 }
 const statusLabel: Record<string, string> = { DRAFT: 'پیش‌نویس', OPEN: 'ثبت‌نام باز', CLOSED: 'بسته', PENDING: 'در انتظار بررسی', APPROVED: 'پذیرفته‌شده', WAITLISTED: 'فهرست انتظار', REJECTED: 'ردشده', CANCELLED: 'لغوشده' }
 const date = (value: string) => new Date(value).toLocaleDateString('fa-IR', { dateStyle: 'medium' })
@@ -99,9 +102,10 @@ export default function ItekafManagementPage() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
+          capacity: form.capacity.trim() ? Number(form.capacity) : null,
+          feeAmountToman: Number(form.feeAmountToman || 0),
           startsAt: toIso(form.startsAt), endsAt: toIso(form.endsAt),
           registrationOpensAt: toIso(form.registrationOpensAt), registrationClosesAt: toIso(form.registrationClosesAt),
-          capacity: form.capacity.trim() ? Number(form.capacity) : null,
         }),
       })
       const body = await response.json() as ApiError
@@ -159,6 +163,7 @@ export default function ItekafManagementPage() {
           <label className="space-y-1 text-sm"><span>شناسهٔ کوتاه انگلیسی</span><input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={80} className={fieldClass} placeholder="ramadan-1448" value={form.slug} onChange={(event) => updateForm('slug', event.target.value.toLowerCase())} /></label>
           <label className="space-y-1 text-sm"><span>محل برگزاری</span><input maxLength={200} className={fieldClass} value={form.location} onChange={(event) => updateForm('location', event.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>ظرفیت (خالی = بدون محدودیت)</span><input type="number" min="1" max="5000" className={fieldClass} value={form.capacity} onChange={(event) => updateForm('capacity', event.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>هزینهٔ ثبت‌نام (تومان؛ صفر = رایگان)</span><input type="number" min="0" max="100000000" step="1" className={fieldClass} value={form.feeAmountToman} onChange={(event) => updateForm('feeAmountToman', event.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>شروع برنامه</span><input required type="datetime-local" className={fieldClass} value={form.startsAt} onChange={(event) => updateForm('startsAt', event.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>پایان برنامه</span><input required type="datetime-local" className={fieldClass} value={form.endsAt} onChange={(event) => updateForm('endsAt', event.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>شروع ثبت‌نام</span><input required type="datetime-local" className={fieldClass} value={form.registrationOpensAt} onChange={(event) => updateForm('registrationOpensAt', event.target.value)} /></label>
@@ -171,7 +176,7 @@ export default function ItekafManagementPage() {
 
       {loading ? <div className="flex justify-center py-16"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div> : programs.length === 0 ? <Card><CardContent className="p-8 text-center text-muted-foreground">هنوز برنامه‌ای نساخته‌اید.</CardContent></Card> : programs.map((program) => (
         <Card key={program.id}><CardContent className="space-y-4 p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold">{program.title}</h2><p className="text-sm text-muted-foreground">{date(program.startsAt)} تا {date(program.endsAt)} · ظرفیت {program.capacity ?? 'نامحدود'}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{statusLabel[program.status] ?? program.status}</span></div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold">{program.title}</h2><p className="text-sm text-muted-foreground">{date(program.startsAt)} تا {date(program.endsAt)} · ظرفیت {program.capacity ?? 'نامحدود'} · هزینه {Math.round(program.feeAmountRial / 10).toLocaleString('fa-IR')} تومان</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{statusLabel[program.status] ?? program.status}</span></div>
           <div className="flex items-center gap-2 text-sm"><ShieldCheck className="h-4 w-4 text-primary" />{program.applications.filter((application) => ['PENDING', 'APPROVED', 'WAITLISTED'].includes(application.status)).length} درخواست فعال از {program.applications.length}</div>
           {program.applications.length === 0 ? <p className="text-sm text-muted-foreground">هنوز درخواستی ثبت نشده است.</p> : <div className="space-y-3">{program.applications.map((application) => (
             <div key={application.id} className="space-y-2 rounded-lg border p-3">
@@ -179,6 +184,7 @@ export default function ItekafManagementPage() {
               {application.status !== 'CANCELLED' && <>
                 {application.answers.emergencyContact && <p className="text-sm">تماس اضطراری: <span dir="ltr">{application.answers.emergencyContact}</span></p>}
                 {application.answers.healthNotes && <p className="text-sm">نکتهٔ سلامت: {application.answers.healthNotes}</p>}
+                {application.payments[0] && <p className="text-sm">وضعیت پرداخت: {statusLabel[application.payments[0].status] ?? application.payments[0].status}{application.payments[0].refNumber ? ` · کد پیگیری ${application.payments[0].refNumber}` : ''}</p>}
                 {application.reviewNote && <p className="text-sm text-muted-foreground">یادداشت بررسی: {application.reviewNote}</p>}
                 <div className="flex flex-wrap gap-2"><Button size="sm" disabled={saving} onClick={() => void review(application.id, 'APPROVED')}>پذیرش</Button><Button size="sm" variant="outline" disabled={saving} onClick={() => void review(application.id, 'WAITLISTED')}>فهرست انتظار</Button><Button size="sm" variant="destructive" disabled={saving} onClick={() => void review(application.id, 'REJECTED')}>رد درخواست</Button></div>
               </>}

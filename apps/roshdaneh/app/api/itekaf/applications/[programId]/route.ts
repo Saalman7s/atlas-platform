@@ -13,10 +13,12 @@ export async function DELETE(_request: Request, context: { params: Promise<{ pro
     const result = await db.$transaction(async (tx) => {
       const application = await tx.itekafApplication.findUnique({
         where: { programId_userId: { programId, userId: session.user.id } },
-        select: { id: true, status: true, program: { select: { startsAt: true, capacity: true } } },
+        select: { id: true, status: true, program: { select: { startsAt: true, capacity: true } }, payments: { where: { status: { in: ['PENDING', 'PAID'] } }, select: { id: true, status: true }, take: 1 } },
       })
       if (!application) throw new Error('ITEKAF_APPLICATION_NOT_FOUND')
       if (application.status === 'CANCELLED') return { status: 'CANCELLED' as const, promoted: false }
+      if (application.payments.some((payment) => payment.status === 'PAID')) throw new Error('ITEKAF_PAYMENT_REQUIRES_REFUND')
+      if (application.payments.some((payment) => payment.status === 'PENDING')) throw new Error('ITEKAF_PAYMENT_PENDING')
       if (application.program.startsAt <= new Date()) throw new Error('ITEKAF_PROGRAM_STARTED')
 
       await tx.itekafApplication.update({
@@ -52,6 +54,12 @@ export async function DELETE(_request: Request, context: { params: Promise<{ pro
     }
     if (error instanceof Error && error.message === 'ITEKAF_PROGRAM_STARTED') {
       return NextResponse.json({ error: 'پس از شروع برنامه امکان لغو ثبت‌نام وجود ندارد.' }, { status: 409 })
+    }
+    if (error instanceof Error && error.message === 'ITEKAF_PAYMENT_REQUIRES_REFUND') {
+      return NextResponse.json({ error: 'این درخواست پرداخت موفق دارد؛ برای لغو و بازپرداخت با مدیر مجموعه هماهنگ کنید.' }, { status: 409 })
+    }
+    if (error instanceof Error && error.message === 'ITEKAF_PAYMENT_PENDING') {
+      return NextResponse.json({ error: 'وضعیت پرداخت هنوز نهایی نشده است؛ برای جلوگیری از لغو هم‌زمان با پرداخت، کمی بعد دوباره بررسی کنید.' }, { status: 409 })
     }
     if (error && typeof error === 'object' && 'code' in error && error.code === 'P2034') {
       return NextResponse.json({ error: 'هم‌زمان ظرفیت برنامه تغییر کرد؛ صفحه را تازه‌سازی کنید.' }, { status: 409 })
