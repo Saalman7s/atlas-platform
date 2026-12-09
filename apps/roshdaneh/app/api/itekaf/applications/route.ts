@@ -5,6 +5,8 @@ import { authOptions } from '@/bonyad/lib/auth'
 import { db } from '@/bonyad/lib/db'
 import { normalizeMobile } from '@/bonyad/lib/registration'
 import { getItekafManagerScope } from '@/bonyad/lib/itekaf/access'
+import { hasItekafClubAccess } from '@/bonyad/lib/itekaf/eligibility'
+import { isZibalConfigured } from '@/bonyad/lib/payment-config'
 
 const applicationSchema = z.object({
   programId: z.string().min(1),
@@ -34,16 +36,16 @@ export async function GET() {
       },
     }),
     db.itekafApplication.findMany({ where: { userId: session.user.id }, select: { programId: true, status: true, reviewNote: true, payments: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, amountRial: true, refNumber: true } } } }),
-    db.registrationApplication.findUnique({ where: { userId: session.user.id }, select: { organizationId: true, status: true, wantsItekaf: true } }),
+    db.registrationApplication.findUnique({ where: { userId: session.user.id }, select: { organizationId: true, status: true, wantsItekaf: true, clubs: true } }),
     getItekafManagerScope(),
   ])
   const now = new Date()
   return NextResponse.json({
-    gatewayReady: Boolean(process.env.ZIBAL_MERCHANT_ID),
+    gatewayReady: isZibalConfigured(),
     canManage: Boolean(manager),
     programs: programs.map((program) => ({
       ...program,
-      applicationEligible: registration?.organizationId === program.organizationId && registration.status === 'APPROVED' && registration.wantsItekaf,
+      applicationEligible: registration?.organizationId === program.organizationId && registration.status === 'APPROVED' && registration.wantsItekaf && hasItekafClubAccess(registration.clubs),
       registrationOpen: program.status === 'OPEN' && now >= program.registrationOpensAt && now <= program.registrationClosesAt,
       registrationClosed: program.status === 'CLOSED' || now > program.registrationClosesAt,
     })),
@@ -63,10 +65,10 @@ export async function POST(request: Request) {
 
   const membershipApplication = await db.registrationApplication.findUnique({
     where: { userId: session.user.id },
-    select: { organizationId: true, status: true, wantsItekaf: true },
+    select: { organizationId: true, status: true, wantsItekaf: true, clubs: true },
   })
-  if (membershipApplication?.organizationId !== program.organizationId || membershipApplication.status !== 'APPROVED' || !membershipApplication.wantsItekaf) {
-    return NextResponse.json({ error: 'برای ثبت‌نام، عضویت تأییدشده و درخواست اعتکاف در همین مجموعه لازم است.' }, { status: 403 })
+  if (membershipApplication?.organizationId !== program.organizationId || membershipApplication.status !== 'APPROVED' || !membershipApplication.wantsItekaf || !hasItekafClubAccess(membershipApplication.clubs)) {
+    return NextResponse.json({ error: 'ثبت‌نام فقط برای عضو تأییدشدهٔ حرکت، ادبستان جوانه‌ها یا بسیج خواهران همین مجموعه فعال است.' }, { status: 403 })
   }
 
   const now = new Date()
@@ -82,9 +84,9 @@ export async function POST(request: Request) {
         throw new Error('ITEKAF_REGISTRATION_CLOSED')
       }
       const currentMembership = await tx.registrationApplication.findUnique({
-        where: { userId: session.user.id }, select: { organizationId: true, status: true, wantsItekaf: true },
+        where: { userId: session.user.id }, select: { organizationId: true, status: true, wantsItekaf: true, clubs: true },
       })
-      if (currentMembership?.organizationId !== current.organizationId || currentMembership.status !== 'APPROVED' || !currentMembership.wantsItekaf) {
+      if (currentMembership?.organizationId !== current.organizationId || currentMembership.status !== 'APPROVED' || !currentMembership.wantsItekaf || !hasItekafClubAccess(currentMembership.clubs)) {
         throw new Error('ITEKAF_MEMBERSHIP_UNAVAILABLE')
       }
       const previous = await tx.itekafApplication.findUnique({ where: { programId_userId: { programId: current.id, userId: session.user.id } }, select: { id: true, status: true } })

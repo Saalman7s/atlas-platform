@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { requestZibalPayment } from '@aatilis/zibal'
 import { authOptions } from '@/bonyad/lib/auth'
 import { db } from '@/bonyad/lib/db'
+import { isZibalConfigured } from '@/bonyad/lib/payment-config'
 
 export const runtime = 'nodejs'
 
@@ -19,13 +20,13 @@ export async function GET() {
       program: { select: { id: true, title: true } },
     },
   })
-  return NextResponse.json({ payments, gatewayReady: Boolean(process.env.ZIBAL_MERCHANT_ID) })
+  return NextResponse.json({ payments, gatewayReady: isZibalConfigured() })
 }
 
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions)
   if (!session?.user?.id) return NextResponse.json({ error: 'برای پرداخت وارد حساب شوید.' }, { status: 401 })
-  if (!process.env.ZIBAL_MERCHANT_ID) {
+  if (!isZibalConfigured()) {
     return NextResponse.json({ error: 'درگاه زیبال هنوز برای این محیط پیکربندی نشده است.' }, { status: 503 })
   }
 

@@ -31,8 +31,10 @@ export interface ZibalVerifyResult {
 }
 
 function getConfig() {
-  const merchant = process.env.ZIBAL_MERCHANT_ID;
-  const baseUrl = (process.env.ZIBAL_API_URL || DEFAULT_BASE_URL).replace(/\/$/, '');
+  // رشدانه می‌تواند از پیکربندی محرمانهٔ مشترک زیبال در اپ اعتبار استفاده کند؛
+  // کلید فقط از محیط اجرا خوانده می‌شود و به فایل یا دیتابیس منتقل نمی‌شود.
+  const merchant = process.env.ZIBAL_MERCHANT_ID || process.env.ETEBAR_ZIBAL_MERCHANT;
+  const baseUrl = (process.env.ZIBAL_API_URL || process.env.ETEBAR_ZIBAL_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, '');
   // ZIBAL_API_URL ممکن است به‌صورت gateway.zibal.ir (بدون /v1) ست شده باشد
   const apiBase = baseUrl.endsWith('/v1') ? baseUrl : `${baseUrl}/v1`;
   return { merchant, apiBase };

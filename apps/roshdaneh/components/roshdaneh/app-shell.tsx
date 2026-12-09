@@ -4,8 +4,8 @@ import Link from 'next/link'
 import { signOut, useSession } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
 import {
-  Activity, Bell, BookOpen, CalendarDays, Compass, CreditCard,
-  MessageCircle, Search, Settings, ShieldCheck, Sparkles, Users,
+  Bell, BookOpen, CalendarDays, Compass, CreditCard,
+  MessageCircle, Search, Settings, ShieldCheck, Sparkles,
 } from 'lucide-react'
 import { branding } from '@/config/branding'
 import { BottomNav } from './bottom-nav'
@@ -23,16 +23,14 @@ const navigation = [
     title: 'رشد و یادگیری',
     items: [
       { href: '/dashboard/roshdaneh', label: 'زیست‌بوم رشدانه', Icon: Sparkles },
-      { href: '/dashboard/clubs', label: 'باشگاه‌ها', Icon: Users },
-      { href: '/dashboard/roshdaneh/attendance', label: 'حضور و غیاب', Icon: Activity },
-      { href: '/dashboard/assessments', label: 'ارزیابی‌ها', Icon: Activity },
+      { href: '/dashboard/roshdaneh/programs', label: 'ثبت‌نام‌ها و اردوها', Icon: CalendarDays },
       { href: '/dashboard/library', label: 'کتابخانه', Icon: BookOpen },
     ],
   },
   {
     title: 'برنامه‌ها و حساب',
     items: [
-      { href: '/dashboard/itekaf', label: 'ثبت‌نام اعتکاف', Icon: CalendarDays },
+      { href: '/dashboard/payment', label: 'پرداخت‌ها', Icon: CreditCard },
       { href: '/dashboard/payment', label: 'پرداخت‌ها', Icon: CreditCard },
       { href: '/dashboard/hosting', label: 'پنل‌های سازمانی', Icon: ShieldCheck },
       { href: '/dashboard/settings', label: 'تنظیمات', Icon: Settings },

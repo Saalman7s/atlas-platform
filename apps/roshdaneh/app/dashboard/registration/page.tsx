@@ -15,11 +15,13 @@ const labels: Record<string, string> = { PENDING: 'در انتظار بررسی'
 
 export default function RegistrationPage() {
   const [organizations, setOrganizations] = useState<Organization[]>([])
+  const [preferredOrganizationId, setPreferredOrganizationId] = useState('')
   const [application, setApplication] = useState<Application | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [wantsItekaf, setWantsItekaf] = useState(false)
 
   useEffect(() => {
     fetch('/api/registration').then(async (response) => {
@@ -27,6 +29,9 @@ export default function RegistrationPage() {
       if (!response.ok) throw new Error(body.error || 'بارگذاری اطلاعات انجام نشد.')
       setOrganizations(body.organizations)
       setApplication(body.application)
+      const itekafIntent = new URLSearchParams(window.location.search).get('intent') === 'itekaf'
+      setPreferredOrganizationId(body.organizations.find((organization: Organization) => organization.name.includes('حرکت'))?.id || '')
+      setWantsItekaf(Boolean(body.application?.wantsItekaf || itekafIntent))
     }).catch((cause) => setError(cause instanceof Error ? cause.message : 'بارگذاری اطلاعات انجام نشد.')).finally(() => setLoading(false))
   }, [])
 
@@ -60,7 +65,7 @@ export default function RegistrationPage() {
     {canEdit && <Card><CardHeader><CardTitle className="text-base">مشخصات و نوع درخواست</CardTitle></CardHeader><CardContent>
       <form onSubmit={submit} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-1.5 text-sm">مجموعهٔ مورد درخواست<select name="organizationId" required defaultValue={application?.organizationId || ''} className="h-10 w-full rounded-md border bg-background px-3"><option value="" disabled>انتخاب کنید</option>{organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>
+          <label className="space-y-1.5 text-sm">مجموعهٔ مورد درخواست<select name="organizationId" required defaultValue={application?.organizationId || preferredOrganizationId} className="h-10 w-full rounded-md border bg-background px-3"><option value="" disabled>انتخاب کنید</option>{organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>
           <label className="space-y-1.5 text-sm">کد ملی (اختیاری)<input name="nationalCode" inputMode="numeric" maxLength={10} defaultValue={application?.nationalCode || ''} className="h-10 w-full rounded-md border bg-background px-3" /></label>
           <label className="space-y-1.5 text-sm">تاریخ تولد (اختیاری)<input name="birthDate" type="date" defaultValue={application?.birthDate?.slice(0, 10) || ''} className="h-10 w-full rounded-md border bg-background px-3" /></label>
           <label className="space-y-1.5 text-sm">جنسیت<select name="gender" defaultValue={application?.gender || 'PREFER_NOT_TO_SAY'} className="h-10 w-full rounded-md border bg-background px-3"><option value="PREFER_NOT_TO_SAY">ترجیح می‌دهم نگویم</option><option value="WOMAN">خانم</option><option value="MAN">آقا</option></select></label>
@@ -68,11 +73,12 @@ export default function RegistrationPage() {
         </div>
         <label className="block space-y-1.5 text-sm">دلیل درخواست و توضیح ارتباط شما<textarea name="membershipReason" minLength={15} maxLength={1000} rows={4} required defaultValue={application?.membershipReason || ''} className="w-full rounded-md border bg-background p-3" placeholder="کوتاه توضیح دهید چرا درخواست عضویت دارید." /></label>
         <fieldset className="space-y-3 rounded-lg border p-4"><legend className="px-1 text-sm font-medium">باشگاه‌های مرتبط</legend>
+          <p className="text-xs leading-6 text-muted-foreground">برای پیش‌ثبت‌نام اعتکاف راه رشد، انتخاب یکی از این سه باشگاه الزامی است. درخواست نهایی پس از تأیید عضویت و انتشار تاریخ برنامه فعال می‌شود.</p>
           {[['harakat', 'مؤسسه تربیتی حرکت'], ['javanaha', 'ادبستان جوانه‌ها'], ['basij_sisters', 'بسیج خواهران مسجد امام حسن علیه‌السلام']].map(([value, label]) => <label key={value} className="flex items-start gap-3 text-sm"><input type="checkbox" name="clubs" value={value} defaultChecked={application?.clubs?.includes(value)} className="mt-1" /><span>{label}</span></label>)}
         </fieldset>
         <fieldset className="space-y-3 rounded-lg border p-4"><legend className="px-1 text-sm font-medium">نیازهای شما</legend>
           <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="wantsSpecialAccess" defaultChecked={application?.wantsSpecialAccess} className="mt-1" /><span>درخواست استفاده از امکانات ویژهٔ سامانه را دارم.</span></label>
-          <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="wantsItekaf" defaultChecked={application?.wantsItekaf} className="mt-1" /><span>می‌خواهم برای اعتکاف ثبت‌نام کنم یا اطلاعات آن را دریافت کنم.</span></label>
+          <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="wantsItekaf" checked={wantsItekaf} onChange={(event) => setWantsItekaf(event.target.checked)} className="mt-1" /><span>پیش‌ثبت‌نام اعتکاف معنوی «راه رشد» و دریافت اطلاعات برنامه</span></label>
         </fieldset>
         <label className="block space-y-1.5 text-sm">تصویر کارت ملی یا شناسنامه<input name="identityDocument" type="file" accept="image/jpeg,image/png,image/webp" required className="block w-full rounded-md border bg-background p-3 file:me-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1" /><span className="block text-xs text-muted-foreground">JPEG، PNG یا WebP؛ حداکثر ۵ مگابایت. فقط مدیران مجموعه می‌توانند آن را دریافت کنند.</span></label>
         <label className="flex items-start gap-3 text-sm leading-6"><input type="checkbox" name="consent" required className="mt-1" /><span>درستی اطلاعات را تأیید می‌کنم و با بررسی درخواست توسط بنیاد موافقم.</span></label>

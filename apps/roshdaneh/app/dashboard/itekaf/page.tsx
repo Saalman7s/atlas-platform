@@ -205,7 +205,7 @@ export default function ItekafPage() {
               ) : program.registrationOpen && program.applicationEligible ? (
                 <Button onClick={() => { setSelected(selected === program.id ? null : program.id); setError('') }}>درخواست ثبت‌نام</Button>
               ) : !application && !program.applicationEligible ? (
-                <p className="text-sm text-muted-foreground">برای ثبت‌نام اعتکاف، ابتدا عضویت مجموعه و درخواست اعتکاف شما باید تأیید شود. <Link className="text-primary underline" href="/dashboard/registration">تکمیل ثبت‌نام مجموعه</Link></p>
+                <p className="text-sm text-muted-foreground">ثبت‌نام فقط برای اعضای تأییدشدهٔ حرکت، ادبستان جوانه‌ها یا بسیج خواهران همین مجموعه است. ابتدا درخواست عضویت و پیش‌ثبت‌نام اعتکاف را ارسال کنید. <Link className="text-primary underline" href="/dashboard/registration">تکمیل اطلاعات عضویت</Link></p>
               ) : <p className="text-sm text-muted-foreground">{capacityFull ? 'ظرفیت تکمیل شده؛ درخواست جدید در فهرست انتظار قرار می‌گیرد.' : 'مهلت ثبت‌نام این برنامه باز نیست.'}</p>}
               {selected === program.id ? (
                 <form className="space-y-3 rounded-xl border p-4" onSubmit={(event) => { event.preventDefault(); void apply(program.id) }}>

@@ -1,189 +1,29 @@
 'use client'
 
-import { useSession } from 'next-auth/react'
 import Link from 'next/link'
-import {
-  Users,
-  Flag,
-  HelpCircle,
-  Calendar,
-  Radio,
-  ClipboardList,
-  BookOpen,
-  Shield,
-  ChevronLeft,
-  Home,
-  DoorOpen,
-} from 'lucide-react'
 import { Card, CardContent } from '@atlas/ui'
-import { Button } from '@atlas/ui'
+import { Activity, CalendarDays, ClipboardCheck, CreditCard, ShieldCheck, Sparkles, Users, UserRoundCheck } from 'lucide-react'
 
-const features = [
-  {
-    title: 'باشگاه‌ها',
-    description: 'فضای اختصاصی مجموعه‌ها، کلاس‌ها و اعضا',
-    icon: Users,
-    color: 'text-emerald-500',
-    bgColor: 'bg-emerald-500/10',
-    href: '/dashboard/roshdaneh/clubs',
-    badge: '۴ باشگاه',
-  },
-  {
-    title: 'چالش‌ها',
-    description: 'چالش‌های کتاب‌خوانی و تربیتی با امتیاز و نشان',
-    icon: Flag,
-    color: 'text-orange-500',
-    bgColor: 'bg-orange-500/10',
-    href: '/dashboard/roshdaneh/challenges',
-    badge: '۳ تکمیل',
-  },
-  {
-    title: 'آزمون و مسابقات',
-    description: 'آزمون آنلاین، تصحیح خودکار و رتبه‌بندی',
-    icon: HelpCircle,
-    color: 'text-amber-500',
-    bgColor: 'bg-amber-500/10',
-    href: '/dashboard/roshdaneh/exams',
-    badge: '۱ آزمون فعال',
-  },
-  {
-    title: 'پلنر و حضور',
-    description: 'برنامهٔ شخصی، عادت‌ها و حضور و غیاب',
-    icon: Calendar,
-    color: 'text-rose-500',
-    bgColor: 'bg-rose-500/10',
-    href: '/dashboard/roshdaneh/planner',
-    badge: '۵/۸ انجام شد',
-  },
-  {
-    title: 'پخش زنده',
-    description: 'کلاس‌ها و نشست‌های زنده و آرشیو',
-    icon: Radio,
-    color: 'text-cyan-500',
-    bgColor: 'bg-cyan-500/10',
-    href: '/dashboard/roshdaneh/live',
-    badge: '۲ جلسه',
-  },
-  {
-    title: 'ثبت‌نام دوره‌ها',
-    description: 'دوره، اردو، کارگاه و مسابقه',
-    icon: ClipboardList,
-    color: 'text-emerald-500',
-    bgColor: 'bg-emerald-500/10',
-    href: '/dashboard/roshdaneh/programs',
-    badge: '۱ ثبت‌نام',
-  },
-  {
-    title: 'میزبان',
-    description: 'سامانهٔ مدیریت اسکان و میزبانی',
-    icon: Home,
-    color: 'text-blue-500',
-    bgColor: 'bg-blue-500/10',
-    href: '/dashboard/roshdaneh/mizban',
-    badge: '۳ رویداد',
-  },
+const sections = [
+  { title: 'باشگاه‌ها', description: 'باشگاه‌های مجموعه، درخواست عضویت و پنل هر باشگاه', href: '/dashboard/clubs', Icon: Users, tone: 'text-emerald-600 bg-emerald-500/10' },
+  { title: 'حضور و غیاب', description: 'ثبت جلسه، وضعیت اعضا و گزارش حضور باشگاه', href: '/dashboard/roshdaneh/attendance', Icon: Activity, tone: 'text-sky-600 bg-sky-500/10' },
+  { title: 'ارزیابی‌ها', description: 'پاسخ به ارزیابی‌ها و دیدن نتیجه و بازخورد', href: '/dashboard/assessments', Icon: ClipboardCheck, tone: 'text-amber-600 bg-amber-500/10' },
+  { title: 'ثبت‌نام‌ها و اردوها', description: 'برنامه‌های تربیتی و پیش‌ثبت‌نام اعتکاف راه رشد', href: '/dashboard/roshdaneh/programs', Icon: CalendarDays, tone: 'text-rose-600 bg-rose-500/10' },
+  { title: 'عضویت و احراز سطح دو', description: 'ثبت جایگاه، باشگاه‌های مرتبط و پیگیری تأیید مدیر', href: '/dashboard/registration', Icon: UserRoundCheck, tone: 'text-violet-600 bg-violet-500/10' },
+  { title: 'پرداخت‌ها', description: 'سوابق پرداخت ثبت‌نام‌های اعتکاف و وضعیت درگاه', href: '/dashboard/payment', Icon: CreditCard, tone: 'text-teal-600 bg-teal-500/10' },
+  { title: 'پنل میزبان', description: 'ثبت رویداد و مدیریت پذیرش، نیروها و عملیات', href: '/dashboard/hosting', Icon: ShieldCheck, tone: 'text-blue-600 bg-blue-500/10' },
 ]
 
 export default function RoshdanehPage() {
-  const { data: session } = useSession()
-  const user = session?.user
-
-  return (
-    <div className="space-y-6 p-4 md:p-6" dir="rtl">
-      {/* Header Card */}
-      <Card className="overflow-hidden border-0 bg-gradient-to-br from-emerald-500/10 to-cyan-500/10">
-        <CardContent className="p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 shadow-lg shadow-emerald-500/30">
-              <span className="text-2xl text-white">✨</span>
-            </div>
-            <div className="flex-1">
-              <h1 className="text-xl font-black">رشدانه+ • زیست‌بوم تربیتی</h1>
-              <p className="text-sm text-muted-foreground">
-                {user?.name || 'عضو'} • سطح ۱ • ۰ امتیاز رشدانه
-              </p>
-            </div>
-          </div>
-          <div className="mt-4 flex gap-2">
-            <div className="flex-1 rounded-xl bg-emerald-500/10 p-3 text-center">
-              <div className="text-2xl font-black text-emerald-500">۰</div>
-              <div className="text-xs text-muted-foreground">نشان</div>
-            </div>
-            <div className="flex-1 rounded-xl bg-amber-500/10 p-3 text-center">
-              <div className="text-2xl font-black text-amber-500">۰</div>
-              <div className="text-xs text-muted-foreground">امتیاز</div>
-            </div>
-            <div className="flex-1 rounded-xl bg-cyan-500/10 p-3 text-center">
-              <div className="text-2xl font-black text-cyan-500">۰</div>
-              <div className="text-xs text-muted-foreground">باشگاه</div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Section Title */}
-      <h2 className="text-lg font-bold px-1">بخش‌های رشدانه+</h2>
-
-      {/* Feature Cards */}
-      <div className="space-y-3">
-        {features.map((feature) => (
-          <Link key={feature.title} href={feature.href}>
-            <Card className="transition-all hover:shadow-md hover:border-primary/30">
-              <CardContent className="flex items-center gap-4 p-4">
-                <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${feature.bgColor} border border-current/20`}>
-                  <feature.icon className={`h-6 w-6 ${feature.color}`} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold">{feature.title}</h3>
-                  <p className="text-sm text-muted-foreground truncate">
-                    {feature.description}
-                  </p>
-                </div>
-                <div className="flex flex-col items-end gap-1">
-                  <span className="text-[10px] text-muted-foreground">نمونه</span>
-                  <ChevronLeft className="h-4 w-4 text-muted-foreground" />
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
-      </div>
-
-      {/* Daily Activity Recording */}
-      <Card>
-        <CardContent className="flex items-center gap-4 p-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-500/10">
-            <BookOpen className="h-6 w-6 text-cyan-500" />
-          </div>
-          <div className="flex-1">
-            <h3 className="font-bold">ثبت فعالیت روزانه</h3>
-            <p className="text-sm text-muted-foreground">
-              کتاب‌خوانی، تربیتی، عبادی، ورزشی و مهارتی
-            </p>
-          </div>
-          <Button variant="secondary" size="sm" asChild>
-            <Link href="/dashboard/roshdaneh/record-activity">ثبت</Link>
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* Admin Panel */}
-      <Card>
-        <CardContent className="flex items-center gap-4 p-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500/10">
-            <Shield className="h-6 w-6 text-amber-500" />
-          </div>
-          <div className="flex-1">
-            <h3 className="font-bold">پنل مدیریت مجموعه</h3>
-            <p className="text-sm text-muted-foreground">
-              اعضا، اطلاعیه‌ها و گزارش عملکرد باشگاه
-            </p>
-          </div>
-          <Button variant="secondary" size="sm" asChild>
-            <Link href="/dashboard/roshdaneh/admin">ورود</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
-  )
+  return <main className="mx-auto max-w-5xl space-y-6 p-4 md:p-7" dir="rtl">
+    <Card className="overflow-hidden border-0 bg-gradient-to-l from-emerald-500/15 via-cyan-500/10 to-background">
+      <CardContent className="flex items-center gap-4 p-6">
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-lg"><Sparkles className="size-7" /></span>
+        <div><h1 className="text-2xl font-black">رشدانه+</h1><p className="mt-1 text-sm leading-7 text-muted-foreground">فضای یکپارچهٔ باشگاه‌ها، ارزیابی، برنامه‌ها و مسیر رشد مجموعه.</p></div>
+      </CardContent>
+    </Card>
+    <section aria-labelledby="growth-sections"><h2 id="growth-sections" className="mb-3 text-lg font-bold">بخش‌های رشدانه+</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {sections.map(({ title, description, href, Icon, tone }) => <Link key={href} href={href} className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Card className="h-full transition group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-md"><CardContent className="flex h-full items-start gap-3 p-4"><span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon className="size-5" /></span><span><span className="block font-bold">{title}</span><span className="mt-1 block text-sm leading-6 text-muted-foreground">{description}</span></span></CardContent></Card></Link>)}
+    </div></section>
+  </main>
 }

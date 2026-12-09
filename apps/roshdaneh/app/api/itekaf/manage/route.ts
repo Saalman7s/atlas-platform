@@ -24,7 +24,7 @@ export async function GET() {
   if (!manager) return NextResponse.json({ error: 'دسترسی مدیر مجموعه لازم است.' }, { status: 403 })
   const programs = await db.itekafProgram.findMany({
     where: { organizationId: manager.organizationId }, orderBy: { startsAt: 'desc' },
-    include: { applications: { orderBy: { createdAt: 'asc' }, select: { id: true, status: true, reviewNote: true, createdAt: true, answers: true, user: { select: { id: true, name: true, phone: true } }, payments: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, amountRial: true, refNumber: true } } } } },
+    include: { applications: { orderBy: { createdAt: 'asc' }, select: { id: true, status: true, reviewNote: true, createdAt: true, answers: true, user: { select: { id: true, name: true, phone: true, registrationApplication: { select: { clubs: true, status: true } } } }, payments: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, amountRial: true, refNumber: true } } } } },
   })
   return NextResponse.json({ programs })
 }

@@ -13,9 +13,6 @@ import {
   User,
   MoreHorizontal,
   CalendarDays,
-  Users,
-  Activity,
-  ShieldCheck,
   CreditCard,
 } from 'lucide-react'
 
@@ -28,10 +25,8 @@ const mainItems = [
 ]
 
 const moreItems = [
-  { href: '/dashboard/itekaf', label: 'ثبت‌نام اعتکاف', Icon: CalendarDays },
-  { href: '/dashboard/roshdaneh/attendance', label: 'حضور و غیاب', Icon: Activity },
-  { href: '/dashboard/clubs', label: 'باشگاه‌ها', Icon: Users },
-  { href: '/dashboard/assessments', label: 'ارزیابی‌ها', Icon: ShieldCheck },
+  { href: '/dashboard/roshdaneh/programs', label: 'ثبت‌نام‌ها و اردوها', Icon: CalendarDays },
+  { href: '/dashboard/roshdaneh', label: 'باشگاه‌ها، حضور و ارزیابی', Icon: Sparkles },
   { href: '/dashboard/payment', label: 'پرداخت‌ها', Icon: CreditCard },
   { href: '/dashboard/shop', label: 'فروشگاه', Icon: ShoppingBag },
   { href: '/dashboard/profile', label: 'پروفایل', Icon: User },
