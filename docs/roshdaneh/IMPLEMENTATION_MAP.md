@@ -1,45 +1,46 @@
-# رشدانه — نقشهٔ پیاده‌سازی (گام نخست)
+# رشدانه — نقشهٔ فعلی پیاده‌سازی
 
-## وضعیت (به‌روزرسانی)
-پورت کامل انجام شد: اپ `apps/roshdaneh` شامل تمام فیچرهای roshdaneh + تب میزبان (پورت کامل از apps/mizban).
-- Prisma schema: `packages/core/database/prisma/roshdaneh/schema.prisma` (تمام entityهای roshdaneh) + mizban DB جداگانه
-- Routes: پیاده‌سازی شده (101 مسیر در build)
-- Auth: @atlas/auth (NextAuth) — ثبتنام Bale SMS OTP حفظ شده
-- Mizban: APIهای `/api/mizban/*` + صفحات `/dashboard/roshdaneh/mizban/*`
-- Build: ✅ passes (typecheck + next build)
+این سند وضعیت کد را در commit `d35c1493d` ثبت می‌کند. موارد زیر با وجود فایل‌ها و مسیرهای اپ تطبیق داده شده‌اند؛ تکمیل این مسیرها به‌تنهایی به معنی آماده بودن سرویس عملیاتی یا تأیید امنیت مستقل نیست.
 
-## فیچرهای roshdaneh (برای پیاده‌سازی توسط Copilot/Kilo/Buffy)
+## ساختار و داده
 
-| # | فیچر | Route | اولویت | وضعیت |
-|---|-------|-------|--------|-------|
-| 1 | خانه (Home) | /dashboard | بالا | placeholder |
-| 2 | کتاب‌ها (Books) | /dashboard/books | بالا | placeholder |
-| 3 | کتابخانه (Library) | /dashboard/library | بالا | placeholder |
-| 4 | فید اجتماعی (Feed) | /dashboard/feed | بالا | placeholder |
-| 5 | نوشتن پست (Compose) | /dashboard/compose | متوسط | placeholder |
-| 6 | اهداف مطالعه (Goals) | /dashboard/goals | متوسط | placeholder |
-| 7 | رشد و XP (Growth) | /dashboard/growth | متوسط | placeholder |
-| 8 | پروفایل (Profile) | /dashboard/profile | بالا | placeholder |
-| 9 | اعلان‌ها (Notifications) | /dashboard/notifications | متوسط | placeholder |
-| 10 | پیام‌ها (Messages) | /dashboard/messages | متوسط | placeholder |
-| 11 | جست‌وجو (Search) | /dashboard/search | متوسط | placeholder |
-| 12 | چالش‌ها (Challenges) | /dashboard/challenges | پایین | placeholder |
-| 13 | فروشگاه (Shop) | /dashboard/shop | پایین | placeholder |
-| 14 | نقدها (Reviews) | /dashboard/reviews | متوسط | placeholder |
-| 15 | تنظیمات (Settings) | /dashboard/settings | پایین | placeholder |
-| 16 | درباره (About) | /dashboard/about | پایین | placeholder |
+- اپ اصلی Next.js در `apps/roshdaneh` است و سطح‌های قبلی رشدانه، ورود، ثبت‌نام و میزبان را یک‌جا نگه می‌دارد.
+- داده‌های اجتماعی و حساب رشدانه در `packages/core/database/prisma/roshdaneh/schema.prisma` قرار دارند.
+- کدهای یکپارچه‌شدهٔ رشدانه+ در `apps/roshdaneh/bonyad` و مسیرهای API و صفحهٔ اپ اصلی قرار دارند. دیتابیس میزبان رشدانه+ همچنان schema و Prisma client جداگانهٔ `bonyad-roshd` دارد؛ دیتابیس mizban نیز جداست.
+- تنظیمات Next برای هر سه Prisma client مسیر tracing مستقل دارد. تغییر schema نیازمند migration هماهنگ با دستورالعمل `docs/core/DATABASE_MIGRATIONS.md` است.
 
-## قوانین یکپارچه‌سازی
-- گرافیک و امکانات Roshdaneh+ (Metronic) حفظ شود.
-- فیچرها و دسته‌بندی‌های roshdaneh تغییر نکنند.
-- ثبتنام: از Roshdaneh+ (@atlas/auth) استفاده شود، نه roshdaneh.
-- داده‌ها: Prisma + PostgreSQL (schema: roshdaneh).
+## مسیرهای کاربری حاضر در کد
 
-## وظایف پیشنهادی برای Copilot/Kilo
-هر فیچر را می‌توان به صورت مستقل پیاده‌سازی کرد:
-- UI: صفحات placeholder را با کامپوننت‌های Metronic پر کنید.
-- API: Route handlers در app/api/roshdaneh/... بسازید.
-- Data: از db (Prisma) استفاده کنید.
+| حوزه | مسیرها و قابلیت‌های قابل مشاهده در اپ |
+|---|---|
+| ورود و ثبت‌نام | `/login`، `/login/verify-otp`، `/signup`، `/signup/details`، `/dashboard/register-level2`؛ OTP بله، ثبت‌نام مرحله‌ای و تکمیل اطلاعات |
+| خانه و جامعه | `/dashboard`، `/dashboard/feed`، `/dashboard/compose`، `/dashboard/search`، `/dashboard/messages`، `/dashboard/notifications` |
+| رشد فردی | `/dashboard/profile`، `/dashboard/goals`، `/dashboard/growth`، `/dashboard/challenges`، `/dashboard/reviews`، `/dashboard/assessments` |
+| کتاب و محتوا | `/dashboard/books`، `/dashboard/library`، `/dashboard/shelves`، `/dashboard/shop`، `/dashboard/saved-messages` |
+| باشگاه | `/dashboard/clubs` و APIهای درخواست عضویت، مدیریت اعضا و نقش‌ها، واگذاری مدیریت/مالکیت و پست‌های باشگاه |
+| اعتکاف | `/dashboard/itekaf` و `/dashboard/itekaf/manage`؛ درخواست متصل به API، اطلاعات تماس اضطراری/سلامت، ظرفیت/صف انتظار، ساخت برنامه و بررسی مدیر، لغو و ارتقای صف انتظار |
+| میزبان | `/dashboard/hosting`؛ رویدادها، پذیرش و خروج، درگاه، خادمان، سپرده‌ها، گزارش، نظرسنجی و تنظیمات |
+| حساب و تکمیل اطلاعات | `/dashboard/registration`، `/dashboard/pending`، `/dashboard/members`، `/dashboard/settings` |
 
-## پورت dev
-- 3022 (apps/roshdaneh)
+## APIهای مهم رشدانه+
+
+- `/api/auth/*`: تشخیص/ورود و ثبت‌نام OTP، بازیابی رمز و تکمیل سطح دوم
+- `/api/itekaf/*`: درخواست و مدیریت ثبت‌نام اعتکاف
+- `/api/clubs/*`: باشگاه، عضویت و کنترل نقش مدیران
+- `/api/explore/*`: خوراک، واکنش، دیدگاه، گزارش و مدیریت محتوا
+- `/api/profile/*` و `/api/assessments/*`: پروفایل و ارزیابی
+- `/api/hosting/*`: عملیات سامانهٔ میزبان
+
+## بررسی‌های لازم پیش از بهره‌برداری
+
+1. اجرای build، typecheck و lint از ریشهٔ workspace با نسخهٔ pnpm و Node پشتیبانی‌شده.
+2. اجرای migrationهای مربوط به هر Prisma schema روی staging خالی، سپس rehearsal جداگانه برای دیتابیس‌های موجود.
+3. پیکربندی و آزمون OTP بله، فضای فایل‌ها، دامنه‌ها و callbackهای ورود در staging.
+4. آزمون دسترسی‌های سازمان/باشگاه، جلوگیری از افشای داده و رفتار هم‌زمانی ثبت‌نام با آزمون‌های یکپارچه و بازبینی مستقل.
+5. ساخت برنامهٔ واقعی اعتکاف (زمان، مکان، ظرفیت، هزینه و سیاست لغو) توسط مدیر مجاز؛ این اطلاعات از کد قابل حدس نیستند.
+
+## یادداشت ممیزی
+
+در این ممیزی، صفحهٔ اعتکاف نمونه‌ای که از اطلاعات ساختگی استفاده می‌کرد به API اعتکاف متصل و رابط کاربری مدیریت برنامه و درخواست‌ها اضافه شد. پیوندهای نوار پایین اپ که به مسیرهای ناموجود زیر `/dashboard/roshdaneh/mizban/*` می‌رفتند و دو مسیر تکراری ثبت‌نام میزبان نیز اصلاح شدند.
+
+وضعیت git باید قبل از انتشار بررسی شود. شاخهٔ فعال محلی و ref فعلی GitHub روی `562b3e0f0` هستند؛ ref داخلی ذخیره‌شده با آن متفاوت است. push کورکورانهٔ همهٔ شاخه‌ها توصیه نمی‌شود، چون مخزن شامل تاریخچهٔ نامرتبط و شاخه‌های متعدد است. این نقشه باید همراه با تغییرات واقعی به‌روز بماند.
