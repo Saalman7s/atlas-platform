@@ -30,7 +30,6 @@ export async function GET() {
 }
 
 const VERIFY_WINDOW_MS = 10 * 60 * 1000
-const VERIFY_MAX_PER_PHONE = 10
 const VERIFY_MAX_PER_IP = 30
 
 export async function POST(request: Request) {
@@ -45,11 +44,6 @@ export async function POST(request: Request) {
   const code = normalizeDigits(body?.code)
   if (!mobile || !code || !/^\d{6}$/.test(code)) {
     return NextResponse.json({ error: 'شماره همراه یا کد شش‌رقمی معتبر نیست.' }, { status: 422 })
-  }
-
-  const phoneLimit = checkRateLimit(`rl:verify:phone:${mobile}`, VERIFY_MAX_PER_PHONE, VERIFY_WINDOW_MS)
-  if (!phoneLimit.allowed) {
-    return NextResponse.json({ error: rateLimitMessage(phoneLimit.retryAfterSeconds) }, { status: 429, headers: { 'Retry-After': String(phoneLimit.retryAfterSeconds) } })
   }
   const result = await verifyRegistrationOtp(mobile, code)
   if (!result.ok) return NextResponse.json({ error: result.message }, { status: 400 })
