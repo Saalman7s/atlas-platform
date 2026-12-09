@@ -79,8 +79,7 @@ export default function PaymentPage() {
         </ToolbarActions>
       </Toolbar>
 
-      <Container>
-        <PaymentResultDialog />
+      <PaymentResultDialog />
 
         <Card>
           <CardContent className="flex items-start gap-3 p-4">
@@ -149,7 +148,6 @@ export default function PaymentPage() {
             </CardContent>
           </Card>
         )}
-      </Container>
     </Container>
   )
 }
