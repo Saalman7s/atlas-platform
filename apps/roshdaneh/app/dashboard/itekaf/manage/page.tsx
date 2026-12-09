@@ -1,0 +1,191 @@
+'use client'
+
+import { FormEvent, useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { Button, Card, CardContent } from '@atlas/ui'
+import { ChevronLeft, Loader2, Plus, RefreshCw, ShieldCheck } from 'lucide-react'
+
+type Applicant = {
+  id: string
+  status: string
+  reviewNote: string | null
+  createdAt: string
+  answers: { emergencyContact?: string; healthNotes?: string; firstParticipation?: boolean }
+  user: { id: string; name: string | null; phone: string | null }
+}
+type Program = {
+  id: string
+  title: string
+  slug: string
+  status: string
+  startsAt: string
+  endsAt: string
+  registrationOpensAt: string
+  registrationClosesAt: string
+  capacity: number | null
+  applications: Applicant[]
+}
+type ApiError = { error?: string }
+
+type ProgramForm = {
+  title: string
+  slug: string
+  location: string
+  description: string
+  startsAt: string
+  endsAt: string
+  registrationOpensAt: string
+  registrationClosesAt: string
+  capacity: string
+  status: 'DRAFT' | 'OPEN' | 'CLOSED'
+}
+
+const initialForm: ProgramForm = {
+  title: '', slug: '', location: '', description: '', startsAt: '', endsAt: '',
+  registrationOpensAt: '', registrationClosesAt: '', capacity: '', status: 'DRAFT',
+}
+const statusLabel: Record<string, string> = { DRAFT: 'پیش‌نویس', OPEN: 'ثبت‌نام باز', CLOSED: 'بسته', PENDING: 'در انتظار بررسی', APPROVED: 'پذیرفته‌شده', WAITLISTED: 'فهرست انتظار', REJECTED: 'ردشده', CANCELLED: 'لغوشده' }
+const date = (value: string) => new Date(value).toLocaleDateString('fa-IR', { dateStyle: 'medium' })
+const toIso = (value: string) => new Date(value).toISOString()
+
+export default function ItekafManagementPage() {
+  const [programs, setPrograms] = useState<Program[]>([])
+  const [form, setForm] = useState<ProgramForm>(initialForm)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [showForm, setShowForm] = useState(false)
+
+  const fetchPrograms = useCallback(async () => {
+    const response = await fetch('/api/itekaf/manage', { cache: 'no-store' })
+    const body = await response.json() as ApiError & { programs?: Program[] }
+    if (!response.ok) throw new Error(body.error || 'دریافت برنامه‌ها ممکن نشد.')
+    return body.programs ?? []
+  }, [])
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      setPrograms(await fetchPrograms())
+      setError('')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'ارتباط با سامانه برقرار نشد.')
+    } finally {
+      setLoading(false)
+    }
+  }, [fetchPrograms])
+
+  useEffect(() => {
+    let active = true
+    void fetchPrograms().then((items) => {
+      if (active) {
+        setPrograms(items)
+        setError('')
+      }
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : 'ارتباط با سامانه برقرار نشد.')
+    }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [fetchPrograms])
+
+  const createProgram = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch('/api/itekaf/manage', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...form,
+          startsAt: toIso(form.startsAt), endsAt: toIso(form.endsAt),
+          registrationOpensAt: toIso(form.registrationOpensAt), registrationClosesAt: toIso(form.registrationClosesAt),
+          capacity: form.capacity.trim() ? Number(form.capacity) : null,
+        }),
+      })
+      const body = await response.json() as ApiError
+      if (!response.ok) throw new Error(body.error || 'ساخت برنامه انجام نشد.')
+      setNotice('برنامه ساخته شد.')
+      setForm(initialForm)
+      setShowForm(false)
+      await load()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'ساخت برنامه انجام نشد.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const review = async (applicationId: string, status: 'APPROVED' | 'WAITLISTED' | 'REJECTED') => {
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch(`/api/itekaf/manage/${applicationId}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }),
+      })
+      const body = await response.json() as ApiError
+      if (!response.ok) throw new Error(body.error || 'بررسی درخواست انجام نشد.')
+      setNotice('وضعیت درخواست به‌روزرسانی شد.')
+      await load()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'بررسی درخواست انجام نشد.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const updateForm = (key: keyof ProgramForm, value: string) => setForm((current) => ({ ...current, [key]: value }))
+  const fieldClass = 'w-full rounded-md border bg-background px-3 py-2 text-sm'
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6" dir="rtl">
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link href="/dashboard/itekaf" aria-label="بازگشت به اعتکاف" className="text-muted-foreground"><ChevronLeft className="h-5 w-5" /></Link>
+          <div><h1 className="text-xl font-black">مدیریت اعتکاف</h1><p className="text-sm text-muted-foreground">برنامه‌ها و درخواست‌های مجموعه</p></div>
+        </div>
+        <div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw className="ml-1 h-4 w-4" />تازه‌سازی</Button><Button size="sm" onClick={() => setShowForm((value) => !value)}><Plus className="ml-1 h-4 w-4" />برنامهٔ جدید</Button></div>
+      </header>
+
+      {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
+      {error && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
+
+      {showForm && <Card><CardContent className="p-5"><form className="space-y-4" onSubmit={createProgram}>
+        <h2 className="font-bold">ساخت برنامهٔ اعتکاف</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-sm"><span>عنوان برنامه</span><input required minLength={3} maxLength={120} className={fieldClass} value={form.title} onChange={(event) => updateForm('title', event.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>شناسهٔ کوتاه انگلیسی</span><input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={80} className={fieldClass} placeholder="ramadan-1448" value={form.slug} onChange={(event) => updateForm('slug', event.target.value.toLowerCase())} /></label>
+          <label className="space-y-1 text-sm"><span>محل برگزاری</span><input maxLength={200} className={fieldClass} value={form.location} onChange={(event) => updateForm('location', event.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>ظرفیت (خالی = بدون محدودیت)</span><input type="number" min="1" max="5000" className={fieldClass} value={form.capacity} onChange={(event) => updateForm('capacity', event.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>شروع برنامه</span><input required type="datetime-local" className={fieldClass} value={form.startsAt} onChange={(event) => updateForm('startsAt', event.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>پایان برنامه</span><input required type="datetime-local" className={fieldClass} value={form.endsAt} onChange={(event) => updateForm('endsAt', event.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>شروع ثبت‌نام</span><input required type="datetime-local" className={fieldClass} value={form.registrationOpensAt} onChange={(event) => updateForm('registrationOpensAt', event.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>پایان ثبت‌نام</span><input required type="datetime-local" className={fieldClass} value={form.registrationClosesAt} onChange={(event) => updateForm('registrationClosesAt', event.target.value)} /></label>
+          <label className="space-y-1 text-sm sm:col-span-2"><span>توضیحات</span><textarea maxLength={3000} rows={3} className={fieldClass} value={form.description} onChange={(event) => updateForm('description', event.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>وضعیت</span><select className={fieldClass} value={form.status} onChange={(event) => updateForm('status', event.target.value as ProgramForm['status'])}><option value="DRAFT">پیش‌نویس</option><option value="OPEN">باز برای ثبت‌نام</option><option value="CLOSED">بسته</option></select></label>
+        </div>
+        <div className="flex gap-2"><Button type="submit" disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="ml-1 h-4 w-4" />}ذخیرهٔ برنامه</Button><Button type="button" variant="outline" onClick={() => setShowForm(false)}>انصراف</Button></div>
+      </form></CardContent></Card>}
+
+      {loading ? <div className="flex justify-center py-16"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div> : programs.length === 0 ? <Card><CardContent className="p-8 text-center text-muted-foreground">هنوز برنامه‌ای نساخته‌اید.</CardContent></Card> : programs.map((program) => (
+        <Card key={program.id}><CardContent className="space-y-4 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold">{program.title}</h2><p className="text-sm text-muted-foreground">{date(program.startsAt)} تا {date(program.endsAt)} · ظرفیت {program.capacity ?? 'نامحدود'}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{statusLabel[program.status] ?? program.status}</span></div>
+          <div className="flex items-center gap-2 text-sm"><ShieldCheck className="h-4 w-4 text-primary" />{program.applications.filter((application) => ['PENDING', 'APPROVED', 'WAITLISTED'].includes(application.status)).length} درخواست فعال از {program.applications.length}</div>
+          {program.applications.length === 0 ? <p className="text-sm text-muted-foreground">هنوز درخواستی ثبت نشده است.</p> : <div className="space-y-3">{program.applications.map((application) => (
+            <div key={application.id} className="space-y-2 rounded-lg border p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-medium">{application.user.name || 'بدون نام'}</p><p className="text-xs text-muted-foreground">{statusLabel[application.status] ?? application.status} · {date(application.createdAt)}</p></div>{application.status !== 'CANCELLED' && <span className="text-xs text-muted-foreground">{application.answers.firstParticipation ? 'اولین حضور' : 'سابقهٔ حضور دارد'}</span>}</div>
+              {application.status !== 'CANCELLED' && <>
+                {application.answers.emergencyContact && <p className="text-sm">تماس اضطراری: <span dir="ltr">{application.answers.emergencyContact}</span></p>}
+                {application.answers.healthNotes && <p className="text-sm">نکتهٔ سلامت: {application.answers.healthNotes}</p>}
+                {application.reviewNote && <p className="text-sm text-muted-foreground">یادداشت بررسی: {application.reviewNote}</p>}
+                <div className="flex flex-wrap gap-2"><Button size="sm" disabled={saving} onClick={() => void review(application.id, 'APPROVED')}>پذیرش</Button><Button size="sm" variant="outline" disabled={saving} onClick={() => void review(application.id, 'WAITLISTED')}>فهرست انتظار</Button><Button size="sm" variant="destructive" disabled={saving} onClick={() => void review(application.id, 'REJECTED')}>رد درخواست</Button></div>
+              </>}
+            </div>
+          ))}</div>}
+        </CardContent></Card>
+      ))}
+    </div>
+  )
+}
