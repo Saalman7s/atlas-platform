@@ -36,7 +36,15 @@ export async function requireTenantId(requestedTenantId?: string): Promise<strin
   const selectedOrganizationId = sessionUser.organizationId
   const isPlatformAdmin = sessionUser.actualRole === 'SUPER_ADMIN' || sessionUser.role === 'SUPER_ADMIN'
   let organizationId = isPlatformAdmin ? requestedTenantId ?? selectedOrganizationId : selectedOrganizationId
-  if (!organizationId && !isPlatformAdmin) {
+  if (!organizationId && isPlatformAdmin) {
+    const organizations = await db.organization.findMany({
+      where: { active: true },
+      select: { id: true },
+      take: 2,
+      orderBy: { name: 'asc' },
+    })
+    if (organizations.length === 1) organizationId = organizations[0].id
+  } else if (!organizationId) {
     const memberships = await db.organizationMembership.findMany({
       where: { userId: sessionUser.id, active: true, organization: { active: true } },
       select: { organizationId: true },

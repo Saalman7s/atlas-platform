@@ -3,7 +3,7 @@
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { useSession, signOut } from 'next-auth/react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import {
   Badge, Container, Footer, HeaderBreadcrumb, HeaderUserMenu, Sidebar,
   Sheet, SheetBody, SheetContent, SheetHeader, SheetTrigger, Button, KeenIcon,
@@ -149,7 +149,11 @@ function HostingModuleLayout({ children, adapter }: { children: ReactNode; adapt
 export function HostingShell({ children }: { children: ReactNode }) {
   const { update } = useSession()
   const pathname = usePathname()
-  const adapter = useMemo(() => createHostingAdapter(update), [update])
+  const router = useRouter()
+  const adapter = useMemo(() => createHostingAdapter(async (selection) => {
+    await update(selection)
+    router.refresh()
+  }), [update, router])
   if (pathname.startsWith('/dashboard/hosting')) return <HostingModuleLayout adapter={adapter}>{children}</HostingModuleLayout>
 
   return <HostingProvider adapter={adapter}><header className="flex flex-wrap items-center justify-between gap-5 border-b px-4 py-3 sm:px-6"><nav aria-label="ناوبری مدیریت" className="hidden items-center gap-1 lg:flex"><Link href="/dashboard" className="rounded-md px-3 py-2 text-sm">اکسپلور</Link><Link href="/dashboard/profile" className="rounded-md px-3 py-2 text-sm">پروفایل</Link><Link href="/dashboard/assessments" className="rounded-md px-3 py-2 text-sm">ارزیابی</Link><Link href="/dashboard/hosting/overview" className="rounded-md px-3 py-2 text-sm">ماژول میزبان</Link><Link href="/dashboard/registration" className="rounded-md px-3 py-2 text-sm">ثبت‌نام تکمیلی</Link><Link href="/dashboard/itekaf" className="rounded-md px-3 py-2 text-sm">اعتکاف</Link><Link href="/dashboard/itekaf/manage" className="rounded-md px-3 py-2 text-sm">پنل اعتکاف</Link><Link href="/dashboard/clubs" className="rounded-md px-3 py-2 text-sm">باشگاه‌ها</Link></nav><TenantSwitcher /></header><div className="pb-24 lg:pb-0">{children}</div><BottomNav /></HostingProvider>
