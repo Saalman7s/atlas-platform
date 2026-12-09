@@ -5,7 +5,6 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/bonyad/lib/db'
 import { ensureMirroredAccount } from '@/bonyad/lib/account-bridge'
-import { checkRateLimit, getClientIp, rateLimitMessage } from '@/bonyad/lib/rate-limit'
 import {
   readRegistrationVerificationToken,
   REGISTRATION_VERIFICATION_COOKIE,
@@ -28,16 +27,7 @@ function avatarMatchesMime(buffer: Buffer, mime: string): boolean {
   return false
 }
 
-const REGISTER_WINDOW_MS = 10 * 60 * 1000
-const REGISTER_MAX_PER_IP = 10
-
 export async function POST(request: Request) {
-  const ip = getClientIp(request)
-  const ipLimit = checkRateLimit(`rl:register:ip:${ip}`, REGISTER_MAX_PER_IP, REGISTER_WINDOW_MS)
-  if (!ipLimit.allowed) {
-    return NextResponse.json({ error: rateLimitMessage(ipLimit.retryAfterSeconds) }, { status: 429, headers: { 'Retry-After': String(ipLimit.retryAfterSeconds) } })
-  }
-
   const form = await request.formData().catch(() => null)
   if (!form) return NextResponse.json({ error: 'فرم ثبت‌نام قابل خواندن نیست.' }, { status: 400 })
 
