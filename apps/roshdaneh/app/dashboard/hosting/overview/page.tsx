@@ -10,6 +10,7 @@ import { getSettings } from '@/bonyad/lib/hosting/services/settings-service'
 import { DashboardStats } from './_components/dashboard-stats'
 import { MealCountTable } from './_components/meal-count-table'
 import { PlannedAttendanceTable } from './_components/planned-attendance-table'
+import { TenantSwitcher } from '@atlas/hosting'
 
 export default async function DashboardPage() {
   const { tenantId } = await getTenantScope()
@@ -31,9 +32,12 @@ export default async function DashboardPage() {
       </Container>
       <Container className="flex flex-col gap-5">
         {!tenantId ? (
-          <Alert variant="destructive">
-            <AlertTitle>دسترسی به آمار مستأجر</AlertTitle>
-            <AlertDescription>آمار دوره فقط برای کاربران یک مستأجر مشخص نمایش داده می‌شود.</AlertDescription>
+          <Alert>
+            <AlertTitle>مجموعهٔ میزبان را انتخاب کنید</AlertTitle>
+            <AlertDescription className="flex flex-col items-start gap-3">
+              برای نمایش آمار و مدیریت دوره‌ها، ابتدا مجموعهٔ موردنظر را انتخاب کنید.
+              <TenantSwitcher label="مجموعهٔ موردنظر" />
+            </AlertDescription>
           </Alert>
         ) : !activeEvent ? (
           <Alert variant="destructive">

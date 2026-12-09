@@ -24,7 +24,15 @@ export async function currentUser(): Promise<CurrentUser | null> {
   if (!sessionUser?.id) return null
   const role = normalizedRole(sessionUser.actualRole, sessionUser.role)
   let organizationId = sessionUser.organizationId
-  if (!organizationId && role !== Role.SUPERADMIN) {
+  if (!organizationId && role === Role.SUPERADMIN) {
+    const organizations = await db.organization.findMany({
+      where: { active: true },
+      select: { id: true },
+      take: 2,
+      orderBy: { name: 'asc' },
+    })
+    if (organizations.length === 1) organizationId = organizations[0].id
+  } else if (!organizationId) {
     const memberships = await db.organizationMembership.findMany({
       where: { userId: sessionUser.id, active: true, organization: { active: true } },
       select: { organizationId: true },
