@@ -23,7 +23,16 @@ export async function currentUser(): Promise<CurrentUser | null> {
   const sessionUser = session?.user as (NonNullable<typeof session>['user'] & { id: string; organizationId?: string; actualRole?: string }) | undefined
   if (!sessionUser?.id) return null
   const role = normalizedRole(sessionUser.actualRole, sessionUser.role)
-  const organizationId = sessionUser.organizationId
+  let organizationId = sessionUser.organizationId
+  if (!organizationId && role !== Role.SUPERADMIN) {
+    const memberships = await db.organizationMembership.findMany({
+      where: { userId: sessionUser.id, active: true, organization: { active: true } },
+      select: { organizationId: true },
+      take: 2,
+      orderBy: { createdAt: 'asc' },
+    })
+    if (memberships.length === 1) organizationId = memberships[0].organizationId
+  }
   const membership = organizationId && role !== Role.SUPERADMIN
     ? await db.organizationMembership.findUnique({
         where: { userId_organizationId: { userId: sessionUser.id, organizationId } },

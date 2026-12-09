@@ -12,8 +12,6 @@ import {
   ShoppingBag,
   User,
   MoreHorizontal,
-  CalendarDays,
-  CreditCard,
 } from 'lucide-react'
 
 const mainItems = [
@@ -25,9 +23,6 @@ const mainItems = [
 ]
 
 const moreItems = [
-  { href: '/dashboard/roshdaneh/programs', label: 'ثبت‌نام‌ها و اردوها', Icon: CalendarDays },
-  { href: '/dashboard/roshdaneh', label: 'باشگاه‌ها، حضور و ارزیابی', Icon: Sparkles },
-  { href: '/dashboard/payment', label: 'پرداخت‌ها', Icon: CreditCard },
   { href: '/dashboard/shop', label: 'فروشگاه', Icon: ShoppingBag },
   { href: '/dashboard/profile', label: 'پروفایل', Icon: User },
 ]
