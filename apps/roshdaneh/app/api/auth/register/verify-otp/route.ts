@@ -3,7 +3,6 @@ import { NextResponse } from 'next/server'
 import { db } from '@/bonyad/lib/db'
 import { db as socialDb } from '@/lib/db'
 import { ensureMirroredAccount } from '@/bonyad/lib/account-bridge'
-import { checkRateLimit, getClientIp, rateLimitMessage } from '@/bonyad/lib/rate-limit'
 import {
   issueRegistrationVerificationToken,
   normalizeDigits,
@@ -29,16 +28,7 @@ export async function GET() {
   return NextResponse.json({ mobile: verified.mobile })
 }
 
-const VERIFY_WINDOW_MS = 10 * 60 * 1000
-const VERIFY_MAX_PER_IP = 30
-
 export async function POST(request: Request) {
-  const ip = getClientIp(request)
-  const ipLimit = checkRateLimit(`rl:verify:ip:${ip}`, VERIFY_MAX_PER_IP, VERIFY_WINDOW_MS)
-  if (!ipLimit.allowed) {
-    return NextResponse.json({ error: rateLimitMessage(ipLimit.retryAfterSeconds) }, { status: 429, headers: { 'Retry-After': String(ipLimit.retryAfterSeconds) } })
-  }
-
   const body = await request.json().catch(() => null)
   const mobile = normalizeMobile(body?.mobile)
   const code = normalizeDigits(body?.code)
