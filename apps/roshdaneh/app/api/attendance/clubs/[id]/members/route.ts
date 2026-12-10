@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { db } from '@/bonyad/lib/db'
 import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
 import { normalizeMobile } from '@/bonyad/lib/registration'
+import { logAttendanceAudit } from '@/lib/attendance-audit'
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const scope = await getClubScope()
@@ -27,11 +28,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   })
   if (!membership?.active) return NextResponse.json({ error: 'این کاربر عضو این مجموعه نیست.' }, { status: 422 })
 
+  const existing = await db.growthClubMember.findUnique({
+    where: { clubId_userId: { clubId: club.id, userId: user.id } },
+    select: { status: true },
+  })
   const member = await db.growthClubMember.upsert({
     where: { clubId_userId: { clubId: club.id, userId: user.id } },
     update: { status: 'ACTIVE' },
     create: { clubId: club.id, userId: user.id, role: 'MEMBER', status: 'ACTIVE' },
     select: { id: true, role: true, user: { select: { id: true, name: true } } },
   })
+  if (!existing || existing.status !== 'ACTIVE') {
+    void logAttendanceAudit({
+      organizationId: scope.organizationId, clubId: club.id, actorId: scope.userId, action: 'MEMBER_ADD',
+      details: { memberId: member.id, userId: member.user.id, userName: member.user.name, role: member.role },
+    })
+  }
   return NextResponse.json({ member }, { status: 201 })
 }

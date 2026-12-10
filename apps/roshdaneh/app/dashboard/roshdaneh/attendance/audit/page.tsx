@@ -15,6 +15,7 @@ type Log = {
 }
 
 const actionLabels: Record<string, string> = {
+  MEMBER_ADD: 'افزودن عضو',
   MEMBER_ROLE: 'تغییر نقش عضو',
   MEMBER_REMOVE: 'حذف عضو',
   CREATE: 'ثبت جلسه',
@@ -35,6 +36,10 @@ function describe(log: Log): string {
   if (log.action === 'MEMBER_ROLE') {
     const name = typeof details.userName === 'string' ? details.userName : 'عضو'
     return `${name}: ${roleLabel(details.fromRole)} ← ${roleLabel(details.toRole)}`
+  }
+  if (log.action === 'MEMBER_ADD') {
+    const name = typeof details.userName === 'string' ? details.userName : 'عضو'
+    return `افزودن ${name} (${roleLabel(details.role)})`
   }
   if (log.action === 'MEMBER_REMOVE') {
     const name = typeof details.userName === 'string' ? details.userName : 'عضو'
