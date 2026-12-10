@@ -89,6 +89,36 @@ export async function POST(request: Request) {
       },
       select: { id: true, title: true, sessionDate: true },
     })
+
+    // Notify the recipients defined by the recording coach (best-effort).
+    try {
+      const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, name: true } })
+      if (creator?.email) {
+        const roshdanehDb = (await import('@/lib/db')).db
+        const roshdanehUser = await roshdanehDb.user.findUnique({ where: { email: creator.email }, select: { id: true, profileData: true } })
+        if (roshdanehUser) {
+          const { ensureAttendanceBot, attendanceRecipientsOf } = await import('@/lib/attendance-bot')
+          const recipients = attendanceRecipientsOf(roshdanehUser.profileData)
+          if (recipients.length > 0) {
+            const botId = await ensureAttendanceBot()
+            const present = value.records.filter((r) => r.status === 'PRESENT').length
+            const absent = value.records.filter((r) => r.status === 'ABSENT').length
+            const late = value.records.filter((r) => r.status === 'LATE').length
+            const excused = value.records.filter((r) => r.status === 'EXCUSED').length
+            const body = `حضور و غیاب «${value.title}» (${value.sessionDate}): حاضر ${present}، غایب ${absent}، تأخیر ${late}، موجه ${excused}.`
+            for (const recipientId of recipients) {
+              let conv = await roshdanehDb.conversation.findFirst({ where: { OR: [{ userAId: botId, userBId: recipientId }, { userAId: recipientId, userBId: botId }] } })
+              if (!conv) conv = await roshdanehDb.conversation.create({ data: { userAId: botId, userBId: recipientId } })
+              await roshdanehDb.message.create({ data: { conversationId: conv.id, senderId: botId, body } })
+              await roshdanehDb.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } })
+            }
+          }
+        }
+      }
+    } catch (notifyError) {
+      console.error('[attendance] notify failed', notifyError instanceof Error ? notifyError.message : notifyError)
+    }
+
     return NextResponse.json({ session }, { status: 201 })
   } catch (error) {
     if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {

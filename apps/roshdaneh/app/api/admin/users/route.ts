@@ -63,12 +63,15 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json()
-    const { id, approvalStatus, accountStatus, role, adminNote } = body
+    const { id, approvalStatus, accountStatus, role, adminNote, attendanceRecipients } = body
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 })
     if (approvalStatus !== undefined && !['pending', 'approved', 'rejected'].includes(approvalStatus)) return NextResponse.json({ error: 'invalid approvalStatus' }, { status: 422 })
     if (accountStatus !== undefined && !['active', 'blocked', 'suspended'].includes(accountStatus)) return NextResponse.json({ error: 'invalid accountStatus' }, { status: 422 })
     if (role !== undefined && !['personal', 'guide', 'admin'].includes(role)) return NextResponse.json({ error: 'invalid role' }, { status: 422 })
     if (adminNote !== undefined && (typeof adminNote !== 'string' || adminNote.length > 1000)) return NextResponse.json({ error: 'invalid adminNote' }, { status: 422 })
+    if (attendanceRecipients !== undefined && (!Array.isArray(attendanceRecipients) || attendanceRecipients.some((x) => typeof x !== 'string'))) {
+      return NextResponse.json({ error: 'invalid attendanceRecipients' }, { status: 422 })
+    }
 
     const data: Record<string, unknown> = {}
     if (approvalStatus) data.approvalStatus = approvalStatus
@@ -76,6 +79,11 @@ export async function PATCH(req: NextRequest) {
     if (role) data.role = role
     if (adminNote !== undefined) data.adminNote = adminNote
     if (approvalStatus === 'approved') data.reviewedAt = new Date()
+    if (attendanceRecipients !== undefined) {
+      const existing = await db.user.findUnique({ where: { id }, select: { profileData: true } })
+      const prev = (existing?.profileData && typeof existing.profileData === 'object' && !Array.isArray(existing.profileData)) ? (existing.profileData as Record<string, unknown>) : {}
+      data.profileData = { ...prev, attendanceRecipients }
+    }
 
     const user = await db.user.update({ where: { id }, data })
     return NextResponse.json({ user: { id: user.id, approvalStatus: user.approvalStatus, accountStatus: user.accountStatus } })

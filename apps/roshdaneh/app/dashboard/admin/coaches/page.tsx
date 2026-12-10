@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button, Input } from '@atlas/ui'
-import { Users, ChevronLeft, Plus, Search, Trash2, Loader2, UserCheck } from 'lucide-react'
+import { Users, ChevronLeft, Plus, Search, Trash2, Loader2, UserCheck, MessageSquare } from 'lucide-react'
 
 interface Coach {
   id: string
@@ -11,49 +11,91 @@ interface Coach {
   username: string
   cohorts: string[]
   active: boolean
+  recipients: string[]
+}
+
+interface AdminUser {
+  id: string
+  displayName: string | null
+  username: string
+  role: string
 }
 
 export default function CoachesPage() {
   const [coaches, setCoaches] = useState<Coach[]>([])
+  const [allUsers, setAllUsers] = useState<AdminUser[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [showAdd, setShowAdd] = useState(false)
   const [newName, setNewName] = useState('')
   const [newUsername, setNewUsername] = useState('')
+  const [editing, setEditing] = useState<Coach | null>(null)
+  const [selected, setSelected] = useState<string[]>([])
+  const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    // Load coaches from admin users filtered by role
-    fetch('/api/admin/users')
-      .then((r) => r.json())
-      .then((d) => {
-        const list = (d.users ?? [])
-          .filter((u: any) => u.role === 'coach' || u.requestedRole === 'coach')
-          .map((u: any) => ({
-            id: u.id,
-            name: u.displayName ?? u.username,
-            username: u.username,
-            cohorts: [],
-            active: u.accountStatus !== 'blocked',
-          }))
-        setCoaches(list)
-      })
-      .finally(() => setLoading(false))
-  }, [])
+  const load = async () => {
+    setLoading(true)
+    try {
+      const res = await fetch('/api/admin/users')
+      const data = await res.json()
+      const list = (data.users ?? [])
+        .filter((u: any) => u.role === 'coach' || u.requestedRole === 'coach')
+        .map((u: any) => ({
+          id: u.id,
+          name: u.displayName ?? u.username,
+          username: u.username,
+          cohorts: [],
+          active: u.accountStatus !== 'blocked',
+          recipients: Array.isArray(u.profileData?.attendanceRecipients) ? u.profileData.attendanceRecipients : [],
+        }))
+      setCoaches(list)
+      setAllUsers((data.users ?? []).map((u: any) => ({ id: u.id, displayName: u.displayName, username: u.username, role: u.role })))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void load() }, [])
 
   const addCoach = async () => {
     if (!newName.trim() || !newUsername.trim()) return
-    const res = await fetch('/api/admin/users', {
+    await fetch('/api/admin/users', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: newUsername, role: 'coach' }),
     })
-    setCoaches((c) => [...c, { id: Date.now().toString(), name: newName.trim(), username: newUsername.trim(), cohorts: [], active: true }])
+    setCoaches((c) => [...c, { id: Date.now().toString(), name: newName.trim(), username: newUsername.trim(), cohorts: [], active: true, recipients: [] }])
     setNewName(''); setNewUsername(''); setShowAdd(false)
   }
 
   const removeCoach = (id: string) => {
     if (!confirm('حذف شود؟')) return
     setCoaches((c) => c.filter((x) => x.id !== id))
+  }
+
+  const openRecipients = (coach: Coach) => {
+    setEditing(coach)
+    setSelected([...coach.recipients])
+  }
+
+  const toggleRecipient = (id: string) => {
+    setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])
+  }
+
+  const saveRecipients = async () => {
+    if (!editing) return
+    setSaving(true)
+    try {
+      await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: editing.id, attendanceRecipients: selected }),
+      })
+      setCoaches((prev) => prev.map((c) => c.id === editing.id ? { ...c, recipients: selected } : c))
+      setEditing(null)
+    } finally {
+      setSaving(false)
+    }
   }
 
   const filtered = coaches.filter((c) => !search || c.name.includes(search) || c.username.includes(search))
@@ -97,8 +139,11 @@ export default function CoachesPage() {
               </div>
               <div className="flex-1">
                 <p className="font-bold">{c.name}</p>
-                <p className="text-xs text-muted-foreground">@{c.username} · {c.cohorts.length} فهرست</p>
+                <p className="text-xs text-muted-foreground">@{c.username} · {c.recipients.length} گیرنده</p>
               </div>
+              <Button size="sm" variant="outline" onClick={() => openRecipients(c)}>
+                <MessageSquare className="h-4 w-4 ml-1" /> تعریف اشخاص
+              </Button>
               <Button size="sm" variant="ghost" onClick={() => removeCoach(c.id)}>
                 <Trash2 className="h-4 w-4 text-red-500" />
               </Button>
@@ -106,6 +151,29 @@ export default function CoachesPage() {
           </Card>
         ))}
       </div>
+
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-md max-h-[80vh] overflow-auto">
+            <CardContent className="p-4 space-y-3">
+              <h2 className="font-bold">تعریف گیرندگان برای {editing.name}</h2>
+              <p className="text-xs text-muted-foreground">اشخاصی که پس از ثبت حضور و غیاب پیام دریافت می‌کنند.</p>
+              <div className="space-y-1 max-h-60 overflow-auto border rounded p-2">
+                {allUsers.map((u) => (
+                  <label key={u.id} className="flex items-center gap-2 text-sm py-1">
+                    <input type="checkbox" checked={selected.includes(u.id)} onChange={() => toggleRecipient(u.id)} />
+                    <span>{u.displayName ?? u.username} <span className="text-muted-foreground">@{u.username}</span></span>
+                  </label>
+                ))}
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button size="sm" onClick={saveRecipients} disabled={saving}>{saving ? 'در حال ذخیره…' : 'ذخیره'}</Button>
+                <Button size="sm" variant="outline" onClick={() => setEditing(null)}>انصراف</Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   )
 }
