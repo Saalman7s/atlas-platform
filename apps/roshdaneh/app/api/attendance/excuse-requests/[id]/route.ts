@@ -14,7 +14,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   if (action !== 'approve' && action !== 'reject') return NextResponse.json({ error: 'عملیات نامعتبر.' }, { status: 422 })
 
-  const excuse = await db.attendanceExcuseRequest.findUnique({ where: { id }, select: { id: true, organizationId: true, clubId: true, sessionId: true, membershipId: true, status: true } })
+  const excuse = await db.attendanceExcuseRequest.findUnique({ where: { id }, select: { id: true, organizationId: true, clubId: true, sessionId: true, membershipId: true, status: true, membership: { select: { user: { select: { name: true } } } } } })
   if (!excuse || excuse.organizationId !== scope.organizationId) return NextResponse.json({ error: 'درخواست پیدا نشد.' }, { status: 404 })
   if (excuse.status !== 'PENDING') return NextResponse.json({ error: 'درخواست قبلاً بررسی شده است.' }, { status: 409 })
 
@@ -35,6 +35,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     })
   }
 
-  void logAttendanceAudit({ organizationId: excuse.organizationId, clubId: excuse.clubId, sessionId: excuse.sessionId, actorId: scope.userId, action: action === 'approve' ? 'EXCUSE_APPROVE' : 'EXCUSE_REJECT', details: { requestId: id, reviewNote } })
+  void logAttendanceAudit({ organizationId: excuse.organizationId, clubId: excuse.clubId, sessionId: excuse.sessionId, actorId: scope.userId, action: action === 'approve' ? 'EXCUSE_APPROVE' : 'EXCUSE_REJECT', details: { requestId: id, userName: excuse.membership.user.name, reviewNote } })
   return NextResponse.json({ request: updated })
 }

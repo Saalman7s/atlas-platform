@@ -24,7 +24,7 @@ export async function PATCH(request: Request) {
 
   const excuses = await db.attendanceExcuseRequest.findMany({
     where: { id: { in: ids }, organizationId: scope.organizationId, status: 'PENDING' },
-    select: { id: true, clubId: true, sessionId: true, membershipId: true },
+    select: { id: true, clubId: true, sessionId: true, membershipId: true, membership: { select: { user: { select: { name: true } } } } },
   })
 
   let updated = 0
@@ -35,7 +35,7 @@ export async function PATCH(request: Request) {
     if (action === 'approve' && excuse.sessionId) {
       await db.growthClubAttendanceRecord.updateMany({ where: { sessionId: excuse.sessionId, membershipId: excuse.membershipId }, data: { status: 'EXCUSED', lateMinutes: null } })
     }
-    void logAttendanceAudit({ organizationId: scope.organizationId, clubId: excuse.clubId, sessionId: excuse.sessionId, actorId: scope.userId, action: action === 'approve' ? 'EXCUSE_APPROVE' : 'EXCUSE_REJECT', details: { requestId: excuse.id, bulk: true } })
+    void logAttendanceAudit({ organizationId: scope.organizationId, clubId: excuse.clubId, sessionId: excuse.sessionId, actorId: scope.userId, action: action === 'approve' ? 'EXCUSE_APPROVE' : 'EXCUSE_REJECT', details: { requestId: excuse.id, userName: excuse.membership.user.name, bulk: true } })
     updated += 1
   }
 

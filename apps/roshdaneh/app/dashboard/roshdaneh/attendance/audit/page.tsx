@@ -14,6 +14,7 @@ type Log = {
   actorName: string | null
   clubId: string | null
   clubName: string | null
+  subjectName?: string | null
   createdAt: string
 }
 
