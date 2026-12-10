@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 
 const sections = [
-  { title: 'باشگاه‌ها', description: 'باشگاه‌های مجموعه، درخواست عضویت و پنل باشگاه', href: '/dashboard/clubs', Icon: Users, tone: 'text-emerald-600 bg-emerald-500/10' },
+  { title: 'باشگاه‌ها', description: 'باشگاه‌های مجموعه، درخواست عضویت و پنل باشگاه', href: '/dashboard/roshdaneh/clubs', Icon: Users, tone: 'text-emerald-600 bg-emerald-500/10' },
   { title: 'حضور و غیاب', description: 'ثبت جلسه، وضعیت اعضا و گزارش حضور باشگاه', href: '/dashboard/roshdaneh/attendance', Icon: Activity, tone: 'text-sky-600 bg-sky-500/10' },
   { title: 'ارزیابی‌ها و آزمون‌ها', description: 'پاسخ‌گویی، نتایج و پنل ساخت ارزیابی', href: '/dashboard/assessments', Icon: ClipboardCheck, tone: 'text-amber-600 bg-amber-500/10' },
   { title: 'ثبت‌نام‌ها و اردوها', description: 'برنامه‌های تربیتی و پیش‌ثبت‌نام اعتکاف راه رشد', href: '/dashboard/roshdaneh/programs', Icon: CalendarDays, tone: 'text-rose-600 bg-rose-500/10' },

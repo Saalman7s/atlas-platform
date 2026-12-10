@@ -1,18 +1,31 @@
-import { NextResponse } from 'next/server'
-import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
-import { db } from '@/bonyad/lib/db'
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { canManageClub, getViewer } from '@/lib/club-access'
 
-export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
-  const scope = await getClubScope()
-  if (!scope) return NextResponse.json({ error: 'عضویت فعال در مجموعهٔ جاری لازم است.' }, { status: 403 })
-  const { id: clubId } = await context.params
-  const club = await db.growthClub.findFirst({ where: { id: clubId, organizationId: scope.organizationId }, select: { id: true, name: true, capacity: true, status: true } })
-  if (!club) return NextResponse.json({ error: 'باشگاه در مجموعهٔ جاری پیدا نشد.' }, { status: 404 })
-  if (!await canManageClub(scope.userId, scope.organizationId, club.id, scope.role)) return NextResponse.json({ error: 'مدیر این باشگاه نیستید.' }, { status: 403 })
-  const actor = scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN' ? null : await db.growthClubMember.findFirst({ where: { clubId, userId: scope.userId, status: 'ACTIVE' }, select: { role: true } })
-  const members = await db.growthClubMember.findMany({
-    where: { clubId }, orderBy: [{ status: 'asc' }, { joinedAt: 'asc' }],
-    select: { id: true, role: true, status: true, joinedAt: true, user: { select: { id: true, name: true } } },
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const viewer = await getViewer()
+  if (!viewer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { id } = await params
+  const club = await db.club.findUnique({ where: { id }, select: { managerId: true } })
+  if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
+  if (!canManageClub(viewer, club)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
+
+  const members = await db.clubMembership.findMany({
+    where: { clubId: id },
+    include: { user: { select: { id: true, username: true, displayName: true, avatarUrl: true } } },
+    orderBy: [{ status: 'asc' }, { requestedAt: 'desc' }],
   })
-  return NextResponse.json({ club, canDelegate: scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN' || actor?.role === 'OWNER', members })
+
+  return NextResponse.json({
+    members: members.map((m) => ({
+      userId: m.userId,
+      username: m.user.username,
+      displayName: m.user.displayName,
+      avatarUrl: m.user.avatarUrl,
+      status: m.status,
+      requestedAt: m.requestedAt,
+      isManager: club.managerId === m.userId,
+    })),
+  })
 }

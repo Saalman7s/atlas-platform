@@ -1,55 +1,43 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getViewer } from '@/lib/club-access'
 
 export async function GET() {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const viewer = await getViewer()
+  if (!viewer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
-    const clubs = await db.club.findMany({
-      orderBy: { sortOrder: 'asc' },
-      include: {
-        _count: { select: { memberships: true, posts: true } },
-        memberships: {
-          where: { userId: session.user.id },
-          select: { status: true },
+    const [clubs, memberships] = await Promise.all([
+      db.club.findMany({
+        orderBy: { sortOrder: 'asc' },
+        include: {
+          _count: { select: { posts: true, units: true, challenges: true } },
+          memberships: { where: { status: 'approved' }, select: { userId: true } },
+          manager: { select: { displayName: true, username: true } },
         },
-      },
+      }),
+      db.clubMembership.findMany({ where: { userId: viewer.id }, select: { clubId: true, status: true } }),
+    ])
+
+    const statusMap = new Map(memberships.map((m) => [m.clubId, m.status]))
+
+    return NextResponse.json({
+      clubs: clubs.map((c) => ({
+        id: c.id,
+        name: c.name,
+        about: c.about,
+        city: c.city,
+        logoUrl: c.logoUrl,
+        managerName: c.manager?.displayName ?? c.manager?.username ?? null,
+        memberCount: c.memberships.length,
+        postCount: c._count.posts,
+        unitCount: c._count.units,
+        challengeCount: c._count.challenges,
+        membershipStatus: statusMap.get(c.id) ?? null,
+        canManage: viewer.isSuperuser || c.managerId === viewer.id,
+      })),
     })
-
-    const enriched = clubs.map((c) => ({
-      id: c.id,
-      name: c.name,
-      sortOrder: c.sortOrder,
-      memberCount: c._count.memberships,
-      postCount: c._count.posts,
-      membershipStatus: c.memberships[0]?.status ?? null,
-    }))
-
-    return NextResponse.json({ clubs: enriched })
   } catch {
-    return NextResponse.json({ clubs: [] })
-  }
-}
-
-export async function POST(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  const body = await req.json()
-  const { name } = body
-  if (!name?.trim()) {
-    return NextResponse.json({ error: 'name is required' }, { status: 400 })
-  }
-
-  try {
-    const club = await db.club.create({
-      data: { id: name.trim().toLowerCase().replace(/\s+/g, '-'), name: name.trim() },
-    })
-    return NextResponse.json({ club }, { status: 201 })
-  } catch {
-    return NextResponse.json({ error: 'failed to create club' }, { status: 500 })
+    return NextResponse.json({ error: 'دریافت باشگاه‌ها انجام نشد.' }, { status: 500 })
   }
 }

@@ -1,0 +1,39 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { canManageClub, getViewer } from '@/lib/club-access'
+
+const STATUSES = new Set(['pending', 'approved', 'rejected'])
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string; userId: string }> }) {
+  const viewer = await getViewer()
+  if (!viewer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { id, userId } = await params
+  const club = await db.club.findUnique({ where: { id }, select: { managerId: true } })
+  if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
+  if (!canManageClub(viewer, club)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
+
+  const body = await req.json().catch(() => ({}))
+  const status = typeof body.status === 'string' && STATUSES.has(body.status) ? body.status : undefined
+  const makeManager = body.manager === true
+
+  const data: { status?: 'pending' | 'approved' | 'rejected'; approvedAt?: Date | null; approvedById?: string | null } = {}
+  if (status) {
+    data.status = status
+    data.approvedAt = status === 'approved' ? new Date() : null
+    data.approvedById = status === 'approved' ? viewer.id : null
+  }
+
+  const membership = await db.clubMembership.findUnique({ where: { userId_clubId: { userId, clubId: id } }, select: { userId: true } })
+  if (!membership) return NextResponse.json({ error: 'عضویت یافت نشد.' }, { status: 404 })
+
+  if (Object.keys(data).length) {
+    await db.clubMembership.update({ where: { userId_clubId: { userId, clubId: id } }, data })
+  }
+
+  if (makeManager) {
+    await db.club.update({ where: { id }, data: { managerId: userId } })
+  }
+
+  return NextResponse.json({ ok: true })
+}

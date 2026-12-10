@@ -1,6 +1,5 @@
-import ClubManager from './manager'
+import { redirect } from 'next/navigation'
 
-export default async function ClubManagementPage({ searchParams }: { searchParams: Promise<{ club?: string }> }) {
-  const { club = '' } = await searchParams
-  return <ClubManager initialClubId={club} />
+export default function ClubManagementRedirect() {
+  redirect('/dashboard/roshdaneh/clubs')
 }
