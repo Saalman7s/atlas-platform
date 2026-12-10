@@ -30,7 +30,17 @@ export async function GET(request: Request) {
     ? (requestedClubId ? [requestedClubId] : allowedClubIds)
     : (requestedClubId ? allowedClubIds.filter((id) => id === requestedClubId) : allowedClubIds)
 
-  const where = { organizationId: scope.organizationId, clubId: { in: clubScope } }
+  const fromParam = new Date(url.searchParams.get('from') || '')
+  const toParam = new Date(url.searchParams.get('to') || '')
+  const createdAt: { gte?: Date; lte?: Date } = {}
+  if (!Number.isNaN(fromParam.getTime())) createdAt.gte = fromParam
+  if (!Number.isNaN(toParam.getTime())) createdAt.lte = toParam
+
+  const where = {
+    organizationId: scope.organizationId,
+    clubId: { in: clubScope },
+    ...(createdAt.gte || createdAt.lte ? { createdAt } : {}),
+  }
   const [total, logs] = await Promise.all([
     db.attendanceAuditLog.count({ where }),
     db.attendanceAuditLog.findMany({

@@ -61,6 +61,8 @@ export default function AttendanceAuditPage() {
   const [logs, setLogs] = useState<Log[]>([])
   const [clubs, setClubs] = useState<Club[]>([])
   const [clubFilter, setClubFilter] = useState('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -72,6 +74,8 @@ export default function AttendanceAuditPage() {
     try {
       const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
       if (clubFilter) params.set('clubId', clubFilter)
+      if (fromDate) params.set('from', new Date(`${fromDate}T00:00:00`).toISOString())
+      if (toDate) params.set('to', new Date(`${toDate}T23:59:59.999`).toISOString())
       const res = await fetch(`/api/attendance/audit?${params.toString()}`, { cache: 'no-store' })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error((body as { error?: string }).error || 'دریافت گزارش انجام نشد.')
@@ -83,11 +87,12 @@ export default function AttendanceAuditPage() {
     } finally {
       setLoading(false)
     }
-  }, [clubFilter, page])
+  }, [clubFilter, fromDate, toDate, page])
 
   useEffect(() => { void load() }, [load])
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const isFiltered = Boolean(clubFilter || fromDate || toDate)
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6" dir="rtl">
@@ -99,12 +104,17 @@ export default function AttendanceAuditPage() {
         <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
       </header>
 
-      <label className="flex items-center gap-2 text-sm">باشگاه<select value={clubFilter} onChange={(event) => { setClubFilter(event.target.value); setPage(1) }} className="h-10 rounded-md border bg-background px-3"><option value="">همهٔ باشگاه‌ها</option>{clubs.map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>
+      <div className="flex flex-wrap items-end gap-3 text-sm">
+        <label className="flex items-center gap-2">باشگاه<select value={clubFilter} onChange={(event) => { setClubFilter(event.target.value); setPage(1) }} className="h-10 rounded-md border bg-background px-3"><option value="">همهٔ باشگاه‌ها</option>{clubs.map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>
+        <label className="flex flex-col gap-1">از تاریخ<input type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} className="h-10 rounded-md border bg-background px-3" /></label>
+        <label className="flex flex-col gap-1">تا تاریخ<input type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1) }} className="h-10 rounded-md border bg-background px-3" /></label>
+        {isFiltered && <Button size="sm" variant="outline" onClick={() => { setClubFilter(''); setFromDate(''); setToDate(''); setPage(1) }}>پاک کردن فیلترها</Button>}
+      </div>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="size-7 animate-spin text-primary" /></div>
       ) : !logs.length ? (
-        <Card><CardContent className="space-y-2 p-6 text-center"><ScrollText className="mx-auto size-8 text-muted-foreground" /><p className="font-bold">هنوز تغییری ثبت نشده است.</p></CardContent></Card>
+        <Card><CardContent className="space-y-2 p-6 text-center"><ScrollText className="mx-auto size-8 text-muted-foreground" /><p className="font-bold">{isFiltered ? 'در این بازه تغییری ثبت نشده است.' : 'هنوز تغییری ثبت نشده است.'}</p></CardContent></Card>
       ) : (
         <Card><CardContent className="space-y-2 p-4">
           {logs.map((log) => (
