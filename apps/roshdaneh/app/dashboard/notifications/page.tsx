@@ -114,6 +114,20 @@ export default function NotificationsPage() {
     refreshBadge()
   }
 
+  const removeAll = async () => {
+    const previous = notifs
+    setNotifs([])
+    try {
+      const res = await fetch('/api/notifications?all=true', { method: 'DELETE' })
+      if (!res.ok) throw new Error('delete all failed')
+    } catch {
+      setNotifs(previous)
+      setError('حذف اعلان‌ها انجام نشد. دوباره تلاش کنید.')
+      return
+    }
+    refreshBadge()
+  }
+
   const remove = async (id: string) => {
     const previous = notifs
     setNotifs((n) => n.filter((x) => x.id !== id))
@@ -173,10 +187,16 @@ export default function NotificationsPage() {
 
       {!loading && !error && (
         <>
-          {unreadCount > 0 && (
-            <div className="flex gap-2">
-              <button onClick={markAllRead} className="text-sm text-primary">
-                خواندن همه
+          {notifs.length > 0 && (
+            <div className="flex items-center gap-4">
+              {unreadCount > 0 && (
+                <button onClick={markAllRead} className="text-sm text-primary">
+                  خواندن همه
+                </button>
+              )}
+              <button onClick={removeAll} className="flex items-center gap-1 text-sm text-red-500 hover:text-red-400">
+                <Trash2 className="h-4 w-4" />
+                حذف همه
               </button>
             </div>
           )}
