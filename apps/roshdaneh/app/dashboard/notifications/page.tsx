@@ -65,6 +65,8 @@ export default function NotificationsPage() {
   const [pushDevices, setPushDevices] = useState<PushDevice[] | null>(null)
   type PushJobSummary = { summary: Record<string, number>; recent: Array<{ id: string; status: string; attempts: number; lastError: string | null; host: string; createdAt: string; userId: string }> }
   const [pushJobs, setPushJobs] = useState<PushJobSummary | null>(null)
+  type PushReport = { days: number; total: number; sent: number; failed: number; pending: number; processing: number }
+  const [pushReport, setPushReport] = useState<PushReport | null>(null)
   type PushPrefs = { enabled?: boolean; quietStart?: string; quietEnd?: string }
   const [pushPrefs, setPushPrefs] = useState<PushPrefs>({ enabled: true })
 
@@ -226,6 +228,7 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     fetch('/api/push/jobs').then((r) => r.ok ? r.json() : null).then((d) => { if (d) setPushJobs(d) }).catch(() => {})
+    fetch('/api/push/report?days=7').then((r) => r.ok ? r.json() : null).then((d) => { if (d) setPushReport(d) }).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -369,6 +372,20 @@ export default function NotificationsPage() {
             <p className="text-xs text-muted-foreground">
               {Object.entries(pushJobs.summary).map(([k, v]) => `${k}: ${v}`).join(' · ') || 'خالی'}
             </p>
+            <button
+              onClick={async () => {
+                const res = await fetch('/api/push/jobs/retry', { method: 'POST' })
+                if (res.ok) {
+                  const d = await res.json().catch(() => ({}))
+                  setPushStatus(`تلاش مجدد: ${d.retried ?? 0} job`)
+                  const r2 = await fetch('/api/push/jobs')
+                  if (r2.ok) setPushJobs(await r2.json())
+                }
+              }}
+              className="text-xs text-primary hover:underline"
+            >
+              تلاش مجدد jobهای شکست‌خورده
+            </button>
             {pushJobs.recent.filter((j) => j.status === 'failed').length > 0 && (
               <ul className="text-xs space-y-1 mt-2">
                 {pushJobs.recent.filter((j) => j.status === 'failed').slice(0, 5).map((j) => (
@@ -378,6 +395,17 @@ export default function NotificationsPage() {
                 ))}
               </ul>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {pushReport && (
+        <Card>
+          <CardContent className="space-y-2 p-4">
+            <p className="font-bold text-sm">تحویل پوش (۷ روز اخیر)</p>
+            <p className="text-xs text-muted-foreground">
+              کل: {pushReport.total} · ارسال‌شده: {pushReport.sent} · شکست: {pushReport.failed} · در انتظار: {pushReport.pending + pushReport.processing}
+            </p>
           </CardContent>
         </Card>
       )}
