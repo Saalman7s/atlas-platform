@@ -154,7 +154,8 @@ export default function AttendancePage() {
           records: roster.map((member) => ({ membershipId: member.id, status: marks[member.id], lateMinutes: marks[member.id] === 'LATE' ? lateMinutes[member.id] || 15 : null })),
         }),
       })
-      const body = await response.json() as ApiError
+      const body = await response.json() as ApiError & { queued?: boolean; offline?: boolean }
+      if (body.queued || body.offline) { setNotice('اتصال قطع است؛ ثبت در صف ذخیره شد و پس از اتصال ارسال می‌شود.'); setMarks({}); setLateMinutes({}); return }
       if (!response.ok) throw new Error(body.error || 'ثبت حضور و غیاب انجام نشد.')
       setNotice('حضور و غیاب در سامانه ثبت شد.')
       setMarks({}); setLateMinutes({})
@@ -172,6 +173,7 @@ export default function AttendancePage() {
         <div className="flex items-center gap-3"><Link href="/dashboard/roshdaneh" aria-label="بازگشت" className="text-muted-foreground"><ChevronLeft className="size-5" /></Link><div><h1 className="text-xl font-black">حضور و غیاب باشگاه</h1><p className="text-sm text-muted-foreground">ثبت ماندگار برای اعضای فعال باشگاه</p></div></div>
         <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
         <Link href="/dashboard/roshdaneh/attendance/analytics" className="text-sm text-primary underline">تحلیل</Link>
+        <Link href="/dashboard/roshdaneh/attendance/me" className="text-sm text-primary underline">حضور من</Link>
       </header>
 
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
