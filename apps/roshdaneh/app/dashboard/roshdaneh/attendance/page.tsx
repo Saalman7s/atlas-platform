@@ -10,7 +10,7 @@ type RosterMember = { id: string; role: string; user: { id: string; name: string
 type Club = { id: string; name: string; lateThresholdMinutes?: number | null; members: RosterMember[] }
 type AttendanceRecord = { id: string; membershipId: string; status: AttendanceStatus; lateMinutes: number | null; arrivalTime?: string | null; note: string | null; membership: { user: { name: string } } }
 type Session = { id: string; clubId: string; title: string; sessionDate: string; startTime?: string | null; version?: number; createdAt: string; club: { name: string }; createdBy: { id: string; name: string }; records: AttendanceRecord[] }
-type ApiData = { clubs: Club[]; sessions: Session[]; error?: string }
+type ApiData = { clubs: Club[]; sessions: Session[]; canCreateClub?: boolean; error?: string }
 type ApiError = { error?: string }
 
 const labels: Record<AttendanceStatus, string> = { PRESENT: 'حاضر', ABSENT: 'غایب', LATE: 'با تأخیر', EXCUSED: 'موجه' }
@@ -60,6 +60,7 @@ export default function AttendancePage() {
 
   const [newClubName, setNewClubName] = useState('')
   const [creatingClub, setCreatingClub] = useState(false)
+  const [canCreateClub, setCanCreateClub] = useState(false)
 
   async function createClub() {
     if (!newClubName.trim()) return
@@ -126,6 +127,7 @@ export default function AttendancePage() {
       if (!response.ok) throw new Error(body.error || 'دریافت فهرست‌ها ممکن نشد.')
       setClubs(body.clubs)
       setSessions(body.sessions)
+      setCanCreateClub(Boolean(body.canCreateClub))
       fetch('/api/attendance/pending').then((r) => r.json()).then((d) => setPendingClubs(d.pending ?? [])).catch(() => {})
       setClubId((current) => body.clubs.some((club) => club.id === current) ? current : body.clubs[0]?.id || '')
       setError('')
@@ -306,7 +308,7 @@ export default function AttendancePage() {
         <Link href="/dashboard/roshdaneh/attendance/me" className="text-sm text-primary underline">حضور من</Link>
       </header>
 
-      <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><label className="min-w-[200px] flex-1 space-y-1 text-sm">نام باشگاه جدید<input value={newClubName} onChange={(e) => setNewClubName(e.target.value)} placeholder="مثلاً باشگاه رشد" className="h-10 w-full rounded-md border bg-background px-3" /></label><Button size="sm" disabled={creatingClub || !newClubName.trim()} onClick={() => void createClub()}>{creatingClub ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}ایجاد باشگاه</Button></CardContent></Card>
+      {canCreateClub && <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><label className="min-w-[200px] flex-1 space-y-1 text-sm">نام باشگاه جدید<input value={newClubName} onChange={(e) => setNewClubName(e.target.value)} placeholder="مثلاً باشگاه رشد" className="h-10 w-full rounded-md border bg-background px-3" /></label><Button size="sm" disabled={creatingClub || !newClubName.trim()} onClick={() => void createClub()}>{creatingClub ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}ایجاد باشگاه</Button></CardContent></Card>}
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
       {pendingClubs.length > 0 && <div className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700"><p className="font-bold">باشگاه‌های بدون ثبت امروز:</p><ul className="mt-1 list-disc pr-5">{pendingClubs.map((c) => <li key={c.id}>{c.name}</li>)}</ul></div>}

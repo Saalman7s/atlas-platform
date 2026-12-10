@@ -54,7 +54,8 @@ export async function GET() {
       records: { select: { id: true, membershipId: true, status: true, lateMinutes: true, note: true, membership: { select: { user: { select: { name: true } } } } } },
     },
   })
-  return NextResponse.json({ clubs, sessions })
+  const canCreateClub = scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN'
+  return NextResponse.json({ clubs, sessions, canCreateClub })
 }
 
 export async function POST(request: Request) {
