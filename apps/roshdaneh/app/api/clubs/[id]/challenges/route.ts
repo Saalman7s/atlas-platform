@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { canManageClub, getViewer } from '@/lib/club-access'
-import { sendPushToUsers } from '@/lib/push'
+import { queuePushToUsers } from '@/lib/push'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const viewer = await getViewer()
@@ -43,14 +43,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         })),
       })
       .catch(() => {})
-    await sendPushToUsers(
-      members.map((m) => m.userId),
-      {
-        title: 'چالش جدید باشگاه',
-        body: snippet,
-        url: `/dashboard/roshdaneh/clubs/${id}?tab=challenges`,
-      },
-    ).catch(() => {})
+    queuePushToUsers(members.map((m) => m.userId), {
+      title: 'چالش جدید باشگاه',
+      body: snippet,
+      url: `/dashboard/roshdaneh/clubs/${id}?tab=challenges`,
+    })
   }
 
   return NextResponse.json({ challenge: { id: challenge.id, title, description, target, points } }, { status: 201 })

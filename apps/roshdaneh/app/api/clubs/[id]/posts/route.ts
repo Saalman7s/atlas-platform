@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { sendPushToUsers } from '@/lib/push'
+import { queuePushToUsers } from '@/lib/push'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions)
@@ -43,14 +43,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           })),
         })
         .catch(() => {})
-      await sendPushToUsers(
-        members.map((m) => m.userId),
-        {
-          title: 'پست جدید باشگاه',
-          body: `پست جدید در باشگاه «${club.name}»`,
-          url: `/dashboard/roshdaneh/clubs/${id}?tab=posts`,
-        },
-      ).catch(() => {})
+      queuePushToUsers(members.map((m) => m.userId), {
+        title: 'پست جدید باشگاه',
+        body: `پست جدید در باشگاه «${club.name}»`,
+        url: `/dashboard/roshdaneh/clubs/${id}?tab=posts`,
+      })
     }
 
     return NextResponse.json({ post }, { status: 201 })

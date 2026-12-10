@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getViewer } from '@/lib/club-access'
-import { sendPushToUsers } from '@/lib/push'
+import { queuePushToUsers } from '@/lib/push'
 
 const STATUSES = new Set(['pending', 'approved', 'rejected'])
 
@@ -63,11 +63,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         },
       })
       .catch(() => {})
-    await sendPushToUsers([userId], {
+    queuePushToUsers([userId], {
       title: status === 'approved' ? 'عضویت تأیید شد' : 'درخواست رد شد',
       body: snippet,
       url: `/dashboard/roshdaneh/clubs/${id}`,
-    }).catch(() => {})
+    })
   }
 
   return NextResponse.json({ ok: true })

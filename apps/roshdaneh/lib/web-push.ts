@@ -101,6 +101,7 @@ export async function sendWebPush(subscription: PushSubscriptionKeys, message: P
         Authorization: vapidAuthorization(subscription.endpoint),
       },
       body,
+      signal: AbortSignal.timeout(5000),
     })
     return { ok: res.ok, gone: res.status === 404 || res.status === 410, status: res.status }
   } catch {

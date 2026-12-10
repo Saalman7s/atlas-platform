@@ -1,9 +1,7 @@
 import { db } from '@/lib/db'
 import { hasVapidKeys, sendWebPush, type PushMessage } from '@/lib/web-push'
 
-// Send a browser push to every device of the given users.
-// Removes subscriptions the push service reports as gone.
-export async function sendPushToUsers(userIds: string[], message: PushMessage) {
+async function sendPushToUsers(userIds: string[], message: PushMessage) {
   if (!hasVapidKeys() || userIds.length === 0) return
 
   const subscriptions = await db.pushSubscription.findMany({ where: { userId: { in: userIds } } })
@@ -20,4 +18,12 @@ export async function sendPushToUsers(userIds: string[], message: PushMessage) {
       }
     }),
   )
+}
+
+// Push runs after the HTTP response: requests never wait for the push service.
+let queue: Promise<void> = Promise.resolve()
+
+export function queuePushToUsers(userIds: string[], message: PushMessage) {
+  if (!hasVapidKeys() || userIds.length === 0) return
+  queue = queue.then(() => sendPushToUsers(userIds, message)).catch(() => {})
 }
