@@ -9,15 +9,34 @@ export async function GET(request: Request) {
   }
   const url = new URL(request.url)
   const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || '50')))
-  const logs = await db.attendanceAuditLog.findMany({
-    where: { organizationId: scope.organizationId },
-    orderBy: { createdAt: 'desc' },
-    take: limit,
-  })
+  const clubId = url.searchParams.get('clubId') || undefined
+
+  const [logs, clubs] = await Promise.all([
+    db.attendanceAuditLog.findMany({
+      where: { organizationId: scope.organizationId, ...(clubId ? { clubId } : {}) },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    }),
+    db.growthClub.findMany({
+      where: { organizationId: scope.organizationId },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    }),
+  ])
+
   const actorIds = [...new Set(logs.map((log) => log.actorId))]
   const actors = actorIds.length
     ? await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } })
     : []
-  const names = new Map(actors.map((actor) => [actor.id, actor.name]))
-  return NextResponse.json({ logs: logs.map((log) => ({ ...log, actorName: names.get(log.actorId) ?? null })) })
+  const actorNames = new Map(actors.map((actor) => [actor.id, actor.name]))
+  const clubNames = new Map(clubs.map((club) => [club.id, club.name]))
+
+  return NextResponse.json({
+    clubs,
+    logs: logs.map((log) => ({
+      ...log,
+      actorName: actorNames.get(log.actorId) ?? null,
+      clubName: log.clubId ? clubNames.get(log.clubId) ?? null : null,
+    })),
+  })
 }

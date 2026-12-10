@@ -11,8 +11,12 @@ type Log = {
   details: Record<string, unknown> | null
   actorId: string
   actorName: string | null
+  clubId: string | null
+  clubName: string | null
   createdAt: string
 }
+
+type Club = { id: string; name: string }
 
 const actionLabels: Record<string, string> = {
   MEMBER_ADD: 'افزودن عضو',
@@ -53,6 +57,8 @@ const faDate = (value: string) => new Date(value).toLocaleString('fa-IR', { date
 
 export default function AttendanceAuditPage() {
   const [logs, setLogs] = useState<Log[]>([])
+  const [clubs, setClubs] = useState<Club[]>([])
+  const [clubFilter, setClubFilter] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -60,16 +66,19 @@ export default function AttendanceAuditPage() {
     setLoading(true)
     setError('')
     try {
-      const res = await fetch('/api/attendance/audit?limit=100', { cache: 'no-store' })
+      const params = new URLSearchParams({ limit: '100' })
+      if (clubFilter) params.set('clubId', clubFilter)
+      const res = await fetch(`/api/attendance/audit?${params.toString()}`, { cache: 'no-store' })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error((body as { error?: string }).error || 'دریافت گزارش انجام نشد.')
       setLogs((body as { logs?: Log[] }).logs ?? [])
+      setClubs((body as { clubs?: Club[] }).clubs ?? [])
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'دریافت گزارش انجام نشد.')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [clubFilter])
 
   useEffect(() => { void load() }, [load])
 
@@ -83,6 +92,7 @@ export default function AttendanceAuditPage() {
         <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
       </header>
 
+      <label className="flex items-center gap-2 text-sm">باشگاه<select value={clubFilter} onChange={(event) => setClubFilter(event.target.value)} className="h-10 rounded-md border bg-background px-3"><option value="">همهٔ باشگاه‌ها</option>{clubs.map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="size-7 animate-spin text-primary" /></div>
@@ -95,6 +105,7 @@ export default function AttendanceAuditPage() {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{actionLabels[log.action] ?? log.action}</p>
                 {describe(log) && <p className="text-xs text-muted-foreground">{describe(log)}</p>}
+                <p className="text-xs text-muted-foreground">باشگاه: {log.clubName ?? '—'}</p>
               </div>
               <div className="text-left text-xs text-muted-foreground">
                 <p>انجام‌دهنده: {log.actorName ?? log.actorId}</p>
