@@ -31,7 +31,6 @@ export async function GET(request: Request) {
   for (const club of clubs) for (const m of club.members) byMember.set(m.id, { name: m.user.name, clubName: club.name, total: 0, present: 0, absent: 0, late: 0, excused: 0 })
 
   for (const s of sessions) {
-    const club = clubs.find((c) => c.id === s.clubId)
     for (const r of s.records) {
       const agg = byMember.get(r.membershipId)
       if (!agg) continue
