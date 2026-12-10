@@ -115,6 +115,7 @@ export default function NotificationsPage() {
   }
 
   const removeAll = async () => {
+    if (!window.confirm('همهٔ اعلان‌ها حذف شوند؟ این کار برگشت‌پذیر نیست.')) return
     const previous = notifs
     setNotifs([])
     try {
