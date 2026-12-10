@@ -1,5 +1,5 @@
 import crypto from 'crypto'
-import { db } from '@/lib/db'
+import { db } from '@/bonyad/lib/db'
 import { sendWebPush } from '@/lib/web-push'
 import { isPushEnabled, isInQuietHours, nextQuietEnd } from './push-preferences'
 
@@ -25,9 +25,8 @@ async function processJob(id: string) {
 
   // Honor user push preferences (enabled flag + quiet hours).
   try {
-    const u = await db.user.findUnique({ where: { id: locked.userId }, select: { profileData: true } })
-    const pd = (u?.profileData && typeof u.profileData === 'object' && !Array.isArray(u.profileData)) ? (u.profileData as Record<string, unknown>) : {}
-    const prefs = (pd.pushPreferences as { enabled?: boolean; quietStart?: string; quietEnd?: string } | undefined) ?? undefined
+    const pref = await db.pushUserPreference.findUnique({ where: { userId: locked.userId }, select: { enabled: true, quietStart: true, quietEnd: true } })
+    const prefs = pref ? { enabled: pref.enabled, quietStart: pref.quietStart ?? undefined, quietEnd: pref.quietEnd ?? undefined } : undefined
     if (!isPushEnabled(prefs)) {
       await db.pushJob.updateMany({ where: guard, data: { status: 'failed', lockedAt: null, lockToken: null, lastError: 'disabled by user' } })
       return

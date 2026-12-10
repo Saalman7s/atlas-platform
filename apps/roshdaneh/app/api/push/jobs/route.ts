@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { db } from '@/lib/db'
+import { db } from '@/bonyad/lib/db'
+import { db as roshdanehDb } from '@/lib/db'
 
 function hostOf(endpoint: string): string {
   try { return new URL(endpoint).hostname } catch { return 'invalid' }
@@ -11,7 +12,7 @@ export async function GET() {
   const session = await getServerSession(authOptions)
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const actor = await db.user.findUnique({ where: { id: session.user.id }, select: { isSuperuser: true, role: true } })
+  const actor = await roshdanehDb.user.findUnique({ where: { id: session.user.id }, select: { isSuperuser: true, role: true } })
   if (!actor || (!actor.isSuperuser && actor.role !== 'admin')) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }

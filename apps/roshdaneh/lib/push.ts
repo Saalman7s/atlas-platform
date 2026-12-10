@@ -1,5 +1,5 @@
 import crypto from 'crypto'
-import { db } from '@/lib/db'
+import { db } from '@/bonyad/lib/db'
 import { hasVapidKeys, type PushMessage } from '@/lib/web-push'
 import { startPushWorker } from '@/lib/push-queue'
 

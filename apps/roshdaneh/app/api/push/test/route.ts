@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { db } from '@/lib/db'
+import { db } from '@/bonyad/lib/db'
 import { hasVapidKeys, pushEndpointHost, sendWebPush } from '@/lib/web-push'
 
 export async function POST() {

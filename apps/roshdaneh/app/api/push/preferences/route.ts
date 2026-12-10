@@ -1,16 +1,15 @@
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { db } from '@/lib/db'
+import { db } from '@/bonyad/lib/db'
 
 type Prefs = { enabled?: boolean; quietStart?: string; quietEnd?: string }
 
 export async function GET() {
   const session = await getServerSession(authOptions)
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const user = await db.user.findUnique({ where: { id: session.user.id }, select: { profileData: true } })
-  const pd = (user?.profileData && typeof user.profileData === 'object' && !Array.isArray(user.profileData)) ? (user.profileData as Record<string, unknown>) : {}
-  return NextResponse.json({ preferences: (pd.pushPreferences as Prefs) ?? { enabled: true } })
+  const pref = await db.pushUserPreference.findUnique({ where: { userId: session.user.id } })
+  return NextResponse.json({ preferences: pref ? { enabled: pref.enabled, quietStart: pref.quietStart ?? undefined, quietEnd: pref.quietEnd ?? undefined } : { enabled: true } })
 }
 
 export async function PATCH(request: Request) {
@@ -23,10 +22,18 @@ export async function PATCH(request: Request) {
   if (typeof body?.quietStart === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(body.quietStart)) prefs.quietStart = body.quietStart
   if (typeof body?.quietEnd === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(body.quietEnd)) prefs.quietEnd = body.quietEnd
 
-  const user = await db.user.findUnique({ where: { id: session.user.id }, select: { profileData: true } })
-  const pd = (user?.profileData && typeof user.profileData === 'object' && !Array.isArray(user.profileData)) ? (user.profileData as Record<string, unknown>) : {}
-  const merged = { ...pd, pushPreferences: { ...(pd.pushPreferences as Prefs | undefined), ...prefs } }
+  const existing = await db.pushUserPreference.findUnique({ where: { userId: session.user.id } })
+  const merged: Prefs = {
+    enabled: prefs.enabled ?? existing?.enabled ?? true,
+    quietStart: prefs.quietStart ?? existing?.quietStart ?? undefined,
+    quietEnd: prefs.quietEnd ?? existing?.quietEnd ?? undefined,
+  }
 
-  await db.user.update({ where: { id: session.user.id }, data: { profileData: merged } })
-  return NextResponse.json({ preferences: merged.pushPreferences })
+  await db.pushUserPreference.upsert({
+    where: { userId: session.user.id },
+    update: { enabled: merged.enabled ?? true, quietStart: merged.quietStart ?? null, quietEnd: merged.quietEnd ?? null },
+    create: { userId: session.user.id, enabled: merged.enabled ?? true, quietStart: merged.quietStart ?? null, quietEnd: merged.quietEnd ?? null },
+  })
+
+  return NextResponse.json({ preferences: merged })
 }

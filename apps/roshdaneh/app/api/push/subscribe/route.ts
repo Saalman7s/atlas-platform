@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { db } from '@/lib/db'
+import { db } from '@/bonyad/lib/db'
 import { isAllowedPushEndpoint } from '@/lib/web-push'
 
 const OS_NAMES: Record<string, string> = {
