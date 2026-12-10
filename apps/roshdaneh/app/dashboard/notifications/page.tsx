@@ -60,6 +60,7 @@ export default function NotificationsPage() {
   const [error, setError] = useState<string | null>(null)
   const [pushEnabled, setPushEnabled] = useState(false)
   const [pushStatus, setPushStatus] = useState('')
+  const [pushTesting, setPushTesting] = useState(false)
 
   const urlBase64ToUint8Array = (base64: string) => {
     const padding = '='.repeat((4 - (base64.length % 4)) % 4)
@@ -108,6 +109,23 @@ export default function NotificationsPage() {
       setPushStatus('پوش مرورگر فعال شد.')
     } catch {
       setPushStatus('خطا در فعال‌سازی پوش.')
+    }
+  }
+
+  const testPush = async () => {
+    setPushTesting(true)
+    try {
+      const res = await fetch('/api/push/test', { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setPushStatus(data.error || 'ارسال آزمایشی انجام نشد.')
+        return
+      }
+      setPushStatus(data.sent > 0 ? `پوش آزمایشی به ${data.sent} دستگاه فرستاده شد.` : 'ارسال آزمایشی ناموفق بود.')
+    } catch {
+      setPushStatus('خطا در ارسال آزمایشی.')
+    } finally {
+      setPushTesting(false)
     }
   }
 
@@ -245,9 +263,14 @@ export default function NotificationsPage() {
             <p className="text-xs text-muted-foreground">اعلان‌های باشگاه را بیرون از برنامه بگیرید (روی HTTPS یا localhost)</p>
             {pushStatus && <p className="text-xs text-emerald-500 mt-1">{pushStatus}</p>}
           </div>
-          <Button size="sm" variant={pushEnabled ? 'secondary' : 'primary'} onClick={pushEnabled ? disablePush : enablePush}>
-            {pushEnabled ? 'غیرفعال کردن' : 'فعال‌سازی'}
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={testPush} disabled={!pushEnabled || pushTesting}>
+              {pushTesting ? 'در حال ارسال…' : 'ارسال آزمایشی'}
+            </Button>
+            <Button size="sm" variant={pushEnabled ? 'secondary' : 'primary'} onClick={pushEnabled ? disablePush : enablePush}>
+              {pushEnabled ? 'غیرفعال کردن' : 'فعال‌سازی'}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
