@@ -1,5 +1,6 @@
 import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
+import { attendanceAuditActionLabels, describeAudit } from '@/lib/attendance-audit-format'
 import { NextResponse } from 'next/server'
 
 export async function GET(request: Request) {
@@ -41,6 +42,37 @@ export async function GET(request: Request) {
     clubId: { in: clubScope },
     ...(createdAt.gte || createdAt.lte ? { createdAt } : {}),
   }
+  if (url.searchParams.get('format') === 'csv') {
+    const logs = await db.attendanceAuditLog.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 10000,
+    })
+    const actorIds = [...new Set(logs.map((log) => log.actorId))]
+    const actors = actorIds.length
+      ? await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } })
+      : []
+    const actorNames = new Map(actors.map((actor) => [actor.id, actor.name]))
+    const clubNames = new Map(clubs.map((club) => [club.id, club.name]))
+    const cell = (value: unknown) => `"${String(value ?? '').replaceAll('"', '""')}"`
+    const header = ['تاریخ', 'نوع تغییر', 'توضیح', 'جزئیات', 'باشگاه', 'انجام‌دهنده']
+    const rows = logs.map((log) => [
+      log.createdAt.toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' }),
+      attendanceAuditActionLabels[log.action] ?? log.action,
+      describeAudit({ action: log.action, details: log.details as Record<string, unknown> | null }),
+      log.details ? JSON.stringify(log.details) : '',
+      log.clubId ? clubNames.get(log.clubId) ?? '' : '',
+      actorNames.get(log.actorId) ?? log.actorId,
+    ])
+    const csv = '\uFEFF' + [header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n')
+    return new NextResponse(csv, {
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="roshdaneh-attendance-audit.csv"',
+      },
+    })
+  }
+
   const [total, logs] = await Promise.all([
     db.attendanceAuditLog.count({ where }),
     db.attendanceAuditLog.findMany({

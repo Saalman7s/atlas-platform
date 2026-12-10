@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
-import { ChevronLeft, ChevronRight, Loader2, RefreshCw, ScrollText } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Loader2, RefreshCw, ScrollText } from 'lucide-react'
+import { attendanceAuditActionLabels, auditRoleLabel, describeAudit } from '@/lib/attendance-audit-format'
 
 type Log = {
   id: string
@@ -20,41 +21,6 @@ type Club = { id: string; name: string }
 
 const PAGE_SIZE = 50
 
-const actionLabels: Record<string, string> = {
-  MEMBER_ADD: 'افزودن عضو',
-  MEMBER_ROLE: 'تغییر نقش عضو',
-  MEMBER_REMOVE: 'حذف عضو',
-  CREATE: 'ثبت جلسه',
-  UPDATE: 'ویرایش جلسه',
-  DELETE: 'حذف جلسه',
-  EXCUSE_APPROVE: 'تأیید عذر',
-  EXCUSE_REJECT: 'رد عذر',
-}
-
-const roleLabels: Record<string, string> = { MEMBER: 'عضو', MANAGER: 'مدیر', OWNER: 'مالک' }
-
-function roleLabel(value: unknown): string {
-  return typeof value === 'string' ? roleLabels[value] ?? value : '؟'
-}
-
-function describe(log: Log): string {
-  const details = log.details ?? {}
-  if (log.action === 'MEMBER_ROLE') {
-    const name = typeof details.userName === 'string' ? details.userName : 'عضو'
-    return `${name}: ${roleLabel(details.fromRole)} ← ${roleLabel(details.toRole)}`
-  }
-  if (log.action === 'MEMBER_ADD') {
-    const name = typeof details.userName === 'string' ? details.userName : 'عضو'
-    return `افزودن ${name} (${roleLabel(details.role)})`
-  }
-  if (log.action === 'MEMBER_REMOVE') {
-    const name = typeof details.userName === 'string' ? details.userName : 'عضو'
-    return `حذف ${name} (${roleLabel(details.role)})`
-  }
-  if (typeof details.title === 'string') return details.title
-  return ''
-}
-
 const faDate = (value: string) => new Date(value).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
 
 export default function AttendanceAuditPage() {
@@ -66,6 +32,7 @@ export default function AttendanceAuditPage() {
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [exporting, setExporting] = useState(false)
   const [error, setError] = useState('')
   const requestRef = useRef<AbortController | null>(null)
 
@@ -98,6 +65,34 @@ export default function AttendanceAuditPage() {
   useEffect(() => { void load() }, [load])
   useEffect(() => () => { requestRef.current?.abort() }, [])
 
+  async function exportCsv() {
+    setExporting(true)
+    setError('')
+    try {
+      const params = new URLSearchParams({ format: 'csv' })
+      if (clubFilter) params.set('clubId', clubFilter)
+      if (fromDate) params.set('from', new Date(`${fromDate}T00:00:00`).toISOString())
+      if (toDate) params.set('to', new Date(`${toDate}T23:59:59.999`).toISOString())
+      const res = await fetch(`/api/attendance/audit?${params.toString()}`, { cache: 'no-store' })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        throw new Error((body as { error?: string }).error || 'خروجی انجام نشد.')
+      }
+      const url = URL.createObjectURL(await res.blob())
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `roshdaneh-attendance-audit-${fromDate || 'all'}-${toDate || 'all'}.csv`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'خروجی انجام نشد.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const isFiltered = Boolean(clubFilter || fromDate || toDate)
   const hasDateFilter = Boolean(fromDate || toDate)
@@ -114,7 +109,10 @@ export default function AttendanceAuditPage() {
           <Link href="/dashboard/roshdaneh/attendance" aria-label="بازگشت" className="text-muted-foreground"><ChevronLeft className="size-5" /></Link>
           <div><h1 className="text-xl font-black">گزارش تغییرات حضور و غیاب</h1><p className="text-sm text-muted-foreground">تغییر نقش و حذف اعضا، با ثبت‌کننده و زمان</p></div>
         </div>
-        <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>{exporting ? <Loader2 className="ml-1 size-4 animate-spin" /> : <Download className="ml-1 size-4" />}خروجی CSV</Button>
+          <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
+        </div>
       </header>
 
       <div className="flex flex-wrap items-end gap-3 text-sm">
@@ -133,8 +131,8 @@ export default function AttendanceAuditPage() {
           {logs.map((log) => (
             <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">{actionLabels[log.action] ?? log.action}</p>
-                {describe(log) && <p className="text-xs text-muted-foreground">{describe(log)}</p>}
+                <p className="font-semibold">{attendanceAuditActionLabels[log.action] ?? log.action}</p>
+                {describeAudit(log) && <p className="text-xs text-muted-foreground">{describeAudit(log)}</p>}
                 <p className="text-xs text-muted-foreground">باشگاه: {log.clubName ?? '—'}</p>
               </div>
               <div className="text-left text-xs text-muted-foreground">
