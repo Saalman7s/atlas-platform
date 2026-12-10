@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { isAllowedPushEndpoint } from '@/lib/web-push'
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions)
@@ -13,6 +14,9 @@ export async function POST(req: NextRequest) {
   const auth = typeof body?.keys?.auth === 'string' ? body.keys.auth : ''
   if (!endpoint || !p256dh || !auth) {
     return NextResponse.json({ error: 'subscription is required' }, { status: 400 })
+  }
+  if (!isAllowedPushEndpoint(endpoint)) {
+    return NextResponse.json({ error: 'آدرس پوش مجاز نیست.' }, { status: 400 })
   }
 
   const userAgent = req.headers.get('user-agent')?.slice(0, 300) || null

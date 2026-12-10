@@ -17,6 +17,39 @@ function vapidConfig() {
   }
 }
 
+// Only real push services over HTTPS may receive a POST from this server.
+const PUSH_HOSTS = new Set([
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  'updates.push.services.mozilla.com',
+  'push.services.mozilla.com',
+  'web.push.apple.com',
+])
+
+export function isAllowedPushEndpoint(value: string): boolean {
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return false
+  }
+  if (url.protocol !== 'https:') return false
+  if (value.length > 2048) return false
+  const host = url.hostname.toLowerCase()
+  if (PUSH_HOSTS.has(host)) return true
+  if (host.endsWith('.push.apple.com')) return true
+  if (host.endsWith('.notify.windows.com')) return true
+  return false
+}
+
+export function pushEndpointHost(endpoint: string): string {
+  try {
+    return new URL(endpoint).hostname
+  } catch {
+    return 'invalid-endpoint'
+  }
+}
+
 export function hasVapidKeys() {
   const { publicKey, privateKey } = vapidConfig()
   return Boolean(publicKey && privateKey)
@@ -88,8 +121,13 @@ function encryptPayload(subscription: PushSubscriptionKeys, payload: Buffer) {
   return Buffer.concat([salt, recordSize, Buffer.from([ephemeralPublic.length]), ephemeralPublic, ciphertext])
 }
 
-export async function sendWebPush(subscription: PushSubscriptionKeys, message: PushMessage) {
-  if (!hasVapidKeys()) return { ok: false, gone: false, status: 0 }
+export async function sendWebPush(subscription: PushSubscriptionKeys, message: PushMessage): Promise<{
+  ok: boolean
+  gone: boolean
+  status: number
+  error?: string
+}> {
+  if (!hasVapidKeys()) return { ok: false, gone: false, status: 0, error: 'vapid keys missing' }
   try {
     const body = encryptPayload(subscription, Buffer.from(JSON.stringify(message)))
     const res = await fetch(subscription.endpoint, {
@@ -103,8 +141,12 @@ export async function sendWebPush(subscription: PushSubscriptionKeys, message: P
       body,
       signal: AbortSignal.timeout(5000),
     })
-    return { ok: res.ok, gone: res.status === 404 || res.status === 410, status: res.status }
-  } catch {
-    return { ok: false, gone: false, status: 0 }
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '')
+      return { ok: false, gone: res.status === 404 || res.status === 410, status: res.status, error: detail.slice(0, 200) }
+    }
+    return { ok: true, gone: false, status: res.status }
+  } catch (error) {
+    return { ok: false, gone: false, status: 0, error: error instanceof Error ? error.message : 'unknown error' }
   }
 }

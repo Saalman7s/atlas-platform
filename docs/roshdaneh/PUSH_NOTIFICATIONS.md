@@ -49,7 +49,18 @@ fs.appendFileSync('.env.local','\nVAPID_PUBLIC_KEY='+raw+'\nVAPID_PRIVATE_KEY='+
 - آن را کش نکنید (`Cache-Control: no-cache`) تا نسخهٔ تازه به کاربر برسد.
 - نوع پاسخ باید `application/javascript` باشد.
 
-## ۴. رفتار ارسال
+## ۴. آدرس‌های مجاز اشتراک
+
+مسیر `POST /api/push/subscribe` فقط این میزبان‌ها را می‌پذیرد و بقیه را با کد ۴۰۰ رد می‌کند:
+
+- `fcm.googleapis.com` و `android.googleapis.com` (کروم و اج)
+- `updates.push.services.mozilla.com` و `push.services.mozilla.com` (فایرفاکس)
+- `web.push.apple.com` و `*.push.apple.com` (سافاری)
+- `*.notify.windows.com` (ویندوز)
+
+آدرس باید `https` باشد. آدرس HTTP، localhost، IP داخلی و هر دامنهٔ ناشناس رد می‌شود.
+
+## ۵. رفتار ارسال
 
 - اعلان درون‌برنامه‌ای همیشه و بلافاصله در دیتابیس ساخته می‌شود.
 - پوش در یک صف پس‌زمینهٔ همان پروسه فرستاده می‌شود؛ پاسخ درخواست (پست، درخواست عضویت و…) منتظر سرویس پوش نمی‌ماند.
@@ -58,7 +69,7 @@ fs.appendFileSync('.env.local','\nVAPID_PUBLIC_KEY='+raw+'\nVAPID_PRIVATE_KEY='+
 
 توجه: صف در حافظهٔ پروسه است. اگر پروسه بین پاسخ و ارسال پوش ری‌استارت شود، آن پوش از دست می‌رود. برای ارسال تضمینی، یک صف پایدار (Redis/BullMQ) لازم است.
 
-## ۵. بررسی سریع پس از استقرار
+## ۶. بررسی سریع پس از استقرار
 
 ```bash
 curl -s https://<domain>/api/push/public-key   # باید key غیرخالی بدهد
@@ -67,7 +78,7 @@ curl -sI https://<domain>/sw.js                # باید 200 و application/jav
 
 بعد در مرورگر، صفحهٔ «اعلان‌ها» را باز کنید، «فعال‌سازی» را بزنید و مجوز اعلان را بدهید. یک پست یا درخواست عضویت بسازید تا اعلان بیرون از برنامه بیاید.
 
-## ۶. جدول دیتابیس
+## ۷. جدول دیتابیس
 
 اشتراک‌ها در جدول `PushSubscription` ذخیره می‌شوند. migration مربوطه:
 `packages/core/database/prisma/roshdaneh/migrations/20261210140000_push_subscriptions`.
