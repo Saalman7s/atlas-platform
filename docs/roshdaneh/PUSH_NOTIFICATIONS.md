@@ -104,3 +104,12 @@ curl -sI https://<domain>/sw.js                # باید 200 و application/jav
 4. زدن «ارسال پوش آزمایشی» و تأیید دریافت نوتیفیکیشن سیستم‌عامل.
 5. ثبت یک جلسهٔ حضور و غیاب و تأیید دریافت پوش روی دستگاه گیرنده.
 6. در صورت خطا، بررسی لاگ‌های `[push]` و صف در `/api/push/jobs`.
+
+## یادآوری روزانهٔ حضور و غیاب (Cron)
+
+- Endpoint: `POST /api/attendance/remind`
+- امنیت: هدر `x-cron-secret: <CRON_SECRET>` یا `Authorization: Bearer <CRON_SECRET>`، یا session ادمین.
+- زمان‌بندی درون‌پروسه: `instrumentation.ts` هر ساعت یک‌بار بررسی می‌کند؛ اگر ساعت با `REMIND_HOUR` (پیش‌فرض ۸) برابر باشد و امروز اجرا نشده باشد، endpoint را فراخوانی می‌کند.
+- برای استقرار خارجی (مثلاً cron سیستم یا Vercel Cron) می‌توانید هر روز ساعت ۸ صبح درخواست زیر را بفرستید:
+  `curl -X POST -H "x-cron-secret: $CRON_SECRET" https://<host>/api/attendance/remind`
+- متغیرهای محیطی: `CRON_SECRET`, `REMIND_HOUR` (اختیاری).
