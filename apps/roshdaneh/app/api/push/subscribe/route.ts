@@ -4,6 +4,14 @@ import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { isAllowedPushEndpoint } from '@/lib/web-push'
 
+export async function GET() {
+  const session = await getServerSession(authOptions)
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const count = await db.pushSubscription.count({ where: { userId: session.user.id } })
+  return NextResponse.json({ count })
+}
+
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions)
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

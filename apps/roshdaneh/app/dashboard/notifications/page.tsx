@@ -61,6 +61,18 @@ export default function NotificationsPage() {
   const [pushEnabled, setPushEnabled] = useState(false)
   const [pushStatus, setPushStatus] = useState('')
   const [pushTesting, setPushTesting] = useState(false)
+  const [pushDevices, setPushDevices] = useState<number | null>(null)
+
+  const loadPushDevices = async () => {
+    try {
+      const res = await fetch('/api/push/subscribe')
+      if (!res.ok) return
+      const data = await res.json().catch(() => ({}))
+      if (typeof data?.count === 'number') setPushDevices(data.count)
+    } catch {
+      // keep the last known count
+    }
+  }
 
   const urlBase64ToUint8Array = (base64: string) => {
     const padding = '='.repeat((4 - (base64.length % 4)) % 4)
@@ -107,6 +119,7 @@ export default function NotificationsPage() {
       if (!res.ok) throw new Error('subscribe failed')
       setPushEnabled(true)
       setPushStatus('پوش مرورگر فعال شد.')
+      await loadPushDevices()
     } catch {
       setPushStatus('خطا در فعال‌سازی پوش.')
     }
@@ -122,6 +135,7 @@ export default function NotificationsPage() {
         return
       }
       setPushStatus(data.sent > 0 ? `پوش آزمایشی به ${data.sent} دستگاه فرستاده شد.` : 'ارسال آزمایشی ناموفق بود.')
+      await loadPushDevices()
     } catch {
       setPushStatus('خطا در ارسال آزمایشی.')
     } finally {
@@ -143,6 +157,7 @@ export default function NotificationsPage() {
       }
       setPushEnabled(false)
       setPushStatus('پوش مرورگر غیرفعال شد.')
+      await loadPushDevices()
     } catch {
       setPushStatus('خطا در غیرفعال‌سازی پوش.')
     }
@@ -168,6 +183,10 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     fetchNotifs()
+  }, [])
+
+  useEffect(() => {
+    loadPushDevices()
   }, [])
 
   useEffect(() => {
@@ -256,21 +275,30 @@ export default function NotificationsPage() {
       )}
 
       <Card>
-        <CardContent className="p-4 flex items-center gap-3">
-          <Bell className="h-5 w-5 text-primary" />
-          <div className="flex-1">
-            <p className="font-bold text-sm">اعلان‌های خارج از اپ</p>
-            <p className="text-xs text-muted-foreground">اعلان‌های باشگاه را بیرون از برنامه بگیرید (روی HTTPS یا localhost)</p>
-            {pushStatus && <p className="text-xs text-emerald-500 mt-1">{pushStatus}</p>}
+        <CardContent className="space-y-2 p-4">
+          <div className="flex items-center gap-3">
+            <Bell className="h-5 w-5 text-primary" />
+            <div className="flex-1">
+              <p className="font-bold text-sm">اعلان‌های خارج از اپ</p>
+              <p className="text-xs text-muted-foreground">اعلان‌های باشگاه را بیرون از برنامه بگیرید (روی HTTPS یا localhost)</p>
+              {pushStatus && <p className="text-xs text-emerald-500 mt-1">{pushStatus}</p>}
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={testPush} disabled={!pushEnabled || pushTesting}>
+                {pushTesting ? 'در حال ارسال…' : 'ارسال آزمایشی'}
+              </Button>
+              <Button size="sm" variant={pushEnabled ? 'secondary' : 'primary'} onClick={pushEnabled ? disablePush : enablePush}>
+                {pushEnabled ? 'غیرفعال کردن' : 'فعال‌سازی'}
+              </Button>
+            </div>
           </div>
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={testPush} disabled={!pushEnabled || pushTesting}>
-              {pushTesting ? 'در حال ارسال…' : 'ارسال آزمایشی'}
-            </Button>
-            <Button size="sm" variant={pushEnabled ? 'secondary' : 'primary'} onClick={pushEnabled ? disablePush : enablePush}>
-              {pushEnabled ? 'غیرفعال کردن' : 'فعال‌سازی'}
-            </Button>
-          </div>
+          <p className="border-t border-border/60 pt-2 text-xs text-muted-foreground">
+            {pushDevices === null
+              ? 'در حال بررسی دستگاه‌های ثبت‌شده…'
+              : pushDevices > 0
+                ? `پوش روی ${pushDevices} دستگاه برای این حساب فعال است.`
+                : 'هیچ دستگاهی برای پوش ثبت نشده است.'}
+          </p>
         </CardContent>
       </Card>
 
