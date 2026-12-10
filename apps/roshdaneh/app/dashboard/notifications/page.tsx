@@ -61,22 +61,72 @@ export default function NotificationsPage() {
   const [pushEnabled, setPushEnabled] = useState(false)
   const [pushStatus, setPushStatus] = useState('')
 
+  const urlBase64ToUint8Array = (base64: string) => {
+    const padding = '='.repeat((4 - (base64.length % 4)) % 4)
+    const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'))
+    const bytes = new Uint8Array(raw.length)
+    for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i)
+    return bytes
+  }
+
   const enablePush = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      setPushStatus('مرورگر شما از اعلان‌های سیستمی پشتیبانی نمی‌کند.')
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setPushStatus('مرورگر شما از پوش پشتیبانی نمی‌کند.')
       return
     }
     try {
-      const perm = await Notification.requestPermission()
-      if (perm === 'granted') {
-        setPushEnabled(true)
-        setPushStatus('اعلان‌های خارج از اپ فعال شد.')
-        new Notification('رشدانه', { body: 'اعلان‌های مرورگر فعال شدند.' })
-      } else {
-        setPushStatus('مجوز اعلان داده نشد.')
+      if (!window.isSecureContext) {
+        setPushStatus('پوش فقط روی HTTPS یا localhost کار می‌کند.')
+        return
       }
-    } catch (e) {
-      setPushStatus('خطا در فعال‌سازی اعلان‌ها.')
+      const perm = await Notification.requestPermission()
+      if (perm !== 'granted') {
+        setPushStatus('مجوز اعلان داده نشد.')
+        return
+      }
+      const { key } = await fetch('/api/push/public-key').then((r) => r.json())
+      if (!key) {
+        setPushStatus('کلید پوش روی سرور تنظیم نشده است.')
+        return
+      }
+      const registration = await navigator.serviceWorker.register('/sw.js')
+      await navigator.serviceWorker.ready
+      const existing = await registration.pushManager.getSubscription()
+      const subscription =
+        existing ??
+        (await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(key),
+        }))
+      const res = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(subscription),
+      })
+      if (!res.ok) throw new Error('subscribe failed')
+      setPushEnabled(true)
+      setPushStatus('پوش مرورگر فعال شد.')
+    } catch {
+      setPushStatus('خطا در فعال‌سازی پوش.')
+    }
+  }
+
+  const disablePush = async () => {
+    try {
+      const registration = await navigator.serviceWorker.getRegistration()
+      const subscription = await registration?.pushManager.getSubscription()
+      if (subscription) {
+        await fetch('/api/push/subscribe', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: subscription.endpoint }),
+        }).catch(() => {})
+        await subscription.unsubscribe()
+      }
+      setPushEnabled(false)
+      setPushStatus('پوش مرورگر غیرفعال شد.')
+    } catch {
+      setPushStatus('خطا در غیرفعال‌سازی پوش.')
     }
   }
 
@@ -100,6 +150,17 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     fetchNotifs()
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return
+    navigator.serviceWorker
+      .getRegistration()
+      .then(async (registration) => {
+        const subscription = await registration?.pushManager.getSubscription()
+        if (subscription) setPushEnabled(true)
+      })
+      .catch(() => {})
   }, [])
 
   const refreshBadge = () => {
@@ -181,11 +242,11 @@ export default function NotificationsPage() {
           <Bell className="h-5 w-5 text-primary" />
           <div className="flex-1">
             <p className="font-bold text-sm">اعلان‌های خارج از اپ</p>
-            <p className="text-xs text-muted-foreground">فعال‌سازی اعلان‌های مرورگر (push)</p>
+            <p className="text-xs text-muted-foreground">اعلان‌های باشگاه را بیرون از برنامه بگیرید (روی HTTPS یا localhost)</p>
             {pushStatus && <p className="text-xs text-emerald-500 mt-1">{pushStatus}</p>}
           </div>
-          <Button size="sm" variant={pushEnabled ? 'secondary' : 'primary'} onClick={enablePush}>
-            {pushEnabled ? 'فعال' : 'فعال‌سازی'}
+          <Button size="sm" variant={pushEnabled ? 'secondary' : 'primary'} onClick={pushEnabled ? disablePush : enablePush}>
+            {pushEnabled ? 'غیرفعال کردن' : 'فعال‌سازی'}
           </Button>
         </CardContent>
       </Card>

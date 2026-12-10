@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getViewer } from '@/lib/club-access'
+import { sendPushToUsers } from '@/lib/push'
 
 const STATUSES = new Set(['pending', 'approved', 'rejected'])
 
@@ -47,6 +48,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   // Tell the user the result when the status really changes.
   if (status && status !== membership.status && status !== 'pending' && userId !== viewer.id) {
+    const snippet =
+      status === 'approved'
+        ? `عضویت شما در باشگاه «${club.name}» تأیید شد.`
+        : `درخواست عضویت شما در باشگاه «${club.name}» رد شد.`
     await db.notification
       .create({
         data: {
@@ -54,13 +59,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           actorId: viewer.id,
           type: status === 'approved' ? 'club_approved' : 'club_rejected',
           clubId: id,
-          snippet:
-            status === 'approved'
-              ? `عضویت شما در باشگاه «${club.name}» تأیید شد.`
-              : `درخواست عضویت شما در باشگاه «${club.name}» رد شد.`,
+          snippet,
         },
       })
       .catch(() => {})
+    await sendPushToUsers([userId], {
+      title: status === 'approved' ? 'عضویت تأیید شد' : 'درخواست رد شد',
+      body: snippet,
+      url: `/dashboard/roshdaneh/clubs/${id}`,
+    }).catch(() => {})
   }
 
   return NextResponse.json({ ok: true })

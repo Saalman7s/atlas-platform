@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getViewer } from '@/lib/club-access'
+import { sendPushToUsers } from '@/lib/push'
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const viewer = await getViewer()
@@ -42,6 +43,11 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         },
       })
       .catch(() => {})
+    await sendPushToUsers([club.managerId], {
+      title: 'درخواست عضویت',
+      body: `درخواست جدید در باشگاه «${club.name}»`,
+      url: `/dashboard/roshdaneh/clubs/${club.id}?tab=members&focus=pending`,
+    }).catch(() => {})
   }
 
   return NextResponse.json({ status: 'pending', action: 'requested' })
