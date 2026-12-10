@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
 import { ChevronLeft, ChevronRight, Loader2, RefreshCw, ScrollText } from 'lucide-react'
@@ -67,8 +67,12 @@ export default function AttendanceAuditPage() {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const requestRef = useRef<AbortController | null>(null)
 
   const load = useCallback(async () => {
+    requestRef.current?.abort()
+    const controller = new AbortController()
+    requestRef.current = controller
     setLoading(true)
     setError('')
     try {
@@ -76,23 +80,32 @@ export default function AttendanceAuditPage() {
       if (clubFilter) params.set('clubId', clubFilter)
       if (fromDate) params.set('from', new Date(`${fromDate}T00:00:00`).toISOString())
       if (toDate) params.set('to', new Date(`${toDate}T23:59:59.999`).toISOString())
-      const res = await fetch(`/api/attendance/audit?${params.toString()}`, { cache: 'no-store' })
+      const res = await fetch(`/api/attendance/audit?${params.toString()}`, { cache: 'no-store', signal: controller.signal })
       const body = await res.json().catch(() => ({}))
+      if (controller.signal.aborted) return
       if (!res.ok) throw new Error((body as { error?: string }).error || 'دریافت گزارش انجام نشد.')
       setLogs((body as { logs?: Log[] }).logs ?? [])
       setClubs((body as { clubs?: Club[] }).clubs ?? [])
       setTotal((body as { total?: number }).total ?? 0)
     } catch (reason) {
+      if (controller.signal.aborted) return
       setError(reason instanceof Error ? reason.message : 'دریافت گزارش انجام نشد.')
     } finally {
-      setLoading(false)
+      if (!controller.signal.aborted) setLoading(false)
     }
   }, [clubFilter, fromDate, toDate, page])
 
   useEffect(() => { void load() }, [load])
+  useEffect(() => () => { requestRef.current?.abort() }, [])
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const isFiltered = Boolean(clubFilter || fromDate || toDate)
+  const hasDateFilter = Boolean(fromDate || toDate)
+  const emptyMessage = hasDateFilter
+    ? 'در این بازه تغییری ثبت نشده است.'
+    : clubFilter
+      ? 'برای این باشگاه تغییری ثبت نشده است.'
+      : 'هنوز تغییری ثبت نشده است.'
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6" dir="rtl">
@@ -114,7 +127,7 @@ export default function AttendanceAuditPage() {
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="size-7 animate-spin text-primary" /></div>
       ) : !logs.length ? (
-        <Card><CardContent className="space-y-2 p-6 text-center"><ScrollText className="mx-auto size-8 text-muted-foreground" /><p className="font-bold">{isFiltered ? 'در این بازه تغییری ثبت نشده است.' : 'هنوز تغییری ثبت نشده است.'}</p></CardContent></Card>
+        <Card><CardContent className="space-y-2 p-6 text-center"><ScrollText className="mx-auto size-8 text-muted-foreground" /><p className="font-bold">{emptyMessage}</p></CardContent></Card>
       ) : (
         <Card><CardContent className="space-y-2 p-4">
           {logs.map((log) => (
