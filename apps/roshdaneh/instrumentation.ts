@@ -52,5 +52,30 @@ export async function register() {
     }
     setInterval(() => { void digestTick() }, 60 * 60 * 1000).unref?.()
     void digestTick()
+
+    // Daily excuse SLA scheduler (overdue requests).
+    const SLA_HOUR = Number(process.env.SLA_HOUR ?? 10)
+    let lastSlaDate = ''
+    const slaTick = async () => {
+      const now = new Date()
+      if (now.getHours() !== SLA_HOUR) return
+      const today = now.toISOString().slice(0, 10)
+      if (lastSlaDate === today) return
+      lastSlaDate = today
+      try {
+        const secret = process.env.CRON_SECRET ?? ''
+        const { POST } = await import('./app/api/attendance/excuse-requests/sla/route')
+        const req = new Request('http://localhost/api/attendance/excuse-requests/sla', {
+          method: 'POST',
+          headers: secret ? { 'x-cron-secret': secret } : {},
+        })
+        await POST(req)
+        console.log('[excuse-sla] triggered')
+      } catch (e) {
+        console.error('[excuse-sla] failed', e instanceof Error ? e.message : e)
+      }
+    }
+    setInterval(() => { void slaTick() }, 60 * 60 * 1000).unref?.()
+    void slaTick()
   }
 }
