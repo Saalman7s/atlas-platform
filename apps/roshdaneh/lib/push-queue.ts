@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import { db } from '@/lib/db'
-import { pushEndpointHost, sendWebPush } from '@/lib/web-push'
+import { sendWebPush } from '@/lib/web-push'
+import { isPushEnabled, isInQuietHours, nextQuietEnd } from './push-preferences'
 
 import { RETRY_DELAYS_MS, retryDelayForAttempt } from './push-retry'
 export { RETRY_DELAYS_MS, retryDelayForAttempt }
@@ -27,7 +28,6 @@ async function processJob(id: string) {
     const u = await db.user.findUnique({ where: { id: locked.userId }, select: { profileData: true } })
     const pd = (u?.profileData && typeof u.profileData === 'object' && !Array.isArray(u.profileData)) ? (u.profileData as Record<string, unknown>) : {}
     const prefs = (pd.pushPreferences as { enabled?: boolean; quietStart?: string; quietEnd?: string } | undefined) ?? undefined
-    const { isPushEnabled, isInQuietHours, nextQuietEnd } = await import('./push-preferences')
     if (!isPushEnabled(prefs)) {
       await db.pushJob.updateMany({ where: guard, data: { status: 'failed', lockedAt: null, lockToken: null, lastError: 'disabled by user' } })
       return
@@ -39,7 +39,6 @@ async function processJob(id: string) {
     }
   } catch {}
 
-  const host = pushEndpointHost(locked.endpoint)
   const result = await sendWebPush(
     { endpoint: locked.endpoint, p256dh: locked.p256dh, auth: locked.auth },
     { title: locked.title, body: locked.body, url: locked.url ?? undefined },
@@ -50,7 +49,7 @@ async function processJob(id: string) {
       where: guard,
       data: { status: 'sent', lockedAt: null, lockToken: null, lastError: null },
     })
-    if (updated.count > 0) console.log('[push] job sent', { host })
+    if (updated.count > 0) console.log('[push] job sent')
     return
   }
 
@@ -66,7 +65,7 @@ async function processJob(id: string) {
         lastError: `gone ${result.status}`,
       },
     })
-    if (updated.count > 0) console.warn('[push] job failed: subscription gone', { host, status: result.status })
+    if (updated.count > 0) console.warn('[push] job failed: subscription gone', { status: result.status })
     return
   }
 
@@ -88,7 +87,6 @@ async function processJob(id: string) {
 
   if (updated.count > 0) {
     console.error('[push] job retry', {
-      host,
       status: result.status,
       attempts,
       exhausted,

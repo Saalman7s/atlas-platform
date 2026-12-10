@@ -90,96 +90,63 @@ export async function POST(request: Request) {
       select: { id: true, title: true, sessionDate: true },
     })
 
-    // Check for consecutive absences (3+) and alert recipients (best-effort).
-    try {
-      const recentSessions = await db.growthClubAttendanceSession.findMany({
-        where: { clubId: club.id },
-        orderBy: { sessionDate: 'desc' },
-        take: 5,
-        select: { records: { select: { membershipId: true, status: true } } },
-      })
-      const absentMembers = new Set(value.records.filter((r) => r.status === 'ABSENT').map((r) => r.membershipId))
-      const alertMembers: string[] = []
-      for (const membershipId of absentMembers) {
-        let streak = 0
-        for (const s of recentSessions) {
-          const rec = s.records.find((r) => r.membershipId === membershipId)
-          if (rec?.status === 'ABSENT') streak += 1
-          else break
-        }
-        if (streak >= 3) alertMembers.push(membershipId)
-      }
-      if (alertMembers.length > 0) {
-        const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, phone: true } })
-        if (creator) {
-          const { findRoshdanehUser } = await import('@/lib/attendance-bot')
-          const roshdanehUser = await findRoshdanehUser(scope.userId, creator)
-          if (roshdanehUser) {
-            const roshdanehDb = (await import('@/lib/db')).db
-            const { attendanceRecipientsOf, ensureAttendanceBot } = await import('@/lib/attendance-bot')
-            const recipients = attendanceRecipientsOf(roshdanehUser.profileData)
-            if (recipients.length > 0) {
-              const botId = await ensureAttendanceBot()
-              const alertBody = `هشدار: ${alertMembers.length} متربی ۳ جلسهٔ متوالی غایب بوده‌اند (${value.title}، ${value.sessionDate}).`
-              for (const recipientId of recipients) {
-                let conv = await roshdanehDb.conversation.findFirst({ where: { OR: [{ userAId: botId, userBId: recipientId }, { userAId: recipientId, userBId: botId }] } })
-                if (!conv) conv = await roshdanehDb.conversation.create({ data: { userAId: botId, userBId: recipientId } })
-                await roshdanehDb.message.create({ data: { conversationId: conv.id, senderId: botId, body: alertBody } })
-                await roshdanehDb.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } })
-              }
-              try {
-                const { queuePushToUsers } = await import('@/lib/push')
-                await queuePushToUsers(recipients, { title: 'هشدار غیبت', body: alertBody, url: '/dashboard/notifications' })
-              } catch {}
-            }
-          }
-        }
-      }
-    } catch (alertError) {
-      console.error('[attendance] consecutive-absence alert failed', alertError instanceof Error ? alertError.message : alertError)
-    }
+    const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, phone: true } })
+    const roshdanehUser = creator ? await (async () => { const { findRoshdanehUser } = await import('@/lib/attendance-bot'); return findRoshdanehUser(scope.userId, creator) })() : null
 
     // Notify the recipients defined by the recording coach (best-effort).
-    try {
-      const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, phone: true, name: true } })
-      if (creator) {
-        const { findRoshdanehUser } = await import('@/lib/attendance-bot')
-        const roshdanehUser = await findRoshdanehUser(scope.userId, creator)
-        if (roshdanehUser) {
-          const roshdanehDb = (await import('@/lib/db')).db
-          const { ensureAttendanceBot, attendanceRecipientsOf } = await import('@/lib/attendance-bot')
-          const recipients = attendanceRecipientsOf(roshdanehUser.profileData)
-          if (recipients.length > 0) {
-            const botId = await ensureAttendanceBot()
-            const present = value.records.filter((r) => r.status === 'PRESENT').length
-            const absent = value.records.filter((r) => r.status === 'ABSENT').length
-            const late = value.records.filter((r) => r.status === 'LATE').length
-            const excused = value.records.filter((r) => r.status === 'EXCUSED').length
-            const body = `حضور و غیاب «${value.title}» (${value.sessionDate}): حاضر ${present}، غایب ${absent}، تأخیر ${late}، موجه ${excused}.`
-            for (const recipientId of recipients) {
-              let conv = await roshdanehDb.conversation.findFirst({ where: { OR: [{ userAId: botId, userBId: recipientId }, { userAId: recipientId, userBId: botId }] } })
-              if (!conv) conv = await roshdanehDb.conversation.create({ data: { userAId: botId, userBId: recipientId } })
-              await roshdanehDb.message.create({ data: { conversationId: conv.id, senderId: botId, body } })
-              await roshdanehDb.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } })
-            }
-
-            // Send a push notification to the same recipients (best-effort).
-            try {
-              const { queuePushToUsers } = await import('@/lib/push')
-              await queuePushToUsers(recipients, {
-                title: 'حضور و غیاب',
-                body: absent > 0 ? `غایب: ${absent} نفر — ${value.title} (${value.sessionDate})` : `جلسهٔ «${value.title}» ثبت شد (${value.sessionDate}).`,
-                url: '/dashboard/notifications',
-              })
-            } catch (pushError) {
-              console.error('[attendance] push failed', pushError instanceof Error ? pushError.message : pushError)
-            }
+    if (roshdanehUser) {
+      try {
+        const roshdanehDb = (await import('@/lib/db')).db
+        const { ensureAttendanceBot, attendanceRecipientsOf } = await import('@/lib/attendance-bot')
+        const recipients = attendanceRecipientsOf(roshdanehUser.profileData)
+        if (recipients.length > 0) {
+          const botId = await ensureAttendanceBot()
+          const present = value.records.filter((r) => r.status === 'PRESENT').length
+          const absent = value.records.filter((r) => r.status === 'ABSENT').length
+          const late = value.records.filter((r) => r.status === 'LATE').length
+          const excused = value.records.filter((r) => r.status === 'EXCUSED').length
+          const body = `حضور و غیاب «${value.title}» (${value.sessionDate}): حاضر ${present}، غایب ${absent}، تأخیر ${late}، موجه ${excused}.`
+          for (const recipientId of recipients) {
+            let conv = await roshdanehDb.conversation.findFirst({ where: { OR: [{ userAId: botId, userBId: recipientId }, { userAId: recipientId, userBId: botId }] } })
+            if (!conv) conv = await roshdanehDb.conversation.create({ data: { userAId: botId, userBId: recipientId } })
+            await roshdanehDb.message.create({ data: { conversationId: conv.id, senderId: botId, body } })
+            await roshdanehDb.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } })
           }
+          try {
+            const { queuePushToUsers } = await import('@/lib/push')
+            await queuePushToUsers(recipients, { title: 'حضور و غیاب', body: absent > 0 ? `غایب: ${absent} نفر — ${value.title} (${value.sessionDate})` : `جلسهٔ «${value.title}» ثبت شد (${value.sessionDate}).`, url: '/dashboard/notifications' })
+          } catch (e) { console.error('[attendance] push failed', e instanceof Error ? e.message : e) }
+        }
+      } catch (e) { console.error('[attendance] notify failed', e instanceof Error ? e.message : e) }
+    }
+
+    // Consecutive-absence alert (3+) (best-effort).
+    try {
+      const recentSessions = await db.growthClubAttendanceSession.findMany({ where: { clubId: club.id }, orderBy: { sessionDate: 'desc' }, take: 5, select: { records: { select: { membershipId: true, status: true } } } })
+      const absentMembers = new Set(value.records.filter((r) => r.status === 'ABSENT').map((r) => r.membershipId))
+      const alertMembers: string[] = []
+      for (const mid of absentMembers) {
+        let streak = 0
+        for (const s of recentSessions) { const rec = s.records.find((r) => r.membershipId === mid); if (rec?.status === 'ABSENT') streak += 1; else break }
+        if (streak >= 3) alertMembers.push(mid)
+      }
+      if (alertMembers.length > 0 && roshdanehUser) {
+        const { attendanceRecipientsOf, ensureAttendanceBot } = await import('@/lib/attendance-bot')
+        const recipients = attendanceRecipientsOf(roshdanehUser.profileData)
+        if (recipients.length > 0) {
+          const botId = await ensureAttendanceBot()
+          const roshdanehDb = (await import('@/lib/db')).db
+          const alertBody = `هشدار: ${alertMembers.length} متربی ۳ جلسهٔ متوالی غایب بوده‌اند (${value.title}، ${value.sessionDate}).`
+          for (const rid of recipients) {
+            let conv = await roshdanehDb.conversation.findFirst({ where: { OR: [{ userAId: botId, userBId: rid }, { userAId: rid, userBId: botId }] } })
+            if (!conv) conv = await roshdanehDb.conversation.create({ data: { userAId: botId, userBId: rid } })
+            await roshdanehDb.message.create({ data: { conversationId: conv.id, senderId: botId, body: alertBody } })
+            await roshdanehDb.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } })
+          }
+          try { const { queuePushToUsers } = await import('@/lib/push'); await queuePushToUsers(recipients, { title: 'هشدار غیبت', body: alertBody, url: '/dashboard/notifications' }) } catch {}
         }
       }
-    } catch (notifyError) {
-      console.error('[attendance] notify failed', notifyError instanceof Error ? notifyError.message : notifyError)
-    }
+    } catch (e) { console.error('[attendance] consecutive-absence alert failed', e instanceof Error ? e.message : e) }
 
     // Notify parents of absent members (best-effort).
     try {
@@ -191,19 +158,11 @@ export async function POST(request: Request) {
         if (parentIds.length > 0) {
           try {
             const { queuePushToUsers } = await import('@/lib/push')
-            await queuePushToUsers(parentIds, {
-              title: 'غیبت فرزند',
-              body: `${absentUserIds.length} فرزند شما در جلسهٔ «${value.title}» (${value.sessionDate}) غایب بودند.`,
-              url: '/dashboard/roshdaneh/attendance/children',
-            })
-          } catch (pushError) {
-            console.error('[attendance] parent push failed', pushError instanceof Error ? pushError.message : pushError)
-          }
+            await queuePushToUsers(parentIds, { title: 'غیبت فرزند', body: `${absentUserIds.length} فرزند شما در جلسهٔ «${value.title}» (${value.sessionDate}) غایب بودند.`, url: '/dashboard/roshdaneh/attendance/children' })
+          } catch (e) { console.error('[attendance] parent push failed', e instanceof Error ? e.message : e) }
         }
       }
-    } catch (parentError) {
-      console.error('[attendance] parent notify failed', parentError instanceof Error ? parentError.message : parentError)
-    }
+    } catch (e) { console.error('[attendance] parent notify failed', e instanceof Error ? e.message : e) }
 
     return NextResponse.json({ session }, { status: 201 })
   } catch (error) {
