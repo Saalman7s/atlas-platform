@@ -1,0 +1,57 @@
+import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
+import { db } from '@/bonyad/lib/db'
+import { NextResponse } from 'next/server'
+import { z } from 'zod'
+
+const recordSchema = z.object({
+  membershipId: z.string().min(1).max(100),
+  status: z.enum(['PRESENT', 'ABSENT', 'LATE', 'EXCUSED']),
+  lateMinutes: z.number().int().min(1).max(480).nullable().optional(),
+  note: z.string().trim().max(300).optional(),
+})
+
+const patchSchema = z.object({
+  title: z.string().trim().min(2).max(160).optional(),
+  sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  records: z.array(recordSchema).min(1).max(500).optional(),
+})
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const scope = await getClubScope()
+  if (!scope) return NextResponse.json({ error: 'عضویت فعال در مجموعهٔ جاری لازم است.' }, { status: 403 })
+  const { id } = await params
+  const parsed = patchSchema.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || 'اطلاعات معتبر نیست.' }, { status: 422 })
+  const value = parsed.data
+
+  const session = await db.growthClubAttendanceSession.findUnique({ where: { id }, select: { id: true, clubId: true, organizationId: true } })
+  if (!session || session.organizationId !== scope.organizationId) return NextResponse.json({ error: 'جلسه پیدا نشد.' }, { status: 404 })
+  if (!await canManageClub(scope.userId, scope.organizationId, session.clubId, scope.role)) return NextResponse.json({ error: 'فقط مدیر یا مالک باشگاه می‌تواند ویرایش کند.' }, { status: 403 })
+
+  const data: Record<string, unknown> = {}
+  if (value.title) data.title = value.title
+  if (value.sessionDate) {
+    const date = new Date(`${value.sessionDate}T00:00:00.000Z`)
+    if (Number.isNaN(date.getTime())) return NextResponse.json({ error: 'تاریخ معتبر نیست.' }, { status: 422 })
+    data.sessionDate = date
+  }
+  if (value.records) {
+    // Replace records: delete existing, create new
+    await db.growthClubAttendanceRecord.deleteMany({ where: { sessionId: id } })
+    data.records = { create: value.records.map((r) => ({ membershipId: r.membershipId, status: r.status, lateMinutes: r.status === 'LATE' ? r.lateMinutes ?? null : null, note: r.note || null })) }
+  }
+
+  const updated = await db.growthClubAttendanceSession.update({ where: { id }, data, select: { id: true, title: true, sessionDate: true } })
+  return NextResponse.json({ session: updated })
+}
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const scope = await getClubScope()
+  if (!scope) return NextResponse.json({ error: 'عضویت فعال در مجموعهٔ جاری لازم است.' }, { status: 403 })
+  const { id } = await params
+  const session = await db.growthClubAttendanceSession.findUnique({ where: { id }, select: { id: true, clubId: true, organizationId: true } })
+  if (!session || session.organizationId !== scope.organizationId) return NextResponse.json({ error: 'جلسه پیدا نشد.' }, { status: 404 })
+  if (!await canManageClub(scope.userId, scope.organizationId, session.clubId, scope.role)) return NextResponse.json({ error: 'فقط مدیر یا مالک باشگاه می‌تواند حذف کند.' }, { status: 403 })
+  await db.growthClubAttendanceSession.delete({ where: { id } })
+  return NextResponse.json({ ok: true })
+}

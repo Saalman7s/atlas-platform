@@ -39,6 +39,18 @@ async function processJob(id: string) {
     }
   } catch {}
 
+  // Enforce per-user daily cap at send time (defense in depth).
+  try {
+    const capUser = Number(process.env.PUSH_DAILY_CAP_USER ?? 20)
+    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
+    const sentToday = await db.pushJob.count({ where: { userId: locked.userId, createdAt: { gte: todayStart }, status: { in: ['sent', 'processing'] } } })
+    if (sentToday >= capUser) {
+      await db.pushJob.updateMany({ where: guard, data: { status: 'failed', lockedAt: null, lockToken: null, lastError: 'daily user cap reached' } })
+      console.warn('[push] daily user cap reached', { userId: locked.userId })
+      return
+    }
+  } catch {}
+
   const result = await sendWebPush(
     { endpoint: locked.endpoint, p256dh: locked.p256dh, auth: locked.auth },
     { title: locked.title, body: locked.body, url: locked.url ?? undefined },
@@ -130,6 +142,12 @@ async function drain() {
         where: { status: { in: ['sent', 'failed'] }, updatedAt: { lt: new Date(Date.now() - 3 * 86400_000) } },
       })
       .catch(() => {})
+    // Retention: drop attendance sessions older than 180 days.
+    try {
+      const { db: bonyadDb } = await import('@/bonyad/lib/db')
+      const cutoff = new Date(Date.now() - 180 * 86400_000)
+      await bonyadDb.growthClubAttendanceSession.deleteMany({ where: { sessionDate: { lt: cutoff } } }).catch(() => {})
+    } catch {}
   }
 
   return jobs.length

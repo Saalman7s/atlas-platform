@@ -41,6 +41,9 @@ export default function AttendancePage() {
   type Excuse = { id: string; status: string; reason: string; createdAt: string; membership: { user: { name: string } }; session?: { title: string; sessionDate: string } | null }
   const [excuses, setExcuses] = useState<Excuse[]>([])
   const [excuseLoading, setExcuseLoading] = useState(false)
+  const [excuseReason, setExcuseReason] = useState('')
+  const [excuseMembershipId, setExcuseMembershipId] = useState('')
+  const [excuseSubmitting, setExcuseSubmitting] = useState(false)
 
   async function exportCsv() {
     setExporting(true)
@@ -114,6 +117,19 @@ export default function AttendancePage() {
     }
   }
 
+  async function submitExcuse() {
+    if (!clubId || !excuseMembershipId || !excuseReason.trim()) { setError('باشگاه، عضو و دلیل را وارد کنید.'); return }
+    setExcuseSubmitting(true)
+    try {
+      const res = await fetch('/api/attendance/excuse-requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clubId, membershipId: excuseMembershipId, reason: excuseReason.trim() }) })
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error((b as { error?: string }).error || 'ثبت درخواست انجام نشد.') }
+      setNotice('درخواست عذر ثبت شد.')
+      setExcuseReason(''); setExcuseMembershipId('')
+      await loadExcuses(clubId)
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'ثبت درخواست انجام نشد.') }
+    finally { setExcuseSubmitting(false) }
+  }
+
   const club = clubs.find((item) => item.id === clubId)
   const roster = club?.members ?? []
   const existingSessions = useMemo(() => sessions.filter((session) => session.clubId === clubId), [sessions, clubId])
@@ -155,6 +171,7 @@ export default function AttendancePage() {
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3"><Link href="/dashboard/roshdaneh" aria-label="بازگشت" className="text-muted-foreground"><ChevronLeft className="size-5" /></Link><div><h1 className="text-xl font-black">حضور و غیاب باشگاه</h1><p className="text-sm text-muted-foreground">ثبت ماندگار برای اعضای فعال باشگاه</p></div></div>
         <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
+        <Link href="/dashboard/roshdaneh/attendance/analytics" className="text-sm text-primary underline">تحلیل</Link>
       </header>
 
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -184,6 +201,14 @@ export default function AttendancePage() {
 
           <Card><CardContent className="space-y-3 p-4"><div className="flex items-center justify-between"><h2 className="font-bold">درخواست‌های عذر</h2>{excuseLoading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}</div>
             {!excuses.length ? <p className="text-sm text-muted-foreground">درخواستی ثبت نشده است.</p> : <ul className="space-y-2">{excuses.map((e) => <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><div className="min-w-0 flex-1"><p className="font-semibold">{e.membership.user.name}</p><p className="text-xs text-muted-foreground">{e.reason}{e.session ? ` · ${e.session.title}` : ''}</p><p className="text-xs text-muted-foreground">وضعیت: {e.status}</p></div>{e.status === 'PENDING' && <div className="flex gap-2"><Button size="sm" onClick={() => void reviewExcuse(e.id, 'approve')}>تأیید</Button><Button size="sm" variant="outline" onClick={() => void reviewExcuse(e.id, 'reject')}>رد</Button></div>}</li>)}</ul>}
+          </CardContent></Card>
+
+          <Card><CardContent className="space-y-3 p-4"><h2 className="font-bold">ثبت درخواست عذر (عضو)</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1 text-sm">عضو<select value={excuseMembershipId} onChange={(e) => setExcuseMembershipId(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3"><option value="">انتخاب عضو</option>{roster.map((m) => <option key={m.id} value={m.id}>{m.user.name}</option>)}</select></label>
+              <label className="space-y-1 text-sm">دلیل<textarea value={excuseReason} onChange={(e) => setExcuseReason(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2" /></label>
+            </div>
+            <div className="flex justify-end"><Button size="sm" disabled={excuseSubmitting || !excuseMembershipId || !excuseReason.trim()} onClick={() => void submitExcuse()}>{excuseSubmitting ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}ثبت درخواست</Button></div>
           </CardContent></Card>
 
           <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">سوابق ثبت‌شده</h2><div className="flex flex-wrap items-center gap-2 text-sm"><input type="date" value={exportFrom} onChange={(e) => setExportFrom(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="از تاریخ" /><input type="date" value={exportTo} onChange={(e) => setExportTo(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="تا تاریخ" /><Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>{exporting ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}خروجی CSV</Button></div></div>
