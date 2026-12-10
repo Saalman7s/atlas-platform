@@ -34,11 +34,15 @@ async function isLastOwner(clubId: string, member: { role: string; status: strin
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string; memberId: string }> }) {
   const loaded = await loadMember(params)
   if ('error' in loaded) return loaded.error
-  const { club, member } = loaded
+  const { scope, club, member } = loaded
+  const isOrgAdmin = scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN'
 
   const body = await request.json().catch(() => null)
   const role = body?.role
   if (!ROLES.includes(role)) return NextResponse.json({ error: 'نقش معتبر نیست.' }, { status: 422 })
+  if (!isOrgAdmin && (role === 'OWNER' || member.role === 'OWNER')) {
+    return NextResponse.json({ error: 'فقط مدیر مجموعه می‌تواند مالک تعیین کند یا نقش مالک را تغییر دهد.' }, { status: 403 })
+  }
   if (await isLastOwner(club.id, member, role)) {
     return NextResponse.json({ error: 'باشگاه باید حداقل یک مالک فعال داشته باشد.' }, { status: 422 })
   }
@@ -54,8 +58,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string; memberId: string }> }) {
   const loaded = await loadMember(params)
   if ('error' in loaded) return loaded.error
-  const { club, member } = loaded
+  const { scope, club, member } = loaded
+  const isOrgAdmin = scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN'
 
+  if (!isOrgAdmin && member.role === 'OWNER') {
+    return NextResponse.json({ error: 'فقط مدیر مجموعه می‌تواند مالک را حذف کند.' }, { status: 403 })
+  }
   if (await isLastOwner(club.id, member)) {
     return NextResponse.json({ error: 'باشگاه باید حداقل یک مالک فعال داشته باشد.' }, { status: 422 })
   }
