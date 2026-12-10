@@ -112,6 +112,18 @@ export async function POST(request: Request) {
               await roshdanehDb.message.create({ data: { conversationId: conv.id, senderId: botId, body } })
               await roshdanehDb.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } })
             }
+
+            // Send a push notification to the same recipients (best-effort).
+            try {
+              const { queuePushToUsers } = await import('@/lib/push')
+              await queuePushToUsers(recipients, {
+                title: 'حضور و غیاب',
+                body: absent > 0 ? `غایب: ${absent} نفر — ${value.title} (${value.sessionDate})` : `جلسهٔ «${value.title}» ثبت شد (${value.sessionDate}).`,
+                url: '/dashboard/notifications',
+              })
+            } catch (pushError) {
+              console.error('[attendance] push failed', pushError instanceof Error ? pushError.message : pushError)
+            }
           }
         }
       }
