@@ -120,3 +120,46 @@ curl -sI https://<domain>/sw.js                # باید 200 و application/jav
 - امنیت: هدر `x-cron-secret` یا session ادمین (مانند remind).
 - زمان‌بندی: دوشنبه‌ها ساعت ۹ صبح (درون‌پروسه).
 - خلاصهٔ حضور ۷ روز گذشتهٔ فرزندان هر والد را به صورت پوش ارسال می‌کند.
+
+## Cutover: push data moved to bonyad_roshd_hosting_db
+
+Push jobs, subscriptions and user preferences now live in `bonyad_roshd_hosting_db`
+(the same database as attendance). The roshdaneh database no longer holds these tables.
+
+### Pre-cutover (staging)
+1. Deploy the new code to staging.
+2. Run the one-time migration script against staging databases:
+   ```
+   ROSHDANEH_DATABASE_URL=... BONYAD_ROSHD_DATABASE_URL=... \
+     npx tsx apps/roshdaneh/scripts/migrate-push-to-bonyad.ts
+   ```
+   The script is idempotent (upserts by `endpoint` / `id` / `userId`).
+3. Verify counts match:
+   ```
+   -- source
+   SELECT count(*) FROM "PushSubscription";
+   SELECT count(*) FROM "PushJob";
+   -- destination
+   SELECT count(*) FROM "PushSubscription";
+   SELECT count(*) FROM "PushJob";
+   ```
+4. Smoke-test push subscribe, preferences, jobs dashboard and a real push.
+
+### Production cutover
+1. Put the app in maintenance mode (or accept brief push delay).
+2. Stop the roshdaneh server (so no new writes land in the old tables).
+3. Run the migration script against production databases.
+4. Verify counts match (step 3 above).
+5. Deploy the new code (which reads/writes push data only from bonyad_roshd_hosting_db).
+6. Start the server. Push worker starts automatically via instrumentation.
+7. Remove maintenance mode.
+
+### Rollback
+- Keep a backup of `bonyad_roshd_db` taken before step 2.
+- If cutover fails, restore the backup, redeploy the previous code, and restart.
+- Do not delete the old tables until at least one full week of stable operation.
+
+### Notes
+- `PushJob.userId`, `PushSubscription.userId` and `PushUserPreference.userId` are roshdaneh
+  user ids stored as plain strings (no foreign key). The migration preserves them verbatim.
+- Subscriptions created after cutover are written directly to bonyad_roshd_hosting_db.
