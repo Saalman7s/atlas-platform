@@ -117,12 +117,16 @@ export default function NotificationsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(subscription),
       })
-      if (!res.ok) throw new Error('subscribe failed')
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data?.error || `subscribe failed (${res.status})`)
+      }
       setPushEnabled(true)
       setPushStatus('پوش مرورگر فعال شد.')
       await loadPushDevices()
-    } catch {
-      setPushStatus('خطا در فعال‌سازی پوش.')
+    } catch (error) {
+      console.error('[push] enable failed', error)
+      setPushStatus(error instanceof Error ? error.message : 'خطا در فعال‌سازی پوش.')
     }
   }
 
