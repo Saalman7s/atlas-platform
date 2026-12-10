@@ -36,7 +36,6 @@ export default function AttendancePage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [pendingClubs, setPendingClubs] = useState<{ id: string; name: string }[]>([])
-  const [trend, setTrend] = useState<{ weekStart: string; sessions: number; present: number; absent: number; late: number; excused: number }[]>([])
   const [exportFrom, setExportFrom] = useState('')
   const [exportTo, setExportTo] = useState('')
   const [exporting, setExporting] = useState(false)
@@ -48,11 +47,8 @@ export default function AttendancePage() {
   const [excuseMembershipId, setExcuseMembershipId] = useState('')
   const [excuseSubmitting, setExcuseSubmitting] = useState(false)
   const [overdue, setOverdue] = useState<{ id: string; membership: { user: { name: string } }; createdAt: string }[]>([])
-  const [reportRows, setReportRows] = useState<{ membershipId: string; name: string; clubName: string; total: number; present: number; absent: number; late: number; excused: number; rate: number; risk: string }[]>([])
+  const [reportRows, setReportRows] = useState<{ membershipId: string; name: string; clubName: string; total: number; present: number; absent: number; late: number; excused: number; rate: number }[]>([])
   const [reportLoading, setReportLoading] = useState(false)
-  const [importCsv, setImportCsv] = useState('')
-  const [importing, setImporting] = useState(false)
-  const [importResult, setImportResult] = useState('')
   const [editing, setEditing] = useState<Session | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editDate, setEditDate] = useState('')
@@ -102,23 +98,6 @@ export default function AttendancePage() {
     }
   }
 
-  async function importMembers() {
-    if (!clubId || !importCsv.trim()) { setError('باشگاه و متن CSV را وارد کنید.'); return }
-    setImporting(true); setImportResult('')
-    try {
-      const res = await fetch('/api/attendance/members/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clubId, csv: importCsv }) })
-      const b = await res.json()
-      if (!res.ok) throw new Error(b.error || 'وارد کردن انجام نشد.')
-      setImportResult(`وارد شد: ${b.imported} · تکراری: ${b.skipped}${b.errors?.length ? ' · خطاها: ' + b.errors.join('، ') : ''}`)
-      setImportCsv('')
-      await load()
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'وارد کردن انجام نشد.')
-    } finally {
-      setImporting(false)
-    }
-  }
-
   const load = useCallback(async () => {
     setLoading(true)
     try {
@@ -128,7 +107,6 @@ export default function AttendancePage() {
       setClubs(body.clubs)
       setSessions(body.sessions)
       fetch('/api/attendance/pending').then((r) => r.json()).then((d) => setPendingClubs(d.pending ?? [])).catch(() => {})
-      if (clubId) fetch(`/api/attendance/summary?clubId=${clubId}&weeks=6`).then((r) => r.ok ? r.json() : null).then((d) => { if (d) setTrend(d.weeks ?? []) }).catch(() => {})
       setClubId((current) => body.clubs.some((club) => club.id === current) ? current : body.clubs[0]?.id || '')
       setError('')
     } catch (reason) {
@@ -156,7 +134,6 @@ export default function AttendancePage() {
     void loadOverdue()
     return () => window.removeEventListener('online', drain)
   }, [])
-  useEffect(() => { if (!clubId) return; fetch(`/api/attendance/summary?clubId=${clubId}&weeks=6`).then((r) => r.ok ? r.json() : null).then((d) => { if (d) setTrend(d.weeks ?? []) }).catch(() => {}) }, [clubId])
   async function loadExcuses(cid: string) {
     if (!cid) return
     setExcuseLoading(true)
@@ -312,7 +289,6 @@ export default function AttendancePage() {
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
       {pendingClubs.length > 0 && <div className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700"><p className="font-bold">باشگاه‌های بدون ثبت امروز:</p><ul className="mt-1 list-disc pr-5">{pendingClubs.map((c) => <li key={c.id}>{c.name}</li>)}</ul></div>}
-      {trend.length > 0 && <Card><CardContent className="space-y-2 p-4"><h2 className="font-bold">روند حضور (۶ هفتهٔ اخیر)</h2><div className="space-y-2">{trend.map((w) => { const total = w.present + w.absent + w.late + w.excused; const pct = total ? Math.round((w.present / total) * 100) : 0; return <div key={w.weekStart} className="space-y-1"><div className="flex items-center justify-between text-xs"><span>{new Date(w.weekStart).toLocaleDateString('fa-IR')}</span><span>{w.sessions} جلسه · {pct}% حاضر</span></div><div className="h-2 w-full rounded bg-muted"><div className="h-2 rounded bg-emerald-500" style={{ width: `${pct}%` }} /></div></div> })}</div></CardContent></Card>}
       {loading ? <div className="flex justify-center py-16"><Loader2 className="size-7 animate-spin text-primary" /></div> : !clubs.length ? (
         <Card><CardContent className="space-y-2 p-6 text-center"><Users className="mx-auto size-8 text-muted-foreground" /><p className="font-bold">باشگاهی برای ثبت حضور در دسترس نیست.</p><p className="text-sm text-muted-foreground">برای ثبت، باید مالک یا مدیر باشگاه باشید یا مدیر مجموعه دسترسی بدهد.</p><Link className="text-sm text-primary underline" href="/dashboard/clubs/manage">مدیریت باشگاه‌ها</Link></CardContent></Card>
       ) : (
@@ -350,10 +326,8 @@ export default function AttendancePage() {
 
           {overdue.length > 0 && <Card><CardContent className="space-y-2 p-4"><h2 className="font-bold">درخواست‌های عذر معوق ({overdue.length})</h2><ul className="space-y-1 text-sm">{overdue.map((r) => <li key={r.id} className="flex items-center justify-between gap-2"><span>{r.membership.user.name}</span><span className="text-xs text-muted-foreground">{new Date(r.createdAt).toLocaleDateString('fa-IR')}</span></li>)}</ul></CardContent></Card>}
 
-          <Card><CardContent className="space-y-3 p-4"><h2 className="font-bold">وارد کردن اعضا از CSV</h2><p className="text-xs text-muted-foreground">هر سطر: نام، ایمیل، تلفن (اختیاری). مثال: علی، ali@example.com، 0912...</p><textarea value={importCsv} onChange={(e) => setImportCsv(e.target.value)} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="علی، ali@example.com، 0912..." /><div className="flex items-center justify-between gap-2"><span className="text-xs text-emerald-600">{importResult}</span><Button size="sm" disabled={importing || !importCsv.trim()} onClick={() => void importMembers()}>{importing ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}وارد کردن</Button></div></CardContent></Card>
-
           <Card><CardContent className="space-y-3 p-4"><div className="flex items-center justify-between"><h2 className="font-bold">گزارش ۳ ماهه</h2><div className="flex gap-2"><Button size="sm" variant="outline" disabled={reportLoading} onClick={() => void loadReport()}>{reportLoading ? <Loader2 className="size-4 animate-spin" /> : 'بارگذاری'}</Button><Button size="sm" variant="outline" disabled={!reportRows.length} onClick={() => printReport()}>چاپ (PDF)</Button></div></div>
-            {!reportRows.length ? <p className="text-sm text-muted-foreground">گزارشی بارگذاری نشده است.</p> : <ul className="space-y-1 text-sm">{reportRows.map((r) => <li key={r.membershipId} className="flex items-center justify-between gap-2 border-b py-1 last:border-0"><span>{r.name} · {r.clubName}{r.risk === 'high' ? ' ⚠️' : ''}</span><span className="text-muted-foreground">{r.total} جلسه · {r.rate}% حضور · {r.risk === 'high' ? 'خطر بالا' : r.risk === 'medium' ? 'متوسط' : 'پایین'}</span></li>)}</ul>}
+            {!reportRows.length ? <p className="text-sm text-muted-foreground">گزارشی بارگذاری نشده است.</p> : <ul className="space-y-1 text-sm">{reportRows.map((r) => <li key={r.membershipId} className="flex items-center justify-between gap-2 border-b py-1 last:border-0"><span>{r.name} · {r.clubName}</span><span className="text-muted-foreground">{r.total} جلسه · {r.rate}% حضور</span></li>)}</ul>}
           </CardContent></Card>
 
           {editing && <Card><CardContent className="space-y-4 p-5"><h2 className="font-bold">ویرایش جلسه</h2>
@@ -373,7 +347,7 @@ export default function AttendancePage() {
             </div>
             <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setEditing(null)}>لغو</Button><Button disabled={savingEdit} onClick={() => void submitEdit()}>{savingEdit ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}ذخیره</Button></div>
           </CardContent></Card>}
-          <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">سوابق ثبت‌شده</h2><div className="flex flex-wrap items-center gap-2 text-sm"><input type="date" value={exportFrom} onChange={(e) => setExportFrom(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="از تاریخ" /><input type="date" value={exportTo} onChange={(e) => setExportTo(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="تا تاریخ" /><Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>{exporting ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}خروجی CSV</Button><a href={`/api/attendance/ical${clubId ? `?clubId=${clubId}` : ''}`} className="inline-flex h-9 items-center rounded-md border px-3 text-sm">تقویم (ICS)</a></div></div>
+          <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">سوابق ثبت‌شده</h2><div className="flex flex-wrap items-center gap-2 text-sm"><input type="date" value={exportFrom} onChange={(e) => setExportFrom(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="از تاریخ" /><input type="date" value={exportTo} onChange={(e) => setExportTo(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="تا تاریخ" /><Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>{exporting ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}خروجی CSV</Button></div></div>
             {!existingSessions.length ? <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">هنوز جلسه‌ای برای این باشگاه ثبت نشده است.</CardContent></Card> : existingSessions.map((session) => {
               const count = (status: AttendanceStatus) => session.records.filter((record) => record.status === status).length
               return <Card key={session.id}><CardContent className="space-y-3 p-4">

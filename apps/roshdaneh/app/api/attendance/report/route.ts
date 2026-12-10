@@ -24,31 +24,27 @@ export async function GET(request: Request) {
 
   const sessions = await db.growthClubAttendanceSession.findMany({
     where: { organizationId: scope.organizationId, clubId: { in: clubIds }, sessionDate: { gte: since }, archivedAt: null },
-    orderBy: { sessionDate: 'desc' },
-    select: { clubId: true, sessionDate: true, records: { select: { membershipId: true, status: true } } },
+    select: { clubId: true, records: { select: { membershipId: true, status: true } } },
   })
 
-  const byMember = new Map<string, { name: string; clubName: string; total: number; present: number; absent: number; late: number; excused: number; streak: number; streakActive: boolean }>()
-  for (const club of clubs) for (const m of club.members) byMember.set(m.id, { name: m.user.name, clubName: club.name, total: 0, present: 0, absent: 0, late: 0, excused: 0, streak: 0, streakActive: true })
+  const byMember = new Map<string, { name: string; clubName: string; total: number; present: number; absent: number; late: number; excused: number }>()
+  for (const club of clubs) for (const m of club.members) byMember.set(m.id, { name: m.user.name, clubName: club.name, total: 0, present: 0, absent: 0, late: 0, excused: 0 })
 
   for (const s of sessions) {
     for (const r of s.records) {
       const agg = byMember.get(r.membershipId)
       if (!agg) continue
       agg.total += 1
-      if (r.status === 'PRESENT') { agg.present += 1; if (agg.streakActive) agg.streakActive = false }
-      else if (r.status === 'ABSENT') { agg.absent += 1; if (agg.streakActive) agg.streak += 1 }
-      else if (r.status === 'LATE') { agg.late += 1; if (agg.streakActive) agg.streakActive = false }
-      else if (r.status === 'EXCUSED') { agg.excused += 1; if (agg.streakActive) agg.streakActive = false }
+      if (r.status === 'PRESENT') agg.present += 1
+      else if (r.status === 'ABSENT') agg.absent += 1
+      else if (r.status === 'LATE') agg.late += 1
+      else if (r.status === 'EXCUSED') agg.excused += 1
     }
   }
 
-  const rows = [...byMember.entries()].map(([membershipId, v]) => {
-    const rate = v.total ? Math.round((v.present + v.late + v.excused) / v.total * 100) : 0
-    const risk = v.total === 0 ? 'low' : v.streak >= 3 ? 'high' : rate < 60 ? 'high' : rate < 80 ? 'medium' : 'low'
-    const { streakActive, ...rest } = v
-    return { membershipId, ...rest, rate, risk }
-  }).sort((a, b) => a.clubName.localeCompare(b.clubName) || a.name.localeCompare(b.name))
+  const rows = [...byMember.entries()].map(([membershipId, v]) => ({
+    membershipId, ...v, rate: v.total ? Math.round((v.present + v.late + v.excused) / v.total * 100) : 0,
+  })).sort((a, b) => a.clubName.localeCompare(b.clubName) || a.name.localeCompare(b.name))
 
   return NextResponse.json({ months, rows })
 }
