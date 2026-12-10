@@ -204,7 +204,9 @@ export default function NotificationsPage() {
 
           <div className="space-y-2">
             {notifs.map((n) => {
-              const href = n.clubId ? `/dashboard/roshdaneh/clubs/${n.clubId}` : null
+              const href = n.clubId
+                ? `/dashboard/roshdaneh/clubs/${n.clubId}${n.type === 'club_request' ? '?tab=members&focus=pending' : ''}`
+                : null
               const content = (
                 <>
                   <div className="flex items-center gap-2">

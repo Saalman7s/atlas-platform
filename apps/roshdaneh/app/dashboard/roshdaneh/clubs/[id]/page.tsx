@@ -85,6 +85,26 @@ export default function ClubDetailPage() {
 
   useEffect(() => { if (id) load() }, [id, load])
 
+  // Open the tab named in the URL, so notifications can deep-link.
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab')
+    if (requested === 'posts' || requested === 'members' || requested === 'units' || requested === 'challenges' || requested === 'manage') {
+      setTab(requested)
+    }
+  }, [])
+
+  // A non-manager must not sit on the hidden manage tab.
+  useEffect(() => {
+    if (club && tab === 'manage' && !club.canManage) setTab('posts')
+  }, [club, tab])
+
+  // Bring the pending requests into view when a notification links here.
+  useEffect(() => {
+    if (!club || tab !== 'members') return
+    if (!new URLSearchParams(window.location.search).get('focus')) return
+    document.getElementById('pending-members')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [club, tab])
+
   const flash = (message: string) => { setSuccess(message); window.setTimeout(() => setSuccess(''), 3000) }
 
   const join = async (leave: boolean) => {
@@ -310,7 +330,7 @@ export default function ClubDetailPage() {
       {tab === 'members' && (
         <div className="space-y-3">
           {club.isManager && pendingMembers.length > 0 && (
-            <Card><CardContent className="space-y-2 p-4">
+            <Card id="pending-members"><CardContent className="space-y-2 p-4">
               <h3 className="text-sm font-bold">درخواست‌های عضویت ({pendingMembers.length})</h3>
               {pendingMembers.map((m) => (
                 <div key={m.userId} className="flex items-center gap-3 rounded-lg border p-2 text-sm">
