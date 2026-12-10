@@ -7,7 +7,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!viewer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id } = await params
-  const club = await db.club.findUnique({ where: { id }, select: { id: true, managerId: true } })
+  const club = await db.club.findUnique({ where: { id }, select: { id: true, name: true, managerId: true } })
   if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
   if (!canManageClub(viewer, club)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
 
@@ -23,6 +23,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const challenge = await db.clubChallenge.create({
     data: { clubId: id, title, description, target, points, sortOrder },
   })
+
+  // Tell the approved members about the new challenge.
+  const members = await db.clubMembership.findMany({
+    where: { clubId: id, status: 'approved', userId: { not: viewer.id } },
+    select: { userId: true },
+  })
+  const snippet = `چالش جدید در باشگاه «${club.name}»: ${title}`.slice(0, 200)
+  if (members.length > 0) {
+    await db.notification
+      .createMany({
+        data: members.map((m) => ({
+          userId: m.userId,
+          actorId: viewer.id,
+          type: 'club_challenge',
+          clubId: id,
+          snippet,
+        })),
+      })
+      .catch(() => {})
+  }
 
   return NextResponse.json({ challenge: { id: challenge.id, title, description, target, points } }, { status: 201 })
 }

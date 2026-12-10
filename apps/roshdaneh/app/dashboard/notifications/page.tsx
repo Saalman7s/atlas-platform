@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
-import { Bell, ChevronLeft, Check, Trash2, Loader2, UserPlus, UserCheck, UserX } from 'lucide-react'
+import { Bell, ChevronLeft, Check, Trash2, Loader2, UserPlus, UserCheck, UserX, MessageSquare, Trophy } from 'lucide-react'
 
 interface Notification {
   id: string
@@ -36,6 +36,8 @@ const clubNotifLabel = (type: string): string | null => {
   if (type === 'club_request') return 'درخواست عضویت جدید'
   if (type === 'club_approved') return 'عضویت تأیید شد'
   if (type === 'club_rejected') return 'درخواست رد شد'
+  if (type === 'club_post') return 'پست جدید باشگاه'
+  if (type === 'club_challenge') return 'چالش جدید باشگاه'
   return null
 }
 
@@ -47,6 +49,8 @@ const typeColor = (type: string) => {
   if (type === 'club_request') return 'bg-violet-500/10 text-violet-500'
   if (type === 'club_approved') return 'bg-emerald-500/10 text-emerald-500'
   if (type === 'club_rejected') return 'bg-red-500/10 text-red-500'
+  if (type === 'club_post') return 'bg-blue-500/10 text-blue-500'
+  if (type === 'club_challenge') return 'bg-amber-500/10 text-amber-500'
   return 'bg-amber-500/10 text-amber-500'
 }
 
@@ -204,8 +208,9 @@ export default function NotificationsPage() {
 
           <div className="space-y-2">
             {notifs.map((n) => {
+              const tabForType = n.type === 'club_request' ? 'members' : n.type === 'club_post' ? 'posts' : n.type === 'club_challenge' ? 'challenges' : null
               const href = n.clubId
-                ? `/dashboard/roshdaneh/clubs/${n.clubId}${n.type === 'club_request' ? '?tab=members&focus=pending' : ''}`
+                ? `/dashboard/roshdaneh/clubs/${n.clubId}${tabForType ? `?tab=${tabForType}` : ''}${n.type === 'club_request' ? '&focus=pending' : ''}`
                 : null
               const content = (
                 <>
@@ -229,6 +234,10 @@ export default function NotificationsPage() {
                         <UserCheck className="h-5 w-5" />
                       ) : n.type === 'club_rejected' ? (
                         <UserX className="h-5 w-5" />
+                      ) : n.type === 'club_post' ? (
+                        <MessageSquare className="h-5 w-5" />
+                      ) : n.type === 'club_challenge' ? (
+                        <Trophy className="h-5 w-5" />
                       ) : (
                         <Bell className="h-5 w-5" />
                       )}
