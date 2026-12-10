@@ -48,7 +48,7 @@ export async function GET() {
     where: { organizationId: scope.organizationId, clubId: { in: clubs.map((club) => club.id) }, archivedAt: null },
     orderBy: [{ sessionDate: 'desc' }, { createdAt: 'desc' }], take: 100,
     select: {
-      id: true, clubId: true, title: true, sessionDate: true, createdAt: true,
+      id: true, clubId: true, title: true, sessionDate: true, version: true, createdAt: true,
       club: { select: { name: true } },
       createdBy: { select: { id: true, name: true } },
       records: { select: { id: true, membershipId: true, status: true, lateMinutes: true, note: true, membership: { select: { user: { select: { name: true } } } } } },
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
         startTime: value.startTime ?? null,
         records: { create: computedRecords },
       },
-      select: { id: true, title: true, sessionDate: true },
+      select: { id: true, title: true, sessionDate: true, version: true },
     })
 
     void logAttendanceAudit({ organizationId: scope.organizationId, clubId: club.id, sessionId: session.id, actorId: scope.userId, action: 'CREATE', details: { title: value.title, sessionDate: value.sessionDate, counts: value.records.reduce<Record<string, number>>((a, r) => ({ ...a, [r.status]: (a[r.status] || 0) + 1 }), {}) } })

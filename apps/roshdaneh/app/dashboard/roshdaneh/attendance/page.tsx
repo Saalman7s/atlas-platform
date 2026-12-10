@@ -9,7 +9,7 @@ type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
 type RosterMember = { id: string; role: string; user: { id: string; name: string } }
 type Club = { id: string; name: string; members: RosterMember[] }
 type AttendanceRecord = { id: string; membershipId: string; status: AttendanceStatus; lateMinutes: number | null; note: string | null; membership: { user: { name: string } } }
-type Session = { id: string; clubId: string; title: string; sessionDate: string; createdAt: string; club: { name: string }; createdBy: { id: string; name: string }; records: AttendanceRecord[] }
+type Session = { id: string; clubId: string; title: string; sessionDate: string; version?: number; createdAt: string; club: { name: string }; createdBy: { id: string; name: string }; records: AttendanceRecord[] }
 type ApiData = { clubs: Club[]; sessions: Session[]; error?: string }
 type ApiError = { error?: string }
 
@@ -135,6 +135,14 @@ export default function AttendancePage() {
     window.addEventListener('online', drain)
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready.then((reg) => { const sync = (reg as { sync?: { register: (tag: string) => Promise<void> } }).sync; sync?.register('attendance-sync').catch(() => {}) }).catch(() => {})
+      const onMsg = (e: MessageEvent) => {
+        if (e.data && e.data.type === 'attendance-conflict') {
+          setError('یکی از جلسات آفلاین با نسخهٔ سرور تعارض داشت و جایگزین نشد. صفحه را تازه‌سازی کنید.')
+          void load()
+        }
+      }
+      navigator.serviceWorker.addEventListener('message', onMsg)
+      return () => { window.removeEventListener('online', drain); navigator.serviceWorker.removeEventListener('message', onMsg) }
     }
     void loadOverdue()
     return () => window.removeEventListener('online', drain)

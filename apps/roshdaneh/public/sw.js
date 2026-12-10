@@ -54,6 +54,12 @@ async function drain() {
       if (res.ok) {
         const tx = db.transaction(QSTORE, 'readwrite')
         tx.objectStore(QSTORE).delete(item.id)
+      } else if (res.status === 409) {
+        const conflict = await res.json().catch(() => ({}))
+        const tx = db.transaction(QSTORE, 'readwrite')
+        tx.objectStore(QSTORE).delete(item.id)
+        const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+        for (const c of clients) c.postMessage({ type: 'attendance-conflict', conflict })
       }
     } catch {}
   }

@@ -16,6 +16,7 @@ const patchSchema = z.object({
   title: z.string().trim().min(2).max(160).optional(),
   sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   startTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  version: z.number().int().min(1).optional(),
   records: z.array(recordSchema).min(1).max(500).optional(),
 })
 
@@ -27,9 +28,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || 'اطلاعات معتبر نیست.' }, { status: 422 })
   const value = parsed.data
 
-  const session = await db.growthClubAttendanceSession.findUnique({ where: { id }, select: { id: true, clubId: true, organizationId: true } })
+  const session = await db.growthClubAttendanceSession.findUnique({ where: { id }, select: { id: true, clubId: true, organizationId: true, version: true, title: true, sessionDate: true, startTime: true, records: { select: { id: true, membershipId: true, status: true, lateMinutes: true, arrivalTime: true, note: true } } } })
   if (!session || session.organizationId !== scope.organizationId) return NextResponse.json({ error: 'جلسه پیدا نشد.' }, { status: 404 })
   if (!await canManageClub(scope.userId, scope.organizationId, session.clubId, scope.role)) return NextResponse.json({ error: 'فقط مدیر یا مالک باشگاه می‌تواند ویرایش کند.' }, { status: 403 })
+  if (value.version != null && value.version !== session.version) {
+    return NextResponse.json({ error: 'این جلسه توسط شخص دیگری تغییر یافته است. لطفاً صفحه را تازه‌سازی کنید.', conflict: true, serverSession: session }, { status: 409 })
+  }
 
   const data: Record<string, unknown> = {}
   if (value.title) data.title = value.title
@@ -59,7 +63,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }) }
   }
 
-  const updated = await db.growthClubAttendanceSession.update({ where: { id }, data, select: { id: true, title: true, sessionDate: true } })
+  data.version = session.version + 1
+  const updated = await db.growthClubAttendanceSession.update({ where: { id }, data, select: { id: true, title: true, sessionDate: true, version: true } })
   void logAttendanceAudit({ organizationId: session.organizationId, clubId: session.clubId, sessionId: id, actorId: scope.userId, action: 'UPDATE', details: { fields: Object.keys(data) } })
   return NextResponse.json({ session: updated })
 }
