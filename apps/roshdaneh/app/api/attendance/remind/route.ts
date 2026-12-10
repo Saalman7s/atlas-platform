@@ -1,7 +1,17 @@
 import { db } from '@/bonyad/lib/db'
+import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { NextResponse } from 'next/server'
 
-export async function POST() {
+export async function POST(request: Request) {
+  const cronSecret = process.env.CRON_SECRET
+  const provided = request.headers.get('x-cron-secret') || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+  const isCron = !!cronSecret && provided === cronSecret
+  if (!isCron) {
+    const scope = await getClubScope()
+    if (!scope || (scope.role !== 'ADMIN' && scope.role !== 'SUPER_ADMIN')) {
+      return NextResponse.json({ error: 'دسترسی مجاز نیست.' }, { status: 403 })
+    }
+  }
   const today = new Date()
   today.setUTCHours(0, 0, 0, 0)
   const tomorrow = new Date(today.getTime() + 86400000)

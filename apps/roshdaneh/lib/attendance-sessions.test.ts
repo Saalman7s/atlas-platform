@@ -1,0 +1,61 @@
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
+import { db } from '@/bonyad/lib/db'
+
+vi.mock('next-auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('next-auth')>()
+  return { ...actual, getServerSession: vi.fn(async () => ({ user: { id: 'ADMIN_ID_PLACEHOLDER', organizationId: 'ORG_ID_PLACEHOLDER', role: 'SUPER_ADMIN', actualRole: 'SUPER_ADMIN' } })) }
+})
+
+describe('attendance sessions edit/delete', () => {
+  let orgId: string
+  let adminId: string
+  let clubId: string
+  let membershipId: string
+  let sessionId: string
+
+  beforeAll(async () => {
+    const org = await db.organization.create({ data: { name: 'Sess Org', slug: `sess-org-${Date.now()}` }, select: { id: true } })
+    orgId = org.id
+    const admin = await db.user.create({ data: { name: 'AdminS', email: `admins-${Date.now()}@example.com`, password: '!', role: 'ADMIN' }, select: { id: true } })
+    adminId = admin.id
+    const club = await db.growthClub.create({ data: { organizationId: orgId, slug: `clubs-${Date.now()}`, name: 'Club S', summary: 's' }, select: { id: true } })
+    clubId = club.id
+    const memberUser = await db.user.create({ data: { name: 'MemS', email: `mems-${Date.now()}@example.com`, password: '!', role: 'PERSONNEL' }, select: { id: true } })
+    const gm = await db.growthClubMember.create({ data: { clubId, userId: memberUser.id, role: 'MEMBER', status: 'ACTIVE' }, select: { id: true } })
+    membershipId = gm.id
+    const session = await db.growthClubAttendanceSession.create({
+      data: { organizationId: orgId, clubId, createdById: adminId, title: 'Orig Title', sessionDate: new Date(), records: { create: [{ membershipId, status: 'PRESENT' }] } },
+      select: { id: true },
+    })
+    sessionId = session.id
+
+    const { getServerSession } = await import('next-auth')
+    ;(getServerSession as unknown as { mockResolvedValue: (v: unknown) => void }).mockResolvedValue({ user: { id: adminId, organizationId: orgId, role: 'SUPER_ADMIN', actualRole: 'SUPER_ADMIN' } })
+  })
+
+  afterAll(async () => {
+    await db.growthClubAttendanceSession.deleteMany({ where: { organizationId: orgId } })
+    await db.growthClubMember.deleteMany({ where: { clubId } })
+    await db.growthClub.deleteMany({ where: { id: clubId } })
+    await db.user.deleteMany({ where: { organizationId: orgId } }).catch(() => {})
+    await db.organization.deleteMany({ where: { id: orgId } })
+  })
+
+  it('PATCH updates title', async () => {
+    const { PATCH } = await import('../app/api/attendance/sessions/[id]/route')
+    const req = new Request(`http://localhost/api/attendance/sessions/${sessionId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'New Title' }) })
+    const res = await PATCH(req, { params: Promise.resolve({ id: sessionId }) })
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.session.title).toBe('New Title')
+  })
+
+  it('DELETE removes session', async () => {
+    const { DELETE } = await import('../app/api/attendance/sessions/[id]/route')
+    const req = new Request(`http://localhost/api/attendance/sessions/${sessionId}`, { method: 'DELETE' })
+    const res = await DELETE(req, { params: Promise.resolve({ id: sessionId }) })
+    expect(res.status).toBe(200)
+    const found = await db.growthClubAttendanceSession.findUnique({ where: { id: sessionId } })
+    expect(found).toBeNull()
+  })
+})
