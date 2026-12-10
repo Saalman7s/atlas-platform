@@ -8,8 +8,8 @@ import { CalendarDays, Check, ChevronLeft, Clock3, Loader2, RefreshCw, Users, X 
 type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
 type RosterMember = { id: string; role: string; user: { id: string; name: string } }
 type Club = { id: string; name: string; members: RosterMember[] }
-type AttendanceRecord = { id: string; membershipId: string; status: AttendanceStatus; lateMinutes: number | null; note: string | null; membership: { user: { name: string } } }
-type Session = { id: string; clubId: string; title: string; sessionDate: string; version?: number; createdAt: string; club: { name: string }; createdBy: { id: string; name: string }; records: AttendanceRecord[] }
+type AttendanceRecord = { id: string; membershipId: string; status: AttendanceStatus; lateMinutes: number | null; arrivalTime?: string | null; note: string | null; membership: { user: { name: string } } }
+type Session = { id: string; clubId: string; title: string; sessionDate: string; startTime?: string | null; version?: number; createdAt: string; club: { name: string }; createdBy: { id: string; name: string }; records: AttendanceRecord[] }
 type ApiData = { clubs: Club[]; sessions: Session[]; error?: string }
 type ApiError = { error?: string }
 
@@ -205,14 +205,14 @@ export default function AttendancePage() {
     setEditing(session)
     setEditTitle(session.title)
     setEditDate(session.sessionDate.slice(0, 10))
-    setEditStartTime('')
+    setEditStartTime(session.startTime || '')
     const marks: Record<string, AttendanceStatus> = {}
     const late: Record<string, number> = {}
     const arrival: Record<string, string> = {}
     for (const r of session.records) {
       marks[r.membershipId] = r.status as AttendanceStatus
       if (r.lateMinutes) late[r.membershipId] = r.lateMinutes
-      if ((r as { arrivalTime?: string | null }).arrivalTime) arrival[r.membershipId] = (r as { arrivalTime?: string | null }).arrivalTime as string
+      if (r.arrivalTime) arrival[r.membershipId] = r.arrivalTime
     }
     setEditMarks(marks)
     setEditLate(late)
@@ -221,7 +221,7 @@ export default function AttendancePage() {
 
   async function submitEdit() {
     if (!editing) return
-    const roster = club?.members ?? []
+    const roster = (clubs.find((c) => c.id === editing?.clubId)?.members) ?? []
     if (roster.some((m) => !editMarks[m.id])) { setError('وضعیت همهٔ اعضا را مشخص کنید.'); return }
     setSavingEdit(true); setError(''); setNotice('')
     try {
@@ -335,7 +335,7 @@ export default function AttendancePage() {
               <label className="space-y-1 text-sm">ساعت شروع<input type="time" value={editStartTime} onChange={(e) => setEditStartTime(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
             </div>
             <div className="space-y-2">
-              {(club?.members ?? []).map((m) => (
+              {((clubs.find((c) => c.id === editing?.clubId)?.members) ?? []).map((m) => (
                 <div key={m.id} className="flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1"><p className="font-semibold">{m.user.name}</p></div>
                   <div className="flex flex-wrap gap-2">{(['PRESENT','ABSENT','LATE','EXCUSED'] as const).map((s) => <button key={s} type="button" aria-pressed={editMarks[m.id] === s} onClick={() => setEditMarks((c) => ({ ...c, [m.id]: s }))} className={`rounded-lg border px-3 py-1.5 text-sm ${editMarks[m.id] === s ? 'border-primary bg-primary/10 font-bold text-primary' : 'border-border text-muted-foreground'}`}>{labels[s]}</button>)}</div>
