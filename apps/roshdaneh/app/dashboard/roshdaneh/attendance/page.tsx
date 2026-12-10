@@ -62,6 +62,14 @@ export default function AttendancePage() {
     finally { setReportLoading(false) }
   }
 
+  function printReport() {
+    const w = window.open('', '_blank')
+    if (!w) return
+    const rows = reportRows.map((r) => `<tr><td>${r.name}</td><td>${r.clubName}</td><td>${r.total}</td><td>${r.present}</td><td>${r.absent}</td><td>${r.late}</td><td>${r.excused}</td><td>${r.rate}%</td></tr>`).join('')
+    w.document.write(`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>گزارش حضور</title><style>body{font-family:sans-serif;padding:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px;text-align:center}th{background:#eee}</style></head><body><h1>گزارش حضور ۳ ماهه</h1><table><thead><tr><th>نام</th><th>باشگاه</th><th>کل</th><th>حاضر</th><th>غایب</th><th>تأخیر</th><th>موجه</th><th>درصد</th></tr></thead><tbody>${rows}</tbody></table><script>window.print()</script></body></html>`)
+    w.document.close()
+  }
+
   async function exportCsv() {
     setExporting(true)
     try {
@@ -256,7 +264,7 @@ export default function AttendancePage() {
 
           <Card><CardContent className="space-y-3 p-4"><h2 className="font-bold">وارد کردن اعضا از CSV</h2><p className="text-xs text-muted-foreground">هر سطر: نام، ایمیل، تلفن (اختیاری). مثال: علی، ali@example.com، 0912...</p><textarea value={importCsv} onChange={(e) => setImportCsv(e.target.value)} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="علی، ali@example.com، 0912..." /><div className="flex items-center justify-between gap-2"><span className="text-xs text-emerald-600">{importResult}</span><Button size="sm" disabled={importing || !importCsv.trim()} onClick={() => void importMembers()}>{importing ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}وارد کردن</Button></div></CardContent></Card>
 
-          <Card><CardContent className="space-y-3 p-4"><div className="flex items-center justify-between"><h2 className="font-bold">گزارش ۳ ماهه</h2><Button size="sm" variant="outline" disabled={reportLoading} onClick={() => void loadReport()}>{reportLoading ? <Loader2 className="size-4 animate-spin" /> : 'بارگذاری'}</Button></div>
+          <Card><CardContent className="space-y-3 p-4"><div className="flex items-center justify-between"><h2 className="font-bold">گزارش ۳ ماهه</h2><div className="flex gap-2"><Button size="sm" variant="outline" disabled={reportLoading} onClick={() => void loadReport()}>{reportLoading ? <Loader2 className="size-4 animate-spin" /> : 'بارگذاری'}</Button><Button size="sm" variant="outline" disabled={!reportRows.length} onClick={() => printReport()}>چاپ (PDF)</Button></div></div>
             {!reportRows.length ? <p className="text-sm text-muted-foreground">گزارشی بارگذاری نشده است.</p> : <ul className="space-y-1 text-sm">{reportRows.map((r) => <li key={r.membershipId} className="flex items-center justify-between gap-2 border-b py-1 last:border-0"><span>{r.name} · {r.clubName}</span><span className="text-muted-foreground">{r.total} جلسه · {r.rate}% حضور</span></li>)}</ul>}
           </CardContent></Card>
 
