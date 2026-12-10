@@ -33,6 +33,32 @@ export default function AttendancePage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [exportFrom, setExportFrom] = useState('')
+  const [exportTo, setExportTo] = useState('')
+  const [exporting, setExporting] = useState(false)
+
+  async function exportCsv() {
+    setExporting(true)
+    try {
+      const params = new URLSearchParams()
+      if (clubId) params.set('clubId', clubId)
+      if (exportFrom) params.set('from', exportFrom)
+      if (exportTo) params.set('to', exportTo)
+      const res = await fetch(`/api/attendance/export?${params.toString()}`)
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error((b as { error?: string }).error || 'خروجی انجام نشد.') }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `attendance-${clubId || 'all'}.csv`
+      document.body.appendChild(a); a.click(); a.remove()
+      URL.revokeObjectURL(url)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'خروجی انجام نشد.')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -119,7 +145,7 @@ export default function AttendancePage() {
             </div>}
           </CardContent></Card>
 
-          <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-lg font-bold">سوابق ثبت‌شده</h2><span className="text-xs text-muted-foreground">{existingSessions.length} جلسه</span></div>
+          <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">سوابق ثبت‌شده</h2><div className="flex flex-wrap items-center gap-2 text-sm"><input type="date" value={exportFrom} onChange={(e) => setExportFrom(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="از تاریخ" /><input type="date" value={exportTo} onChange={(e) => setExportTo(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="تا تاریخ" /><Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>{exporting ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}خروجی CSV</Button></div></div>
             {!existingSessions.length ? <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">هنوز جلسه‌ای برای این باشگاه ثبت نشده است.</CardContent></Card> : existingSessions.map((session) => {
               const count = (status: AttendanceStatus) => session.records.filter((record) => record.status === status).length
               return <Card key={session.id}><CardContent className="space-y-3 p-4">
