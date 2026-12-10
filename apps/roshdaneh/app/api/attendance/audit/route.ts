@@ -14,5 +14,10 @@ export async function GET(request: Request) {
     orderBy: { createdAt: 'desc' },
     take: limit,
   })
-  return NextResponse.json({ logs })
+  const actorIds = [...new Set(logs.map((log) => log.actorId))]
+  const actors = actorIds.length
+    ? await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } })
+    : []
+  const names = new Map(actors.map((actor) => [actor.id, actor.name]))
+  return NextResponse.json({ logs: logs.map((log) => ({ ...log, actorName: names.get(log.actorId) ?? null })) })
 }

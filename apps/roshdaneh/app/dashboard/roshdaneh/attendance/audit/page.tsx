@@ -1,0 +1,104 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
+import { ChevronLeft, Loader2, RefreshCw, ScrollText } from 'lucide-react'
+
+type Log = {
+  id: string
+  action: string
+  details: Record<string, unknown> | null
+  actorId: string
+  actorName: string | null
+  createdAt: string
+}
+
+const actionLabels: Record<string, string> = {
+  MEMBER_ROLE: 'تغییر نقش عضو',
+  MEMBER_REMOVE: 'حذف عضو',
+  CREATE: 'ثبت جلسه',
+  UPDATE: 'ویرایش جلسه',
+  DELETE: 'حذف جلسه',
+  EXCUSE_APPROVE: 'تأیید عذر',
+  EXCUSE_REJECT: 'رد عذر',
+}
+
+const roleLabels: Record<string, string> = { MEMBER: 'عضو', MANAGER: 'مدیر', OWNER: 'مالک' }
+
+function roleLabel(value: unknown): string {
+  return typeof value === 'string' ? roleLabels[value] ?? value : '؟'
+}
+
+function describe(log: Log): string {
+  const details = log.details ?? {}
+  if (log.action === 'MEMBER_ROLE') {
+    const name = typeof details.userName === 'string' ? details.userName : 'عضو'
+    return `${name}: ${roleLabel(details.fromRole)} ← ${roleLabel(details.toRole)}`
+  }
+  if (log.action === 'MEMBER_REMOVE') {
+    const name = typeof details.userName === 'string' ? details.userName : 'عضو'
+    return `حذف ${name} (${roleLabel(details.role)})`
+  }
+  if (typeof details.title === 'string') return details.title
+  return ''
+}
+
+const faDate = (value: string) => new Date(value).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
+
+export default function AttendanceAuditPage() {
+  const [logs, setLogs] = useState<Log[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await fetch('/api/attendance/audit?limit=100', { cache: 'no-store' })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error((body as { error?: string }).error || 'دریافت گزارش انجام نشد.')
+      setLogs((body as { logs?: Log[] }).logs ?? [])
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'دریافت گزارش انجام نشد.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { void load() }, [load])
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6" dir="rtl">
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link href="/dashboard/roshdaneh/attendance" aria-label="بازگشت" className="text-muted-foreground"><ChevronLeft className="size-5" /></Link>
+          <div><h1 className="text-xl font-black">گزارش تغییرات حضور و غیاب</h1><p className="text-sm text-muted-foreground">تغییر نقش و حذف اعضا، با ثبت‌کننده و زمان</p></div>
+        </div>
+        <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
+      </header>
+
+      {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      {loading ? (
+        <div className="flex justify-center py-16"><Loader2 className="size-7 animate-spin text-primary" /></div>
+      ) : !logs.length ? (
+        <Card><CardContent className="space-y-2 p-6 text-center"><ScrollText className="mx-auto size-8 text-muted-foreground" /><p className="font-bold">هنوز تغییری ثبت نشده است.</p></CardContent></Card>
+      ) : (
+        <Card><CardContent className="space-y-2 p-4">
+          {logs.map((log) => (
+            <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{actionLabels[log.action] ?? log.action}</p>
+                {describe(log) && <p className="text-xs text-muted-foreground">{describe(log)}</p>}
+              </div>
+              <div className="text-left text-xs text-muted-foreground">
+                <p>انجام‌دهنده: {log.actorName ?? log.actorId}</p>
+                <p dir="ltr">{faDate(log.createdAt)}</p>
+              </div>
+            </div>
+          ))}
+        </CardContent></Card>
+      )}
+    </div>
+  )
+}
