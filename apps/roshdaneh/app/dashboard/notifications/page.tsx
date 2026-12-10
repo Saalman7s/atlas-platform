@@ -144,6 +144,22 @@ export default function NotificationsPage() {
     }
   }
 
+  const removePushDevice = async (id: string, label: string) => {
+    if (!window.confirm(`دستگاه «${label}» از فهرست پوش حذف شود؟`)) return
+    try {
+      const res = await fetch('/api/push/subscribe', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      })
+      if (!res.ok) throw new Error('delete failed')
+      await loadPushDevices()
+      setPushStatus('دستگاه از فهرست پوش حذف شد.')
+    } catch {
+      setPushStatus('حذف دستگاه انجام نشد.')
+    }
+  }
+
   const disablePush = async () => {
     try {
       const registration = await navigator.serviceWorker.getRegistration()
@@ -305,7 +321,16 @@ export default function NotificationsPage() {
                   {pushDevices.map((device) => (
                     <li key={device.id} className="flex items-center justify-between gap-2">
                       <span>{device.label}</span>
-                      <span>{new Date(device.createdAt).toLocaleDateString('fa-IR')}</span>
+                      <span className="flex items-center gap-2">
+                        <span>{new Date(device.createdAt).toLocaleDateString('fa-IR')}</span>
+                        <button
+                          onClick={() => removePushDevice(device.id, device.label)}
+                          aria-label={`حذف دستگاه ${device.label}`}
+                          className="text-muted-foreground hover:text-red-500"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </span>
                     </li>
                   ))}
                 </ul>

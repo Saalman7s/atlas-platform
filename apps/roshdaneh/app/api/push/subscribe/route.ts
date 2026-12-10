@@ -108,9 +108,16 @@ export async function DELETE(req: NextRequest) {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await req.json().catch(() => ({}))
+  const id = typeof body?.id === 'string' ? body.id : req.nextUrl.searchParams.get('id')
   const endpoint = typeof body?.endpoint === 'string' ? body.endpoint : ''
-  if (!endpoint) return NextResponse.json({ error: 'endpoint is required' }, { status: 400 })
 
-  await db.pushSubscription.deleteMany({ where: { endpoint, userId: session.user.id } })
+  if (id) {
+    await db.pushSubscription.deleteMany({ where: { id, userId: session.user.id } })
+  } else if (endpoint) {
+    await db.pushSubscription.deleteMany({ where: { endpoint, userId: session.user.id } })
+  } else {
+    return NextResponse.json({ error: 'id or endpoint is required' }, { status: 400 })
+  }
+
   return NextResponse.json({ ok: true })
 }
