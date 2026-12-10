@@ -49,6 +49,9 @@ export default function AttendancePage() {
   const [overdue, setOverdue] = useState<{ id: string; membership: { user: { name: string } }; createdAt: string }[]>([])
   const [reportRows, setReportRows] = useState<{ membershipId: string; name: string; clubName: string; total: number; present: number; absent: number; late: number; excused: number; rate: number }[]>([])
   const [reportLoading, setReportLoading] = useState(false)
+  const [importCsv, setImportCsv] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [importResult, setImportResult] = useState('')
 
   async function loadOverdue() {
     try { const res = await fetch('/api/attendance/excuse-requests/overdue'); if (res.ok) { const b = await res.json(); setOverdue(b.requests ?? []) } } catch {}
@@ -79,6 +82,23 @@ export default function AttendancePage() {
       setError(reason instanceof Error ? reason.message : 'خروجی انجام نشد.')
     } finally {
       setExporting(false)
+    }
+  }
+
+  async function importMembers() {
+    if (!clubId || !importCsv.trim()) { setError('باشگاه و متن CSV را وارد کنید.'); return }
+    setImporting(true); setImportResult('')
+    try {
+      const res = await fetch('/api/attendance/members/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clubId, csv: importCsv }) })
+      const b = await res.json()
+      if (!res.ok) throw new Error(b.error || 'وارد کردن انجام نشد.')
+      setImportResult(`وارد شد: ${b.imported} · تکراری: ${b.skipped}${b.errors?.length ? ' · خطاها: ' + b.errors.join('، ') : ''}`)
+      setImportCsv('')
+      await load()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'وارد کردن انجام نشد.')
+    } finally {
+      setImporting(false)
     }
   }
 
@@ -233,6 +253,8 @@ export default function AttendancePage() {
           </CardContent></Card>
 
           {overdue.length > 0 && <Card><CardContent className="space-y-2 p-4"><h2 className="font-bold">درخواست‌های عذر معوق ({overdue.length})</h2><ul className="space-y-1 text-sm">{overdue.map((r) => <li key={r.id} className="flex items-center justify-between gap-2"><span>{r.membership.user.name}</span><span className="text-xs text-muted-foreground">{new Date(r.createdAt).toLocaleDateString('fa-IR')}</span></li>)}</ul></CardContent></Card>}
+
+          <Card><CardContent className="space-y-3 p-4"><h2 className="font-bold">وارد کردن اعضا از CSV</h2><p className="text-xs text-muted-foreground">هر سطر: نام، ایمیل، تلفن (اختیاری). مثال: علی، ali@example.com، 0912...</p><textarea value={importCsv} onChange={(e) => setImportCsv(e.target.value)} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="علی، ali@example.com، 0912..." /><div className="flex items-center justify-between gap-2"><span className="text-xs text-emerald-600">{importResult}</span><Button size="sm" disabled={importing || !importCsv.trim()} onClick={() => void importMembers()}>{importing ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}وارد کردن</Button></div></CardContent></Card>
 
           <Card><CardContent className="space-y-3 p-4"><div className="flex items-center justify-between"><h2 className="font-bold">گزارش ۳ ماهه</h2><Button size="sm" variant="outline" disabled={reportLoading} onClick={() => void loadReport()}>{reportLoading ? <Loader2 className="size-4 animate-spin" /> : 'بارگذاری'}</Button></div>
             {!reportRows.length ? <p className="text-sm text-muted-foreground">گزارشی بارگذاری نشده است.</p> : <ul className="space-y-1 text-sm">{reportRows.map((r) => <li key={r.membershipId} className="flex items-center justify-between gap-2 border-b py-1 last:border-0"><span>{r.name} · {r.clubName}</span><span className="text-muted-foreground">{r.total} جلسه · {r.rate}% حضور</span></li>)}</ul>}
