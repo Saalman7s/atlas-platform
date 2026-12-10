@@ -23,7 +23,7 @@ describe('attendance analytics', () => {
     const gm = await db.growthClubMember.create({ data: { clubId, userId: memberUser.id, role: 'MEMBER', status: 'ACTIVE' }, select: { id: true } })
     membershipId = gm.id
     await db.growthClubAttendanceSession.create({
-      data: { organizationId: orgId, clubId, createdById: adminId, title: 'S1', sessionDate: new Date(), records: { create: [{ membershipId, status: 'ABSENT' }, { membershipId: membershipId, status: 'ABSENT' }].slice(0, 1) } },
+      data: { organizationId: orgId, clubId, createdById: adminId, title: 'S1', sessionDate: new Date(), records: { create: [{ membershipId, status: 'ABSENT' }] } },
     })
     // 3 absences for at-risk
     for (let i = 0; i < 2; i++) {
