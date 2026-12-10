@@ -36,6 +36,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     data.sessionDate = date
   }
   if (value.records) {
+    const roster = await db.growthClubMember.findMany({ where: { clubId: session.clubId, status: 'ACTIVE' }, select: { id: true } })
+    const allowed = new Set(roster.map((m) => m.id))
+    if (roster.length !== value.records.length || value.records.some((r) => !allowed.has(r.membershipId))) {
+      return NextResponse.json({ error: 'فهرست اعضا تغییر کرده است؛ فهرست را تازه‌سازی کنید و همهٔ اعضای فعال را ثبت کنید.' }, { status: 409 })
+    }
     // Replace records: delete existing, create new
     await db.growthClubAttendanceRecord.deleteMany({ where: { sessionId: id } })
     data.records = { create: value.records.map((r) => ({ membershipId: r.membershipId, status: r.status, lateMinutes: r.status === 'LATE' ? r.lateMinutes ?? null : null, note: r.note || null })) }
