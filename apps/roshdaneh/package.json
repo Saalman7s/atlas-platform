@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "pretest": "cd ../../packages/core/database && ../../../node_modules/.bin/prisma generate --config prisma.config.roshdaneh.ts",
     "db:seed": "tsx ../../packages/core/database/prisma/roshdaneh/seed.ts"
   },
   "dependencies": {
