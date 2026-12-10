@@ -17,7 +17,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const club = await db.club.findUnique({
       where: { id },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        about: true,
+        city: true,
+        logoUrl: true,
+        logoMime: true,
+        managerId: true,
         manager: { select: { id: true, displayName: true, username: true } },
         memberships: {
           include: { user: { select: { id: true, username: true, displayName: true, avatarUrl: true } } },
@@ -35,7 +42,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
     if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
 
+    const canManage = canManageClub(viewer, club)
     const myMembership = club.memberships.find((m) => m.userId === viewer.id)
+    const visibleMembers = canManage ? club.memberships : club.memberships.filter((m) => m.status === 'approved')
 
     return NextResponse.json({
       club: {
@@ -43,14 +52,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         name: club.name,
         about: club.about,
         city: club.city,
-        logoUrl: club.logoUrl,
+        logoUrl: club.logoMime ? `/api/clubs/${club.id}/logo` : club.logoUrl,
         managerId: club.managerId,
         managerName: club.manager?.displayName ?? club.manager?.username ?? null,
         myStatus: myMembership?.status ?? null,
-        canManage: canManageClub(viewer, club),
+        canManage,
         memberCount: club.memberships.filter((m) => m.status === 'approved').length,
         postCount: club.posts.length,
-        members: club.memberships.map((m) => ({
+        members: visibleMembers.map((m) => ({
           userId: m.userId,
           username: m.user.username,
           displayName: m.user.displayName,
@@ -101,7 +110,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!canManageClub(viewer, club)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
 
   const body = await req.json().catch(() => ({}))
-  const data: { name?: string; about?: string | null; city?: string | null; logoUrl?: string | null; managerId?: string | null } = {}
+  const data: {
+    name?: string
+    about?: string | null
+    city?: string | null
+    logoUrl?: string | null
+    logoData?: null
+    logoMime?: null
+    managerId?: string | null
+  } = {}
 
   if (typeof body.name === 'string') {
     const name = cleanText(body.name, 100)
@@ -113,6 +130,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if ('logoUrl' in body) {
     const logo = typeof body.logoUrl === 'string' ? body.logoUrl : ''
     data.logoUrl = logo ? logo.slice(0, 900_000) : null
+    data.logoData = null
+    data.logoMime = null
   }
   if ('managerId' in body) {
     if (!viewer.isSuperuser && club.managerId !== viewer.id) {
@@ -122,5 +141,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const updated = await db.club.update({ where: { id }, data })
-  return NextResponse.json({ club: { id: updated.id, name: updated.name, about: updated.about, city: updated.city, logoUrl: updated.logoUrl, managerId: updated.managerId } })
+  return NextResponse.json({
+    club: {
+      id: updated.id,
+      name: updated.name,
+      about: updated.about,
+      city: updated.city,
+      logoUrl: updated.logoMime ? `/api/clubs/${updated.id}/logo` : updated.logoUrl,
+      managerId: updated.managerId,
+    },
+  })
 }

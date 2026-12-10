@@ -10,7 +10,14 @@ export async function GET() {
     const [clubs, memberships] = await Promise.all([
       db.club.findMany({
         orderBy: { sortOrder: 'asc' },
-        include: {
+        select: {
+          id: true,
+          name: true,
+          about: true,
+          city: true,
+          logoUrl: true,
+          logoMime: true,
+          managerId: true,
           _count: { select: { posts: true, units: true, challenges: true } },
           memberships: { where: { status: 'approved' }, select: { userId: true } },
           manager: { select: { displayName: true, username: true } },
@@ -27,7 +34,7 @@ export async function GET() {
         name: c.name,
         about: c.about,
         city: c.city,
-        logoUrl: c.logoUrl,
+        logoUrl: c.logoMime ? `/api/clubs/${c.id}/logo` : c.logoUrl,
         managerName: c.manager?.displayName ?? c.manager?.username ?? null,
         memberCount: c.memberships.length,
         postCount: c._count.posts,
