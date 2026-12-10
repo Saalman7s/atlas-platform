@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { signOut, useSession } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
@@ -45,6 +46,31 @@ export function RoshdanehAppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { data: session } = useSession()
   const name = session?.user?.name || 'حساب من'
+  const [unread, setUnread] = useState(0)
+
+  useEffect(() => {
+    if (!session?.user) return
+    let alive = true
+    const load = async () => {
+      try {
+        const res = await fetch('/api/notifications')
+        if (!res.ok) return
+        const data = await res.json()
+        if (alive && typeof data?.unreadCount === 'number') setUnread(data.unreadCount)
+      } catch {
+        // ignore network errors; the next poll retries
+      }
+    }
+    load()
+    const timer = setInterval(load, 60_000)
+    const onChange = () => load()
+    window.addEventListener('notifications:changed', onChange)
+    return () => {
+      alive = false
+      clearInterval(timer)
+      window.removeEventListener('notifications:changed', onChange)
+    }
+  }, [session?.user])
 
   // صفحه‌های میزبان پوستهٔ کامل خودشان را دارند؛ پوستهٔ رشدانه نباید دوباره دورشان بنشیند
   // (وگرنه دو منو و دو سرصفحه روی هم می‌افتد).
@@ -112,9 +138,14 @@ export function RoshdanehAppShell({ children }: { children: React.ReactNode }) {
         <div className="hidden text-sm text-muted-foreground lg:block">
           رشدانه <span className="px-1 text-border">/</span> {navigation.flatMap((group) => group.items).find((item) => isActive(pathname, item.href))?.label ?? 'پیشخوان'}
         </div>
-        <Link href="/dashboard/notifications" aria-label="اعلان‌ها" className="flex items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+        <Link href="/dashboard/notifications" aria-label="اعلان‌ها" className="relative flex items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
           <Bell className="size-4" aria-hidden="true" />
           اعلان‌ها
+          {unread > 0 && (
+            <span className="absolute -left-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+              {unread > 99 ? '99+' : unread}
+            </span>
+          )}
         </Link>
       </header>
 

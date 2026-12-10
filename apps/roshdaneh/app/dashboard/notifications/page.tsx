@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
-import { Bell, ChevronLeft, Check, Trash2, Loader2 } from 'lucide-react'
+import { Bell, ChevronLeft, Check, Trash2, Loader2, UserPlus } from 'lucide-react'
 
 interface Notification {
   id: string
@@ -11,6 +11,7 @@ interface Notification {
   title: string | null
   body?: string
   snippet?: string | null
+  clubId?: string | null
   isRead: boolean
   createdAt: string
 }
@@ -36,6 +37,7 @@ const typeColor = (type: string) => {
   if (type === 'comment' || type === 'comment_like') return 'bg-blue-500/10 text-blue-500'
   if (type === 'follow') return 'bg-emerald-500/10 text-emerald-500'
   if (type === 'message') return 'bg-cyan-500/10 text-cyan-500'
+  if (type === 'club_request') return 'bg-violet-500/10 text-violet-500'
   return 'bg-amber-500/10 text-amber-500'
 }
 
@@ -87,12 +89,20 @@ export default function NotificationsPage() {
     fetchNotifs()
   }, [])
 
-  const markRead = (id: string) => {
-    setNotifs((n) => n.map((x) => (x.id === id ? { ...x, isRead: true } : x)))
+  const refreshBadge = () => {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('notifications:changed'))
   }
 
-  const markAllRead = () => {
+  const markRead = async (id: string) => {
+    setNotifs((n) => n.map((x) => (x.id === id ? { ...x, isRead: true } : x)))
+    await fetch('/api/notifications', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => {})
+    refreshBadge()
+  }
+
+  const markAllRead = async () => {
     setNotifs((n) => n.map((x) => ({ ...x, isRead: true })))
+    await fetch('/api/notifications', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ all: true }) }).catch(() => {})
+    refreshBadge()
   }
 
   const remove = (id: string) => {
@@ -153,35 +163,47 @@ export default function NotificationsPage() {
           )}
 
           <div className="space-y-2">
-            {notifs.map((n) => (
-              <Card key={n.id} className={!n.isRead ? 'border-primary/50' : ''}>
-                <CardContent className="flex items-start gap-3 p-4">
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${typeColor(n.type)}`}>
-                    <Bell className="h-5 w-5" />
+            {notifs.map((n) => {
+              const href = n.type === 'club_request' && n.clubId ? `/dashboard/roshdaneh/clubs/${n.clubId}` : null
+              const content = (
+                <>
+                  <div className="flex items-center gap-2">
+                    <p className={`font-bold text-sm ${!n.isRead ? 'text-foreground' : 'text-muted-foreground'}`}>
+                      {n.type === 'club_request' ? 'درخواست عضویت جدید' : n.title || n.type}
+                    </p>
+                    {!n.isRead && <span className="h-2 w-2 rounded-full bg-red-500" />}
                   </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className={`font-bold text-sm ${!n.isRead ? 'text-foreground' : 'text-muted-foreground'}`}>
-                        {n.title || n.type}
-                      </p>
-                      {!n.isRead && <span className="h-2 w-2 rounded-full bg-red-500" />}
+                  <p className="text-xs text-muted-foreground">{notifBody(n)}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{timeAgo(n.createdAt)}</p>
+                </>
+              )
+              return (
+                <Card key={n.id} className={!n.isRead ? 'border-primary/50' : ''}>
+                  <CardContent className="flex items-start gap-3 p-4">
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${typeColor(n.type)}`}>
+                      {n.type === 'club_request' ? <UserPlus className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
                     </div>
-                    <p className="text-xs text-muted-foreground">{notifBody(n)}</p>
-                    <p className="text-xs text-muted-foreground mt-1">{timeAgo(n.createdAt)}</p>
-                  </div>
-                  <div className="flex gap-1">
-                    {!n.isRead && (
-                      <button onClick={() => markRead(n.id)} className="p-1 text-muted-foreground hover:text-primary">
-                        <Check className="h-4 w-4" />
-                      </button>
+                    {href ? (
+                      <Link href={href} className="flex-1 rounded-lg hover:opacity-80">
+                        {content}
+                      </Link>
+                    ) : (
+                      <div className="flex-1">{content}</div>
                     )}
-                    <button onClick={() => remove(n.id)} className="p-1 text-muted-foreground hover:text-red-500">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                    <div className="flex gap-1">
+                      {!n.isRead && (
+                        <button onClick={() => markRead(n.id)} className="p-1 text-muted-foreground hover:text-primary">
+                          <Check className="h-4 w-4" />
+                        </button>
+                      )}
+                      <button onClick={() => remove(n.id)} className="p-1 text-muted-foreground hover:text-red-500">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
             {notifs.length === 0 && (
               <Card>
                 <CardContent className="p-6 text-center text-sm text-muted-foreground">

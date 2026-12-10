@@ -11,7 +11,32 @@ export async function GET() {
     orderBy: { createdAt: 'desc' },
     take: 50,
   })
-  return NextResponse.json({ notifications })
+  const unreadCount = await db.notification.count({ where: { userId: session.user.id, readAt: null } })
+  return NextResponse.json({
+    notifications: notifications.map((n) => ({ ...n, isRead: n.readAt !== null })),
+    unreadCount,
+  })
+}
+
+export async function PATCH(req: NextRequest) {
+  const session = await getServerSession(authOptions)
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const body = await req.json().catch(() => ({}))
+  if (body.all === true) {
+    await db.notification.updateMany({
+      where: { userId: session.user.id, readAt: null },
+      data: { readAt: new Date() },
+    })
+  } else if (typeof body.id === 'string') {
+    await db.notification.updateMany({
+      where: { id: body.id, userId: session.user.id },
+      data: { readAt: new Date() },
+    })
+  }
+
+  const unreadCount = await db.notification.count({ where: { userId: session.user.id, readAt: null } })
+  return NextResponse.json({ ok: true, unreadCount })
 }
 
 export async function POST(req: NextRequest) {
