@@ -59,12 +59,15 @@ export default function CoachesPage() {
 
   const addCoach = async () => {
     if (!newName.trim() || !newUsername.trim()) return
-    await fetch('/api/admin/users', {
+    const target = allUsers.find((u) => u.username === newUsername.trim())
+    if (!target) { alert('کاربری با این نام کاربری یافت نشد.'); return }
+    const res = await fetch('/api/admin/users', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: newUsername, role: 'coach' }),
+      body: JSON.stringify({ id: target.id, role: 'coach' }),
     })
-    setCoaches((c) => [...c, { id: Date.now().toString(), name: newName.trim(), username: newUsername.trim(), cohorts: [], active: true, recipients: [] }])
+    if (!res.ok) { alert('ثبت نقش مربی انجام نشد.'); return }
+    setCoaches((c) => [...c, { id: target.id, name: target.displayName ?? target.username, username: target.username, cohorts: [], active: true, recipients: [] }])
     setNewName(''); setNewUsername(''); setShowAdd(false)
   }
 

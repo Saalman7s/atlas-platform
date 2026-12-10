@@ -32,24 +32,42 @@ export function attendanceRecipientsOf(profileData: unknown): string[] {
   return value.filter((x): x is string => typeof x === 'string')
 }
 
-// Bridge a bonyad user to the matching roshdaneh user by email (case-insensitive)
-// or phone. Returns null (and logs) when no match exists.
-export async function findRoshdanehUser(creator: { email?: string | null; phone?: string | null }) {
+// Bridge a bonyad (hosting) user to the matching roshdaneh user. First checks
+// the UserIdentityMap table (durable mapping); on miss, falls back to
+// case-insensitive email then phone, and stores a new mapping for next time.
+export async function findRoshdanehUser(bonyadUserId: string, creator: { email?: string | null; phone?: string | null }) {
   const roshdanehDb = (await import('@/lib/db')).db
+
+  // 1. Durable mapping
+  const mapped = await roshdanehDb.userIdentityMap.findUnique({ where: { bonyadUserId }, select: { roshdanehUserId: true } })
+  if (mapped) {
+    const user = await roshdanehDb.user.findUnique({ where: { id: mapped.roshdanehUserId }, select: { id: true, profileData: true } })
+    if (user) return user
+  }
+
+  // 2. Fallback: email (case-insensitive) then phone
+  let user = null
   if (creator.email) {
-    const byEmail = await roshdanehDb.user.findFirst({
-      where: { email: { equals: creator.email, mode: 'insensitive' } },
-      select: { id: true, profileData: true },
-    })
-    if (byEmail) return byEmail
+    user = await roshdanehDb.user.findFirst({ where: { email: { equals: creator.email, mode: 'insensitive' } }, select: { id: true, profileData: true } })
   }
-  if (creator.phone) {
-    const byPhone = await roshdanehDb.user.findFirst({
-      where: { phone: creator.phone },
-      select: { id: true, profileData: true },
-    })
-    if (byPhone) return byPhone
+  if (!user && creator.phone) {
+    user = await roshdanehDb.user.findFirst({ where: { phone: creator.phone }, select: { id: true, profileData: true } })
   }
-  console.warn('[attendance] no roshdaneh user matched for creator', { email: creator.email ?? null, phone: creator.phone ?? null })
+
+  if (user) {
+    // Store mapping for future lookups (best-effort)
+    try {
+      await roshdanehDb.userIdentityMap.upsert({
+        where: { bonyadUserId },
+        update: { roshdanehUserId: user.id },
+        create: { bonyadUserId, roshdanehUserId: user.id },
+      })
+    } catch (e) {
+      console.warn('[attendance] failed to store user mapping', e instanceof Error ? e.message : e)
+    }
+    return user
+  }
+
+  console.warn('[attendance] no roshdaneh user matched for bonyad user', { bonyadUserId, email: creator.email ?? null, phone: creator.phone ?? null })
   return null
 }

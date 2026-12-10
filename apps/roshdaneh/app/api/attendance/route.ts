@@ -113,7 +113,7 @@ export async function POST(request: Request) {
         const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, phone: true } })
         if (creator) {
           const { findRoshdanehUser } = await import('@/lib/attendance-bot')
-          const roshdanehUser = await findRoshdanehUser(creator)
+          const roshdanehUser = await findRoshdanehUser(scope.userId, creator)
           if (roshdanehUser) {
             const roshdanehDb = (await import('@/lib/db')).db
             const { attendanceRecipientsOf, ensureAttendanceBot } = await import('@/lib/attendance-bot')
@@ -144,7 +144,7 @@ export async function POST(request: Request) {
       const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, phone: true, name: true } })
       if (creator) {
         const { findRoshdanehUser } = await import('@/lib/attendance-bot')
-        const roshdanehUser = await findRoshdanehUser(creator)
+        const roshdanehUser = await findRoshdanehUser(scope.userId, creator)
         if (roshdanehUser) {
           const roshdanehDb = (await import('@/lib/db')).db
           const { ensureAttendanceBot, attendanceRecipientsOf } = await import('@/lib/attendance-bot')
