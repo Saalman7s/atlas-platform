@@ -63,6 +63,7 @@ export default function AttendancePage() {
   const [canCreateClub, setCanCreateClub] = useState(false)
   const [newMemberPhone, setNewMemberPhone] = useState('')
   const [addingMember, setAddingMember] = useState(false)
+  const [memberBusy, setMemberBusy] = useState<string | null>(null)
 
   async function createClub() {
     if (!newClubName.trim()) return
@@ -95,6 +96,39 @@ export default function AttendancePage() {
       setError(reason instanceof Error ? reason.message : 'افزودن عضو انجام نشد.')
     } finally {
       setAddingMember(false)
+    }
+  }
+
+  async function changeMemberRole(memberId: string, role: string) {
+    if (!clubId) return
+    setMemberBusy(memberId); setError(''); setNotice('')
+    try {
+      const res = await fetch(`/api/attendance/clubs/${clubId}/members/${memberId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }) })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error((body as { error?: string }).error || 'تغییر نقش انجام نشد.')
+      setNotice('نقش عضو تغییر کرد.')
+      await load()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تغییر نقش انجام نشد.')
+      await load()
+    } finally {
+      setMemberBusy(null)
+    }
+  }
+
+  async function removeMember(memberId: string, name: string) {
+    if (!clubId || !window.confirm(`حذف «${name}» از باشگاه؟`)) return
+    setMemberBusy(memberId); setError(''); setNotice('')
+    try {
+      const res = await fetch(`/api/attendance/clubs/${clubId}/members/${memberId}`, { method: 'DELETE' })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error((body as { error?: string }).error || 'حذف عضو انجام نشد.')
+      setNotice(`عضو «${name}» از باشگاه حذف شد.`)
+      await load()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'حذف عضو انجام نشد.')
+    } finally {
+      setMemberBusy(null)
     }
   }
 
@@ -329,6 +363,7 @@ export default function AttendancePage() {
 
       {canCreateClub && <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><label className="min-w-[200px] flex-1 space-y-1 text-sm">نام باشگاه جدید<input value={newClubName} onChange={(e) => setNewClubName(e.target.value)} placeholder="مثلاً باشگاه رشد" className="h-10 w-full rounded-md border bg-background px-3" /></label><Button size="sm" disabled={creatingClub || !newClubName.trim()} onClick={() => void createClub()}>{creatingClub ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}ایجاد باشگاه</Button></CardContent></Card>}
       {club && <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><label className="min-w-[200px] flex-1 space-y-1 text-sm">افزودن عضو به «{club.name}»<input type="tel" dir="ltr" value={newMemberPhone} onChange={(e) => setNewMemberPhone(e.target.value)} placeholder="09123456789" className="h-10 w-full rounded-md border bg-background px-3 text-left" /></label><Button size="sm" disabled={addingMember || !newMemberPhone.trim()} onClick={() => void addMember()}>{addingMember ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}افزودن عضو</Button></CardContent></Card>}
+      {club && <Card><CardContent className="space-y-3 p-4"><h2 className="font-bold">مدیریت اعضای «{club.name}»</h2><ul className="space-y-2">{club.members.map((m) => <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><span className="font-semibold">{m.user.name}</span><div className="flex items-center gap-2"><select aria-label={`نقش ${m.user.name}`} value={m.role} disabled={memberBusy === m.id} onChange={(e) => void changeMemberRole(m.id, e.target.value)} className="h-9 rounded-md border bg-background px-2"><option value="MEMBER">عضو</option><option value="MANAGER">مدیر</option><option value="OWNER">مالک</option></select><Button size="sm" variant="outline" disabled={memberBusy === m.id} onClick={() => void removeMember(m.id, m.user.name)}>{memberBusy === m.id ? <Loader2 className="size-4 animate-spin" /> : 'حذف'}</Button></div></li>)}</ul></CardContent></Card>}
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
       {pendingClubs.length > 0 && <div className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700"><p className="font-bold">باشگاه‌های بدون ثبت امروز:</p><ul className="mt-1 list-disc pr-5">{pendingClubs.map((c) => <li key={c.id}>{c.name}</li>)}</ul></div>}
