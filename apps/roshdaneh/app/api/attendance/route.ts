@@ -2,6 +2,7 @@ import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { logAttendanceAudit } from '@/lib/attendance-audit'
 
 const recordSchema = z.object({
   membershipId: z.string().min(1).max(100),
@@ -89,6 +90,8 @@ export async function POST(request: Request) {
       },
       select: { id: true, title: true, sessionDate: true },
     })
+
+    void logAttendanceAudit({ organizationId: scope.organizationId, clubId: club.id, sessionId: session.id, actorId: scope.userId, action: 'CREATE', details: { title: value.title, sessionDate: value.sessionDate, counts: value.records.reduce<Record<string, number>>((a, r) => ({ ...a, [r.status]: (a[r.status] || 0) + 1 }), {}) } })
 
     const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, phone: true } })
     const roshdanehUser = creator ? await (async () => { const { findRoshdanehUser } = await import('@/lib/attendance-bot'); return findRoshdanehUser(scope.userId, creator) })() : null

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
+import { logAttendanceAudit } from '@/lib/attendance-audit'
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const scope = await getClubScope()
@@ -34,5 +35,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     })
   }
 
+  void logAttendanceAudit({ organizationId: excuse.organizationId, clubId: excuse.clubId, sessionId: excuse.sessionId, actorId: scope.userId, action: action === 'approve' ? 'EXCUSE_APPROVE' : 'EXCUSE_REJECT', details: { requestId: id, reviewNote } })
   return NextResponse.json({ request: updated })
 }

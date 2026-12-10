@@ -2,6 +2,7 @@ import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { logAttendanceAudit } from '@/lib/attendance-audit'
 
 const recordSchema = z.object({
   membershipId: z.string().min(1).max(100),
@@ -47,6 +48,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   const updated = await db.growthClubAttendanceSession.update({ where: { id }, data, select: { id: true, title: true, sessionDate: true } })
+  void logAttendanceAudit({ organizationId: session.organizationId, clubId: session.clubId, sessionId: id, actorId: scope.userId, action: 'UPDATE', details: { fields: Object.keys(data) } })
   return NextResponse.json({ session: updated })
 }
 
@@ -58,5 +60,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   if (!session || session.organizationId !== scope.organizationId) return NextResponse.json({ error: 'جلسه پیدا نشد.' }, { status: 404 })
   if (!await canManageClub(scope.userId, scope.organizationId, session.clubId, scope.role)) return NextResponse.json({ error: 'فقط مدیر یا مالک باشگاه می‌تواند حذف کند.' }, { status: 403 })
   await db.growthClubAttendanceSession.delete({ where: { id } })
+  void logAttendanceAudit({ organizationId: session.organizationId, clubId: session.clubId, sessionId: id, actorId: scope.userId, action: 'DELETE' })
   return NextResponse.json({ ok: true })
 }
