@@ -61,6 +61,8 @@ export default function AttendancePage() {
   const [newClubName, setNewClubName] = useState('')
   const [creatingClub, setCreatingClub] = useState(false)
   const [canCreateClub, setCanCreateClub] = useState(false)
+  const [newMemberPhone, setNewMemberPhone] = useState('')
+  const [addingMember, setAddingMember] = useState(false)
 
   async function createClub() {
     if (!newClubName.trim()) return
@@ -76,6 +78,23 @@ export default function AttendancePage() {
       setError(reason instanceof Error ? reason.message : 'ایجاد باشگاه انجام نشد.')
     } finally {
       setCreatingClub(false)
+    }
+  }
+
+  async function addMember() {
+    if (!clubId || !newMemberPhone.trim()) return
+    setAddingMember(true); setError(''); setNotice('')
+    try {
+      const res = await fetch(`/api/attendance/clubs/${clubId}/members`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: newMemberPhone.trim() }) })
+      const body = await res.json().catch(() => ({})) as { error?: string; member?: { user?: { name?: string } } }
+      if (!res.ok) throw new Error(body.error || 'افزودن عضو انجام نشد.')
+      setNotice(`عضو «${body.member?.user?.name ?? ''}» به باشگاه افزوده شد.`)
+      setNewMemberPhone('')
+      await load()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'افزودن عضو انجام نشد.')
+    } finally {
+      setAddingMember(false)
     }
   }
 
@@ -309,6 +328,7 @@ export default function AttendancePage() {
       </header>
 
       {canCreateClub && <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><label className="min-w-[200px] flex-1 space-y-1 text-sm">نام باشگاه جدید<input value={newClubName} onChange={(e) => setNewClubName(e.target.value)} placeholder="مثلاً باشگاه رشد" className="h-10 w-full rounded-md border bg-background px-3" /></label><Button size="sm" disabled={creatingClub || !newClubName.trim()} onClick={() => void createClub()}>{creatingClub ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}ایجاد باشگاه</Button></CardContent></Card>}
+      {canCreateClub && club && <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><label className="min-w-[200px] flex-1 space-y-1 text-sm">افزودن عضو به «{club.name}»<input type="tel" dir="ltr" value={newMemberPhone} onChange={(e) => setNewMemberPhone(e.target.value)} placeholder="09123456789" className="h-10 w-full rounded-md border bg-background px-3 text-left" /></label><Button size="sm" disabled={addingMember || !newMemberPhone.trim()} onClick={() => void addMember()}>{addingMember ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}افزودن عضو</Button></CardContent></Card>}
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
       {pendingClubs.length > 0 && <div className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700"><p className="font-bold">باشگاه‌های بدون ثبت امروز:</p><ul className="mt-1 list-disc pr-5">{pendingClubs.map((c) => <li key={c.id}>{c.name}</li>)}</ul></div>}
