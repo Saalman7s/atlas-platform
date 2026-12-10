@@ -53,14 +53,11 @@ export async function queuePushToUsers(userIds: string[], message: ClubPushMessa
     }
 
     const cap = userDailyCap()
-    const allowed = subscriptions.filter((item) => {
-      const count = userCounts.get(item.userId) ?? 0
-      if (count >= cap) {
-        console.warn('[push] daily user cap reached', { userId: item.userId, count })
-        return false
-      }
-      return true
-    })
+    const overCapUsers = targetUserIds.filter((userId) => (userCounts.get(userId) ?? 0) >= cap)
+    if (overCapUsers.length > 0) {
+      console.warn('[push] daily user cap reached', { users: overCapUsers.length, cap })
+    }
+    const allowed = subscriptions.filter((item) => (userCounts.get(item.userId) ?? 0) < cap)
     if (allowed.length === 0) return
 
     const batchId = crypto.randomUUID()

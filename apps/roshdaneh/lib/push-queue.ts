@@ -5,34 +5,22 @@ import { pushEndpointHost, sendWebPush } from '@/lib/web-push'
 // Delays between retries: 10s, 1m, 5m, 30m, 2h.
 const RETRY_DELAYS_MS = [10_000, 60_000, 5 * 60_000, 30 * 60_000, 2 * 60 * 60_000]
 
-type Job = {
-  id: string
-  endpoint: string
-  p256dh: string
-  auth: string
-  title: string
-  body: string
-  url: string | null
-  attempts: number
-  maxAttempts: number
-}
-
-async function processJob(job: Job) {
+async function processJob(id: string) {
   // Claim with a fresh token, then re-read by that token to prove ownership.
   const token = crypto.randomUUID()
   const claimed = await db.pushJob.updateMany({
-    where: { id: job.id, status: 'pending' },
+    where: { id, status: 'pending' },
     data: { status: 'processing', lockToken: token, lockedAt: new Date() },
   })
   if (claimed.count === 0) return
 
   const locked = await db.pushJob.findFirst({
-    where: { id: job.id, lockToken: token, status: 'processing' },
+    where: { id, lockToken: token, status: 'processing' },
     select: { endpoint: true, p256dh: true, auth: true, title: true, body: true, url: true, attempts: true, maxAttempts: true },
   })
   if (!locked) return
 
-  const guard = { id: job.id, lockToken: token }
+  const guard = { id, lockToken: token }
   const host = pushEndpointHost(locked.endpoint)
   const result = await sendWebPush(
     { endpoint: locked.endpoint, p256dh: locked.p256dh, auth: locked.auth },
@@ -95,8 +83,12 @@ let lastCleanupAt = 0
 
 async function drain() {
   // Release jobs whose worker died, but only after the lock expires.
+  // Also recover processing jobs with no lock timestamp (stuck rows).
   await db.pushJob.updateMany({
-    where: { status: 'processing', lockedAt: { lt: new Date(Date.now() - 2 * 60_000) } },
+    where: {
+      status: 'processing',
+      OR: [{ lockedAt: null }, { lockedAt: { lt: new Date(Date.now() - 2 * 60_000) } }],
+    },
     data: { status: 'pending', lockedAt: null, lockToken: null },
   })
 
@@ -104,21 +96,15 @@ async function drain() {
     where: { status: 'pending', nextAttemptAt: { lte: new Date() } },
     orderBy: { nextAttemptAt: 'asc' },
     take: 20,
-    select: {
-      id: true,
-      endpoint: true,
-      p256dh: true,
-      auth: true,
-      title: true,
-      body: true,
-      url: true,
-      attempts: true,
-      maxAttempts: true,
-    },
+    select: { id: true },
   })
 
   for (const job of jobs) {
-    await processJob(job)
+    try {
+      await processJob(job.id)
+    } catch (error) {
+      console.error('[push] job processing failed', job.id, error instanceof Error ? error.message : error)
+    }
   }
 
   if (Date.now() - lastCleanupAt > 60 * 60_000) {
