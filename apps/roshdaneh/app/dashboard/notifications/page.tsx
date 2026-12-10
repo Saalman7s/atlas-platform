@@ -63,6 +63,8 @@ export default function NotificationsPage() {
   const [pushTesting, setPushTesting] = useState(false)
   type PushDevice = { id: string; label: string; createdAt: string }
   const [pushDevices, setPushDevices] = useState<PushDevice[] | null>(null)
+  type PushJobSummary = { summary: Record<string, number>; recent: Array<{ id: string; status: string; attempts: number; lastError: string | null; host: string; createdAt: string; userId: string }> }
+  const [pushJobs, setPushJobs] = useState<PushJobSummary | null>(null)
 
   const loadPushDevices = async () => {
     try {
@@ -211,6 +213,10 @@ export default function NotificationsPage() {
   }, [])
 
   useEffect(() => {
+    fetch('/api/push/jobs').then((r) => r.ok ? r.json() : null).then((d) => { if (d) setPushJobs(d) }).catch(() => {})
+  }, [])
+
+  useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return
     navigator.serviceWorker
       .getRegistration()
@@ -343,6 +349,26 @@ export default function NotificationsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {pushJobs && (
+        <Card>
+          <CardContent className="space-y-2 p-4">
+            <p className="font-bold text-sm">وضعیت صف پوش (ادمین)</p>
+            <p className="text-xs text-muted-foreground">
+              {Object.entries(pushJobs.summary).map(([k, v]) => `${k}: ${v}`).join(' · ') || 'خالی'}
+            </p>
+            {pushJobs.recent.filter((j) => j.status === 'failed').length > 0 && (
+              <ul className="text-xs space-y-1 mt-2">
+                {pushJobs.recent.filter((j) => j.status === 'failed').slice(0, 5).map((j) => (
+                  <li key={j.id} className="text-red-500">
+                    {j.host} · {j.attempts} تلاش · {j.lastError || 'بدون خطا'}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {!loading && !error && (
         <>
