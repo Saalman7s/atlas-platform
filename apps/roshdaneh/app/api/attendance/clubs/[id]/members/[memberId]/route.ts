@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/bonyad/lib/db'
 import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
+import { logAttendanceAudit } from '@/lib/attendance-audit'
 
 const ROLES = ['MEMBER', 'MANAGER', 'OWNER'] as const
 
@@ -17,7 +18,7 @@ async function loadMember(params: Promise<{ id: string; memberId: string }>) {
 
   const member = await db.growthClubMember.findFirst({
     where: { id: memberId, clubId: club.id },
-    select: { id: true, role: true, status: true },
+    select: { id: true, userId: true, role: true, status: true, user: { select: { name: true } } },
   })
   if (!member) return { error: NextResponse.json({ error: 'عضو در این باشگاه پیدا نشد.' }, { status: 404 }) }
 
@@ -52,6 +53,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     data: { role },
     select: { id: true, role: true, user: { select: { id: true, name: true } } },
   })
+  void logAttendanceAudit({
+    organizationId: scope.organizationId, clubId: club.id, actorId: scope.userId, action: 'MEMBER_ROLE',
+    details: { memberId: member.id, userId: member.userId, userName: member.user.name, fromRole: member.role, toRole: role },
+  })
   return NextResponse.json({ member: updated })
 }
 
@@ -69,5 +74,9 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   }
 
   await db.growthClubMember.update({ where: { id: member.id }, data: { status: 'INACTIVE' } })
+  void logAttendanceAudit({
+    organizationId: scope.organizationId, clubId: club.id, actorId: scope.userId, action: 'MEMBER_REMOVE',
+    details: { memberId: member.id, userId: member.userId, userName: member.user.name, role: member.role },
+  })
   return NextResponse.json({ ok: true })
 }
