@@ -5,10 +5,8 @@ import { startPushWorker } from '@/lib/push-queue'
 
 const DAY_MS = 24 * 60 * 60_000
 
-function numberFromEnv(name: string, fallback: number) {
-  const value = Number(process.env[name])
-  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback
-}
+import { numberFromEnv } from './push-config'
+export { numberFromEnv }
 
 const userDailyCap = () => numberFromEnv('PUSH_DAILY_CAP_USER', 20)
 const clubDailyCap = () => numberFromEnv('PUSH_DAILY_CAP_CLUB', 200)

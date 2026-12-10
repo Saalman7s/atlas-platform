@@ -2,8 +2,8 @@ import crypto from 'crypto'
 import { db } from '@/lib/db'
 import { pushEndpointHost, sendWebPush } from '@/lib/web-push'
 
-// Delays between retries: 10s, 1m, 5m, 30m, 2h.
-const RETRY_DELAYS_MS = [10_000, 60_000, 5 * 60_000, 30 * 60_000, 2 * 60 * 60_000]
+import { RETRY_DELAYS_MS, retryDelayForAttempt } from './push-retry'
+export { RETRY_DELAYS_MS, retryDelayForAttempt }
 
 async function processJob(id: string) {
   // Claim with a fresh token, then re-read by that token to prove ownership.
@@ -54,7 +54,7 @@ async function processJob(id: string) {
 
   const attempts = locked.attempts + 1
   const exhausted = attempts >= locked.maxAttempts
-  const delay = RETRY_DELAYS_MS[Math.min(attempts - 1, RETRY_DELAYS_MS.length - 1)]
+  const delay = retryDelayForAttempt(attempts)
 
   const updated = await db.pushJob.updateMany({
     where: guard,

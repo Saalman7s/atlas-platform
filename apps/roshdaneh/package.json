@@ -8,6 +8,7 @@
     "start": "PORT=3022 HOSTNAME=127.0.0.1 node --env-file=.env.local .next/standalone/apps/roshdaneh/server.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "db:seed": "tsx ../../packages/core/database/prisma/roshdaneh/seed.ts"
   },
   "dependencies": {

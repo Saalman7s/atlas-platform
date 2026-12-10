@@ -1,9 +1,10 @@
-import { db } from '@/lib/db'
+
 
 // Ensure a system "attendance bot" user exists; used as the sender for
 // automated attendance messages in the messaging system.
 export async function ensureAttendanceBot() {
   const username = 'attendance-bot'
+  const { db } = await import('@/lib/db')
   const existing = await db.user.findUnique({ where: { username }, select: { id: true } })
   if (existing) return existing.id
 
@@ -35,14 +36,25 @@ export function attendanceRecipientsOf(profileData: unknown): string[] {
 // Bridge a bonyad (hosting) user to the matching roshdaneh user. First checks
 // the UserIdentityMap table (durable mapping); on miss, falls back to
 // case-insensitive email then phone, and stores a new mapping for next time.
+// Hardened: verifies the mapped user still matches by email; re-matches if not.
 export async function findRoshdanehUser(bonyadUserId: string, creator: { email?: string | null; phone?: string | null }) {
+  if (!bonyadUserId) {
+    console.warn('[attendance] findRoshdanehUser called with empty bonyadUserId')
+    return null
+  }
+
   const roshdanehDb = (await import('@/lib/db')).db
 
   // 1. Durable mapping
   const mapped = await roshdanehDb.userIdentityMap.findUnique({ where: { bonyadUserId }, select: { roshdanehUserId: true } })
   if (mapped) {
-    const user = await roshdanehDb.user.findUnique({ where: { id: mapped.roshdanehUserId }, select: { id: true, profileData: true } })
-    if (user) return user
+    const user = await roshdanehDb.user.findUnique({ where: { id: mapped.roshdanehUserId }, select: { id: true, profileData: true, email: true } })
+    if (user) {
+      // Verify the mapping still matches by email (if both sides have one).
+      const emailMatches = !creator.email || !user.email || creator.email.toLowerCase() === user.email.toLowerCase()
+      if (emailMatches) return { id: user.id, profileData: user.profileData }
+      console.warn('[attendance] mapped user email no longer matches; re-matching', { bonyadUserId })
+    }
   }
 
   // 2. Fallback: email (case-insensitive) then phone
@@ -55,7 +67,7 @@ export async function findRoshdanehUser(bonyadUserId: string, creator: { email?:
   }
 
   if (user) {
-    // Store mapping for future lookups (best-effort)
+    // Store/refresh mapping for future lookups (best-effort).
     try {
       await roshdanehDb.userIdentityMap.upsert({
         where: { bonyadUserId },
