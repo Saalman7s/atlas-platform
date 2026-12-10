@@ -359,7 +359,7 @@ export default function AttendancePage() {
         <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
         <Link href="/dashboard/roshdaneh/attendance/analytics" className="text-sm text-primary underline">تحلیل</Link>
         <Link href="/dashboard/roshdaneh/attendance/me" className="text-sm text-primary underline">حضور من</Link>
-        {canCreateClub && <Link href="/dashboard/roshdaneh/attendance/audit" className="text-sm text-primary underline">گزارش تغییرات</Link>}
+        {(canCreateClub || club) && <Link href="/dashboard/roshdaneh/attendance/audit" className="text-sm text-primary underline">گزارش تغییرات</Link>}
       </header>
 
       {canCreateClub && <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><label className="min-w-[200px] flex-1 space-y-1 text-sm">نام باشگاه جدید<input value={newClubName} onChange={(e) => setNewClubName(e.target.value)} placeholder="مثلاً باشگاه رشد" className="h-10 w-full rounded-md border bg-background px-3" /></label><Button size="sm" disabled={creatingClub || !newClubName.trim()} onClick={() => void createClub()}>{creatingClub ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}ایجاد باشگاه</Button></CardContent></Card>}

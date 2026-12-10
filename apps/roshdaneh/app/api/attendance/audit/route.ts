@@ -4,25 +4,36 @@ import { NextResponse } from 'next/server'
 
 export async function GET(request: Request) {
   const scope = await getClubScope()
-  if (!scope || (scope.role !== 'ADMIN' && scope.role !== 'SUPER_ADMIN')) {
+  if (!scope) return NextResponse.json({ error: 'دسترسی مجاز نیست.' }, { status: 403 })
+
+  const isAdmin = scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN'
+  const clubs = await db.growthClub.findMany({
+    where: isAdmin
+      ? { organizationId: scope.organizationId }
+      : {
+          organizationId: scope.organizationId,
+          members: { some: { userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } } },
+        },
+    select: { id: true, name: true },
+    orderBy: { name: 'asc' },
+  })
+  if (!isAdmin && clubs.length === 0) {
     return NextResponse.json({ error: 'دسترسی مجاز نیست.' }, { status: 403 })
   }
+
   const url = new URL(request.url)
   const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || '50')))
-  const clubId = url.searchParams.get('clubId') || undefined
+  const requestedClubId = url.searchParams.get('clubId') || undefined
+  const allowedClubIds = clubs.map((club) => club.id)
+  const clubScope = isAdmin
+    ? (requestedClubId ? [requestedClubId] : allowedClubIds)
+    : (requestedClubId ? allowedClubIds.filter((id) => id === requestedClubId) : allowedClubIds)
 
-  const [logs, clubs] = await Promise.all([
-    db.attendanceAuditLog.findMany({
-      where: { organizationId: scope.organizationId, ...(clubId ? { clubId } : {}) },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-    }),
-    db.growthClub.findMany({
-      where: { organizationId: scope.organizationId },
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-    }),
-  ])
+  const logs = await db.attendanceAuditLog.findMany({
+    where: { organizationId: scope.organizationId, clubId: { in: clubScope } },
+    orderBy: { createdAt: 'desc' },
+    take: limit,
+  })
 
   const actorIds = [...new Set(logs.map((log) => log.actorId))]
   const actors = actorIds.length
