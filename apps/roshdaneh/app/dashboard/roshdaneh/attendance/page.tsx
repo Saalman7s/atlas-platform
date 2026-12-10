@@ -58,6 +58,26 @@ export default function AttendancePage() {
   const [editArrival, setEditArrival] = useState<Record<string, string>>({})
   const [savingEdit, setSavingEdit] = useState(false)
 
+  const [newClubName, setNewClubName] = useState('')
+  const [creatingClub, setCreatingClub] = useState(false)
+
+  async function createClub() {
+    if (!newClubName.trim()) return
+    setCreatingClub(true); setError(''); setNotice('')
+    try {
+      const res = await fetch('/api/attendance/clubs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newClubName.trim() }) })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error((body as { error?: string }).error || 'ایجاد باشگاه انجام نشد.')
+      setNotice('باشگاه جدید ایجاد شد.')
+      setNewClubName('')
+      await load()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'ایجاد باشگاه انجام نشد.')
+    } finally {
+      setCreatingClub(false)
+    }
+  }
+
   async function loadOverdue() {
     try { const res = await fetch('/api/attendance/excuse-requests/overdue'); if (res.ok) { const b = await res.json(); setOverdue(b.requests ?? []) } } catch {}
   }
@@ -286,6 +306,7 @@ export default function AttendancePage() {
         <Link href="/dashboard/roshdaneh/attendance/me" className="text-sm text-primary underline">حضور من</Link>
       </header>
 
+      <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><label className="min-w-[200px] flex-1 space-y-1 text-sm">نام باشگاه جدید<input value={newClubName} onChange={(e) => setNewClubName(e.target.value)} placeholder="مثلاً باشگاه رشد" className="h-10 w-full rounded-md border bg-background px-3" /></label><Button size="sm" disabled={creatingClub || !newClubName.trim()} onClick={() => void createClub()}>{creatingClub ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}ایجاد باشگاه</Button></CardContent></Card>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
       {pendingClubs.length > 0 && <div className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700"><p className="font-bold">باشگاه‌های بدون ثبت امروز:</p><ul className="mt-1 list-disc pr-5">{pendingClubs.map((c) => <li key={c.id}>{c.name}</li>)}</ul></div>}
