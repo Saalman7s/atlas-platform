@@ -61,14 +61,15 @@ export default function NotificationsPage() {
   const [pushEnabled, setPushEnabled] = useState(false)
   const [pushStatus, setPushStatus] = useState('')
   const [pushTesting, setPushTesting] = useState(false)
-  const [pushDevices, setPushDevices] = useState<number | null>(null)
+  type PushDevice = { id: string; label: string; createdAt: string }
+  const [pushDevices, setPushDevices] = useState<PushDevice[] | null>(null)
 
   const loadPushDevices = async () => {
     try {
       const res = await fetch('/api/push/subscribe')
       if (!res.ok) return
       const data = await res.json().catch(() => ({}))
-      if (typeof data?.count === 'number') setPushDevices(data.count)
+      if (Array.isArray(data?.devices)) setPushDevices(data.devices)
     } catch {
       // keep the last known count
     }
@@ -292,13 +293,25 @@ export default function NotificationsPage() {
               </Button>
             </div>
           </div>
-          <p className="border-t border-border/60 pt-2 text-xs text-muted-foreground">
-            {pushDevices === null
-              ? 'در حال بررسی دستگاه‌های ثبت‌شده…'
-              : pushDevices > 0
-                ? `پوش روی ${pushDevices} دستگاه برای این حساب فعال است.`
-                : 'هیچ دستگاهی برای پوش ثبت نشده است.'}
-          </p>
+          <div className="border-t border-border/60 pt-2 text-xs text-muted-foreground">
+            {pushDevices === null ? (
+              <p>در حال بررسی دستگاه‌های ثبت‌شده…</p>
+            ) : pushDevices.length === 0 ? (
+              <p>هیچ دستگاهی برای پوش ثبت نشده است.</p>
+            ) : (
+              <>
+                <p>پوش روی {pushDevices.length} دستگاه برای این حساب فعال است:</p>
+                <ul className="mt-1 space-y-0.5">
+                  {pushDevices.map((device) => (
+                    <li key={device.id} className="flex items-center justify-between gap-2">
+                      <span>{device.label}</span>
+                      <span>{new Date(device.createdAt).toLocaleDateString('fa-IR')}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
         </CardContent>
       </Card>
 

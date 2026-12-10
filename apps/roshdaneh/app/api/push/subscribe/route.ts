@@ -4,12 +4,78 @@ import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { isAllowedPushEndpoint } from '@/lib/web-push'
 
+const OS_NAMES: Record<string, string> = {
+  ios: 'آیفون/iPad',
+  android: 'اندروید',
+  windows: 'ویندوز',
+  macos: 'مک',
+  linux: 'لینوکس',
+}
+
+const BROWSER_NAMES: Record<string, string> = {
+  edge: 'اج',
+  opera: 'اپرا',
+  samsung: 'سامسونگ',
+  firefox: 'فایرفاکس',
+  chrome: 'کروم',
+  safari: 'سافاری',
+}
+
+// Turn a raw user agent into a short, readable device label.
+function deviceLabel(userAgent: string | null): string {
+  if (!userAgent) return 'دستگاه ناشناس'
+
+  const os = /iphone|ipad|ipod/i.test(userAgent)
+    ? 'ios'
+    : /android/i.test(userAgent)
+      ? 'android'
+      : /windows/i.test(userAgent)
+        ? 'windows'
+        : /macintosh|mac os x/i.test(userAgent)
+          ? 'macos'
+          : /linux/i.test(userAgent)
+            ? 'linux'
+            : null
+
+  const browser = /edg\//i.test(userAgent)
+    ? 'edge'
+    : /opr\/|opera/i.test(userAgent)
+      ? 'opera'
+      : /samsungbrowser/i.test(userAgent)
+        ? 'samsung'
+        : /firefox|fxios/i.test(userAgent)
+          ? 'firefox'
+          : /chrome|crios/i.test(userAgent)
+            ? 'chrome'
+            : /safari/i.test(userAgent)
+              ? 'safari'
+              : null
+
+  if (browser && os) return `${BROWSER_NAMES[browser]} روی ${OS_NAMES[os]}`
+  if (browser) return BROWSER_NAMES[browser]
+  if (os) return OS_NAMES[os]
+  return 'دستگاه ناشناس'
+}
+
 export async function GET() {
   const session = await getServerSession(authOptions)
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const count = await db.pushSubscription.count({ where: { userId: session.user.id } })
-  return NextResponse.json({ count })
+  const subscriptions = await db.pushSubscription.findMany({
+    where: { userId: session.user.id },
+    orderBy: { createdAt: 'desc' },
+    take: 20,
+    select: { id: true, userAgent: true, createdAt: true },
+  })
+
+  return NextResponse.json({
+    count: subscriptions.length,
+    devices: subscriptions.map((item) => ({
+      id: item.id,
+      label: deviceLabel(item.userAgent),
+      createdAt: item.createdAt,
+    })),
+  })
 }
 
 export async function POST(req: NextRequest) {
