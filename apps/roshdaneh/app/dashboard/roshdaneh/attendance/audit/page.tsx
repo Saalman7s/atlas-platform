@@ -1,10 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
 import { ChevronLeft, ChevronRight, Download, Loader2, RefreshCw, ScrollText } from 'lucide-react'
-import { attendanceAuditActionLabels, auditRoleLabel, describeAudit } from '@/lib/attendance-audit-format'
+import { attendanceAuditActionLabels, describeAudit } from '@/lib/attendance-audit-format'
 
 type Log = {
   id: string
@@ -24,13 +25,16 @@ const PAGE_SIZE = 50
 
 const faDate = (value: string) => new Date(value).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
 
-export default function AttendanceAuditPage() {
+function AuditView() {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const [logs, setLogs] = useState<Log[]>([])
   const [clubs, setClubs] = useState<Club[]>([])
-  const [clubFilter, setClubFilter] = useState('')
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
-  const [page, setPage] = useState(1)
+  const [clubFilter, setClubFilter] = useState(searchParams.get('club') ?? '')
+  const [fromDate, setFromDate] = useState(searchParams.get('from') ?? '')
+  const [toDate, setToDate] = useState(searchParams.get('to') ?? '')
+  const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get('page')) || 1))
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
@@ -65,6 +69,19 @@ export default function AttendanceAuditPage() {
 
   useEffect(() => { void load() }, [load])
   useEffect(() => () => { requestRef.current?.abort() }, [])
+
+  useEffect(() => {
+    const params = new URLSearchParams()
+    if (clubFilter) params.set('club', clubFilter)
+    if (fromDate) params.set('from', fromDate)
+    if (toDate) params.set('to', toDate)
+    if (page > 1) params.set('page', String(page))
+    const query = params.toString()
+    const next = query ? `${pathname}?${query}` : pathname
+    if (`${window.location.pathname}${window.location.search}` !== next) {
+      router.replace(next, { scroll: false })
+    }
+  }, [clubFilter, fromDate, toDate, page, pathname, router])
 
   async function exportCsv() {
     setExporting(true)
@@ -153,5 +170,13 @@ export default function AttendanceAuditPage() {
         </div>
       )}
     </div>
+  )
+}
+
+export default function AttendanceAuditPage() {
+  return (
+    <Suspense fallback={<div className="flex justify-center py-16"><Loader2 className="size-7 animate-spin text-primary" /></div>}>
+      <AuditView />
+    </Suspense>
   )
 }
