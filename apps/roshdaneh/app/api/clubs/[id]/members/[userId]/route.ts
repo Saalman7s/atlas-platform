@@ -63,7 +63,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         },
       })
       .catch(() => {})
-    queuePushToUsers([userId], {
+    await queuePushToUsers([userId], {
       title: status === 'approved' ? 'عضویت تأیید شد' : 'درخواست رد شد',
       body: snippet,
       url: `/dashboard/roshdaneh/clubs/${id}`,

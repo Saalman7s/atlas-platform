@@ -43,7 +43,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           })),
         })
         .catch(() => {})
-      queuePushToUsers(members.map((m) => m.userId), {
+      await queuePushToUsers(members.map((m) => m.userId), {
         title: 'پست جدید باشگاه',
         body: `پست جدید در باشگاه «${club.name}»`,
         url: `/dashboard/roshdaneh/clubs/${id}?tab=posts`,

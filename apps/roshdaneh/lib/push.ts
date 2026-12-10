@@ -1,39 +1,32 @@
 import { db } from '@/lib/db'
-import { hasVapidKeys, pushEndpointHost, sendWebPush, type PushMessage } from '@/lib/web-push'
+import { hasVapidKeys, type PushMessage } from '@/lib/web-push'
+import { startPushWorker } from '@/lib/push-queue'
 
-async function sendPushToUsers(userIds: string[], message: PushMessage) {
+// Store one durable job per device. The worker sends it and retries failures.
+export async function queuePushToUsers(userIds: string[], message: PushMessage) {
   if (!hasVapidKeys() || userIds.length === 0) return
 
-  const subscriptions = await db.pushSubscription.findMany({ where: { userId: { in: userIds } } })
-  if (subscriptions.length === 0) return
+  try {
+    startPushWorker()
 
-  await Promise.all(
-    subscriptions.map(async (item) => {
-      const host = pushEndpointHost(item.endpoint)
-      const result = await sendWebPush(
-        { endpoint: item.endpoint, p256dh: item.p256dh, auth: item.auth },
-        message,
-      )
-
-      if (!result.ok) {
-        console.error('[push] send failed', { host, status: result.status, error: result.error })
-      }
-      if (result.gone) {
-        console.warn('[push] removing gone subscription', { host, status: result.status })
-        await db.pushSubscription.deleteMany({ where: { id: item.id } }).catch(() => {})
-      }
-    }),
-  )
-}
-
-// Push runs after the HTTP response: requests never wait for the push service.
-let queue: Promise<void> = Promise.resolve()
-
-export function queuePushToUsers(userIds: string[], message: PushMessage) {
-  if (!hasVapidKeys() || userIds.length === 0) return
-  queue = queue
-    .then(() => sendPushToUsers(userIds, message))
-    .catch((error) => {
-      console.error('[push] queue error', error instanceof Error ? error.message : error)
+    const subscriptions = await db.pushSubscription.findMany({
+      where: { userId: { in: userIds } },
+      select: { userId: true, endpoint: true, p256dh: true, auth: true },
     })
+    if (subscriptions.length === 0) return
+
+    await db.pushJob.createMany({
+      data: subscriptions.map((item) => ({
+        userId: item.userId,
+        endpoint: item.endpoint,
+        p256dh: item.p256dh,
+        auth: item.auth,
+        title: message.title,
+        body: message.body,
+        url: message.url ?? null,
+      })),
+    })
+  } catch (error) {
+    console.error('[push] enqueue failed', error instanceof Error ? error.message : error)
+  }
 }

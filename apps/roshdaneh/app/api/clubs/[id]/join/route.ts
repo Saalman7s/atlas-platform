@@ -43,7 +43,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         },
       })
       .catch(() => {})
-    queuePushToUsers([club.managerId], {
+    await queuePushToUsers([club.managerId], {
       title: 'درخواست عضویت',
       body: `درخواست جدید در باشگاه «${club.name}»`,
       url: `/dashboard/roshdaneh/clubs/${club.id}?tab=members&focus=pending`,
