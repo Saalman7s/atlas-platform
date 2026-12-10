@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import { db } from '@/lib/db'
 import { pushEndpointHost, sendWebPush } from '@/lib/web-push'
 
@@ -17,70 +18,86 @@ type Job = {
 }
 
 async function processJob(job: Job) {
+  // Claim with a fresh token, then re-read by that token to prove ownership.
+  const token = crypto.randomUUID()
   const claimed = await db.pushJob.updateMany({
     where: { id: job.id, status: 'pending' },
-    data: { status: 'processing', lockedAt: new Date() },
+    data: { status: 'processing', lockToken: token, lockedAt: new Date() },
   })
   if (claimed.count === 0) return
 
-  const host = pushEndpointHost(job.endpoint)
+  const locked = await db.pushJob.findFirst({
+    where: { id: job.id, lockToken: token, status: 'processing' },
+    select: { endpoint: true, p256dh: true, auth: true, title: true, body: true, url: true, attempts: true, maxAttempts: true },
+  })
+  if (!locked) return
+
+  const guard = { id: job.id, lockToken: token }
+  const host = pushEndpointHost(locked.endpoint)
   const result = await sendWebPush(
-    { endpoint: job.endpoint, p256dh: job.p256dh, auth: job.auth },
-    { title: job.title, body: job.body, url: job.url ?? undefined },
+    { endpoint: locked.endpoint, p256dh: locked.p256dh, auth: locked.auth },
+    { title: locked.title, body: locked.body, url: locked.url ?? undefined },
   )
 
   if (result.ok) {
-    await db.pushJob.update({ where: { id: job.id }, data: { status: 'sent', lastError: null, lockedAt: null } })
-    console.log('[push] job sent', { host })
+    const updated = await db.pushJob.updateMany({
+      where: guard,
+      data: { status: 'sent', lockedAt: null, lockToken: null, lastError: null },
+    })
+    if (updated.count > 0) console.log('[push] job sent', { host })
     return
   }
 
   if (result.gone) {
-    await db.pushSubscription.deleteMany({ where: { endpoint: job.endpoint } }).catch(() => {})
-    await db.pushJob.update({
-      where: { id: job.id },
+    await db.pushSubscription.deleteMany({ where: { endpoint: locked.endpoint } }).catch(() => {})
+    const updated = await db.pushJob.updateMany({
+      where: guard,
       data: {
         status: 'failed',
-        attempts: job.attempts + 1,
+        attempts: locked.attempts + 1,
         lockedAt: null,
+        lockToken: null,
         lastError: `gone ${result.status}`,
       },
     })
-    console.warn('[push] job failed: subscription gone', { host, status: result.status })
+    if (updated.count > 0) console.warn('[push] job failed: subscription gone', { host, status: result.status })
     return
   }
 
-  const attempts = job.attempts + 1
-  const exhausted = attempts >= job.maxAttempts
+  const attempts = locked.attempts + 1
+  const exhausted = attempts >= locked.maxAttempts
   const delay = RETRY_DELAYS_MS[Math.min(attempts - 1, RETRY_DELAYS_MS.length - 1)]
 
-  await db.pushJob.update({
-    where: { id: job.id },
+  const updated = await db.pushJob.updateMany({
+    where: guard,
     data: {
       status: exhausted ? 'failed' : 'pending',
       attempts,
       nextAttemptAt: new Date(Date.now() + delay),
       lockedAt: null,
+      lockToken: null,
       lastError: (result.error || `status ${result.status}`).slice(0, 200),
     },
   })
 
-  console.error('[push] job retry', {
-    host,
-    status: result.status,
-    attempts,
-    exhausted,
-    error: result.error,
-  })
+  if (updated.count > 0) {
+    console.error('[push] job retry', {
+      host,
+      status: result.status,
+      attempts,
+      exhausted,
+      error: result.error,
+    })
+  }
 }
 
 let lastCleanupAt = 0
 
 async function drain() {
-  // Return jobs that a crashed worker left in "processing".
+  // Release jobs whose worker died, but only after the lock expires.
   await db.pushJob.updateMany({
     where: { status: 'processing', lockedAt: { lt: new Date(Date.now() - 2 * 60_000) } },
-    data: { status: 'pending', lockedAt: null },
+    data: { status: 'pending', lockedAt: null, lockToken: null },
   })
 
   const jobs = await db.pushJob.findMany({

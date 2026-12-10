@@ -47,6 +47,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       title: 'چالش جدید باشگاه',
       body: snippet,
       url: `/dashboard/roshdaneh/clubs/${id}?tab=challenges`,
+      clubId: id,
     })
   }
 

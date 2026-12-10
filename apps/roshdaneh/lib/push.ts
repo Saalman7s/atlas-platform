@@ -1,9 +1,23 @@
+import crypto from 'crypto'
 import { db } from '@/lib/db'
 import { hasVapidKeys, type PushMessage } from '@/lib/web-push'
 import { startPushWorker } from '@/lib/push-queue'
 
+const DAY_MS = 24 * 60 * 60_000
+
+function numberFromEnv(name: string, fallback: number) {
+  const value = Number(process.env[name])
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback
+}
+
+const userDailyCap = () => numberFromEnv('PUSH_DAILY_CAP_USER', 20)
+const clubDailyCap = () => numberFromEnv('PUSH_DAILY_CAP_CLUB', 200)
+
+type ClubPushMessage = PushMessage & { clubId?: string }
+
 // Store one durable job per device. The worker sends it and retries failures.
-export async function queuePushToUsers(userIds: string[], message: PushMessage) {
+// A daily cap limits how many push events one user or one club can receive.
+export async function queuePushToUsers(userIds: string[], message: ClubPushMessage) {
   if (!hasVapidKeys() || userIds.length === 0) return
 
   try {
@@ -15,9 +29,46 @@ export async function queuePushToUsers(userIds: string[], message: PushMessage) 
     })
     if (subscriptions.length === 0) return
 
+    const since = new Date(Date.now() - DAY_MS)
+
+    if (message.clubId) {
+      const clubBatches = await db.pushJob.groupBy({
+        by: ['batchId'],
+        where: { clubId: message.clubId, createdAt: { gte: since }, batchId: { not: null } },
+      })
+      if (clubBatches.length >= clubDailyCap()) {
+        console.warn('[push] daily club cap reached', { clubId: message.clubId, count: clubBatches.length })
+        return
+      }
+    }
+
+    const targetUserIds = [...new Set(subscriptions.map((item) => item.userId))]
+    const userBatches = await db.pushJob.groupBy({
+      by: ['userId', 'batchId'],
+      where: { userId: { in: targetUserIds }, createdAt: { gte: since }, batchId: { not: null } },
+    })
+    const userCounts = new Map<string, number>()
+    for (const row of userBatches) {
+      userCounts.set(row.userId, (userCounts.get(row.userId) ?? 0) + 1)
+    }
+
+    const cap = userDailyCap()
+    const allowed = subscriptions.filter((item) => {
+      const count = userCounts.get(item.userId) ?? 0
+      if (count >= cap) {
+        console.warn('[push] daily user cap reached', { userId: item.userId, count })
+        return false
+      }
+      return true
+    })
+    if (allowed.length === 0) return
+
+    const batchId = crypto.randomUUID()
     await db.pushJob.createMany({
-      data: subscriptions.map((item) => ({
+      data: allowed.map((item) => ({
         userId: item.userId,
+        clubId: message.clubId ?? null,
+        batchId,
         endpoint: item.endpoint,
         p256dh: item.p256dh,
         auth: item.auth,

@@ -47,6 +47,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       title: 'درخواست عضویت',
       body: `درخواست جدید در باشگاه «${club.name}»`,
       url: `/dashboard/roshdaneh/clubs/${club.id}?tab=members&focus=pending`,
+      clubId: club.id,
     })
   }
 
