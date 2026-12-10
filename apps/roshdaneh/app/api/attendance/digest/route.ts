@@ -1,18 +1,11 @@
 import { db } from '@/lib/db'
 import { db as bonyadDb } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
-import { getClubScope } from '@/bonyad/lib/clubs/access'
+import { requireCronOrAdmin } from '@/lib/cron-auth'
 
 export async function POST(request: Request) {
-  const cronSecret = process.env.CRON_SECRET
-  const provided = request.headers.get('x-cron-secret') || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
-  const isCron = !!cronSecret && provided === cronSecret
-  if (!isCron) {
-    const scope = await getClubScope()
-    if (!scope || (scope.role !== 'ADMIN' && scope.role !== 'SUPER_ADMIN')) {
-      return NextResponse.json({ error: 'دسترسی مجاز نیست.' }, { status: 403 })
-    }
-  }
+  const authError = await requireCronOrAdmin(request)
+  if (authError) return authError
 
   const since = new Date(Date.now() - 7 * 86400000)
   const nameOf = (u: { displayName: string | null; username: string }) => u.displayName || u.username
