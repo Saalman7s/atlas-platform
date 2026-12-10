@@ -31,3 +31,25 @@ export function attendanceRecipientsOf(profileData: unknown): string[] {
   if (!Array.isArray(value)) return []
   return value.filter((x): x is string => typeof x === 'string')
 }
+
+// Bridge a bonyad user to the matching roshdaneh user by email (case-insensitive)
+// or phone. Returns null (and logs) when no match exists.
+export async function findRoshdanehUser(creator: { email?: string | null; phone?: string | null }) {
+  const roshdanehDb = (await import('@/lib/db')).db
+  if (creator.email) {
+    const byEmail = await roshdanehDb.user.findFirst({
+      where: { email: { equals: creator.email, mode: 'insensitive' } },
+      select: { id: true, profileData: true },
+    })
+    if (byEmail) return byEmail
+  }
+  if (creator.phone) {
+    const byPhone = await roshdanehDb.user.findFirst({
+      where: { phone: creator.phone },
+      select: { id: true, profileData: true },
+    })
+    if (byPhone) return byPhone
+  }
+  console.warn('[attendance] no roshdaneh user matched for creator', { email: creator.email ?? null, phone: creator.phone ?? null })
+  return null
+}

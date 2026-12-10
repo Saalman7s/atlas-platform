@@ -110,11 +110,12 @@ export async function POST(request: Request) {
         if (streak >= 3) alertMembers.push(membershipId)
       }
       if (alertMembers.length > 0) {
-        const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true } })
-        if (creator?.email) {
-          const roshdanehDb = (await import('@/lib/db')).db
-          const roshdanehUser = await roshdanehDb.user.findUnique({ where: { email: creator.email }, select: { id: true, profileData: true } })
+        const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, phone: true } })
+        if (creator) {
+          const { findRoshdanehUser } = await import('@/lib/attendance-bot')
+          const roshdanehUser = await findRoshdanehUser(creator)
           if (roshdanehUser) {
+            const roshdanehDb = (await import('@/lib/db')).db
             const { attendanceRecipientsOf, ensureAttendanceBot } = await import('@/lib/attendance-bot')
             const recipients = attendanceRecipientsOf(roshdanehUser.profileData)
             if (recipients.length > 0) {
@@ -140,11 +141,12 @@ export async function POST(request: Request) {
 
     // Notify the recipients defined by the recording coach (best-effort).
     try {
-      const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, name: true } })
-      if (creator?.email) {
-        const roshdanehDb = (await import('@/lib/db')).db
-        const roshdanehUser = await roshdanehDb.user.findUnique({ where: { email: creator.email }, select: { id: true, profileData: true } })
+      const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, phone: true, name: true } })
+      if (creator) {
+        const { findRoshdanehUser } = await import('@/lib/attendance-bot')
+        const roshdanehUser = await findRoshdanehUser(creator)
         if (roshdanehUser) {
+          const roshdanehDb = (await import('@/lib/db')).db
           const { ensureAttendanceBot, attendanceRecipientsOf } = await import('@/lib/attendance-bot')
           const recipients = attendanceRecipientsOf(roshdanehUser.profileData)
           if (recipients.length > 0) {
