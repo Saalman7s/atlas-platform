@@ -12,6 +12,7 @@
  * Safe to re-run: uses upserts keyed on unique columns (endpoint / id / userId).
  */
 import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaClient as RoshdanehClient } from '@prisma/roshdaneh-client'
 import { PrismaClient as BonyadClient } from '@prisma/bonyad-roshd-client'
 
 const srcUrl = process.env.ROSHDANEH_DATABASE_URL
@@ -22,7 +23,7 @@ if (!srcUrl || !dstUrl) {
 }
 
 // Source client is only used for raw queries; the generated model types are ignored.
-const src = new (require('@prisma/roshdaneh-client').PrismaClient)({ adapter: new PrismaPg({ connectionString: srcUrl }) })
+const src = new RoshdanehClient({ adapter: new PrismaPg({ connectionString: srcUrl }) })
 const dst = new BonyadClient({ adapter: new PrismaPg({ connectionString: dstUrl }) })
 
 async function main() {
