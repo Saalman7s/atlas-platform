@@ -2,7 +2,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/roshdaneh-client'
 
 const globalForPrisma = globalThis as unknown as {
-  db: PrismaClient | undefined
+  roshdanehDb: PrismaClient | undefined
 }
 
 const adapter = new PrismaPg({
@@ -10,12 +10,12 @@ const adapter = new PrismaPg({
 })
 
 export const db =
-  globalForPrisma.db ??
+  globalForPrisma.roshdanehDb ??
   new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
   })
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.db = db
+if (process.env.NODE_ENV !== 'production') globalForPrisma.roshdanehDb = db
 
 export * from '@prisma/roshdaneh-client'

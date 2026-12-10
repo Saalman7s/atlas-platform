@@ -15,37 +15,69 @@ export async function POST(request: Request) {
   }
 
   const since = new Date(Date.now() - 7 * 86400000)
-  const parents = await db.user.findMany({ where: { children: { some: {} } }, select: { id: true, displayName: true, username: true } })
   const nameOf = (u: { displayName: string | null; username: string }) => u.displayName || u.username
+
+  const parents = await db.user.findMany({ where: { children: { some: {} } }, select: { id: true, displayName: true, username: true } })
+  if (!parents.length) return NextResponse.json({ ok: true, parents: 0, sent: 0 })
+
+  const parentIds = parents.map((p) => p.id)
+  const children = await db.user.findMany({ where: { parentId: { in: parentIds } }, select: { id: true, parentId: true, displayName: true, username: true } })
+  const childIds = children.map((c) => c.id)
+
+  const identityMaps = childIds.length ? await db.userIdentityMap.findMany({ where: { roshdanehUserId: { in: childIds } }, select: { roshdanehUserId: true, bonyadUserId: true } }) : []
+  const identityByChild = new Map(identityMaps.map((m) => [m.roshdanehUserId, m.bonyadUserId]))
+  const bonyadUserIds = [...new Set(identityMaps.map((m) => m.bonyadUserId))]
+
+  const memberships = bonyadUserIds.length ? await bonyadDb.growthClubMember.findMany({ where: { userId: { in: bonyadUserIds }, status: 'ACTIVE' }, select: { id: true, userId: true } }) : []
+  const membershipIds = memberships.map((m) => m.id)
+  const sessions = membershipIds.length ? await bonyadDb.growthClubAttendanceSession.findMany({ where: { records: { some: { membershipId: { in: membershipIds } } }, sessionDate: { gte: since } }, select: { records: { where: { membershipId: { in: membershipIds } }, select: { membershipId: true, status: true } } } }) : []
+
+  // Aggregate counts per membership
+  const countsByMembership = new Map<string, { present: number; absent: number; late: number; total: number }>()
+  for (const m of memberships) countsByMembership.set(m.id, { present: 0, absent: 0, late: 0, total: 0 })
+  for (const s of sessions) {
+    for (const r of s.records) {
+      const agg = countsByMembership.get(r.membershipId)
+      if (!agg) continue
+      agg.total += 1
+      if (r.status === 'PRESENT') agg.present += 1
+      else if (r.status === 'ABSENT') agg.absent += 1
+      else if (r.status === 'LATE') agg.late += 1
+    }
+  }
+
+  // Map bonyadUserId -> membership ids
+  const membershipsByBonyadUser = new Map<string, string[]>()
+  for (const m of memberships) {
+    const list = membershipsByBonyadUser.get(m.userId) ?? []
+    list.push(m.id)
+    membershipsByBonyadUser.set(m.userId, list)
+  }
+
+  const childrenByParent = new Map<string, typeof children>()
+  for (const c of children) {
+    const list = childrenByParent.get(c.parentId!) ?? []
+    list.push(c)
+    childrenByParent.set(c.parentId!, list)
+  }
 
   let sent = 0
   for (const parent of parents) {
-    const children = await db.user.findMany({ where: { parentId: parent.id }, select: { id: true, displayName: true, username: true } })
-    if (!children.length) continue
+    const kids = childrenByParent.get(parent.id) ?? []
+    if (!kids.length) continue
 
     const lines: string[] = []
-    for (const child of children) {
-      let bonyadUserId: string | null = null
-      try {
-        const map = await db.userIdentityMap.findFirst({ where: { roshdanehUserId: child.id }, select: { bonyadUserId: true } })
-        bonyadUserId = map?.bonyadUserId ?? null
-      } catch { bonyadUserId = null }
+    for (const child of kids) {
+      const bonyadUserId = identityByChild.get(child.id)
       if (!bonyadUserId) { lines.push(`${nameOf(child)}: اطلاعات حضور در دسترس نیست.`); continue }
-
-      const memberships = await bonyadDb.growthClubMember.findMany({ where: { userId: bonyadUserId, status: 'ACTIVE' }, select: { id: true, club: { select: { name: true } } } })
-      if (!memberships.length) { lines.push(`${nameOf(child)}: عضو باشگاهی نیست.`); continue }
+      const mids = membershipsByBonyadUser.get(bonyadUserId) ?? []
+      if (!mids.length) { lines.push(`${nameOf(child)}: عضو باشگاهی نیست.`); continue }
 
       let present = 0, absent = 0, late = 0, total = 0
-      for (const m of memberships) {
-        const sessions = await bonyadDb.growthClubAttendanceSession.findMany({ where: { records: { some: { membershipId: m.id } }, sessionDate: { gte: since } }, select: { records: { where: { membershipId: m.id }, select: { status: true } } } })
-        for (const s of sessions) {
-          const r = s.records[0]
-          if (!r) continue
-          total++
-          if (r.status === 'PRESENT') present++
-          else if (r.status === 'ABSENT') absent++
-          else if (r.status === 'LATE') late++
-        }
+      for (const mid of mids) {
+        const c = countsByMembership.get(mid)
+        if (!c) continue
+        present += c.present; absent += c.absent; late += c.late; total += c.total
       }
       lines.push(`${nameOf(child)}: ${present} حاضر، ${absent} غایب، ${late} تأخیر (از ${total} جلسه)`)
     }
