@@ -8,12 +8,14 @@ const recordSchema = z.object({
   membershipId: z.string().min(1).max(100),
   status: z.enum(['PRESENT', 'ABSENT', 'LATE', 'EXCUSED']),
   lateMinutes: z.number().int().min(1).max(480).nullable().optional(),
+  arrivalTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   note: z.string().trim().max(300).optional(),
 })
 
 const patchSchema = z.object({
   title: z.string().trim().min(2).max(160).optional(),
   sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  startTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   records: z.array(recordSchema).min(1).max(500).optional(),
 })
 
@@ -36,15 +38,25 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (Number.isNaN(date.getTime())) return NextResponse.json({ error: 'تاریخ معتبر نیست.' }, { status: 422 })
     data.sessionDate = date
   }
+  if (value.startTime) data.startTime = value.startTime
   if (value.records) {
     const roster = await db.growthClubMember.findMany({ where: { clubId: session.clubId, status: 'ACTIVE' }, select: { id: true } })
     const allowed = new Set(roster.map((m) => m.id))
     if (roster.length !== value.records.length || value.records.some((r) => !allowed.has(r.membershipId))) {
       return NextResponse.json({ error: 'فهرست اعضا تغییر کرده است؛ فهرست را تازه‌سازی کنید و همهٔ اعضای فعال را ثبت کنید.' }, { status: 409 })
     }
+    const startTime = value.startTime ?? (await db.growthClubAttendanceSession.findUnique({ where: { id }, select: { startTime: true } }))?.startTime
+    const toMinutes = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m }
     // Replace records: delete existing, create new
     await db.growthClubAttendanceRecord.deleteMany({ where: { sessionId: id } })
-    data.records = { create: value.records.map((r) => ({ membershipId: r.membershipId, status: r.status, lateMinutes: r.status === 'LATE' ? r.lateMinutes ?? null : null, note: r.note || null })) }
+    data.records = { create: value.records.map((r) => {
+      let lateMinutes = r.status === 'LATE' ? (r.lateMinutes ?? null) : null
+      if (r.status === 'LATE' && r.arrivalTime && startTime) {
+        const diff = toMinutes(r.arrivalTime) - toMinutes(startTime)
+        if (diff > 0) lateMinutes = diff
+      }
+      return { membershipId: r.membershipId, status: r.status, lateMinutes, arrivalTime: r.status === 'LATE' ? (r.arrivalTime ?? null) : null, note: r.note || null }
+    }) }
   }
 
   const updated = await db.growthClubAttendanceSession.update({ where: { id }, data, select: { id: true, title: true, sessionDate: true } })

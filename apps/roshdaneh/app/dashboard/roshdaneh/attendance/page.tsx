@@ -27,8 +27,10 @@ export default function AttendancePage() {
   const [clubId, setClubId] = useState('')
   const [title, setTitle] = useState('جلسهٔ آموزشی')
   const [sessionDate, setSessionDate] = useState(today)
+  const [startTime, setStartTime] = useState('')
   const [marks, setMarks] = useState<Record<string, AttendanceStatus>>({})
   const [lateMinutes, setLateMinutes] = useState<Record<string, number>>({})
+  const [arrivalTimes, setArrivalTimes] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -166,15 +168,15 @@ export default function AttendancePage() {
       const response = await fetch('/api/attendance', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          clubId, title, sessionDate,
-          records: roster.map((member) => ({ membershipId: member.id, status: marks[member.id], lateMinutes: marks[member.id] === 'LATE' ? lateMinutes[member.id] || 15 : null })),
+          clubId, title, sessionDate, startTime: startTime || undefined,
+          records: roster.map((member) => ({ membershipId: member.id, status: marks[member.id], lateMinutes: marks[member.id] === 'LATE' ? (lateMinutes[member.id] || 15) : null, arrivalTime: marks[member.id] === 'LATE' ? (arrivalTimes[member.id] || undefined) : undefined })),
         }),
       })
       const body = await response.json() as ApiError & { queued?: boolean; offline?: boolean }
-      if (body.queued || body.offline) { setNotice('اتصال قطع است؛ ثبت در صف ذخیره شد و پس از اتصال ارسال می‌شود.'); setMarks({}); setLateMinutes({}); if ('serviceWorker' in navigator) { navigator.serviceWorker.ready.then((reg) => { const sync = (reg as { sync?: { register: (tag: string) => Promise<void> } }).sync; sync?.register('attendance-sync').catch(() => {}) }).catch(() => {}) } return }
+      if (body.queued || body.offline) { setNotice('اتصال قطع است؛ ثبت در صف ذخیره شد و پس از اتصال ارسال می‌شود.'); setMarks({}); setLateMinutes({}); setArrivalTimes({}); if ('serviceWorker' in navigator) { navigator.serviceWorker.ready.then((reg) => { const sync = (reg as { sync?: { register: (tag: string) => Promise<void> } }).sync; sync?.register('attendance-sync').catch(() => {}) }).catch(() => {}) } return }
       if (!response.ok) throw new Error(body.error || 'ثبت حضور و غیاب انجام نشد.')
       setNotice('حضور و غیاب در سامانه ثبت شد.')
-      setMarks({}); setLateMinutes({})
+      setMarks({}); setLateMinutes({}); setArrivalTimes({})
       await load()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'ثبت حضور و غیاب انجام نشد.')
@@ -206,12 +208,13 @@ export default function AttendancePage() {
               <label className="space-y-1 text-sm">باشگاه<select value={clubId} onChange={(event) => { setClubId(event.target.value); setMarks({}); setLateMinutes({}) }} className="h-10 w-full rounded-md border bg-background px-3">{clubs.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <label className="space-y-1 text-sm">عنوان جلسه<input required minLength={2} maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
               <label className="space-y-1 text-sm">تاریخ جلسه<input required type="date" value={sessionDate} onChange={(event) => setSessionDate(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+              <label className="space-y-1 text-sm">ساعت شروع جلسه (اختیاری)<input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
             </div>
             {!roster.length ? <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">این باشگاه عضو فعال ندارد.</p> : <div className="space-y-2">
               {roster.map((member) => <div key={member.id} className="flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1"><p className="font-semibold">{member.user.name}</p><p className="text-xs text-muted-foreground">{member.role === 'OWNER' ? 'مالک' : member.role === 'MANAGER' ? 'مدیر' : 'عضو'}</p></div>
                 <div className="flex flex-wrap gap-2">{(['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'] as const).map((status) => <button key={status} type="button" aria-pressed={marks[member.id] === status} onClick={() => setStatus(member.id, status)} className={`rounded-lg border px-3 py-1.5 text-sm transition ${marks[member.id] === status ? 'border-primary bg-primary/10 font-bold text-primary' : 'border-border text-muted-foreground hover:bg-muted'}`}>{labels[status]}</button>)}</div>
-                {marks[member.id] === 'LATE' && <label className="flex items-center gap-2 text-sm"><Clock3 className="size-4 text-amber-600" /><select aria-label={`دقایق تأخیر ${member.user.name}`} value={lateMinutes[member.id] || 15} onChange={(event) => setLateMinutes((current) => ({ ...current, [member.id]: Number(event.target.value) }))} className="h-9 rounded-md border bg-background px-2">{[5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} دقیقه</option>)}</select></label>}
+                {marks[member.id] === 'LATE' && <div className="flex flex-wrap items-center gap-2 text-sm"><label className="flex items-center gap-2"><Clock3 className="size-4 text-amber-600" /><select aria-label={`دقایق تأخیر ${member.user.name}`} value={lateMinutes[member.id] || 15} onChange={(event) => setLateMinutes((current) => ({ ...current, [member.id]: Number(event.target.value) }))} className="h-9 rounded-md border bg-background px-2">{[5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} دقیقه</option>)}</select></label><label className="flex items-center gap-2">زمان ورود<input type="time" value={arrivalTimes[member.id] || ''} onChange={(event) => setArrivalTimes((current) => ({ ...current, [member.id]: event.target.value }))} className="h-9 rounded-md border bg-background px-2" /></label></div>}
               </div>)}
               <div className="flex justify-end"><Button disabled={saving || roster.some((member) => !marks[member.id])} onClick={() => void submit()}>{saving ? <Loader2 className="ml-2 size-4 animate-spin" /> : <Check className="ml-2 size-4" />}ثبت نهایی حضور و غیاب</Button></div>
             </div>}

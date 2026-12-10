@@ -8,15 +8,17 @@ const recordSchema = z.object({
   membershipId: z.string().min(1).max(100),
   status: z.enum(['PRESENT', 'ABSENT', 'LATE', 'EXCUSED']),
   lateMinutes: z.number().int().min(1).max(480).nullable().optional(),
+  arrivalTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   note: z.string().trim().max(300).optional(),
-}).refine((value) => value.status === 'LATE' ? Boolean(value.lateMinutes) : value.lateMinutes == null, {
-  message: 'برای تأخیر، دقیقه را ثبت کنید؛ برای وضعیت‌های دیگر مقدار تأخیر لازم نیست.',
+}).refine((value) => value.status === 'LATE' ? Boolean(value.lateMinutes || value.arrivalTime) : (value.lateMinutes == null && value.arrivalTime == null), {
+  message: 'برای تأخیر، دقیقه یا زمان ورود را ثبت کنید؛ برای وضعیت‌های دیگر مقدار تأخیر لازم نیست.',
 })
 
 const sessionSchema = z.object({
   clubId: z.string().min(1).max(100),
   title: z.string().trim().min(2).max(160),
   sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   records: z.array(recordSchema).min(1).max(500),
 }).refine((value) => new Set(value.records.map((record) => record.membershipId)).size === value.records.length, {
   message: 'هر عضو فقط یک‌بار می‌تواند در این جلسه ثبت شود.',
@@ -78,6 +80,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'فهرست اعضا تغییر کرده است؛ فهرست را تازه‌سازی کنید و همهٔ اعضای فعال را ثبت کنید.' }, { status: 409 })
   }
 
+  const toMinutes = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m }
+  const computedRecords = value.records.map((record) => {
+    let lateMinutes = record.status === 'LATE' ? (record.lateMinutes ?? null) : null
+    if (record.status === 'LATE' && record.arrivalTime && value.startTime) {
+      const diff = toMinutes(record.arrivalTime) - toMinutes(value.startTime)
+      if (diff > 0) lateMinutes = diff
+    }
+    return { membershipId: record.membershipId, status: record.status, lateMinutes, arrivalTime: record.status === 'LATE' ? (record.arrivalTime ?? null) : null, note: record.note || null }
+  })
+
   try {
     const session = await db.growthClubAttendanceSession.create({
       data: {
@@ -86,7 +98,8 @@ export async function POST(request: Request) {
         createdById: scope.userId,
         title: value.title,
         sessionDate: date,
-        records: { create: value.records.map((record) => ({ membershipId: record.membershipId, status: record.status, lateMinutes: record.status === 'LATE' ? record.lateMinutes : null, note: record.note || null })) },
+        startTime: value.startTime ?? null,
+        records: { create: computedRecords },
       },
       select: { id: true, title: true, sessionDate: true },
     })
