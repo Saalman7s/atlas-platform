@@ -22,18 +22,24 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url)
-  const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || '50')))
+  const page = Math.max(1, Number(url.searchParams.get('page') || '1') || 1)
+  const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get('pageSize') || '50') || 50))
   const requestedClubId = url.searchParams.get('clubId') || undefined
   const allowedClubIds = clubs.map((club) => club.id)
   const clubScope = isAdmin
     ? (requestedClubId ? [requestedClubId] : allowedClubIds)
     : (requestedClubId ? allowedClubIds.filter((id) => id === requestedClubId) : allowedClubIds)
 
-  const logs = await db.attendanceAuditLog.findMany({
-    where: { organizationId: scope.organizationId, clubId: { in: clubScope } },
-    orderBy: { createdAt: 'desc' },
-    take: limit,
-  })
+  const where = { organizationId: scope.organizationId, clubId: { in: clubScope } }
+  const [total, logs] = await Promise.all([
+    db.attendanceAuditLog.count({ where }),
+    db.attendanceAuditLog.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+  ])
 
   const actorIds = [...new Set(logs.map((log) => log.actorId))]
   const actors = actorIds.length
@@ -44,6 +50,9 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     clubs,
+    total,
+    page,
+    pageSize,
     logs: logs.map((log) => ({
       ...log,
       actorName: actorNames.get(log.actorId) ?? null,

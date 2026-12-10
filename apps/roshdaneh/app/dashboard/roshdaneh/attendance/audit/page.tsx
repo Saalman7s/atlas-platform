@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
-import { ChevronLeft, Loader2, RefreshCw, ScrollText } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Loader2, RefreshCw, ScrollText } from 'lucide-react'
 
 type Log = {
   id: string
@@ -17,6 +17,8 @@ type Log = {
 }
 
 type Club = { id: string; name: string }
+
+const PAGE_SIZE = 50
 
 const actionLabels: Record<string, string> = {
   MEMBER_ADD: 'افزودن عضو',
@@ -59,6 +61,8 @@ export default function AttendanceAuditPage() {
   const [logs, setLogs] = useState<Log[]>([])
   const [clubs, setClubs] = useState<Club[]>([])
   const [clubFilter, setClubFilter] = useState('')
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -66,21 +70,24 @@ export default function AttendanceAuditPage() {
     setLoading(true)
     setError('')
     try {
-      const params = new URLSearchParams({ limit: '100' })
+      const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
       if (clubFilter) params.set('clubId', clubFilter)
       const res = await fetch(`/api/attendance/audit?${params.toString()}`, { cache: 'no-store' })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error((body as { error?: string }).error || 'دریافت گزارش انجام نشد.')
       setLogs((body as { logs?: Log[] }).logs ?? [])
       setClubs((body as { clubs?: Club[] }).clubs ?? [])
+      setTotal((body as { total?: number }).total ?? 0)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'دریافت گزارش انجام نشد.')
     } finally {
       setLoading(false)
     }
-  }, [clubFilter])
+  }, [clubFilter, page])
 
   useEffect(() => { void load() }, [load])
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6" dir="rtl">
@@ -92,7 +99,7 @@ export default function AttendanceAuditPage() {
         <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
       </header>
 
-      <label className="flex items-center gap-2 text-sm">باشگاه<select value={clubFilter} onChange={(event) => setClubFilter(event.target.value)} className="h-10 rounded-md border bg-background px-3"><option value="">همهٔ باشگاه‌ها</option>{clubs.map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>
+      <label className="flex items-center gap-2 text-sm">باشگاه<select value={clubFilter} onChange={(event) => { setClubFilter(event.target.value); setPage(1) }} className="h-10 rounded-md border bg-background px-3"><option value="">همهٔ باشگاه‌ها</option>{clubs.map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="size-7 animate-spin text-primary" /></div>
@@ -114,6 +121,14 @@ export default function AttendanceAuditPage() {
             </div>
           ))}
         </CardContent></Card>
+      )}
+
+      {total > 0 && (
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <Button size="sm" variant="outline" disabled={loading || page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronRight className="ml-1 size-4" />جدیدتر</Button>
+          <span className="text-muted-foreground">صفحهٔ {page} از {totalPages} — {total} مورد</span>
+          <Button size="sm" variant="outline" disabled={loading || page >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))}>قدیمی‌تر<ChevronLeft className="mr-1 size-4" /></Button>
+        </div>
       )}
     </div>
   )
