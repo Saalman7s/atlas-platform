@@ -14,7 +14,13 @@ export async function GET(request: Request) {
   since.setDate(since.getDate() - weeks * 7)
 
   const clubs = await db.growthClub.findMany({
-    where: { organizationId: scope.organizationId, ...(clubId ? { id: clubId } : {}) },
+    where: {
+      organizationId: scope.organizationId,
+      ...(scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN' ? {} : {
+        members: { some: { userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } } },
+      }),
+      ...(clubId ? { id: clubId } : {}),
+    },
     select: { id: true, name: true },
   })
   const clubIds = clubs.map((c) => c.id)

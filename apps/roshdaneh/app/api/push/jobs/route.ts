@@ -3,6 +3,10 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 
+function hostOf(endpoint: string): string {
+  try { return new URL(endpoint).hostname } catch { return 'invalid' }
+}
+
 export async function GET() {
   const session = await getServerSession(authOptions)
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -34,7 +38,7 @@ export async function GET() {
         status: j.status,
         attempts: j.attempts,
         lastError: j.lastError,
-        host: (() => { try { return new URL(j.endpoint).hostname } catch { return 'invalid' } })(),
+        host: hostOf(j.endpoint),
         createdAt: j.createdAt,
         userId: j.userId,
       })),

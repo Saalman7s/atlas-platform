@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
+import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 
 export async function GET() {

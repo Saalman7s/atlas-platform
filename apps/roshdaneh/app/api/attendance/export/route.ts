@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
+import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 
 function csvEscape(value: unknown): string {
@@ -38,12 +38,6 @@ export async function GET(request: Request) {
 
   if (clubId && !clubs.some((c) => c.id === clubId)) {
     return NextResponse.json({ error: 'باشگاه در مجموعهٔ جاری پیدا نشد یا دسترسی ندارید.' }, { status: 403 })
-  }
-
-  // If a specific club requested, verify manage permission
-  if (clubId) {
-    const ok = await canManageClub(scope.userId, scope.organizationId, clubId, scope.role)
-    if (!ok) return NextResponse.json({ error: 'فقط مدیر یا مالک باشگاه می‌تواند خروجی بگیرد.' }, { status: 403 })
   }
 
   const clubIds = clubs.map((c) => c.id)
