@@ -52,6 +52,14 @@ export default function AttendancePage() {
   const [importCsv, setImportCsv] = useState('')
   const [importing, setImporting] = useState(false)
   const [importResult, setImportResult] = useState('')
+  const [editing, setEditing] = useState<Session | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editDate, setEditDate] = useState('')
+  const [editStartTime, setEditStartTime] = useState('')
+  const [editMarks, setEditMarks] = useState<Record<string, AttendanceStatus>>({})
+  const [editLate, setEditLate] = useState<Record<string, number>>({})
+  const [editArrival, setEditArrival] = useState<Record<string, string>>({})
+  const [savingEdit, setSavingEdit] = useState(false)
 
   async function loadOverdue() {
     try { const res = await fetch('/api/attendance/excuse-requests/overdue'); if (res.ok) { const b = await res.json(); setOverdue(b.requests ?? []) } } catch {}
@@ -193,6 +201,50 @@ export default function AttendancePage() {
     if (status !== 'LATE') setLateMinutes((current) => { const next = { ...current }; delete next[memberId]; return next })
   }
 
+  function openEdit(session: Session) {
+    setEditing(session)
+    setEditTitle(session.title)
+    setEditDate(session.sessionDate.slice(0, 10))
+    setEditStartTime('')
+    const marks: Record<string, AttendanceStatus> = {}
+    const late: Record<string, number> = {}
+    const arrival: Record<string, string> = {}
+    for (const r of session.records) {
+      marks[r.membershipId] = r.status as AttendanceStatus
+      if (r.lateMinutes) late[r.membershipId] = r.lateMinutes
+      if ((r as { arrivalTime?: string | null }).arrivalTime) arrival[r.membershipId] = (r as { arrivalTime?: string | null }).arrivalTime as string
+    }
+    setEditMarks(marks)
+    setEditLate(late)
+    setEditArrival(arrival)
+  }
+
+  async function submitEdit() {
+    if (!editing) return
+    const roster = club?.members ?? []
+    if (roster.some((m) => !editMarks[m.id])) { setError('وضعیت همهٔ اعضا را مشخص کنید.'); return }
+    setSavingEdit(true); setError(''); setNotice('')
+    try {
+      const res = await fetch(`/api/attendance/sessions/${editing.id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: editTitle, sessionDate: editDate, startTime: editStartTime || undefined, version: editing.version,
+          records: roster.map((m) => ({ membershipId: m.id, status: editMarks[m.id], lateMinutes: editMarks[m.id] === 'LATE' ? (editLate[m.id] || 15) : null, arrivalTime: editMarks[m.id] === 'LATE' ? (editArrival[m.id] || undefined) : undefined })),
+        }),
+      })
+      const body = await res.json().catch(() => ({}))
+      if (res.status === 409) { setError(body.error || 'تعارض: جلسه تغییر یافته است. تازه‌سازی کنید.'); setEditing(null); await load(); return }
+      if (!res.ok) throw new Error(body.error || 'ویرایش انجام نشد.')
+      setNotice('جلسه به‌روزرسانی شد.')
+      setEditing(null)
+      await load()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'ویرایش انجام نشد.')
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
   async function submit() {
     if (!club || !roster.length) return
     if (roster.some((member) => !marks[member.id])) {
@@ -276,11 +328,28 @@ export default function AttendancePage() {
             {!reportRows.length ? <p className="text-sm text-muted-foreground">گزارشی بارگذاری نشده است.</p> : <ul className="space-y-1 text-sm">{reportRows.map((r) => <li key={r.membershipId} className="flex items-center justify-between gap-2 border-b py-1 last:border-0"><span>{r.name} · {r.clubName}</span><span className="text-muted-foreground">{r.total} جلسه · {r.rate}% حضور</span></li>)}</ul>}
           </CardContent></Card>
 
+          {editing && <Card><CardContent className="space-y-4 p-5"><h2 className="font-bold">ویرایش جلسه</h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="space-y-1 text-sm">عنوان<input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+              <label className="space-y-1 text-sm">تاریخ<input type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+              <label className="space-y-1 text-sm">ساعت شروع<input type="time" value={editStartTime} onChange={(e) => setEditStartTime(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+            </div>
+            <div className="space-y-2">
+              {(club?.members ?? []).map((m) => (
+                <div key={m.id} className="flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center">
+                  <div className="min-w-0 flex-1"><p className="font-semibold">{m.user.name}</p></div>
+                  <div className="flex flex-wrap gap-2">{(['PRESENT','ABSENT','LATE','EXCUSED'] as const).map((s) => <button key={s} type="button" aria-pressed={editMarks[m.id] === s} onClick={() => setEditMarks((c) => ({ ...c, [m.id]: s }))} className={`rounded-lg border px-3 py-1.5 text-sm ${editMarks[m.id] === s ? 'border-primary bg-primary/10 font-bold text-primary' : 'border-border text-muted-foreground'}`}>{labels[s]}</button>)}</div>
+                  {editMarks[m.id] === 'LATE' && <div className="flex items-center gap-2 text-sm"><select value={editLate[m.id] || 15} onChange={(e) => setEditLate((c) => ({ ...c, [m.id]: Number(e.target.value) }))} className="h-9 rounded-md border bg-background px-2">{[5,10,15,20,30,45,60,90,120].map((mn) => <option key={mn} value={mn}>{mn} دقیقه</option>)}</select><input type="time" value={editArrival[m.id] || ''} onChange={(e) => setEditArrival((c) => ({ ...c, [m.id]: e.target.value }))} className="h-9 rounded-md border bg-background px-2" /></div>}
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setEditing(null)}>لغو</Button><Button disabled={savingEdit} onClick={() => void submitEdit()}>{savingEdit ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}ذخیره</Button></div>
+          </CardContent></Card>}
           <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">سوابق ثبت‌شده</h2><div className="flex flex-wrap items-center gap-2 text-sm"><input type="date" value={exportFrom} onChange={(e) => setExportFrom(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="از تاریخ" /><input type="date" value={exportTo} onChange={(e) => setExportTo(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="تا تاریخ" /><Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>{exporting ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}خروجی CSV</Button></div></div>
             {!existingSessions.length ? <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">هنوز جلسه‌ای برای این باشگاه ثبت نشده است.</CardContent></Card> : existingSessions.map((session) => {
               const count = (status: AttendanceStatus) => session.records.filter((record) => record.status === status).length
               return <Card key={session.id}><CardContent className="space-y-3 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-bold">{session.title}</h3><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><CalendarDays className="size-3.5" />{faDate(session.sessionDate)} · ثبت‌کننده: {session.createdBy.name}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{session.club.name}</span></div>
+                <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-bold">{session.title}</h3><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><CalendarDays className="size-3.5" />{faDate(session.sessionDate)} · ثبت‌کننده: {session.createdBy.name}</p></div><div className="flex items-center gap-2"><button type="button" onClick={() => openEdit(session)} className="text-xs text-primary underline">ویرایش</button><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{session.club.name}</span></div></div>
                 <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-emerald-500/10 px-2 py-1 text-emerald-700">حاضر {count('PRESENT')}</span><span className="rounded-full bg-destructive/10 px-2 py-1 text-destructive">غایب {count('ABSENT')}</span><span className="rounded-full bg-amber-500/10 px-2 py-1 text-amber-700">تأخیر {count('LATE')}</span><span className="rounded-full bg-sky-500/10 px-2 py-1 text-sky-700">موجه {count('EXCUSED')}</span></div>
                 <details><summary className="cursor-pointer text-sm text-primary">نمایش فهرست اعضا</summary><ul className="mt-3 space-y-2 border-t pt-3">{session.records.map((record) => <li key={record.id} className="flex items-center justify-between gap-3 text-sm"><span>{record.membership.user.name}</span><span className="flex items-center gap-1 text-muted-foreground">{record.status === 'PRESENT' ? <Check className="size-4 text-emerald-600" /> : record.status === 'ABSENT' ? <X className="size-4 text-destructive" /> : null}{labels[record.status]}{record.lateMinutes ? ` · ${record.lateMinutes} دقیقه` : ''}</span></li>)}</ul></details>
               </CardContent></Card>
