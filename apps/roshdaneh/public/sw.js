@@ -31,11 +31,11 @@ function openDb() {
     r.onerror = () => reject(r.error)
   })
 }
-async function enqueue(payload) {
+async function enqueue(method, url, payload) {
   const db = await openDb()
   return new Promise((resolve, reject) => {
     const tx = db.transaction(QSTORE, 'readwrite')
-    const r = tx.objectStore(QSTORE).add({ payload, createdAt: Date.now() })
+    const r = tx.objectStore(QSTORE).add({ method, url, payload, createdAt: Date.now() })
     r.onsuccess = () => resolve(r.result)
     r.onerror = () => reject(r.error)
   })
@@ -49,18 +49,50 @@ async function drain() {
     r.onerror = () => reject(r.error)
   })
   for (const item of items) {
+    const method = item.method || 'POST'
+    const url = item.url || '/api/attendance'
     try {
-      const res = await fetch('/api/attendance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.payload) })
+      let res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.payload) })
       if (res.ok) {
         const tx = db.transaction(QSTORE, 'readwrite')
         tx.objectStore(QSTORE).delete(item.id)
-      } else if (res.status === 409) {
-        const conflict = await res.json().catch(() => ({}))
-        const tx = db.transaction(QSTORE, 'readwrite')
-        tx.objectStore(QSTORE).delete(item.id)
-        const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-        for (const c of clients) c.postMessage({ type: 'attendance-conflict', conflict })
+        continue
       }
+      if (res.status === 409 && method === 'PATCH') {
+        const conflict = await res.json().catch(() => ({}))
+        const server = conflict.serverSession
+        if (server && server.records) {
+          // Merge offline records onto server records (offline wins per membership).
+          const byMember = new Map(server.records.map((r) => [r.membershipId, r]))
+          for (const r of (item.payload.records || [])) {
+            const prev = byMember.get(r.membershipId) || {}
+            byMember.set(r.membershipId, { ...prev, ...r })
+          }
+          const merged = {
+            ...item.payload,
+            version: server.version,
+            records: Array.from(byMember.values()).map((r) => ({
+              membershipId: r.membershipId,
+              status: r.status,
+              lateMinutes: r.lateMinutes ?? null,
+              arrivalTime: r.arrivalTime ?? null,
+              note: r.note ?? null,
+            })),
+          }
+          res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(merged) })
+          if (res.ok) {
+            const tx = db.transaction(QSTORE, 'readwrite')
+            tx.objectStore(QSTORE).delete(item.id)
+            continue
+          }
+        }
+      }
+      // Unresolved conflict or other error: notify clients and drop.
+      const conflict = await res.json().catch(() => ({}))
+      const tx = db.transaction(QSTORE, 'readwrite')
+      tx.objectStore(QSTORE).delete(item.id)
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      for (const c of clients) c.postMessage({ type: 'attendance-conflict', conflict })
     } catch {}
   }
 }
@@ -77,7 +109,18 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       try { return await fetch(req.clone()) } catch {
         const payload = await req.clone().json().catch(() => null)
-        if (payload) await enqueue(payload).catch(() => {})
+        if (payload) await enqueue('POST', url.pathname, payload).catch(() => {})
+        return new Response(JSON.stringify({ queued: true, offline: true }), { status: 202, headers: { 'Content-Type': 'application/json' } })
+      }
+    })())
+    return
+  }
+  // Offline queue for session edits (PATCH).
+  if (req.method === 'PATCH' && /^\/api\/attendance\/sessions\/.+$/.test(url.pathname)) {
+    event.respondWith((async () => {
+      try { return await fetch(req.clone()) } catch {
+        const payload = await req.clone().json().catch(() => null)
+        if (payload) await enqueue('PATCH', url.pathname, payload).catch(() => {})
         return new Response(JSON.stringify({ queued: true, offline: true }), { status: 202, headers: { 'Content-Type': 'application/json' } })
       }
     })())
