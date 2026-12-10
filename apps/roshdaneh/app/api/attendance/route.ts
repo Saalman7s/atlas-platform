@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'فقط مدیر یا مالک باشگاه می‌تواند حضور و غیاب ثبت کند.' }, { status: 403 })
   }
 
-  const roster = await db.growthClubMember.findMany({ where: { clubId: club.id, status: 'ACTIVE' }, select: { id: true } })
+  const roster = await db.growthClubMember.findMany({ where: { clubId: club.id, status: 'ACTIVE' }, select: { id: true, userId: true, user: { select: { id: true, name: true } } } })
   const allowed = new Set(roster.map((member) => member.id))
   if (roster.length !== value.records.length || value.records.some((record) => !allowed.has(record.membershipId))) {
     return NextResponse.json({ error: 'فهرست اعضا تغییر کرده است؛ فهرست را تازه‌سازی کنید و همهٔ اعضای فعال را ثبت کنید.' }, { status: 409 })
@@ -179,6 +179,30 @@ export async function POST(request: Request) {
       }
     } catch (notifyError) {
       console.error('[attendance] notify failed', notifyError instanceof Error ? notifyError.message : notifyError)
+    }
+
+    // Notify parents of absent members (best-effort).
+    try {
+      const absentMembershipIds = new Set(value.records.filter((r) => r.status === 'ABSENT').map((r) => r.membershipId))
+      const absentUserIds = roster.filter((m) => absentMembershipIds.has(m.id)).map((m) => m.user.id)
+      if (absentUserIds.length > 0) {
+        const { parentsOfAbsentMembers } = await import('@/lib/attendance-parents')
+        const parentIds = await parentsOfAbsentMembers(absentUserIds)
+        if (parentIds.length > 0) {
+          try {
+            const { queuePushToUsers } = await import('@/lib/push')
+            await queuePushToUsers(parentIds, {
+              title: 'غیبت فرزند',
+              body: `${absentUserIds.length} فرزند شما در جلسهٔ «${value.title}» (${value.sessionDate}) غایب بودند.`,
+              url: '/dashboard/roshdaneh/attendance/children',
+            })
+          } catch (pushError) {
+            console.error('[attendance] parent push failed', pushError instanceof Error ? pushError.message : pushError)
+          }
+        }
+      }
+    } catch (parentError) {
+      console.error('[attendance] parent notify failed', parentError instanceof Error ? parentError.message : parentError)
     }
 
     return NextResponse.json({ session }, { status: 201 })

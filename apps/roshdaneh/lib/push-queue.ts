@@ -16,11 +16,29 @@ async function processJob(id: string) {
 
   const locked = await db.pushJob.findFirst({
     where: { id, lockToken: token, status: 'processing' },
-    select: { endpoint: true, p256dh: true, auth: true, title: true, body: true, url: true, attempts: true, maxAttempts: true },
+    select: { endpoint: true, p256dh: true, auth: true, title: true, body: true, url: true, attempts: true, maxAttempts: true, userId: true },
   })
   if (!locked) return
 
   const guard = { id, lockToken: token }
+
+  // Honor user push preferences (enabled flag + quiet hours).
+  try {
+    const u = await db.user.findUnique({ where: { id: locked.userId }, select: { profileData: true } })
+    const pd = (u?.profileData && typeof u.profileData === 'object' && !Array.isArray(u.profileData)) ? (u.profileData as Record<string, unknown>) : {}
+    const prefs = (pd.pushPreferences as { enabled?: boolean; quietStart?: string; quietEnd?: string } | undefined) ?? undefined
+    const { isPushEnabled, isInQuietHours, nextQuietEnd } = await import('./push-preferences')
+    if (!isPushEnabled(prefs)) {
+      await db.pushJob.updateMany({ where: guard, data: { status: 'failed', lockedAt: null, lockToken: null, lastError: 'disabled by user' } })
+      return
+    }
+    if (isInQuietHours(prefs)) {
+      const wake = nextQuietEnd(prefs)
+      await db.pushJob.updateMany({ where: guard, data: { status: 'pending', lockedAt: null, lockToken: null, nextAttemptAt: wake } })
+      return
+    }
+  } catch {}
+
   const host = pushEndpointHost(locked.endpoint)
   const result = await sendWebPush(
     { endpoint: locked.endpoint, p256dh: locked.p256dh, auth: locked.auth },

@@ -65,6 +65,18 @@ export default function NotificationsPage() {
   const [pushDevices, setPushDevices] = useState<PushDevice[] | null>(null)
   type PushJobSummary = { summary: Record<string, number>; recent: Array<{ id: string; status: string; attempts: number; lastError: string | null; host: string; createdAt: string; userId: string }> }
   const [pushJobs, setPushJobs] = useState<PushJobSummary | null>(null)
+  type PushPrefs = { enabled?: boolean; quietStart?: string; quietEnd?: string }
+  const [pushPrefs, setPushPrefs] = useState<PushPrefs>({ enabled: true })
+
+  useEffect(() => {
+    fetch('/api/push/preferences').then((r) => r.ok ? r.json() : null).then((d) => { if (d?.preferences) setPushPrefs(d.preferences) }).catch(() => {})
+  }, [])
+
+  async function savePrefs(patch: Partial<PushPrefs>) {
+    const next = { ...pushPrefs, ...patch }
+    setPushPrefs(next)
+    await fetch('/api/push/preferences', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }).catch(() => {})
+  }
 
   const loadPushDevices = async () => {
     try {
@@ -369,6 +381,17 @@ export default function NotificationsPage() {
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardContent className="space-y-3 p-4">
+          <p className="font-bold text-sm">ترجیحات پوش</p>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={pushPrefs.enabled !== false} onChange={(e) => void savePrefs({ enabled: e.target.checked })} />فعال</label>
+          <div className="flex flex-wrap gap-3 text-sm">
+            <label className="space-y-1">شروع سکوت<input type="time" value={pushPrefs.quietStart ?? ''} onChange={(e) => void savePrefs({ quietStart: e.target.value })} className="h-9 rounded-md border bg-background px-2" /></label>
+            <label className="space-y-1">پایان سکوت<input type="time" value={pushPrefs.quietEnd ?? ''} onChange={(e) => void savePrefs({ quietEnd: e.target.value })} className="h-9 rounded-md border bg-background px-2" /></label>
+          </div>
+        </CardContent>
+      </Card>
 
       {!loading && !error && (
         <>

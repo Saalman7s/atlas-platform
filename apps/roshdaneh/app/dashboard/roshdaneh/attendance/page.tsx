@@ -33,6 +33,8 @@ export default function AttendancePage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [pendingClubs, setPendingClubs] = useState<{ id: string; name: string }[]>([])
+  const [trend, setTrend] = useState<{ weekStart: string; sessions: number; present: number; absent: number; late: number; excused: number }[]>([])
   const [exportFrom, setExportFrom] = useState('')
   const [exportTo, setExportTo] = useState('')
   const [exporting, setExporting] = useState(false)
@@ -68,6 +70,8 @@ export default function AttendancePage() {
       if (!response.ok) throw new Error(body.error || 'دریافت فهرست‌ها ممکن نشد.')
       setClubs(body.clubs)
       setSessions(body.sessions)
+      fetch('/api/attendance/pending').then((r) => r.json()).then((d) => setPendingClubs(d.pending ?? [])).catch(() => {})
+      if (clubId) fetch(`/api/attendance/summary?clubId=${clubId}&weeks=6`).then((r) => r.ok ? r.json() : null).then((d) => { if (d) setTrend(d.weeks ?? []) }).catch(() => {})
       setClubId((current) => body.clubs.some((club) => club.id === current) ? current : body.clubs[0]?.id || '')
       setError('')
     } catch (reason) {
@@ -78,6 +82,12 @@ export default function AttendancePage() {
   }, [])
 
   useEffect(() => { const task = window.setTimeout(() => { void load() }, 0); return () => window.clearTimeout(task) }, [load])
+  useEffect(() => {
+    const drain = () => { if (navigator.serviceWorker?.controller) navigator.serviceWorker.controller.postMessage('drain-attendance') }
+    window.addEventListener('online', drain)
+    return () => window.removeEventListener('online', drain)
+  }, [])
+  useEffect(() => { if (!clubId) return; fetch(`/api/attendance/summary?clubId=${clubId}&weeks=6`).then((r) => r.ok ? r.json() : null).then((d) => { if (d) setTrend(d.weeks ?? []) }).catch(() => {}) }, [clubId])
 
   const club = clubs.find((item) => item.id === clubId)
   const roster = club?.members ?? []
@@ -124,6 +134,8 @@ export default function AttendancePage() {
 
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
+      {pendingClubs.length > 0 && <div className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700"><p className="font-bold">باشگاه‌های بدون ثبت امروز:</p><ul className="mt-1 list-disc pr-5">{pendingClubs.map((c) => <li key={c.id}>{c.name}</li>)}</ul></div>}
+      {trend.length > 0 && <Card><CardContent className="space-y-2 p-4"><h2 className="font-bold">روند حضور (۶ هفتهٔ اخیر)</h2><div className="space-y-2">{trend.map((w) => { const total = w.present + w.absent + w.late + w.excused; const pct = total ? Math.round((w.present / total) * 100) : 0; return <div key={w.weekStart} className="space-y-1"><div className="flex items-center justify-between text-xs"><span>{new Date(w.weekStart).toLocaleDateString('fa-IR')}</span><span>{w.sessions} جلسه · {pct}% حاضر</span></div><div className="h-2 w-full rounded bg-muted"><div className="h-2 rounded bg-emerald-500" style={{ width: `${pct}%` }} /></div></div> })}</div></CardContent></Card>}
       {loading ? <div className="flex justify-center py-16"><Loader2 className="size-7 animate-spin text-primary" /></div> : !clubs.length ? (
         <Card><CardContent className="space-y-2 p-6 text-center"><Users className="mx-auto size-8 text-muted-foreground" /><p className="font-bold">باشگاهی برای ثبت حضور در دسترس نیست.</p><p className="text-sm text-muted-foreground">برای ثبت، باید مالک یا مدیر باشگاه باشید یا مدیر مجموعه دسترسی بدهد.</p><Link className="text-sm text-primary underline" href="/dashboard/clubs/manage">مدیریت باشگاه‌ها</Link></CardContent></Card>
       ) : (
