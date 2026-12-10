@@ -142,11 +142,19 @@ async function drain() {
         where: { status: { in: ['sent', 'failed'] }, updatedAt: { lt: new Date(Date.now() - 3 * 86400_000) } },
       })
       .catch(() => {})
-    // Retention: drop attendance sessions older than 180 days.
+    // Retention: soft-archive attendance sessions older than 180 days,
+    // then hard-delete archived sessions older than 365 days.
     try {
       const { db: bonyadDb } = await import('@/bonyad/lib/db')
-      const cutoff = new Date(Date.now() - 180 * 86400_000)
-      await bonyadDb.growthClubAttendanceSession.deleteMany({ where: { sessionDate: { lt: cutoff } } }).catch(() => {})
+      const archiveCutoff = new Date(Date.now() - 180 * 86400_000)
+      await bonyadDb.growthClubAttendanceSession.updateMany({
+        where: { sessionDate: { lt: archiveCutoff }, archivedAt: null },
+        data: { archivedAt: new Date() },
+      }).catch(() => {})
+      const purgeCutoff = new Date(Date.now() - 365 * 86400_000)
+      await bonyadDb.growthClubAttendanceSession.deleteMany({
+        where: { archivedAt: { not: null, lt: purgeCutoff } },
+      }).catch(() => {})
     } catch {}
   }
 

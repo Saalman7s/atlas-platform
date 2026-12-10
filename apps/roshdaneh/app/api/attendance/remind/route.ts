@@ -2,6 +2,9 @@ import { db } from '@/bonyad/lib/db'
 import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { NextResponse } from 'next/server'
 
+const BATCH_SIZE = 5
+const MAX_ORGS = 50
+
 export async function POST(request: Request) {
   const cronSecret = process.env.CRON_SECRET
   const provided = request.headers.get('x-cron-secret') || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
@@ -12,16 +15,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'دسترسی مجاز نیست.' }, { status: 403 })
     }
   }
+
+  const { searchParams } = new URL(request.url)
+  const cursor = searchParams.get('cursor') ?? undefined
+  const batchSize = Math.min(BATCH_SIZE, Number(searchParams.get('batchSize') ?? BATCH_SIZE))
+
+  const orgs = await db.organization.findMany({
+    where: cursor ? { id: { gt: cursor } } : undefined,
+    orderBy: { id: 'asc' },
+    take: Math.min(batchSize, MAX_ORGS),
+    select: { id: true },
+  })
+
   const today = new Date()
   today.setUTCHours(0, 0, 0, 0)
   const tomorrow = new Date(today.getTime() + 86400000)
 
-  const orgs = await db.organization.findMany({ select: { id: true } })
   let remindedClubs = 0
   for (const org of orgs) {
     const clubs = await db.growthClub.findMany({ where: { organizationId: org.id }, select: { id: true, name: true } })
     for (const club of clubs) {
-      const hasSession = await db.growthClubAttendanceSession.findFirst({ where: { clubId: club.id, sessionDate: { gte: today, lt: tomorrow } }, select: { id: true } })
+      const hasSession = await db.growthClubAttendanceSession.findFirst({ where: { clubId: club.id, sessionDate: { gte: today, lt: tomorrow }, archivedAt: null }, select: { id: true } })
       if (hasSession) continue
       const managers = await db.growthClubMember.findMany({ where: { clubId: club.id, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } }, select: { userId: true } })
       const roshdanehIds: string[] = []
@@ -42,5 +56,7 @@ export async function POST(request: Request) {
       } catch {}
     }
   }
-  return NextResponse.json({ ok: true, remindedClubs })
+
+  const nextCursor = orgs.length === batchSize ? orgs[orgs.length - 1].id : null
+  return NextResponse.json({ ok: true, remindedClubs, nextCursor, processed: orgs.length })
 }

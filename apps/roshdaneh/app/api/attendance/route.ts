@@ -42,7 +42,7 @@ export async function GET() {
     },
   })
   const sessions = await db.growthClubAttendanceSession.findMany({
-    where: { organizationId: scope.organizationId, clubId: { in: clubs.map((club) => club.id) } },
+    where: { organizationId: scope.organizationId, clubId: { in: clubs.map((club) => club.id) }, archivedAt: null },
     orderBy: [{ sessionDate: 'desc' }, { createdAt: 'desc' }], take: 100,
     select: {
       id: true, clubId: true, title: true, sessionDate: true, createdAt: true,
