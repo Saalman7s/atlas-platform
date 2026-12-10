@@ -12,6 +12,7 @@ describe('attendance sessions edit/delete', () => {
   let clubId: string
   let membershipId: string
   let sessionId: string
+  let sessionVersion: number
 
   beforeAll(async () => {
     const org = await db.organization.create({ data: { name: 'Sess Org', slug: `sess-org-${Date.now()}` }, select: { id: true } })
@@ -25,9 +26,10 @@ describe('attendance sessions edit/delete', () => {
     membershipId = gm.id
     const session = await db.growthClubAttendanceSession.create({
       data: { organizationId: orgId, clubId, createdById: adminId, title: 'Orig Title', sessionDate: new Date(), records: { create: [{ membershipId, status: 'PRESENT' }] } },
-      select: { id: true },
+      select: { id: true, version: true },
     })
     sessionId = session.id
+    sessionVersion = session.version
 
     const { getServerSession } = await import('next-auth')
     ;(getServerSession as unknown as { mockResolvedValue: (v: unknown) => void }).mockResolvedValue({ user: { id: adminId, organizationId: orgId, role: 'SUPER_ADMIN', actualRole: 'SUPER_ADMIN' } })
@@ -43,7 +45,7 @@ describe('attendance sessions edit/delete', () => {
 
   it('PATCH updates title', async () => {
     const { PATCH } = await import('../app/api/attendance/sessions/[id]/route')
-    const req = new Request(`http://localhost/api/attendance/sessions/${sessionId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'New Title' }) })
+    const req = new Request(`http://localhost/api/attendance/sessions/${sessionId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'New Title', version: sessionVersion }) })
     const res = await PATCH(req, { params: Promise.resolve({ id: sessionId }) })
     expect(res.status).toBe(200)
     const body = await res.json()
