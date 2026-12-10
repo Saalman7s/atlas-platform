@@ -194,7 +194,18 @@ export default function AttendancePage() {
 
   const club = clubs.find((item) => item.id === clubId)
   const roster = club?.members ?? []
+  const editClub = editing ? clubs.find((c) => c.id === editing.clubId) : null
+  const editRoster = editClub?.members ?? []
   const existingSessions = useMemo(() => sessions.filter((session) => session.clubId === clubId), [sessions, clubId])
+
+  function buildRecords(items: RosterMember[], marksMap: Record<string, AttendanceStatus>, lateMap: Record<string, number>, arrivalMap: Record<string, string>) {
+    return items.map((m) => ({
+      membershipId: m.id,
+      status: marksMap[m.id],
+      lateMinutes: marksMap[m.id] === 'LATE' ? (lateMap[m.id] || 15) : null,
+      arrivalTime: marksMap[m.id] === 'LATE' ? (arrivalMap[m.id] || undefined) : undefined,
+    }))
+  }
 
   function setStatus(memberId: string, status: AttendanceStatus) {
     setMarks((current) => ({ ...current, [memberId]: status }))
@@ -221,15 +232,14 @@ export default function AttendancePage() {
 
   async function submitEdit() {
     if (!editing) return
-    const roster = (clubs.find((c) => c.id === editing?.clubId)?.members) ?? []
-    if (roster.some((m) => !editMarks[m.id])) { setError('وضعیت همهٔ اعضا را مشخص کنید.'); return }
+    if (editRoster.some((m) => !editMarks[m.id])) { setError('وضعیت همهٔ اعضا را مشخص کنید.'); return }
     setSavingEdit(true); setError(''); setNotice('')
     try {
       const res = await fetch(`/api/attendance/sessions/${editing.id}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: editTitle, sessionDate: editDate, startTime: editStartTime || undefined, version: editing.version,
-          records: roster.map((m) => ({ membershipId: m.id, status: editMarks[m.id], lateMinutes: editMarks[m.id] === 'LATE' ? (editLate[m.id] || 15) : null, arrivalTime: editMarks[m.id] === 'LATE' ? (editArrival[m.id] || undefined) : undefined })),
+          records: buildRecords(editRoster, editMarks, editLate, editArrival),
         }),
       })
       const body = await res.json().catch(() => ({}))
@@ -257,7 +267,7 @@ export default function AttendancePage() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           clubId, title, sessionDate, startTime: startTime || undefined,
-          records: roster.map((member) => ({ membershipId: member.id, status: marks[member.id], lateMinutes: marks[member.id] === 'LATE' ? (lateMinutes[member.id] || 15) : null, arrivalTime: marks[member.id] === 'LATE' ? (arrivalTimes[member.id] || undefined) : undefined })),
+          records: buildRecords(roster, marks, lateMinutes, arrivalTimes),
         }),
       })
       const body = await response.json() as ApiError & { queued?: boolean; offline?: boolean }
@@ -335,7 +345,7 @@ export default function AttendancePage() {
               <label className="space-y-1 text-sm">ساعت شروع<input type="time" value={editStartTime} onChange={(e) => setEditStartTime(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
             </div>
             <div className="space-y-2">
-              {((clubs.find((c) => c.id === editing?.clubId)?.members) ?? []).map((m) => (
+              {editRoster.map((m) => (
                 <div key={m.id} className="flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1"><p className="font-semibold">{m.user.name}</p></div>
                   <div className="flex flex-wrap gap-2">{(['PRESENT','ABSENT','LATE','EXCUSED'] as const).map((s) => <button key={s} type="button" aria-pressed={editMarks[m.id] === s} onClick={() => setEditMarks((c) => ({ ...c, [m.id]: s }))} className={`rounded-lg border px-3 py-1.5 text-sm ${editMarks[m.id] === s ? 'border-primary bg-primary/10 font-bold text-primary' : 'border-border text-muted-foreground'}`}>{labels[s]}</button>)}</div>
