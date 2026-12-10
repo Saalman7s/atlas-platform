@@ -28,5 +28,29 @@ export async function register() {
     setInterval(() => { void tick() }, 60 * 60 * 1000).unref?.()
     // Run once on startup in case the hour already matches.
     void tick()
+
+    // Weekly parent digest scheduler (Monday 09:00).
+    let lastDigestWeek = ''
+    const digestTick = async () => {
+      const now = new Date()
+      if (now.getDay() !== 1 || now.getHours() !== 9) return
+      const week = `${now.getFullYear()}-W${Math.ceil((now.getTime() - new Date(now.getFullYear(), 0, 1).getTime()) / 604800000)}`
+      if (lastDigestWeek === week) return
+      lastDigestWeek = week
+      try {
+        const secret = process.env.CRON_SECRET ?? ''
+        const { POST } = await import('./app/api/attendance/digest/route')
+        const req = new Request('http://localhost/api/attendance/digest', {
+          method: 'POST',
+          headers: secret ? { 'x-cron-secret': secret } : {},
+        })
+        await POST(req)
+        console.log('[digest] weekly parent digest triggered')
+      } catch (e) {
+        console.error('[digest] failed', e instanceof Error ? e.message : e)
+      }
+    }
+    setInterval(() => { void digestTick() }, 60 * 60 * 1000).unref?.()
+    void digestTick()
   }
 }

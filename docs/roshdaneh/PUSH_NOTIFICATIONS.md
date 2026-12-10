@@ -113,3 +113,10 @@ curl -sI https://<domain>/sw.js                # باید 200 و application/jav
 - برای استقرار خارجی (مثلاً cron سیستم یا Vercel Cron) می‌توانید هر روز ساعت ۸ صبح درخواست زیر را بفرستید:
   `curl -X POST -H "x-cron-secret: $CRON_SECRET" https://<host>/api/attendance/remind`
 - متغیرهای محیطی: `CRON_SECRET`, `REMIND_HOUR` (اختیاری).
+
+## گزارش هفتگی حضور برای والدین
+
+- Endpoint: `POST /api/attendance/digest`
+- امنیت: هدر `x-cron-secret` یا session ادمین (مانند remind).
+- زمان‌بندی: دوشنبه‌ها ساعت ۹ صبح (درون‌پروسه).
+- خلاصهٔ حضور ۷ روز گذشتهٔ فرزندان هر والد را به صورت پوش ارسال می‌کند.
