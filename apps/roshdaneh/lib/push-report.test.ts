@@ -1,16 +1,17 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { db } from '@/lib/db'
+import { db as bonyadDb } from '@/bonyad/lib/db'
 
 describe('push report', () => {
   let userId: string
   beforeAll(async () => {
     const u = await db.user.create({ data: { username: `pr${Date.now()}`, email: `pr${Date.now()}@example.com`, password: '!', role: 'personal', approvalStatus: 'approved', accountStatus: 'active' }, select: { id: true } })
     userId = u.id
-    await db.pushJob.create({ data: { userId, endpoint: 'https://example.com/push', p256dh: 'a', auth: 'b', title: 't', body: 'b', status: 'sent' } })
+    await bonyadDb.pushJob.create({ data: { userId, endpoint: 'https://example.com/push', p256dh: 'a', auth: 'b', title: 't', body: 'b', status: 'sent' } })
   })
 
   afterAll(async () => {
-    await db.pushJob.deleteMany({ where: { userId } })
+    await bonyadDb.pushJob.deleteMany({ where: { userId } })
     await db.user.deleteMany({ where: { id: userId } })
   })
 
