@@ -1,150 +1,96 @@
-const CACHE_NAME = 'roshdaneh-v1'
-const OFFLINE_QUEUE_DB = 'roshdaneh-offline'
-const OFFLINE_STORE = 'attendance-queue'
+const CACHE = 'roshdaneh-v2'
+const QDB = 'roshdaneh-offline'
+const QSTORE = 'attendance'
 
-// --- Push handling (existing) ---
+// ---------- Push ----------
 self.addEventListener('push', (event) => {
   let data = {}
-  try {
-    data = event.data ? event.data.json() : {}
-  } catch {
-    data = { body: event.data ? event.data.text() : '' }
-  }
-
-  const title = data.title || 'رشدانه'
-  event.waitUntil(
-    self.registration.showNotification(title, {
-      body: data.body || '',
-      dir: 'rtl',
-      lang: 'fa',
-      tag: data.url || 'roshdaneh',
-      data: { url: data.url || '/dashboard/notifications' },
-    }),
-  )
+  try { data = event.data ? event.data.json() : {} } catch { data = { body: event.data ? event.data.text() : '' } }
+  event.waitUntil(self.registration.showNotification(data.title || 'رشدانه', {
+    body: data.body || '', dir: 'rtl', lang: 'fa', tag: data.url || 'roshdaneh',
+    data: { url: data.url || '/dashboard/notifications' },
+  }))
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const target = event.notification.data?.url || '/dashboard/notifications'
-
-  event.waitUntil(
-    (async () => {
-      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      for (const client of windows) {
-        if (client.url.startsWith(self.location.origin)) {
-          await client.focus()
-          if ('navigate' in client) await client.navigate(target)
-          return
-        }
-      }
-      await self.clients.openWindow(target)
-    })(),
-  )
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const c of wins) if (c.url.startsWith(self.location.origin)) { await c.focus(); if ('navigate' in c) await c.navigate(target); return }
+    await self.clients.openWindow(target)
+  })())
 })
 
-// --- Offline support ---
-function openQueueDb() {
+// ---------- Offline attendance queue ----------
+function openDb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(OFFLINE_QUEUE_DB, 1)
-    req.onupgradeneeded = () => {
-      const db = req.result
-      if (!db.objectStoreNames.contains(OFFLINE_STORE)) db.createObjectStore(OFFLINE_STORE, { keyPath: 'id', autoIncrement: true })
-    }
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
+    const r = indexedDB.open(QDB, 1)
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(QSTORE)) r.result.createObjectStore(QSTORE, { keyPath: 'id', autoIncrement: true }) }
+    r.onsuccess = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
   })
 }
-
-async function enqueueAttendance(payload) {
-  const db = await openQueueDb()
+async function enqueue(payload) {
+  const db = await openDb()
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(OFFLINE_STORE, 'readwrite')
-    const store = tx.objectStore(OFFLINE_STORE)
-    const req = store.add({ payload, createdAt: Date.now() })
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
+    const tx = db.transaction(QSTORE, 'readwrite')
+    const r = tx.objectStore(QSTORE).add({ payload, createdAt: Date.now() })
+    r.onsuccess = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
   })
 }
-
-async function drainQueue() {
-  const db = await openQueueDb()
+async function drain() {
+  const db = await openDb()
   const items = await new Promise((resolve, reject) => {
-    const tx = db.transaction(OFFLINE_STORE, 'readonly')
-    const store = tx.objectStore(OFFLINE_STORE)
-    const req = store.getAll()
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
+    const tx = db.transaction(QSTORE, 'readonly')
+    const r = tx.objectStore(QSTORE).getAll()
+    r.onsuccess = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
   })
   for (const item of items) {
     try {
-      const res = await fetch('/api/attendance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(item.payload),
-      })
+      const res = await fetch('/api/attendance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.payload) })
       if (res.ok) {
-        const tx = db.transaction(OFFLINE_STORE, 'readwrite')
-        tx.objectStore(OFFLINE_STORE).delete(item.id)
+        const tx = db.transaction(QSTORE, 'readwrite')
+        tx.objectStore(QSTORE).delete(item.id)
       }
     } catch {}
   }
 }
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/dashboard/roshdaneh/attendance', '/dashboard/roshdaneh/attendance/children'])).catch(() => {}),
-  )
-  self.skipWaiting()
-})
+// ---------- Lifecycle ----------
+self.addEventListener('install', (e) => { self.skipWaiting() })
+self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()) })
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim())
-})
-
+// ---------- Fetch ----------
 self.addEventListener('fetch', (event) => {
   const req = event.request
   const url = new URL(req.url)
-
-  // Queue attendance submissions when offline
   if (req.method === 'POST' && url.pathname === '/api/attendance') {
-    event.respondWith(
-      (async () => {
-        try {
-          const res = await fetch(req.clone())
-          return res
-        } catch {
-          const payload = await req.clone().json()
-          await enqueueAttendance(payload)
-          return new Response(JSON.stringify({ queued: true, offline: true }), { status: 202, headers: { 'Content-Type': 'application/json' } })
-        }
-      })(),
-    )
+    event.respondWith((async () => {
+      try { return await fetch(req.clone()) } catch {
+        const payload = await req.clone().json().catch(() => null)
+        if (payload) await enqueue(payload).catch(() => {})
+        return new Response(JSON.stringify({ queued: true, offline: true }), { status: 202, headers: { 'Content-Type': 'application/json' } })
+      }
+    })())
     return
   }
-
-  if (req.method !== 'GET') return
-
-  // Network-first for API
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/api/')) {
-    event.respondWith(fetch(req).catch(() => caches.match(req)))
+    event.respondWith(fetch(req).catch(() => new Response('', { status: 503 })))
     return
   }
-
-  // Cache-first for navigation/static
-  event.respondWith(
-    caches.match(req).then((cached) => cached || fetch(req).then((res) => {
-      const copy = res.clone()
-      caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {})
-      return res
-    }).catch(() => caches.match('/dashboard/roshdaneh/attendance'))),
-  )
+  // Cache-first for the attendance page only
+  if (url.pathname === '/dashboard/roshdaneh/attendance') {
+    event.respondWith(caches.match(req).then((c) => c || fetch(req).then((r) => {
+      const copy = r.clone()
+      caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {})
+      return r
+    })))
+  }
 })
 
-self.addEventListener('sync', (event) => {
-  if (event.tag === 'attendance-sync') event.waitUntil(drainQueue())
-})
-
-// Periodic drain attempt
-self.addEventListener('message', (event) => {
-  if (event.data === 'drain-attendance') drainQueue()
-})
+self.addEventListener('sync', (e) => { if (e.tag === 'attendance-sync') e.waitUntil(drain()) })
+self.addEventListener('message', (e) => { if (e.data === 'drain-attendance') drain() })
