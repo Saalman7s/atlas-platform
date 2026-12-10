@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { canManageClub, getViewer } from '@/lib/club-access'
+import { getViewer } from '@/lib/club-access'
 
 const STATUSES = new Set(['pending', 'approved', 'rejected'])
 
@@ -11,11 +11,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { id, userId } = await params
   const club = await db.club.findUnique({ where: { id }, select: { managerId: true } })
   if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
-  if (!canManageClub(viewer, club)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
 
   const body = await req.json().catch(() => ({}))
   const status = typeof body.status === 'string' && STATUSES.has(body.status) ? body.status : undefined
   const makeManager = body.manager === true
+  const isManager = club.managerId === viewer.id
+
+  if (status && !isManager) {
+    return NextResponse.json({ error: 'فقط مدیر باشگاه می‌تواند وضعیت عضویت را تغییر دهد.' }, { status: 403 })
+  }
+  if (makeManager && !viewer.isSuperuser && !isManager) {
+    return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
+  }
 
   const data: { status?: 'pending' | 'approved' | 'rejected'; approvedAt?: Date | null; approvedById?: string | null } = {}
   if (status) {

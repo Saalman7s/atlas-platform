@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { canManageClub, getViewer } from '@/lib/club-access'
+import { getViewer } from '@/lib/club-access'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const viewer = await getViewer()
@@ -9,7 +9,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params
   const club = await db.club.findUnique({ where: { id }, select: { managerId: true } })
   if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
-  if (!canManageClub(viewer, club)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
+  if (club.managerId !== viewer.id) return NextResponse.json({ error: 'فقط مدیر باشگاه به فهرست اعضا دسترسی دارد.' }, { status: 403 })
 
   const members = await db.clubMembership.findMany({
     where: { clubId: id },

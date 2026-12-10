@@ -43,8 +43,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
 
     const canManage = canManageClub(viewer, club)
+    const isManager = club.managerId === viewer.id
     const myMembership = club.memberships.find((m) => m.userId === viewer.id)
-    const visibleMembers = canManage ? club.memberships : club.memberships.filter((m) => m.status === 'approved')
+    const visibleMembers = isManager ? club.memberships : club.memberships.filter((m) => m.status === 'approved')
 
     return NextResponse.json({
       club: {
@@ -57,6 +58,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         managerName: club.manager?.displayName ?? club.manager?.username ?? null,
         myStatus: myMembership?.status ?? null,
         canManage,
+        isManager,
         memberCount: club.memberships.filter((m) => m.status === 'approved').length,
         postCount: club.posts.length,
         members: visibleMembers.map((m) => ({

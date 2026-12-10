@@ -16,7 +16,7 @@ interface Unit { id: string; title: string; kind: string; about: string; members
 interface Challenge { id: string; title: string; description: string; target: number; points: number }
 interface ClubDetail {
   id: string; name: string; about: string | null; city: string | null; logoUrl: string | null
-  managerId: string | null; managerName: string | null; myStatus: string | null; canManage: boolean
+  managerId: string | null; managerName: string | null; myStatus: string | null; canManage: boolean; isManager: boolean
   memberCount: number; postCount: number; members: Member[]; posts: Post[]; units: Unit[]; challenges: Challenge[]
 }
 
@@ -309,7 +309,7 @@ export default function ClubDetailPage() {
 
       {tab === 'members' && (
         <div className="space-y-3">
-          {club.canManage && pendingMembers.length > 0 && (
+          {club.isManager && pendingMembers.length > 0 && (
             <Card><CardContent className="space-y-2 p-4">
               <h3 className="text-sm font-bold">درخواست‌های عضویت ({pendingMembers.length})</h3>
               {pendingMembers.map((m) => (
