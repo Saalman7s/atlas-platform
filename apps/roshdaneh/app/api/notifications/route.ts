@@ -39,6 +39,24 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({ ok: true, unreadCount })
 }
 
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession(authOptions)
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const id = req.nextUrl.searchParams.get('id')
+  const all = req.nextUrl.searchParams.get('all') === 'true'
+  if (!id && !all) return NextResponse.json({ error: 'id is required' }, { status: 400 })
+
+  if (all) {
+    await db.notification.deleteMany({ where: { userId: session.user.id } })
+  } else {
+    await db.notification.deleteMany({ where: { id: id as string, userId: session.user.id } })
+  }
+
+  const unreadCount = await db.notification.count({ where: { userId: session.user.id, readAt: null } })
+  return NextResponse.json({ ok: true, unreadCount })
+}
+
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions)
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

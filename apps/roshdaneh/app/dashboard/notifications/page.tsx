@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
-import { Bell, ChevronLeft, Check, Trash2, Loader2, UserPlus } from 'lucide-react'
+import { Bell, ChevronLeft, Check, Trash2, Loader2, UserPlus, UserCheck, UserX } from 'lucide-react'
 
 interface Notification {
   id: string
@@ -32,12 +32,21 @@ function timeAgo(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString('fa-IR')
 }
 
+const clubNotifLabel = (type: string): string | null => {
+  if (type === 'club_request') return 'درخواست عضویت جدید'
+  if (type === 'club_approved') return 'عضویت تأیید شد'
+  if (type === 'club_rejected') return 'درخواست رد شد'
+  return null
+}
+
 const typeColor = (type: string) => {
   if (type === 'like') return 'bg-red-500/10 text-red-500'
   if (type === 'comment' || type === 'comment_like') return 'bg-blue-500/10 text-blue-500'
   if (type === 'follow') return 'bg-emerald-500/10 text-emerald-500'
   if (type === 'message') return 'bg-cyan-500/10 text-cyan-500'
   if (type === 'club_request') return 'bg-violet-500/10 text-violet-500'
+  if (type === 'club_approved') return 'bg-emerald-500/10 text-emerald-500'
+  if (type === 'club_rejected') return 'bg-red-500/10 text-red-500'
   return 'bg-amber-500/10 text-amber-500'
 }
 
@@ -105,8 +114,18 @@ export default function NotificationsPage() {
     refreshBadge()
   }
 
-  const remove = (id: string) => {
+  const remove = async (id: string) => {
+    const previous = notifs
     setNotifs((n) => n.filter((x) => x.id !== id))
+    try {
+      const res = await fetch(`/api/notifications?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error('delete failed')
+    } catch {
+      setNotifs(previous)
+      setError('حذف اعلان انجام نشد. دوباره تلاش کنید.')
+      return
+    }
+    refreshBadge()
   }
 
   const unreadCount = notifs.filter((n) => !n.isRead).length
@@ -164,12 +183,12 @@ export default function NotificationsPage() {
 
           <div className="space-y-2">
             {notifs.map((n) => {
-              const href = n.type === 'club_request' && n.clubId ? `/dashboard/roshdaneh/clubs/${n.clubId}` : null
+              const href = n.clubId ? `/dashboard/roshdaneh/clubs/${n.clubId}` : null
               const content = (
                 <>
                   <div className="flex items-center gap-2">
                     <p className={`font-bold text-sm ${!n.isRead ? 'text-foreground' : 'text-muted-foreground'}`}>
-                      {n.type === 'club_request' ? 'درخواست عضویت جدید' : n.title || n.type}
+                      {clubNotifLabel(n.type) || n.title || n.type}
                     </p>
                     {!n.isRead && <span className="h-2 w-2 rounded-full bg-red-500" />}
                   </div>
@@ -181,7 +200,15 @@ export default function NotificationsPage() {
                 <Card key={n.id} className={!n.isRead ? 'border-primary/50' : ''}>
                   <CardContent className="flex items-start gap-3 p-4">
                     <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${typeColor(n.type)}`}>
-                      {n.type === 'club_request' ? <UserPlus className="h-5 w-5" /> : <Bell className="h-5 w-5" />}
+                      {n.type === 'club_request' ? (
+                        <UserPlus className="h-5 w-5" />
+                      ) : n.type === 'club_approved' ? (
+                        <UserCheck className="h-5 w-5" />
+                      ) : n.type === 'club_rejected' ? (
+                        <UserX className="h-5 w-5" />
+                      ) : (
+                        <Bell className="h-5 w-5" />
+                      )}
                     </div>
                     {href ? (
                       <Link href={href} className="flex-1 rounded-lg hover:opacity-80">
