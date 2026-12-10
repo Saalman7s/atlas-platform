@@ -90,6 +90,54 @@ export async function POST(request: Request) {
       select: { id: true, title: true, sessionDate: true },
     })
 
+    // Check for consecutive absences (3+) and alert recipients (best-effort).
+    try {
+      const recentSessions = await db.growthClubAttendanceSession.findMany({
+        where: { clubId: club.id },
+        orderBy: { sessionDate: 'desc' },
+        take: 5,
+        select: { records: { select: { membershipId: true, status: true } } },
+      })
+      const absentMembers = new Set(value.records.filter((r) => r.status === 'ABSENT').map((r) => r.membershipId))
+      const alertMembers: string[] = []
+      for (const membershipId of absentMembers) {
+        let streak = 0
+        for (const s of recentSessions) {
+          const rec = s.records.find((r) => r.membershipId === membershipId)
+          if (rec?.status === 'ABSENT') streak += 1
+          else break
+        }
+        if (streak >= 3) alertMembers.push(membershipId)
+      }
+      if (alertMembers.length > 0) {
+        const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true } })
+        if (creator?.email) {
+          const roshdanehDb = (await import('@/lib/db')).db
+          const roshdanehUser = await roshdanehDb.user.findUnique({ where: { email: creator.email }, select: { id: true, profileData: true } })
+          if (roshdanehUser) {
+            const { attendanceRecipientsOf, ensureAttendanceBot } = await import('@/lib/attendance-bot')
+            const recipients = attendanceRecipientsOf(roshdanehUser.profileData)
+            if (recipients.length > 0) {
+              const botId = await ensureAttendanceBot()
+              const alertBody = `هشدار: ${alertMembers.length} متربی ۳ جلسهٔ متوالی غایب بوده‌اند (${value.title}، ${value.sessionDate}).`
+              for (const recipientId of recipients) {
+                let conv = await roshdanehDb.conversation.findFirst({ where: { OR: [{ userAId: botId, userBId: recipientId }, { userAId: recipientId, userBId: botId }] } })
+                if (!conv) conv = await roshdanehDb.conversation.create({ data: { userAId: botId, userBId: recipientId } })
+                await roshdanehDb.message.create({ data: { conversationId: conv.id, senderId: botId, body: alertBody } })
+                await roshdanehDb.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } })
+              }
+              try {
+                const { queuePushToUsers } = await import('@/lib/push')
+                await queuePushToUsers(recipients, { title: 'هشدار غیبت', body: alertBody, url: '/dashboard/notifications' })
+              } catch {}
+            }
+          }
+        }
+      }
+    } catch (alertError) {
+      console.error('[attendance] consecutive-absence alert failed', alertError instanceof Error ? alertError.message : alertError)
+    }
+
     // Notify the recipients defined by the recording coach (best-effort).
     try {
       const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, name: true } })
