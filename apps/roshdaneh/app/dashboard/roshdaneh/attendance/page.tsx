@@ -7,7 +7,7 @@ import { CalendarDays, Check, ChevronLeft, Clock3, Loader2, RefreshCw, Users, X 
 
 type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
 type RosterMember = { id: string; role: string; user: { id: string; name: string } }
-type Club = { id: string; name: string; members: RosterMember[] }
+type Club = { id: string; name: string; lateThresholdMinutes?: number | null; members: RosterMember[] }
 type AttendanceRecord = { id: string; membershipId: string; status: AttendanceStatus; lateMinutes: number | null; arrivalTime?: string | null; note: string | null; membership: { user: { name: string } } }
 type Session = { id: string; clubId: string; title: string; sessionDate: string; startTime?: string | null; version?: number; createdAt: string; club: { name: string }; createdBy: { id: string; name: string }; records: AttendanceRecord[] }
 type ApiData = { clubs: Club[]; sessions: Session[]; error?: string }
@@ -42,12 +42,13 @@ export default function AttendancePage() {
   const [exporting, setExporting] = useState(false)
   type Excuse = { id: string; status: string; reason: string; createdAt: string; membership: { user: { name: string } }; session?: { title: string; sessionDate: string } | null }
   const [excuses, setExcuses] = useState<Excuse[]>([])
+  const [selectedExcuses, setSelectedExcuses] = useState<Set<string>>(new Set())
   const [excuseLoading, setExcuseLoading] = useState(false)
   const [excuseReason, setExcuseReason] = useState('')
   const [excuseMembershipId, setExcuseMembershipId] = useState('')
   const [excuseSubmitting, setExcuseSubmitting] = useState(false)
   const [overdue, setOverdue] = useState<{ id: string; membership: { user: { name: string } }; createdAt: string }[]>([])
-  const [reportRows, setReportRows] = useState<{ membershipId: string; name: string; clubName: string; total: number; present: number; absent: number; late: number; excused: number; rate: number }[]>([])
+  const [reportRows, setReportRows] = useState<{ membershipId: string; name: string; clubName: string; total: number; present: number; absent: number; late: number; excused: number; rate: number; risk: string }[]>([])
   const [reportLoading, setReportLoading] = useState(false)
   const [importCsv, setImportCsv] = useState('')
   const [importing, setImporting] = useState(false)
@@ -179,6 +180,22 @@ export default function AttendancePage() {
     }
   }
 
+  async function bulkReviewExcuses(action: 'approve' | 'reject') {
+    const ids = [...selectedExcuses]
+    if (!ids.length) return
+    try {
+      const res = await fetch('/api/attendance/excuse-requests/bulk', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, action }) })
+      const b = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error((b as { error?: string }).error || 'بررسی انجام نشد.')
+      setNotice(`${b.updated ?? ids.length} درخواست ${action === 'approve' ? 'تأیید' : 'رد'} شد.`)
+      setSelectedExcuses(new Set())
+      await loadExcuses(clubId)
+      await load()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'بررسی انجام نشد.')
+    }
+  }
+
   async function submitExcuse() {
     if (!clubId || !excuseMembershipId || !excuseReason.trim()) { setError('باشگاه، عضو و دلیل را وارد کنید.'); return }
     setExcuseSubmitting(true)
@@ -202,7 +219,7 @@ export default function AttendancePage() {
     return items.map((m) => ({
       membershipId: m.id,
       status: marksMap[m.id],
-      lateMinutes: marksMap[m.id] === 'LATE' ? (lateMap[m.id] || 15) : null,
+      lateMinutes: marksMap[m.id] === 'LATE' ? (lateMap[m.id] || (club?.lateThresholdMinutes ?? 15)) : null,
       arrivalTime: marksMap[m.id] === 'LATE' ? (arrivalMap[m.id] || undefined) : undefined,
     }))
   }
@@ -312,14 +329,15 @@ export default function AttendancePage() {
               {roster.map((member) => <div key={member.id} className="flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1"><p className="font-semibold">{member.user.name}</p><p className="text-xs text-muted-foreground">{member.role === 'OWNER' ? 'مالک' : member.role === 'MANAGER' ? 'مدیر' : 'عضو'}</p></div>
                 <div className="flex flex-wrap gap-2">{(['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'] as const).map((status) => <button key={status} type="button" aria-pressed={marks[member.id] === status} onClick={() => setStatus(member.id, status)} className={`rounded-lg border px-3 py-1.5 text-sm transition ${marks[member.id] === status ? 'border-primary bg-primary/10 font-bold text-primary' : 'border-border text-muted-foreground hover:bg-muted'}`}>{labels[status]}</button>)}</div>
-                {marks[member.id] === 'LATE' && <div className="flex flex-wrap items-center gap-2 text-sm"><label className="flex items-center gap-2"><Clock3 className="size-4 text-amber-600" /><select aria-label={`دقایق تأخیر ${member.user.name}`} value={lateMinutes[member.id] || 15} onChange={(event) => setLateMinutes((current) => ({ ...current, [member.id]: Number(event.target.value) }))} className="h-9 rounded-md border bg-background px-2">{[5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} دقیقه</option>)}</select></label><label className="flex items-center gap-2">زمان ورود<input type="time" value={arrivalTimes[member.id] || ''} onChange={(event) => setArrivalTimes((current) => ({ ...current, [member.id]: event.target.value }))} className="h-9 rounded-md border bg-background px-2" /></label></div>}
+                {marks[member.id] === 'LATE' && <div className="flex flex-wrap items-center gap-2 text-sm"><label className="flex items-center gap-2"><Clock3 className="size-4 text-amber-600" /><select aria-label={`دقایق تأخیر ${member.user.name}`} value={lateMinutes[member.id] || (club?.lateThresholdMinutes ?? 15)} onChange={(event) => setLateMinutes((current) => ({ ...current, [member.id]: Number(event.target.value) }))} className="h-9 rounded-md border bg-background px-2">{[5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} دقیقه</option>)}</select></label><label className="flex items-center gap-2">زمان ورود<input type="time" value={arrivalTimes[member.id] || ''} onChange={(event) => setArrivalTimes((current) => ({ ...current, [member.id]: event.target.value }))} className="h-9 rounded-md border bg-background px-2" /></label></div>}
               </div>)}
               <div className="flex justify-end"><Button disabled={saving || roster.some((member) => !marks[member.id])} onClick={() => void submit()}>{saving ? <Loader2 className="ml-2 size-4 animate-spin" /> : <Check className="ml-2 size-4" />}ثبت نهایی حضور و غیاب</Button></div>
             </div>}
           </CardContent></Card>
 
           <Card><CardContent className="space-y-3 p-4"><div className="flex items-center justify-between"><h2 className="font-bold">درخواست‌های عذر</h2>{excuseLoading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}</div>
-            {!excuses.length ? <p className="text-sm text-muted-foreground">درخواستی ثبت نشده است.</p> : <ul className="space-y-2">{excuses.map((e) => <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><div className="min-w-0 flex-1"><p className="font-semibold">{e.membership.user.name}</p><p className="text-xs text-muted-foreground">{e.reason}{e.session ? ` · ${e.session.title}` : ''}</p><p className="text-xs text-muted-foreground">وضعیت: {e.status}</p></div>{e.status === 'PENDING' && <div className="flex gap-2"><Button size="sm" onClick={() => void reviewExcuse(e.id, 'approve')}>تأیید</Button><Button size="sm" variant="outline" onClick={() => void reviewExcuse(e.id, 'reject')}>رد</Button></div>}</li>)}</ul>}
+            {selectedExcuses.size > 0 && <div className="flex gap-2"><Button size="sm" onClick={() => void bulkReviewExcuses('approve')}>تأیید دسته‌ای ({selectedExcuses.size})</Button><Button size="sm" variant="outline" onClick={() => void bulkReviewExcuses('reject')}>رد دسته‌ای</Button></div>}
+            {!excuses.length ? <p className="text-sm text-muted-foreground">درخواستی ثبت نشده است.</p> : <ul className="space-y-2">{excuses.map((e) => <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><div className="flex items-center gap-2 min-w-0 flex-1"><input type="checkbox" disabled={e.status !== 'PENDING'} checked={selectedExcuses.has(e.id)} onChange={(ev) => { const next = new Set(selectedExcuses); if (ev.target.checked) next.add(e.id); else next.delete(e.id); setSelectedExcuses(next) }} /><div><p className="font-semibold">{e.membership.user.name}</p><p className="text-xs text-muted-foreground">{e.reason}{e.session ? ` · ${e.session.title}` : ''}</p><p className="text-xs text-muted-foreground">وضعیت: {e.status}</p></div></div>{e.status === 'PENDING' && <div className="flex gap-2"><Button size="sm" onClick={() => void reviewExcuse(e.id, 'approve')}>تأیید</Button><Button size="sm" variant="outline" onClick={() => void reviewExcuse(e.id, 'reject')}>رد</Button></div>}</li>)}</ul>}
           </CardContent></Card>
 
           <Card><CardContent className="space-y-3 p-4"><h2 className="font-bold">ثبت درخواست عذر (عضو)</h2>
@@ -335,7 +353,7 @@ export default function AttendancePage() {
           <Card><CardContent className="space-y-3 p-4"><h2 className="font-bold">وارد کردن اعضا از CSV</h2><p className="text-xs text-muted-foreground">هر سطر: نام، ایمیل، تلفن (اختیاری). مثال: علی، ali@example.com، 0912...</p><textarea value={importCsv} onChange={(e) => setImportCsv(e.target.value)} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="علی، ali@example.com، 0912..." /><div className="flex items-center justify-between gap-2"><span className="text-xs text-emerald-600">{importResult}</span><Button size="sm" disabled={importing || !importCsv.trim()} onClick={() => void importMembers()}>{importing ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}وارد کردن</Button></div></CardContent></Card>
 
           <Card><CardContent className="space-y-3 p-4"><div className="flex items-center justify-between"><h2 className="font-bold">گزارش ۳ ماهه</h2><div className="flex gap-2"><Button size="sm" variant="outline" disabled={reportLoading} onClick={() => void loadReport()}>{reportLoading ? <Loader2 className="size-4 animate-spin" /> : 'بارگذاری'}</Button><Button size="sm" variant="outline" disabled={!reportRows.length} onClick={() => printReport()}>چاپ (PDF)</Button></div></div>
-            {!reportRows.length ? <p className="text-sm text-muted-foreground">گزارشی بارگذاری نشده است.</p> : <ul className="space-y-1 text-sm">{reportRows.map((r) => <li key={r.membershipId} className="flex items-center justify-between gap-2 border-b py-1 last:border-0"><span>{r.name} · {r.clubName}</span><span className="text-muted-foreground">{r.total} جلسه · {r.rate}% حضور</span></li>)}</ul>}
+            {!reportRows.length ? <p className="text-sm text-muted-foreground">گزارشی بارگذاری نشده است.</p> : <ul className="space-y-1 text-sm">{reportRows.map((r) => <li key={r.membershipId} className="flex items-center justify-between gap-2 border-b py-1 last:border-0"><span>{r.name} · {r.clubName}{r.risk === 'high' ? ' ⚠️' : ''}</span><span className="text-muted-foreground">{r.total} جلسه · {r.rate}% حضور · {r.risk === 'high' ? 'خطر بالا' : r.risk === 'medium' ? 'متوسط' : 'پایین'}</span></li>)}</ul>}
           </CardContent></Card>
 
           {editing && <Card><CardContent className="space-y-4 p-5"><h2 className="font-bold">ویرایش جلسه</h2>
@@ -349,13 +367,13 @@ export default function AttendancePage() {
                 <div key={m.id} className="flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1"><p className="font-semibold">{m.user.name}</p></div>
                   <div className="flex flex-wrap gap-2">{(['PRESENT','ABSENT','LATE','EXCUSED'] as const).map((s) => <button key={s} type="button" aria-pressed={editMarks[m.id] === s} onClick={() => setEditMarks((c) => ({ ...c, [m.id]: s }))} className={`rounded-lg border px-3 py-1.5 text-sm ${editMarks[m.id] === s ? 'border-primary bg-primary/10 font-bold text-primary' : 'border-border text-muted-foreground'}`}>{labels[s]}</button>)}</div>
-                  {editMarks[m.id] === 'LATE' && <div className="flex items-center gap-2 text-sm"><select value={editLate[m.id] || 15} onChange={(e) => setEditLate((c) => ({ ...c, [m.id]: Number(e.target.value) }))} className="h-9 rounded-md border bg-background px-2">{[5,10,15,20,30,45,60,90,120].map((mn) => <option key={mn} value={mn}>{mn} دقیقه</option>)}</select><input type="time" value={editArrival[m.id] || ''} onChange={(e) => setEditArrival((c) => ({ ...c, [m.id]: e.target.value }))} className="h-9 rounded-md border bg-background px-2" /></div>}
+                  {editMarks[m.id] === 'LATE' && <div className="flex items-center gap-2 text-sm"><select value={editLate[m.id] || (club?.lateThresholdMinutes ?? 15)} onChange={(e) => setEditLate((c) => ({ ...c, [m.id]: Number(e.target.value) }))} className="h-9 rounded-md border bg-background px-2">{[5,10,15,20,30,45,60,90,120].map((mn) => <option key={mn} value={mn}>{mn} دقیقه</option>)}</select><input type="time" value={editArrival[m.id] || ''} onChange={(e) => setEditArrival((c) => ({ ...c, [m.id]: e.target.value }))} className="h-9 rounded-md border bg-background px-2" /></div>}
                 </div>
               ))}
             </div>
             <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setEditing(null)}>لغو</Button><Button disabled={savingEdit} onClick={() => void submitEdit()}>{savingEdit ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}ذخیره</Button></div>
           </CardContent></Card>}
-          <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">سوابق ثبت‌شده</h2><div className="flex flex-wrap items-center gap-2 text-sm"><input type="date" value={exportFrom} onChange={(e) => setExportFrom(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="از تاریخ" /><input type="date" value={exportTo} onChange={(e) => setExportTo(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="تا تاریخ" /><Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>{exporting ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}خروجی CSV</Button></div></div>
+          <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">سوابق ثبت‌شده</h2><div className="flex flex-wrap items-center gap-2 text-sm"><input type="date" value={exportFrom} onChange={(e) => setExportFrom(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="از تاریخ" /><input type="date" value={exportTo} onChange={(e) => setExportTo(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="تا تاریخ" /><Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>{exporting ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}خروجی CSV</Button><a href={`/api/attendance/ical${clubId ? `?clubId=${clubId}` : ''}`} className="inline-flex h-9 items-center rounded-md border px-3 text-sm">تقویم (ICS)</a></div></div>
             {!existingSessions.length ? <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">هنوز جلسه‌ای برای این باشگاه ثبت نشده است.</CardContent></Card> : existingSessions.map((session) => {
               const count = (status: AttendanceStatus) => session.records.filter((record) => record.status === status).length
               return <Card key={session.id}><CardContent className="space-y-3 p-4">

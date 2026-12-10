@@ -77,5 +77,23 @@ export async function register() {
     }
     setInterval(() => { void slaTick() }, 60 * 60 * 1000).unref?.()
     void slaTick()
+
+    // Daily stale push subscription cleanup (03:00).
+    let lastCleanupDate = ''
+    const cleanupTick = async () => {
+      const now = new Date()
+      if (now.getHours() !== 3) return
+      const today = now.toISOString().slice(0, 10)
+      if (lastCleanupDate === today) return
+      lastCleanupDate = today
+      try {
+        const { cleanupStalePushSubscriptions } = await import('./lib/push')
+        await cleanupStalePushSubscriptions()
+      } catch (e) {
+        console.error('[push-cleanup] failed', e instanceof Error ? e.message : e)
+      }
+    }
+    setInterval(() => { void cleanupTick() }, 60 * 60 * 1000).unref?.()
+    void cleanupTick()
   }
 }

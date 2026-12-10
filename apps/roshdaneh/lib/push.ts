@@ -15,6 +15,16 @@ type ClubPushMessage = PushMessage & { clubId?: string }
 
 // Store one durable job per device. The worker sends it and retries failures.
 // A daily cap limits how many push events one user or one club can receive.
+export async function cleanupStalePushSubscriptions() {
+  try {
+    const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60_000)
+    const res = await db.pushSubscription.deleteMany({ where: { lastUsedAt: { lt: cutoff } } })
+    console.log('[push] cleaned stale subscriptions', res.count)
+  } catch (e) {
+    console.error('[push] cleanup failed', e instanceof Error ? e.message : e)
+  }
+}
+
 export async function queuePushToUsers(userIds: string[], message: ClubPushMessage) {
   if (!hasVapidKeys() || userIds.length === 0) return
 
@@ -26,6 +36,8 @@ export async function queuePushToUsers(userIds: string[], message: ClubPushMessa
       select: { userId: true, endpoint: true, p256dh: true, auth: true },
     })
     if (subscriptions.length === 0) return
+    // Mark these subscriptions as recently used.
+    await db.pushSubscription.updateMany({ where: { endpoint: { in: subscriptions.map((s) => s.endpoint) } }, data: { lastUsedAt: new Date() } })
 
     const since = new Date(Date.now() - DAY_MS)
 

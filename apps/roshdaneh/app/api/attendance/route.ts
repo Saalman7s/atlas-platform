@@ -37,7 +37,7 @@ export async function GET() {
     },
     orderBy: { name: 'asc' },
     select: {
-      id: true, name: true,
+      id: true, name: true, lateThresholdMinutes: true,
       members: {
         where: { status: 'ACTIVE' }, orderBy: { joinedAt: 'asc' },
         select: { id: true, role: true, user: { select: { id: true, name: true } } },
