@@ -38,6 +38,9 @@ export default function AttendancePage() {
   const [exportFrom, setExportFrom] = useState('')
   const [exportTo, setExportTo] = useState('')
   const [exporting, setExporting] = useState(false)
+  type Excuse = { id: string; status: string; reason: string; createdAt: string; membership: { user: { name: string } }; session?: { title: string; sessionDate: string } | null }
+  const [excuses, setExcuses] = useState<Excuse[]>([])
+  const [excuseLoading, setExcuseLoading] = useState(false)
 
   async function exportCsv() {
     setExporting(true)
@@ -88,6 +91,28 @@ export default function AttendancePage() {
     return () => window.removeEventListener('online', drain)
   }, [])
   useEffect(() => { if (!clubId) return; fetch(`/api/attendance/summary?clubId=${clubId}&weeks=6`).then((r) => r.ok ? r.json() : null).then((d) => { if (d) setTrend(d.weeks ?? []) }).catch(() => {}) }, [clubId])
+  async function loadExcuses(cid: string) {
+    if (!cid) return
+    setExcuseLoading(true)
+    try {
+      const res = await fetch(`/api/attendance/excuse-requests?clubId=${cid}`)
+      if (res.ok) { const b = await res.json(); setExcuses(b.requests ?? []) }
+    } catch {}
+    finally { setExcuseLoading(false) }
+  }
+  useEffect(() => { if (clubId) void loadExcuses(clubId) }, [clubId])
+
+  async function reviewExcuse(id: string, action: 'approve' | 'reject') {
+    try {
+      const res = await fetch(`/api/attendance/excuse-requests/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error((b as { error?: string }).error || 'بررسی انجام نشد.') }
+      setNotice(action === 'approve' ? 'درخواست عذر تأیید شد.' : 'درخواست عذر رد شد.')
+      await loadExcuses(clubId)
+      await load()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'بررسی انجام نشد.')
+    }
+  }
 
   const club = clubs.find((item) => item.id === clubId)
   const roster = club?.members ?? []
@@ -155,6 +180,10 @@ export default function AttendancePage() {
               </div>)}
               <div className="flex justify-end"><Button disabled={saving || roster.some((member) => !marks[member.id])} onClick={() => void submit()}>{saving ? <Loader2 className="ml-2 size-4 animate-spin" /> : <Check className="ml-2 size-4" />}ثبت نهایی حضور و غیاب</Button></div>
             </div>}
+          </CardContent></Card>
+
+          <Card><CardContent className="space-y-3 p-4"><div className="flex items-center justify-between"><h2 className="font-bold">درخواست‌های عذر</h2>{excuseLoading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}</div>
+            {!excuses.length ? <p className="text-sm text-muted-foreground">درخواستی ثبت نشده است.</p> : <ul className="space-y-2">{excuses.map((e) => <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><div className="min-w-0 flex-1"><p className="font-semibold">{e.membership.user.name}</p><p className="text-xs text-muted-foreground">{e.reason}{e.session ? ` · ${e.session.title}` : ''}</p><p className="text-xs text-muted-foreground">وضعیت: {e.status}</p></div>{e.status === 'PENDING' && <div className="flex gap-2"><Button size="sm" onClick={() => void reviewExcuse(e.id, 'approve')}>تأیید</Button><Button size="sm" variant="outline" onClick={() => void reviewExcuse(e.id, 'reject')}>رد</Button></div>}</li>)}</ul>}
           </CardContent></Card>
 
           <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">سوابق ثبت‌شده</h2><div className="flex flex-wrap items-center gap-2 text-sm"><input type="date" value={exportFrom} onChange={(e) => setExportFrom(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="از تاریخ" /><input type="date" value={exportTo} onChange={(e) => setExportTo(e.target.value)} className="h-9 rounded-md border bg-background px-2" aria-label="تا تاریخ" /><Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>{exporting ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}خروجی CSV</Button></div></div>
