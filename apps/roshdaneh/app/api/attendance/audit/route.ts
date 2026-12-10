@@ -1,5 +1,5 @@
 import { getClubScope } from '@/bonyad/lib/clubs/access'
-import { db } from '@/bonyad/lib/db'
+import { db, Prisma } from '@/bonyad/lib/db'
 import { attendanceAuditActionLabels, describeAudit } from '@/lib/attendance-audit-format'
 import { NextResponse } from 'next/server'
 
@@ -51,10 +51,27 @@ export async function GET(request: Request) {
   if (!Number.isNaN(fromParam.getTime())) createdAt.gte = fromParam
   if (!Number.isNaN(toParam.getTime())) createdAt.lte = toParam
 
+  const q = (url.searchParams.get('q') || '').trim()
+  const searchOr: Prisma.AttendanceAuditLogWhereInput[] = []
+  if (q) {
+    const [users, excuses] = await Promise.all([
+      db.user.findMany({ where: { name: { contains: q, mode: 'insensitive' } }, select: { id: true }, take: 200 }),
+      db.attendanceExcuseRequest.findMany({
+        where: { organizationId: scope.organizationId, membership: { user: { name: { contains: q, mode: 'insensitive' } } } },
+        select: { id: true },
+        take: 200,
+      }),
+    ])
+    if (users.length) searchOr.push({ actorId: { in: users.map((user) => user.id) } })
+    searchOr.push({ details: { path: ['userName'], string_contains: q } })
+    for (const excuse of excuses) searchOr.push({ details: { path: ['requestId'], equals: excuse.id } })
+  }
+
   const where = {
     organizationId: scope.organizationId,
     clubId: { in: clubScope },
     ...(createdAt.gte || createdAt.lte ? { createdAt } : {}),
+    ...(searchOr.length ? { OR: searchOr } : {}),
   }
   if (url.searchParams.get('format') === 'csv') {
     const logs = await db.attendanceAuditLog.findMany({
