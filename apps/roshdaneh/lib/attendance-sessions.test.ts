@@ -50,6 +50,16 @@ describe('attendance sessions edit/delete', () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.session.title).toBe('New Title')
+
+    // Verify the audit log records the title change as a diff.
+    let audit = null
+    for (let i = 0; i < 20 && !audit; i += 1) {
+      audit = await db.attendanceAuditLog.findFirst({ where: { sessionId, action: 'UPDATE' }, orderBy: { createdAt: 'desc' }, select: { details: true } })
+      if (!audit) await new Promise((r) => setTimeout(r, 50))
+    }
+    expect(audit).not.toBeNull()
+    const details = audit.details as { changes?: { field: string; from: string; to: string }[] }
+    expect(details.changes?.some((c) => c.field === 'title' && c.from === 'Orig Title' && c.to === 'New Title')).toBe(true)
   })
 
   it('DELETE removes session', async () => {
