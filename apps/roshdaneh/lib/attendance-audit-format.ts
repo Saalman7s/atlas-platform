@@ -19,7 +19,7 @@ const attendanceStatusLabels: Record<string, string> = {
 }
 
 export type AuditChange = {
-  field: 'title' | 'sessionDate' | 'startTime' | 'status'
+  field: 'title' | 'sessionDate' | 'startTime' | 'status' | 'lateMinutes' | 'note'
   userName?: string
   from: string
   to: string
@@ -30,9 +30,13 @@ const changeFieldLabels: Record<AuditChange['field'], string> = {
   sessionDate: 'تاریخ',
   startTime: 'شروع',
   status: '',
+  lateMinutes: 'دقیقهٔ تأخیر',
+  note: 'یادداشت',
 }
 
 function changeValue(change: AuditChange, value: string): string {
+  if (change.field === 'lateMinutes') return value ? `${value} دقیقه` : '—'
+  if (change.field === 'note') return value || '—'
   if (!value) return '—'
   if (change.field === 'status') return attendanceStatusLabels[value] ?? value
   if (change.field === 'sessionDate') {

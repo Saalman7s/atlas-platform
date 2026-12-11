@@ -62,7 +62,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
     const startTime = value.startTime ?? (await db.growthClubAttendanceSession.findUnique({ where: { id }, select: { startTime: true } }))?.startTime
     const toMinutes = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m }
-    const previousStatus = new Map(session.records.map((record) => [record.membershipId, record.status]))
+    const previousRecords = new Map(session.records.map((record) => [record.membershipId, record]))
     // Replace records: delete existing, create new
     await db.growthClubAttendanceRecord.deleteMany({ where: { sessionId: id } })
     data.records = { create: value.records.map((r) => {
@@ -74,9 +74,24 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return { membershipId: r.membershipId, status: r.status, lateMinutes, arrivalTime: r.status === 'LATE' ? (r.arrivalTime ?? null) : null, note: r.note || null }
     }) }
     for (const record of value.records) {
-      const previous = previousStatus.get(record.membershipId)
-      if (previous && previous !== record.status) {
-        changes.push({ field: 'status', userName: memberNames.get(record.membershipId), from: previous, to: record.status })
+      const previous = previousRecords.get(record.membershipId)
+      if (!previous) continue
+      const userName = memberNames.get(record.membershipId)
+      if (previous.status !== record.status) {
+        changes.push({ field: 'status', userName, from: previous.status, to: record.status })
+      }
+      // Compute the persisted lateMinutes the same way as the record create above.
+      let newLateMinutes: number | null = record.status === 'LATE' ? (record.lateMinutes ?? null) : null
+      if (record.status === 'LATE' && record.arrivalTime && startTime) {
+        const diff = toMinutes(record.arrivalTime) - toMinutes(startTime)
+        if (diff > 0) newLateMinutes = diff
+      }
+      if ((previous.lateMinutes ?? null) !== (newLateMinutes ?? null)) {
+        changes.push({ field: 'lateMinutes', userName, from: String(previous.lateMinutes ?? ''), to: String(newLateMinutes ?? '') })
+      }
+      const newNote = (record.note?.trim() || null)
+      if ((previous.note ?? null) !== (newNote ?? null)) {
+        changes.push({ field: 'note', userName, from: previous.note ?? '', to: newNote ?? '' })
       }
     }
   }
