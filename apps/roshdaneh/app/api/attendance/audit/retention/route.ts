@@ -1,6 +1,7 @@
 import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
+import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 export async function POST(request: Request) {
   const secret = process.env.CRON_SECRET ?? ''

@@ -1,6 +1,7 @@
 import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
+import { isOrgAdmin } from '@/bonyad/lib/permissions'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -29,7 +30,7 @@ export async function GET(request?: Request) {
   }
 
   const scope = await getClubScope()
-  if (!scope || (scope.role !== 'ADMIN' && scope.role !== 'SUPER_ADMIN')) {
+  if (!scope || !isOrgAdmin(scope.role)) {
     return NextResponse.json({ error: 'فقط مدیر سازمان می‌تواند پشتیبان بگیرد.' }, { status: 403 })
   }
   const sessions = await db.growthClubAttendanceSession.findMany({
