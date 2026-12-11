@@ -2,7 +2,7 @@ import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
 import { isOrgAdmin } from '@/bonyad/lib/permissions'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile, readdir, stat, unlink } from 'node:fs/promises'
 import path from 'node:path'
 
 export async function GET(request?: Request) {
@@ -26,6 +26,17 @@ export async function GET(request?: Request) {
       await writeFile(file, JSON.stringify(payload), 'utf8')
       files.push(file)
     }
+
+    // Clean up backup files older than 30 days.
+    const entries = await readdir(backupDir).catch(() => [])
+    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
+    for (const name of entries) {
+      if (!name.startsWith('backup-') || !name.endsWith('.json')) continue
+      const full = path.join(backupDir, name)
+      const info = await stat(full).catch(() => null)
+      if (info && info.mtimeMs < cutoff) await unlink(full).catch(() => {})
+    }
+
     return NextResponse.json({ mode: 'cron', exportedAt: new Date().toISOString(), organizations: orgs.length, files })
   }
 
