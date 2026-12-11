@@ -15,7 +15,7 @@ export function auditRoleLabel(value: unknown): string {
   return typeof value === 'string' ? roleLabels[value] ?? value : '؟'
 }
 
-export function describeAudit(log: { action: string; details: Record<string, unknown> | null; subjectName?: string | null }): string {
+export function describeAudit(log: { action: string; details: Record<string, unknown> | null }): string {
   const details = log.details ?? {}
   if (log.action === 'MEMBER_ROLE') {
     const name = typeof details.userName === 'string' ? details.userName : 'عضو'
@@ -30,7 +30,7 @@ export function describeAudit(log: { action: string; details: Record<string, unk
     return `حذف ${name} (${auditRoleLabel(details.role)})`
   }
   if (log.action === 'EXCUSE_APPROVE' || log.action === 'EXCUSE_REJECT') {
-    const name = typeof details.userName === 'string' ? details.userName : log.subjectName
+    const name = typeof details.userName === 'string' ? details.userName : ''
     return name ? `عذر ${name}` : ''
   }
   if (typeof details.title === 'string') return details.title
