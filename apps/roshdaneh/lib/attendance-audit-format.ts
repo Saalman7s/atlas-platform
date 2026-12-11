@@ -11,6 +11,42 @@ export const attendanceAuditActionLabels: Record<string, string> = {
 
 const roleLabels: Record<string, string> = { MEMBER: 'عضو', MANAGER: 'مدیر', OWNER: 'مالک' }
 
+const attendanceStatusLabels: Record<string, string> = {
+  PRESENT: 'حاضر',
+  ABSENT: 'غایب',
+  LATE: 'با تأخیر',
+  EXCUSED: 'موجه',
+}
+
+export type AuditChange = {
+  field: 'title' | 'sessionDate' | 'startTime' | 'status'
+  userName?: string
+  from: string
+  to: string
+}
+
+const changeFieldLabels: Record<AuditChange['field'], string> = {
+  title: 'عنوان',
+  sessionDate: 'تاریخ',
+  startTime: 'شروع',
+  status: '',
+}
+
+function changeValue(change: AuditChange, value: string): string {
+  if (!value) return '—'
+  if (change.field === 'status') return attendanceStatusLabels[value] ?? value
+  if (change.field === 'sessionDate') {
+    const date = new Date(`${value}T00:00:00.000Z`)
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('fa-IR', { dateStyle: 'medium', timeZone: 'UTC' })
+  }
+  return value
+}
+
+export function describeAuditChange(change: AuditChange): string {
+  const label = change.field === 'status' ? (change.userName ?? 'عضو') : changeFieldLabels[change.field]
+  return `${label}: ${changeValue(change, change.from)} ← ${changeValue(change, change.to)}`
+}
+
 export function auditRoleLabel(value: unknown): string {
   return typeof value === 'string' ? roleLabels[value] ?? value : '؟'
 }
@@ -33,6 +69,8 @@ export function describeAudit(log: { action: string; details: Record<string, unk
     const name = typeof details.userName === 'string' ? details.userName : ''
     return name ? `عذر ${name}` : ''
   }
+  const changes = Array.isArray(details.changes) ? (details.changes as AuditChange[]) : []
+  if (changes.length) return changes.map(describeAuditChange).join('؛ ')
   if (typeof details.title === 'string') return details.title
   return ''
 }

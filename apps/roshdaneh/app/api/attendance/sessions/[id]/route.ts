@@ -3,6 +3,7 @@ import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { logAttendanceAudit } from '@/lib/attendance-audit'
+import type { AuditChange } from '@/lib/attendance-audit-format'
 
 const recordSchema = z.object({
   membershipId: z.string().min(1).max(100),
@@ -35,22 +36,33 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'این جلسه توسط شخص دیگری تغییر یافته است. لطفاً صفحه را تازه‌سازی کنید.', conflict: true, serverSession: session }, { status: 409 })
   }
 
+  const changes: AuditChange[] = []
   const data: Record<string, unknown> = {}
-  if (value.title) data.title = value.title
+  if (value.title) {
+    data.title = value.title
+    if (value.title !== session.title) changes.push({ field: 'title', from: session.title, to: value.title })
+  }
   if (value.sessionDate) {
     const date = new Date(`${value.sessionDate}T00:00:00.000Z`)
     if (Number.isNaN(date.getTime())) return NextResponse.json({ error: 'تاریخ معتبر نیست.' }, { status: 422 })
     data.sessionDate = date
+    const previous = session.sessionDate.toISOString().slice(0, 10)
+    if (value.sessionDate !== previous) changes.push({ field: 'sessionDate', from: previous, to: value.sessionDate })
   }
-  if (value.startTime) data.startTime = value.startTime
+  if (value.startTime) {
+    data.startTime = value.startTime
+    if (value.startTime !== session.startTime) changes.push({ field: 'startTime', from: session.startTime ?? '', to: value.startTime })
+  }
   if (value.records) {
-    const roster = await db.growthClubMember.findMany({ where: { clubId: session.clubId, status: 'ACTIVE' }, select: { id: true } })
+    const roster = await db.growthClubMember.findMany({ where: { clubId: session.clubId, status: 'ACTIVE' }, select: { id: true, user: { select: { name: true } } } })
+    const memberNames = new Map(roster.map((member) => [member.id, member.user.name]))
     const allowed = new Set(roster.map((m) => m.id))
     if (roster.length !== value.records.length || value.records.some((r) => !allowed.has(r.membershipId))) {
       return NextResponse.json({ error: 'فهرست اعضا تغییر کرده است؛ فهرست را تازه‌سازی کنید و همهٔ اعضای فعال را ثبت کنید.' }, { status: 409 })
     }
     const startTime = value.startTime ?? (await db.growthClubAttendanceSession.findUnique({ where: { id }, select: { startTime: true } }))?.startTime
     const toMinutes = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m }
+    const previousStatus = new Map(session.records.map((record) => [record.membershipId, record.status]))
     // Replace records: delete existing, create new
     await db.growthClubAttendanceRecord.deleteMany({ where: { sessionId: id } })
     data.records = { create: value.records.map((r) => {
@@ -61,11 +73,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
       return { membershipId: r.membershipId, status: r.status, lateMinutes, arrivalTime: r.status === 'LATE' ? (r.arrivalTime ?? null) : null, note: r.note || null }
     }) }
+    for (const record of value.records) {
+      const previous = previousStatus.get(record.membershipId)
+      if (previous && previous !== record.status) {
+        changes.push({ field: 'status', userName: memberNames.get(record.membershipId), from: previous, to: record.status })
+      }
+    }
   }
 
   data.version = session.version + 1
   const updated = await db.growthClubAttendanceSession.update({ where: { id }, data, select: { id: true, title: true, sessionDate: true, version: true } })
-  void logAttendanceAudit({ organizationId: session.organizationId, clubId: session.clubId, sessionId: id, actorId: scope.userId, action: 'UPDATE', details: { fields: Object.keys(data) } })
+  void logAttendanceAudit({ organizationId: session.organizationId, clubId: session.clubId, sessionId: id, actorId: scope.userId, action: 'UPDATE', details: { title: session.title, changes } })
   return NextResponse.json({ session: updated })
 }
 
