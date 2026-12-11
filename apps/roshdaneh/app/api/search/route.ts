@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   if (!scope) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
   const url = new URL(request.url)
   const q = (url.searchParams.get('q') || '').trim().slice(0, 100)
-  if (!q) return NextResponse.json({ members: [], clubs: [], sessions: [] })
+  if (q.length < 2) return NextResponse.json({ members: [], clubs: [], sessions: [] })
 
   const [members, clubs, sessions] = await Promise.all([
     db.growthClubMember.findMany({

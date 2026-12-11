@@ -137,6 +137,23 @@ export async function register() {
         })
         const res = await GET(req)
         console.log('[attendance-backup] triggered', res.status)
+
+        // Clean up backup files older than 30 days.
+        try {
+          const { readdir, stat, unlink } = await import('node:fs/promises')
+          const { join } = await import('node:path')
+          const backupDir = process.env.BACKUP_DIR || join(process.cwd(), 'backups')
+          const entries = await readdir(backupDir).catch(() => [])
+          const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
+          for (const name of entries) {
+            if (!name.startsWith('backup-') || !name.endsWith('.json')) continue
+            const full = join(backupDir, name)
+            const info = await stat(full).catch(() => null)
+            if (info && info.mtimeMs < cutoff) await unlink(full).catch(() => {})
+          }
+        } catch (e) {
+          console.error('[attendance-backup] cleanup failed', e instanceof Error ? e.message : e)
+        }
       } catch (e) {
         console.error('[attendance-backup] failed', e instanceof Error ? e.message : e)
       }
