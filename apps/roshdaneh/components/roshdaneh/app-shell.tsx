@@ -24,6 +24,7 @@ const navigation = [
     title: 'رشد و یادگیری',
     items: [
       { href: '/dashboard/roshdaneh', label: 'زیست‌بوم رشدانه', Icon: Sparkles },
+      { href: '/dashboard/roshdaneh/search', label: 'جست‌وجوی یکپارچه', Icon: Search },
       { href: '/dashboard/roshdaneh/programs', label: 'ثبت‌نام‌ها و اردوها', Icon: CalendarDays },
       { href: '/dashboard/library', label: 'کتابخانه', Icon: BookOpen },
     ],

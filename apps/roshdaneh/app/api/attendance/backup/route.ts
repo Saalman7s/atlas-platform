@@ -1,6 +1,8 @@
 import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
+import { mkdir, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 
 export async function GET(request?: Request) {
   const req = request ?? new Request('http://localhost/api/attendance/backup')
@@ -9,13 +11,21 @@ export async function GET(request?: Request) {
   const isCron = !!secret && cronHeader === secret
 
   if (isCron) {
+    const backupDir = process.env.BACKUP_DIR || path.join(process.cwd(), 'backups')
+    await mkdir(backupDir, { recursive: true })
     const orgs = await db.organization.findMany({ select: { id: true } })
-    const summary = await Promise.all(orgs.map(async (o) => ({
-      organizationId: o.id,
-      clubs: await db.growthClub.count({ where: { organizationId: o.id } }),
-      sessions: await db.growthClubAttendanceSession.count({ where: { organizationId: o.id } }),
-    })))
-    return NextResponse.json({ mode: 'cron', exportedAt: new Date().toISOString(), organizations: summary })
+    const files: string[] = []
+    for (const o of orgs) {
+      const [clubs, sessions] = await Promise.all([
+        db.growthClub.findMany({ where: { organizationId: o.id } }),
+        db.growthClubAttendanceSession.findMany({ where: { organizationId: o.id }, include: { records: true } }),
+      ])
+      const payload = { organizationId: o.id, exportedAt: new Date().toISOString(), clubs, sessions }
+      const file = path.join(backupDir, `backup-${o.id}-${Date.now()}.json`)
+      await writeFile(file, JSON.stringify(payload), 'utf8')
+      files.push(file)
+    }
+    return NextResponse.json({ mode: 'cron', exportedAt: new Date().toISOString(), organizations: orgs.length, files })
   }
 
   const scope = await getClubScope()
