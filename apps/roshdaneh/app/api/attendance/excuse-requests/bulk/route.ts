@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { logAttendanceAudit } from '@/lib/attendance-audit'
+import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 export async function PATCH(request: Request) {
   const scope = await getClubScope()
@@ -16,7 +17,7 @@ export async function PATCH(request: Request) {
   if (action !== 'approve' && action !== 'reject') return NextResponse.json({ error: 'عملیات نامعتبر.' }, { status: 422 })
 
   // Resolve the set of clubs this user may manage, once.
-  const managedClubIds = scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN'
+  const managedClubIds = isOrgAdmin(scope.role)
     ? (await db.growthClub.findMany({ where: { organizationId: scope.organizationId }, select: { id: true } })).map((c) => c.id)
     : (await db.growthClubMember.findMany({ where: { userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] }, club: { organizationId: scope.organizationId } }, select: { clubId: true } })).map((m) => m.clubId)
 

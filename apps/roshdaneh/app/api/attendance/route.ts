@@ -3,6 +3,7 @@ import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { logAttendanceAudit } from '@/lib/attendance-audit'
+import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 const recordSchema = z.object({
   membershipId: z.string().min(1).max(100),
@@ -31,7 +32,7 @@ export async function GET() {
   const clubs = await db.growthClub.findMany({
     where: {
       organizationId: scope.organizationId,
-      ...(scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN' ? {} : {
+      ...(isOrgAdmin(scope.role) ? {} : {
         members: { some: { userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } } },
       }),
     },
@@ -54,7 +55,7 @@ export async function GET() {
       records: { select: { id: true, membershipId: true, status: true, lateMinutes: true, note: true, membership: { select: { user: { select: { name: true } } } } } },
     },
   })
-  const canCreateClub = scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN'
+  const canCreateClub = isOrgAdmin(scope.role)
   return NextResponse.json({ clubs, sessions, canCreateClub })
 }
 

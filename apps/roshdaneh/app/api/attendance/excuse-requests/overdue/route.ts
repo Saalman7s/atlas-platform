@@ -1,6 +1,7 @@
 import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
+import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 export async function GET() {
   const scope = await getClubScope()
@@ -12,7 +13,7 @@ export async function GET() {
   const clubs = await db.growthClub.findMany({
     where: {
       organizationId: scope.organizationId,
-      ...(scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN' ? {} : { members: { some: { userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } } } }),
+      ...(isOrgAdmin(scope.role) ? {} : { members: { some: { userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } } } }),
     },
     select: { id: true },
   })

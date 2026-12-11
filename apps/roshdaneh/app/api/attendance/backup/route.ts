@@ -2,7 +2,22 @@ import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
 
-export async function GET() {
+export async function GET(request?: Request) {
+  const req = request ?? new Request('http://localhost/api/attendance/backup')
+  const secret = process.env.CRON_SECRET ?? ''
+  const cronHeader = req.headers.get('x-cron-secret') ?? ''
+  const isCron = !!secret && cronHeader === secret
+
+  if (isCron) {
+    const orgs = await db.organization.findMany({ select: { id: true } })
+    const summary = await Promise.all(orgs.map(async (o) => ({
+      organizationId: o.id,
+      clubs: await db.growthClub.count({ where: { organizationId: o.id } }),
+      sessions: await db.growthClubAttendanceSession.count({ where: { organizationId: o.id } }),
+    })))
+    return NextResponse.json({ mode: 'cron', exportedAt: new Date().toISOString(), organizations: summary })
+  }
+
   const scope = await getClubScope()
   if (!scope || (scope.role !== 'ADMIN' && scope.role !== 'SUPER_ADMIN')) {
     return NextResponse.json({ error: 'فقط مدیر سازمان می‌تواند پشتیبان بگیرد.' }, { status: 403 })

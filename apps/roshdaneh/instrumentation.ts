@@ -95,5 +95,53 @@ export async function register() {
     }
     setInterval(() => { void cleanupTick() }, 60 * 60 * 1000).unref?.()
     void cleanupTick()
+
+    // Daily audit-log retention purge (04:00).
+    let lastRetentionDate = ''
+    const retentionTick = async () => {
+      const now = new Date()
+      if (now.getHours() !== 4) return
+      const today = now.toISOString().slice(0, 10)
+      if (lastRetentionDate === today) return
+      lastRetentionDate = today
+      try {
+        const secret = process.env.CRON_SECRET ?? ''
+        const { POST } = await import('./app/api/attendance/audit/retention/route')
+        const req = new Request('http://localhost/api/attendance/audit/retention', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(secret ? { 'x-cron-secret': secret } : {}) },
+          body: JSON.stringify({ days: 90 }),
+        })
+        const res = await POST(req)
+        console.log('[audit-retention] triggered', res.status)
+      } catch (e) {
+        console.error('[audit-retention] failed', e instanceof Error ? e.message : e)
+      }
+    }
+    setInterval(() => { void retentionTick() }, 60 * 60 * 1000).unref?.()
+    void retentionTick()
+
+    // Weekly backup snapshot (Sunday 02:00).
+    let lastBackupWeek = ''
+    const backupTick = async () => {
+      const now = new Date()
+      if (now.getDay() !== 0 || now.getHours() !== 2) return
+      const week = `${now.getFullYear()}-W${Math.ceil((now.getTime() - new Date(now.getFullYear(), 0, 1).getTime()) / 604800000)}`
+      if (lastBackupWeek === week) return
+      lastBackupWeek = week
+      try {
+        const secret = process.env.CRON_SECRET ?? ''
+        const { GET } = await import('./app/api/attendance/backup/route')
+        const req = new Request('http://localhost/api/attendance/backup', {
+          headers: secret ? { 'x-cron-secret': secret } : {},
+        })
+        const res = await GET(req)
+        console.log('[attendance-backup] triggered', res.status)
+      } catch (e) {
+        console.error('[attendance-backup] failed', e instanceof Error ? e.message : e)
+      }
+    }
+    setInterval(() => { void backupTick() }, 60 * 60 * 1000).unref?.()
+    void backupTick()
   }
 }

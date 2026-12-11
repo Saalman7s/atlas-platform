@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
+import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 function csvEscape(value: unknown): string {
   if (value == null) return ''
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
   const clubs = await db.growthClub.findMany({
     where: {
       organizationId: scope.organizationId,
-      ...(scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN' ? {} : {
+      ...(isOrgAdmin(scope.role) ? {} : {
         members: { some: { userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } } },
       }),
       ...(clubId ? { id: clubId } : {}),

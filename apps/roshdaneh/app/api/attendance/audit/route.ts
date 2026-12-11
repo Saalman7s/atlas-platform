@@ -2,12 +2,13 @@ import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db, Prisma } from '@/bonyad/lib/db'
 import { attendanceAuditActionLabels, describeAudit } from '@/lib/attendance-audit-format'
 import { NextResponse } from 'next/server'
+import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 export async function GET(request: Request) {
   const scope = await getClubScope()
   if (!scope) return NextResponse.json({ error: 'دسترسی مجاز نیست.' }, { status: 403 })
 
-  const isAdmin = scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN'
+  const isAdmin = isOrgAdmin(scope.role)
   const clubs = await db.growthClub.findMany({
     where: isAdmin
       ? { organizationId: scope.organizationId }

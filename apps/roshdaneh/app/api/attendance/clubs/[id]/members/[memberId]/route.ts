@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { db } from '@/bonyad/lib/db'
 import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
 import { logAttendanceAudit } from '@/lib/attendance-audit'
+import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 const ROLES = ['MEMBER', 'MANAGER', 'OWNER'] as const
 
@@ -36,12 +37,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const loaded = await loadMember(params)
   if ('error' in loaded) return loaded.error
   const { scope, club, member } = loaded
-  const isOrgAdmin = scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN'
+  const orgAdmin = isOrgAdmin(scope.role)
 
   const body = await request.json().catch(() => null)
   const role = body?.role
   if (!ROLES.includes(role)) return NextResponse.json({ error: 'نقش معتبر نیست.' }, { status: 422 })
-  if (!isOrgAdmin && role === 'OWNER') {
+  if (!orgAdmin && role === 'OWNER') {
     return NextResponse.json({ error: 'فقط مدیر مجموعه می‌تواند مالک تعیین کند.' }, { status: 403 })
   }
   if (await isLastOwner(club.id, member, role)) {
