@@ -51,6 +51,9 @@ export async function GET(request: Request) {
   if (!Number.isNaN(fromParam.getTime())) createdAt.gte = fromParam
   if (!Number.isNaN(toParam.getTime())) createdAt.lte = toParam
 
+  const requestedAction = url.searchParams.get('action') || ''
+  const action = requestedAction in attendanceAuditActionLabels ? requestedAction : ''
+
   const q = (url.searchParams.get('q') || '').trim().slice(0, 100)
   const searchOr: Prisma.AttendanceAuditLogWhereInput[] = []
   if (q) {
@@ -77,6 +80,7 @@ export async function GET(request: Request) {
   const where = {
     organizationId: scope.organizationId,
     clubId: { in: clubScope },
+    ...(action ? { action } : {}),
     ...(createdAt.gte || createdAt.lte ? { createdAt } : {}),
     ...(searchOr.length ? { OR: searchOr } : {}),
   }

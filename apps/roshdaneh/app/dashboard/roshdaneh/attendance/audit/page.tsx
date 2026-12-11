@@ -25,11 +25,12 @@ const PAGE_SIZE = 50
 
 const faDate = (value: string) => new Date(value).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
 
-type Filters = { club: string; from: string; to: string; q: string }
+type Filters = { club: string; from: string; to: string; q: string; action: string }
 
 function buildParams(filters: Filters, extra: Record<string, string> = {}): URLSearchParams {
   const params = new URLSearchParams(extra)
   if (filters.club) params.set('clubId', filters.club)
+  if (filters.action) params.set('action', filters.action)
   if (filters.from) params.set('from', new Date(`${filters.from}T00:00:00`).toISOString())
   if (filters.to) params.set('to', new Date(`${filters.to}T23:59:59.999`).toISOString())
   if (filters.q) params.set('q', filters.q)
@@ -46,6 +47,7 @@ function AuditView() {
   const [fromDate, setFromDate] = useState(searchParams.get('from') ?? '')
   const [toDate, setToDate] = useState(searchParams.get('to') ?? '')
   const [query, setQuery] = useState(searchParams.get('q') ?? '')
+  const [actionFilter, setActionFilter] = useState(searchParams.get('action') ?? '')
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
   const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get('page')) || 1))
   const [total, setTotal] = useState(0)
@@ -62,7 +64,7 @@ function AuditView() {
     setError('')
     try {
       const params = buildParams(
-        { club: clubFilter, from: fromDate, to: toDate, q: search },
+        { club: clubFilter, from: fromDate, to: toDate, q: search, action: actionFilter },
         { page: String(page), pageSize: String(PAGE_SIZE) },
       )
       const res = await fetch(`/api/attendance/audit?${params.toString()}`, { cache: 'no-store', signal: controller.signal })
@@ -78,7 +80,7 @@ function AuditView() {
     } finally {
       if (!controller.signal.aborted) setLoading(false)
     }
-  }, [clubFilter, fromDate, toDate, search, page])
+  }, [clubFilter, fromDate, toDate, search, actionFilter, page])
 
   useEffect(() => { void load() }, [load])
   useEffect(() => () => { requestRef.current?.abort() }, [])
@@ -96,19 +98,20 @@ function AuditView() {
     if (fromDate) params.set('from', fromDate)
     if (toDate) params.set('to', toDate)
     if (search) params.set('q', search)
+    if (actionFilter) params.set('action', actionFilter)
     if (page > 1) params.set('page', String(page))
     const queryString = params.toString()
     const next = queryString ? `${pathname}?${queryString}` : pathname
     if (`${window.location.pathname}${window.location.search}` !== next) {
       router.replace(next, { scroll: false })
     }
-  }, [clubFilter, fromDate, toDate, search, page, pathname, router])
+  }, [clubFilter, fromDate, toDate, search, actionFilter, page, pathname, router])
 
   async function exportCsv() {
     setExporting(true)
     setError('')
     try {
-      const params = buildParams({ club: clubFilter, from: fromDate, to: toDate, q: search }, { format: 'csv' })
+      const params = buildParams({ club: clubFilter, from: fromDate, to: toDate, q: search, action: actionFilter }, { format: 'csv' })
       const res = await fetch(`/api/attendance/audit?${params.toString()}`, { cache: 'no-store' })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -130,15 +133,17 @@ function AuditView() {
   }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const isFiltered = Boolean(clubFilter || fromDate || toDate || search)
+  const isFiltered = Boolean(clubFilter || fromDate || toDate || search || actionFilter)
   const hasDateFilter = Boolean(fromDate || toDate)
   const emptyMessage = search
     ? 'برای این جست‌وجو تغییری ثبت نشده است.'
-    : hasDateFilter
-      ? 'در این بازه تغییری ثبت نشده است.'
-      : clubFilter
-        ? 'برای این باشگاه تغییری ثبت نشده است.'
-        : 'هنوز تغییری ثبت نشده است.'
+    : actionFilter
+      ? 'از این نوع تغییری ثبت نشده است.'
+      : hasDateFilter
+        ? 'در این بازه تغییری ثبت نشده است.'
+        : clubFilter
+          ? 'برای این باشگاه تغییری ثبت نشده است.'
+          : 'هنوز تغییری ثبت نشده است.'
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6" dir="rtl">
@@ -155,10 +160,11 @@ function AuditView() {
 
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="flex flex-col gap-1">جست‌وجو<input type="search" value={query} maxLength={100} onChange={(event) => setQuery(event.target.value)} placeholder="نام عضو یا انجام‌دهنده" className="h-10 rounded-md border bg-background px-3" /></label>
+        <label className="flex items-center gap-2">نوع تغییر<select value={actionFilter} onChange={(event) => { setActionFilter(event.target.value); setPage(1) }} className="h-10 rounded-md border bg-background px-3"><option value="">همهٔ انواع</option>{Object.entries(attendanceAuditActionLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className="flex items-center gap-2">باشگاه<select value={clubFilter} onChange={(event) => { setClubFilter(event.target.value); setPage(1) }} className="h-10 rounded-md border bg-background px-3"><option value="">همهٔ باشگاه‌ها</option>{clubs.map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>
         <label className="flex flex-col gap-1">از تاریخ<input type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} className="h-10 rounded-md border bg-background px-3" /></label>
         <label className="flex flex-col gap-1">تا تاریخ<input type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1) }} className="h-10 rounded-md border bg-background px-3" /></label>
-        {isFiltered && <Button size="sm" variant="outline" onClick={() => { setClubFilter(''); setFromDate(''); setToDate(''); setQuery(''); setSearch(''); setPage(1) }}>پاک کردن فیلترها</Button>}
+        {isFiltered && <Button size="sm" variant="outline" onClick={() => { setClubFilter(''); setFromDate(''); setToDate(''); setQuery(''); setSearch(''); setActionFilter(''); setPage(1) }}>پاک کردن فیلترها</Button>}
       </div>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {loading ? (
