@@ -51,19 +51,26 @@ export async function GET(request: Request) {
   if (!Number.isNaN(fromParam.getTime())) createdAt.gte = fromParam
   if (!Number.isNaN(toParam.getTime())) createdAt.lte = toParam
 
-  const q = (url.searchParams.get('q') || '').trim()
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 100)
   const searchOr: Prisma.AttendanceAuditLogWhereInput[] = []
   if (q) {
+    const name = { contains: q, mode: 'insensitive' as const }
     const [users, excuses] = await Promise.all([
-      db.user.findMany({ where: { name: { contains: q, mode: 'insensitive' } }, select: { id: true }, take: 200 }),
-      db.attendanceExcuseRequest.findMany({
-        where: { organizationId: scope.organizationId, membership: { user: { name: { contains: q, mode: 'insensitive' } } } },
+      db.user.findMany({
+        where: { name, OR: [{ organizationId: scope.organizationId }, { organizationId: null }] },
         select: { id: true },
+        orderBy: { createdAt: 'desc' },
+        take: 200,
+      }),
+      db.attendanceExcuseRequest.findMany({
+        where: { organizationId: scope.organizationId, membership: { user: { name } } },
+        select: { id: true },
+        orderBy: { createdAt: 'desc' },
         take: 200,
       }),
     ])
-    if (users.length) searchOr.push({ actorId: { in: users.map((user) => user.id) } })
     searchOr.push({ details: { path: ['userName'], string_contains: q } })
+    if (users.length) searchOr.push({ actorId: { in: users.map((user) => user.id) } })
     for (const excuse of excuses) searchOr.push({ details: { path: ['requestId'], equals: excuse.id } })
   }
 

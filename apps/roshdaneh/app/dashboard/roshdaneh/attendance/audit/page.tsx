@@ -25,6 +25,17 @@ const PAGE_SIZE = 50
 
 const faDate = (value: string) => new Date(value).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
 
+type Filters = { club: string; from: string; to: string; q: string }
+
+function buildParams(filters: Filters, extra: Record<string, string> = {}): URLSearchParams {
+  const params = new URLSearchParams(extra)
+  if (filters.club) params.set('clubId', filters.club)
+  if (filters.from) params.set('from', new Date(`${filters.from}T00:00:00`).toISOString())
+  if (filters.to) params.set('to', new Date(`${filters.to}T23:59:59.999`).toISOString())
+  if (filters.q) params.set('q', filters.q)
+  return params
+}
+
 function AuditView() {
   const router = useRouter()
   const pathname = usePathname()
@@ -37,7 +48,6 @@ function AuditView() {
   const [query, setQuery] = useState(searchParams.get('q') ?? '')
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
   const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get('page')) || 1))
-  const firstSearch = useRef(true)
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
@@ -51,11 +61,10 @@ function AuditView() {
     setLoading(true)
     setError('')
     try {
-      const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
-      if (clubFilter) params.set('clubId', clubFilter)
-      if (fromDate) params.set('from', new Date(`${fromDate}T00:00:00`).toISOString())
-      if (toDate) params.set('to', new Date(`${toDate}T23:59:59.999`).toISOString())
-      if (search) params.set('q', search)
+      const params = buildParams(
+        { club: clubFilter, from: fromDate, to: toDate, q: search },
+        { page: String(page), pageSize: String(PAGE_SIZE) },
+      )
       const res = await fetch(`/api/attendance/audit?${params.toString()}`, { cache: 'no-store', signal: controller.signal })
       const body = await res.json().catch(() => ({}))
       if (controller.signal.aborted) return
@@ -75,10 +84,11 @@ function AuditView() {
   useEffect(() => () => { requestRef.current?.abort() }, [])
 
   useEffect(() => {
-    if (firstSearch.current) { firstSearch.current = false; return }
-    const timer = setTimeout(() => { setSearch(query.trim()); setPage(1) }, 350)
+    const next = query.trim()
+    if (next === search) return
+    const timer = setTimeout(() => { setSearch(next); setPage(1) }, 350)
     return () => clearTimeout(timer)
-  }, [query])
+  }, [query, search])
 
   useEffect(() => {
     const params = new URLSearchParams()
@@ -98,11 +108,7 @@ function AuditView() {
     setExporting(true)
     setError('')
     try {
-      const params = new URLSearchParams({ format: 'csv' })
-      if (clubFilter) params.set('clubId', clubFilter)
-      if (fromDate) params.set('from', new Date(`${fromDate}T00:00:00`).toISOString())
-      if (toDate) params.set('to', new Date(`${toDate}T23:59:59.999`).toISOString())
-      if (search) params.set('q', search)
+      const params = buildParams({ club: clubFilter, from: fromDate, to: toDate, q: search }, { format: 'csv' })
       const res = await fetch(`/api/attendance/audit?${params.toString()}`, { cache: 'no-store' })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -148,7 +154,7 @@ function AuditView() {
       </header>
 
       <div className="flex flex-wrap items-end gap-3 text-sm">
-        <label className="flex flex-col gap-1">جست‌وجو<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="نام عضو یا انجام‌دهنده" className="h-10 rounded-md border bg-background px-3" /></label>
+        <label className="flex flex-col gap-1">جست‌وجو<input type="search" value={query} maxLength={100} onChange={(event) => setQuery(event.target.value)} placeholder="نام عضو یا انجام‌دهنده" className="h-10 rounded-md border bg-background px-3" /></label>
         <label className="flex items-center gap-2">باشگاه<select value={clubFilter} onChange={(event) => { setClubFilter(event.target.value); setPage(1) }} className="h-10 rounded-md border bg-background px-3"><option value="">همهٔ باشگاه‌ها</option>{clubs.map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>
         <label className="flex flex-col gap-1">از تاریخ<input type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} className="h-10 rounded-md border bg-background px-3" /></label>
         <label className="flex flex-col gap-1">تا تاریخ<input type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1) }} className="h-10 rounded-md border bg-background px-3" /></label>
@@ -161,11 +167,13 @@ function AuditView() {
         <Card><CardContent className="space-y-2 p-6 text-center"><ScrollText className="mx-auto size-8 text-muted-foreground" /><p className="font-bold">{emptyMessage}</p></CardContent></Card>
       ) : (
         <Card><CardContent className="space-y-2 p-4">
-          {logs.map((log) => (
+          {logs.map((log) => {
+            const description = describeAudit(log)
+            return (
             <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{attendanceAuditActionLabels[log.action] ?? log.action}</p>
-                {describeAudit(log) && <p className="text-xs text-muted-foreground">{describeAudit(log)}</p>}
+                {description && <p className="text-xs text-muted-foreground">{description}</p>}
                 <p className="text-xs text-muted-foreground">باشگاه: {log.clubName ?? '—'}</p>
               </div>
               <div className="text-left text-xs text-muted-foreground">
@@ -173,7 +181,8 @@ function AuditView() {
                 <p dir="ltr">{faDate(log.createdAt)}</p>
               </div>
             </div>
-          ))}
+            )
+          })}
         </CardContent></Card>
       )}
 
