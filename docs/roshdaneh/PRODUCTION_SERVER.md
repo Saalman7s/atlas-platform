@@ -93,11 +93,15 @@ set -euo pipefail
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$APP_DIR"
 
-# کشتن هر next-server قدیمی روی ۳۰۲۲
-if ss -ltnp 2>/dev/null | grep -q ':3022'; then
-  echo "⚠️  پورت ۳۰۲۲ اشغال است — در حال کشتن پروسهٔ قدیمی..."
-  pkill -f "next-server" 2>/dev/null || true
-  sleep 1
+# کشتن فقط پروسه‌ای که روی ۳۰۲۲ گوش می‌دهد (نه همهٔ next-serverها)
+PID=""
+if command -v lsof >/dev/null 2>&1; then PID=$(lsof -ti:3022 2>/dev/null | head -1 || true); fi
+if [ -z "$PID" ]; then PID=$(ss -ltnp 2>/dev/null | grep ':3022' | sed -n 's/.*pid=\([0-9]\+\).*/\1/p' | head -1 || true); fi
+if [ -n "$PID" ]; then
+  echo "⚠️  پورت ۳۰۲۲ توسط PID $PID اشغال است — در حال توقف..."
+  kill "$PID" 2>/dev/null || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
+  kill -0 "$PID" 2>/dev/null && { echo "⚠️  PID $PID خارج نشد؛ اجباری..."; kill -9 "$PID" 2>/dev/null || true; sleep 0.5; }
 fi
 if ss -ltnp 2>/dev/null | grep -q ':3022'; then
   echo "❌ پورت ۳۰۲۲ هنوز اشغال است. PID را دستی بکش:" >&2
