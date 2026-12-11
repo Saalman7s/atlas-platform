@@ -3,6 +3,11 @@ export async function register() {
     const { startPushWorker } = await import('./lib/push-queue')
     startPushWorker()
 
+    // Payment reconcile (every 5 min) for stuck PENDING transactions.
+    const { runPaymentReconcile } = await import('./bonyad/lib/payments/reconcile')
+    setInterval(() => { void runPaymentReconcile() }, 5 * 60 * 1000).unref?.()
+    void runPaymentReconcile()
+
     // Daily attendance reminder scheduler (in-process).
     const REMIND_HOUR = Number(process.env.REMIND_HOUR ?? 8)
     let lastRunDate = ''
