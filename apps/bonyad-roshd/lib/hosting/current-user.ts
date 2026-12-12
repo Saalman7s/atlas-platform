@@ -1,0 +1,58 @@
+import { getServerSession } from 'next-auth/next'
+import { redirect } from 'next/navigation'
+import { authOptions } from '@/lib/auth'
+import { Role, Module } from '@/lib/hosting/db'
+
+export type CurrentUser = {
+  id: string
+  name: string
+  username: string
+  role: Role
+  modules: Module[]
+  tenantId?: string
+}
+
+function normalizedRole(actualRole: string | undefined, role: string | undefined): Role {
+  if (actualRole === 'SUPER_ADMIN' || role === 'SUPER_ADMIN') return Role.SUPERADMIN
+  if (role === 'ADMIN') return Role.ADMIN
+  return Role.OPERATOR
+}
+
+export async function currentUser(): Promise<CurrentUser | null> {
+  const session = await getServerSession(authOptions)
+  const sessionUser = session?.user as (NonNullable<typeof session>['user'] & { id: string; organizationId?: string; actualRole?: string; modules?: Module[] }) | undefined
+  if (!sessionUser?.id) return null
+  const role = normalizedRole(sessionUser.actualRole, sessionUser.role)
+  const organizationId = sessionUser.organizationId
+  return {
+    id: sessionUser.id,
+    name: sessionUser.name ?? '',
+    username: sessionUser.phone ?? sessionUser.email ?? '',
+    role,
+    modules: role === Role.ADMIN || role === Role.SUPERADMIN ? [Module.RECEPTION, Module.GATE, Module.DEPOSIT] : sessionUser.modules ?? [],
+    tenantId: organizationId,
+  }
+}
+
+export async function requireAuth(): Promise<CurrentUser> {
+  const user = await currentUser()
+  if (!user) redirect('/login')
+  return user
+}
+
+export async function requireRole(roles: Role[]): Promise<CurrentUser> {
+  const user = await requireAuth()
+  if (user.role === Role.SUPERADMIN && roles.includes(Role.ADMIN)) return user
+  if (!roles.includes(user.role)) throw new Error('FORBIDDEN')
+  return user
+}
+
+export function hasModuleAccess(user: CurrentUser, module: Module): boolean {
+  return user.role === Role.SUPERADMIN || user.role === Role.ADMIN || user.modules.includes(module)
+}
+
+export async function requireModule(module: Module): Promise<CurrentUser> {
+  const user = await requireAuth()
+  if (!hasModuleAccess(user, module)) throw new Error('FORBIDDEN')
+  return user
+}

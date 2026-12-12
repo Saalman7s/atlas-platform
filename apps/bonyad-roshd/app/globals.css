@@ -6,6 +6,7 @@
 @custom-variant light (&:not(.dark *));
 
 @source "../../../packages/core/ui/components";
+@source "../../../packages/features/hosting/src";
 @source "../components";
 @source "../config";
 @import "../styles/metronic/config.reui.css";

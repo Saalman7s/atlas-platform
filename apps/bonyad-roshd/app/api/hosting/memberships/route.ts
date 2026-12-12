@@ -2,8 +2,14 @@ import { getServerSession } from 'next-auth'
 import { NextRequest, NextResponse } from 'next/server'
 import { authOptions } from '@/lib/auth'
 import { z } from 'zod'
-import { db, Role } from '@/lib/db'
-import { canManageMemberships, fromHostingRole, listAccessibleOrganizations, toHostingRole } from '@/lib/hosting/access'
+import { db } from '@/lib/db'
+import { normalizeMobile } from '@/lib/registration'
+import {
+  canManageMemberships,
+  fromHostingRole,
+  listAccessibleOrganizations,
+  toHostingRole,
+} from '@/lib/hosting/access'
 
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions)
@@ -14,34 +20,33 @@ export async function GET(request: NextRequest) {
   const tenantId = request.nextUrl.searchParams.get('tenantId')
   if (!tenantId) return NextResponse.json({ error: 'tenantId الزامی است' }, { status: 400 })
 
+  let organizations
   let canManage: boolean
-  let memberships
-  if (session.user.actualRole === Role.SUPER_ADMIN) {
-    const organization = await db.organization.findFirst({ where: { id: tenantId, active: true }, select: { id: true } })
-    if (!organization) return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
-    canManage = true
-    memberships = await db.organizationMembership.findMany({
-      where: { organizationId: tenantId },
-      select: { id: true, organizationId: true, userId: true, role: true, active: true, user: { select: { name: true, email: true } } },
-      orderBy: { createdAt: 'asc' },
-    })
-  } else {
-    const ownMembership = await db.organizationMembership.findUnique({
-      where: { userId_organizationId: { userId: session.user.id, organizationId: tenantId } },
-      select: { id: true, organizationId: true, userId: true, role: true, active: true, user: { select: { name: true, email: true, isActive: true } }, organization: { select: { active: true } } },
-    })
-    if (!ownMembership?.active || !ownMembership.user.isActive || !ownMembership.organization.active) {
-      return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
-    }
-    canManage = ownMembership.role === Role.ADMIN
-    memberships = canManage
-      ? await db.organizationMembership.findMany({
-          where: { organizationId: tenantId },
-          select: { id: true, organizationId: true, userId: true, role: true, active: true, user: { select: { name: true, email: true } } },
-          orderBy: { createdAt: 'asc' },
-        })
-      : [ownMembership]
+  try {
+    organizations = await listAccessibleOrganizations(session.user)
+    canManage = await canManageMemberships(session.user, tenantId)
+  } catch {
+    return NextResponse.json({ error: 'ACCOUNT_INACTIVE' }, { status: 401 })
   }
+  if (!organizations.some((organization) => organization.id === tenantId)) {
+    return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
+  }
+
+  const memberships = await db.organizationMembership.findMany({
+    where: {
+      organizationId: tenantId,
+      ...(canManage ? {} : { userId: session.user.id }),
+    },
+    select: {
+      id: true,
+      organizationId: true,
+      userId: true,
+      role: true,
+      active: true,
+      user: { select: { name: true, email: true, phone: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  })
 
   return NextResponse.json({
     memberships: memberships.map((membership) => ({
@@ -52,6 +57,7 @@ export async function GET(request: NextRequest) {
       active: membership.active,
       displayName: membership.user.name,
       email: membership.user.email,
+      phone: membership.user.phone,
     })),
     canManage,
   })
@@ -59,7 +65,7 @@ export async function GET(request: NextRequest) {
 
 const createMembershipSchema = z.object({
   tenantId: z.string().min(1),
-  email: z.string().trim().email(),
+  identifier: z.string().trim().min(1).max(254),
   role: z.enum(['tenant-admin', 'operator', 'personnel']),
 })
 
@@ -69,7 +75,12 @@ export async function POST(request: NextRequest) {
 
   const parsed = createMembershipSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: 'درخواست نامعتبر است' }, { status: 400 })
-  const { tenantId, email, role } = parsed.data
+  const { tenantId, identifier, role } = parsed.data
+  const isEmail = identifier.includes('@')
+  const mobile = isEmail ? null : normalizeMobile(identifier)
+  if (isEmail ? !z.string().email().safeParse(identifier).success : !mobile) {
+    return NextResponse.json({ error: 'شمارهٔ موبایل یا ایمیل معتبر وارد کنید' }, { status: 422 })
+  }
 
   try {
     const organizations = await listAccessibleOrganizations(session.user)
@@ -83,7 +94,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'ACCOUNT_INACTIVE' }, { status: 401 })
   }
 
-  const user = await db.user.findUnique({ where: { email }, select: { id: true, isActive: true } })
+  const user = await db.user.findUnique({
+    where: isEmail ? { email: identifier } : { phone: mobile! },
+    select: { id: true, isActive: true },
+  })
   if (!user?.isActive) return NextResponse.json({ error: 'کاربر فعال پیدا نشد' }, { status: 404 })
 
   const nextRole = fromHostingRole(role)
@@ -130,7 +144,7 @@ export async function POST(request: NextRequest) {
       userId: membership.userId,
       role: toHostingRole(membership.role),
       active: membership.active,
-      email,
+      identifier,
     },
   })
 }
