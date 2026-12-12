@@ -5,7 +5,8 @@ import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-qu
 import { useState } from "react"
 import { toast } from "sonner"
 import { I18nProvider } from "@/providers/i18n-provider"
-import { SettingsProvider, ThemeProvider } from "@atlas/ui"
+import { SettingsProvider } from "@atlas/ui"
+import { ThemeProvider } from "@/providers/theme-provider"
 import { APP_SETTINGS } from "@/config/settings.config"
 
 export function Providers({ children }: { children: React.ReactNode }) {

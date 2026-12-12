@@ -21,12 +21,13 @@ export function MembershipManager() {
     updateMembershipRole,
     setMembershipActive,
   } = useHosting();
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [role, setRole] = useState<TenantMembershipRole>('operator');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  if (!currentTenant) return null;
+  if (loading && !currentTenant) return <p role="status" className="rounded-xl border bg-background p-5 text-sm text-muted-foreground">در حال بارگذاری مجموعهٔ فعال…</p>;
+  if (!currentTenant) return <p role="status" className="rounded-xl border bg-background p-5 text-sm text-muted-foreground">{error || 'به هیچ مجموعهٔ فعالی دسترسی ندارید.'}</p>;
   if (!canManageMemberships) {
     return (
       <p className="rounded-xl border bg-background p-5 text-sm text-muted-foreground" role="status">
@@ -41,8 +42,8 @@ export function MembershipManager() {
     setBusy(true);
     setMessage(null);
     try {
-      await upsertMembership({ tenantId: currentTenant.id, email: email.trim(), role });
-      setEmail('');
+      await upsertMembership({ tenantId: currentTenant.id, identifier: identifier.trim(), role });
+      setIdentifier('');
       setMessage('عضویت ذخیره شد');
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'ذخیرهٔ عضویت ناموفق بود');
@@ -56,13 +57,16 @@ export function MembershipManager() {
       <h2 id="hosting-members-title" className="text-lg font-semibold">مدیریت اعضای {currentTenant.name}</h2>
       <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={addMember}>
         <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm">
-          <span>ایمیل کاربر موجود</span>
+          <span>شمارهٔ موبایل یا ایمیل حساب موجود</span>
           <input
             className="h-9 rounded-md border bg-background px-3"
-            type="email"
+            type="text"
+            inputMode="text"
+            dir="ltr"
             required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)}
+            placeholder="09… یا name@example.com"
           />
         </label>
         <label className="flex min-w-40 flex-col gap-1 text-sm">
@@ -79,9 +83,9 @@ export function MembershipManager() {
       <ul className="mt-4 divide-y">
         {memberships.map((membership) => (
           <li key={membership.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-            <span>{membership.displayName || membership.email || membership.userId}</span>
+            <span>{membership.displayName || membership.phone || membership.email || membership.userId}{membership.displayName && (membership.phone || membership.email) ? <span className="ms-2 text-muted-foreground" dir="ltr">{membership.phone || membership.email}</span> : null}</span>
             <select
-              aria-label={`نقش ${membership.displayName || membership.email || membership.userId}`}
+              aria-label={`نقش ${membership.displayName || membership.phone || membership.email || membership.userId}`}
               className="h-8 rounded-md border bg-background px-2"
               disabled={busy || !membership.active}
               value={membership.role === 'platform-admin' ? 'tenant-admin' : membership.role}
@@ -102,13 +106,13 @@ export function MembershipManager() {
             </select>
             <button
               className="text-destructive disabled:opacity-50"
-              disabled={busy || !membership.active}
+              disabled={busy}
               onClick={async () => {
                 setBusy(true);
                 setMessage(null);
                 try {
-                  await setMembershipActive(membership.id, false);
-                  setMessage('عضویت غیرفعال شد');
+                  await setMembershipActive(membership.id, !membership.active);
+                  setMessage(membership.active ? 'عضویت غیرفعال شد' : 'عضویت دوباره فعال شد');
                 } catch (cause) {
                   setMessage(cause instanceof Error ? cause.message : 'تغییر عضویت ناموفق بود');
                 } finally {
@@ -117,12 +121,13 @@ export function MembershipManager() {
               }}
               type="button"
             >
-              {membership.active ? 'غیرفعال‌کردن' : 'غیرفعال'}
+              {membership.active ? 'غیرفعال‌کردن' : 'فعال‌کردن'}
             </button>
           </li>
         ))}
         {!loading && memberships.length === 0 ? <li className="py-3 text-muted-foreground">عضوی ثبت نشده است.</li> : null}
       </ul>
+      {loading ? <p className="mt-3 text-xs text-muted-foreground" role="status">در حال همگام‌سازی عضویت‌ها…</p> : null}
     </section>
   );
 }

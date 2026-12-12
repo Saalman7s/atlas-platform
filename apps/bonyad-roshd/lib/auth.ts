@@ -7,7 +7,6 @@ import { db, Role } from '@/lib/db'
 if (!process.env.NEXTAUTH_URL && process.env.BONYAD_ROSHD_NEXTAUTH_URL) {
   process.env.NEXTAUTH_URL = process.env.BONYAD_ROSHD_NEXTAUTH_URL
 }
-const secureSessionCookie = (process.env.NEXTAUTH_URL ?? '').startsWith('https://')
 
 const baseAuthOptions = createAuthOptions({
   db: db as unknown as Parameters<typeof createAuthOptions>[0]['db'],
@@ -19,11 +18,10 @@ const baseJwt = baseAuthOptions.callbacks?.jwt
 export const authOptions: NextAuthOptions = {
   ...baseAuthOptions,
   cookies: {
+    ...baseAuthOptions.cookies,
     sessionToken: {
-      // localhost cookies are shared across ports. A unique name prevents other
-      // Atlas dev apps from causing decryption failures and session reload loops.
-      name: `${secureSessionCookie ? '__Secure-' : ''}bonyad-roshd.session-token`,
-      options: { httpOnly: true, sameSite: 'lax', path: '/', secure: secureSessionCookie },
+      name: `${process.env.NEXTAUTH_URL?.startsWith('https://') ? '__Secure-' : ''}bonyad-roshd.session-token`,
+      options: { httpOnly: true, sameSite: 'lax', path: '/', secure: process.env.NEXTAUTH_URL?.startsWith('https://') ?? false },
     },
   },
   callbacks: {
@@ -52,42 +50,54 @@ export const authOptions: NextAuthOptions = {
 
       if (account.role === Role.SUPER_ADMIN) {
         token.role = Role.SUPER_ADMIN
-        if (typeof token.organizationId === 'string') {
+        const organizationId = typeof token.organizationId === 'string'
+          ? token.organizationId
+          : account.organizationId
+        if (organizationId) {
           const organization = await db.organization.findFirst({
-            where: { id: token.organizationId, active: true },
+            where: { id: organizationId, active: true },
             select: { id: true },
           })
           if (!organization && requestedOrganizationId) {
             throw new Error('دسترسی به این مجموعه مجاز نیست')
           }
           token.organizationId = organization?.id
+        } else {
+          token.organizationId = undefined
         }
+        token.hostingModules = ['RECEPTION', 'GATE', 'DEPOSIT']
       } else {
-        if (typeof token.organizationId !== 'string') {
-          const defaultOrganizationId =
-            typeof requestedOrganizationId === 'string'
-              ? requestedOrganizationId
-              : account.organizationId
-          if (defaultOrganizationId) token.organizationId = defaultOrganizationId
+        if (typeof token.organizationId !== 'string' && account.organizationId) {
+          token.organizationId = account.organizationId
         }
         if (typeof token.organizationId === 'string') {
           const membership = await db.organizationMembership.findUnique({
             where: {
               userId_organizationId: { userId, organizationId: token.organizationId },
             },
-            select: { organizationId: true, role: true, active: true, organization: { select: { active: true } } },
+            select: { organizationId: true, role: true, active: true, hostingModules: true, organization: { select: { active: true } } },
           })
           if (!membership?.active || !membership.organization.active) {
             throw new Error('عضویت فعال برای مجموعهٔ جاری کاربر پیدا نشد')
           }
           token.organizationId = membership.organizationId
           token.role = membership.role
+          token.hostingModules = membership.hostingModules
         } else {
           token.role = account.role
+          token.hostingModules = []
         }
       }
 
       return token
+    },
+    async session(params) {
+      const session = (await baseAuthOptions.callbacks?.session?.(params)) ?? params.session
+      if (session.user) {
+        ;(session.user as typeof session.user & { modules?: string[] }).modules =
+          ((params.token as JWT & { hostingModules?: string[] }).hostingModules) ?? []
+      }
+      return session
     },
   },
 }
