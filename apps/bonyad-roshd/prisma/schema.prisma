@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../../../../node_modules/@prisma/bonyad-roshd-client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  OPERATOR
+  PERSONNEL
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users User[]
+  memberships OrganizationMembership[]
+  registrationApplications RegistrationApplication[]
+}
+
+model User {
+  id             String    @id @default(cuid())
+  email          String?   @unique
+  phone          String?   @unique
+  password       String
+  name           String
+  role           Role      @default(OPERATOR)
+  organizationId String?
+  isActive       Boolean   @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  memberships  OrganizationMembership[]
+  registrationApplication RegistrationApplication?
+
+  @@index([organizationId])
+  @@index([role])
+  @@index([isActive])
+}
+
+model OTP {
+  id        String   @id @default(cuid())
+  mobile    String
+  code      String
+  isUsed    Boolean  @default(false)
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([mobile, isUsed, createdAt])
+}
+
+enum RegistrationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model RegistrationApplication {
+  id                 String             @id @default(cuid())
+  userId             String             @unique
+  organizationId     String
+  nationalCode       String?
+  birthDate          DateTime?
+  gender             String?
+  membershipKind     String
+  clubs              String[]           @default([])
+  membershipReason   String
+  consentAt          DateTime
+  identityDocument   Bytes?
+  identityDocumentMime String?
+  wantsSpecialAccess Boolean            @default(false)
+  wantsItekaf        Boolean            @default(false)
+  status             RegistrationStatus @default(PENDING)
+  reviewNote         String?
+  reviewedById       String?
+  reviewedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status, createdAt])
+}
+
+/// A user's tenant-scoped role and access state. `User.organizationId` remains
+/// as the default/legacy organization while memberships become authoritative.
+model OrganizationMembership {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  role           Role     @default(OPERATOR)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId, active])
+  @@index([userId, active])
+}

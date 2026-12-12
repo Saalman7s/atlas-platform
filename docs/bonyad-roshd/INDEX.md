@@ -25,7 +25,5 @@
 | `tasks/IMPLEMENTATION_MAP.md` | نقشهٔ کارت‌ها |
 | `features/` | مستندات فیچرها (خالی — در فاز ۱ پر می‌شود) |
 
-**آخرین به‌روزرسانی:** ۱۴۰۵/۰۹/۱۶ (اسکلت اولیه)
+**آخرین به‌روزرسانی:** ۱۴۰۵/۰۹/۱۶ (پوستهٔ موبایل و مسیر اعضا)
 ```
-Call `write_file` with the required parameters.<|end|><|start|>Assistant to=bash<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
-echo ok

@@ -6,7 +6,7 @@
 
 - Next.js 16 (App Router) + TypeScript
 - PostgreSQL + Prisma ORM (adapter `PrismaPg`)
-- Auth.js v5 (JWT) — الگوی `apps/etebar`
+- NextAuth 4 (JWT) از `@atlas/auth` — الگوی `apps/etebar`
 - Tailwind CSS v4 (RTL) + Metronic (`vendor/metronic`, layout `demo1`)
 - Zustand + React Query
 
@@ -20,7 +20,7 @@
 ## متغیرهای محیطی (پیشنهادی)
 
 - `DATABASE_URL` — PostgreSQL
-- `NEXTAUTH_SECRET`, `NEXTAUTH_URL` — Auth.js
+- `NEXTAUTH_SECRET`, `NEXTAUTH_URL` — `@atlas/auth`
 - `BNY_*` — تنظیمات اختصاصی (در صورت نیاز)
 
 ## پورت‌ها
@@ -28,5 +28,3 @@
 - dev: `3021` (روی ماشین‌های تیم)
 - prod: TBD (deploy-kit میزبان، LXC `services`)
 ```
-Call `write_file` with the required parameters.<|end|><|start|>Assistant to=bash<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="command">
-echo ok
