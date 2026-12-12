@@ -5,7 +5,7 @@
 # Usage:
 #   ./scripts/deploy/deploy.sh <app> [pull|migrate|up|all|reset-seed]
 #
-# <app>   — etebar | payroll | ai-print | ai-print-api | mizban | aatilis-panel | all   (default: all)
+# <app>   — etebar | payroll | ai-print | ai-print-api | mizban | bonyad-roshd | aatilis-panel | all   (default: all)
 # action  — pull | migrate | up | all | reset-seed                      (default: all)
 #
 # مدل کار: هر اپ در یک Compose profile هم‌نام خودش است و زیرساخت مشترک
@@ -13,6 +13,7 @@
 # بالا می‌آیند و اپ‌های دیگرِ در حال اجرا دست‌نخورده می‌مانند.
 #
 #   ./scripts/deploy/deploy.sh ai-print        → ai-print + ai-print-api + db + redis + minio
+#   ./scripts/deploy/deploy.sh bonyad-roshd    → فقط بنیاد + db
 #   ./scripts/deploy/deploy.sh etebar up       → فقط بالا آوردن etebar (+ زیرساخت)
 #   ./scripts/deploy/deploy.sh all             → همه‌ی اپ‌ها (رفتار قبلی)
 #
@@ -51,6 +52,8 @@ case "$APP" in
     PROFILES="--profile ai-print-api";  APPS="ai-print-api" ;;
   mizban)
     PROFILES="--profile mizban";        APPS="mizban" ;;
+  bonyad-roshd)
+    PROFILES="--profile bonyad-roshd";  APPS="bonyad-roshd" ;;
   aatilis-panel)
     PROFILES="--profile aatilis-panel"; APPS="aatilis-panel" ;;
   all)
@@ -60,7 +63,7 @@ case "$APP" in
     grep -E '^#( |$)' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *)
     echo "❌ Unknown app: '$APP'"
-    echo "Usage: $0 <etebar|payroll|ai-print|ai-print-api|mizban|aatilis-panel|all> [pull|migrate|up|all|reset-seed]"
+    echo "Usage: $0 <etebar|payroll|ai-print|ai-print-api|mizban|bonyad-roshd|aatilis-panel|all> [pull|migrate|up|all|reset-seed]"
     exit 1 ;;
 esac
 
@@ -90,6 +93,10 @@ run_migrations() {
 
       mizban)
         migrate_one mizban prisma.config.mizban.ts
+        ;;
+
+      bonyad-roshd)
+        migrate_one bonyad-roshd prisma.config.bonyad-roshd.ts
         ;;
 
       ai-print-api)
@@ -176,7 +183,7 @@ clear_nginx_cache() {
   # Clear Next.js server-side prerendered cache — only for the Next apps we deployed
   echo "🧹 Clearing Next.js server cache..."
   for service in $APPS; do
-    case "$service" in etebar|payroll|ai-print|mizban|aatilis-panel) ;; *) continue ;; esac
+    case "$service" in etebar|payroll|ai-print|mizban|bonyad-roshd|aatilis-panel) ;; *) continue ;; esac
     if docker ps --format '{{.Names}}' | grep -q "atlas-${service}-prod"; then
       docker exec "atlas-${service}-prod" find "/app/apps/${service}/.next/server/app" -name '*.html' -o -name '*.rsc' 2>/dev/null | \
         xargs -r docker exec "atlas-${service}-prod" rm -f 2>/dev/null || true
@@ -241,7 +248,7 @@ case "$ACTION" in
     reset_and_seed
     ;;
   *)
-    echo "Usage: $0 <etebar|payroll|ai-print|ai-print-api|mizban|all> [pull|migrate|up|all|reset-seed]"
+    echo "Usage: $0 <etebar|payroll|ai-print|ai-print-api|mizban|bonyad-roshd|all> [pull|migrate|up|all|reset-seed]"
     exit 1
     ;;
 esac

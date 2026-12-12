@@ -2,11 +2,12 @@ import { NextResponse } from 'next/server'
 import { getClubScope, hasApprovedOrganizationAccess } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { canRemoveActiveOwner } from '@/bonyad/lib/clubs/policy'
+import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
   const scope = await getClubScope()
   if (!scope) return NextResponse.json({ error: 'عضویت فعال در مجموعهٔ جاری لازم است.' }, { status: 403 })
-  const approved = scope.role === 'ADMIN' || scope.role === 'SUPER_ADMIN' || await hasApprovedOrganizationAccess(scope.userId, scope.organizationId)
+  const approved = isOrgAdmin(scope.role) || await hasApprovedOrganizationAccess(scope.userId, scope.organizationId)
   if (!approved) return NextResponse.json({ error: 'درخواست عضویت مجموعه باید تأیید شده باشد.' }, { status: 403 })
   const { id: clubId } = await context.params
   const club = await db.growthClub.findFirst({ where: { id: clubId, organizationId: scope.organizationId }, select: { id: true, capacity: true, status: true } })

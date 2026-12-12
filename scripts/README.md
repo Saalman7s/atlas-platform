@@ -47,7 +47,7 @@ scripts/
 
 | اسکریپت | کاربرد |
 |---|---|
-| [`backup-postgres.sh`](./backup/backup-postgres.sh) | بک‌آپ شبانه‌ی همه‌ی دیتابیس‌های stack مشترک (`etebar_db`, `payroll_db`, `aip_db`, `mizban_db`) به MinIO. از طریق `deploy/setup-cron.sh` زمان‌بندی می‌شود. |
+| [`backup-postgres.sh`](./backup/backup-postgres.sh) | بک‌آپ شبانه‌ی دیتابیس‌های stack مشترک (`etebar_db`, `payroll_db`, `aip_db`, `kalapix_db`, `mizban_db`, `bonyad_roshd_db`) به MinIO. از طریق `deploy/setup-cron.sh` زمان‌بندی می‌شود. |
 | [`mizban-backup.sh`](./backup/mizban-backup.sh) | بک‌آپ محلی فقط `mizban_db` به یک فایل `.sql.gz` — داخل کانتینر `mizban-backup` (هم در profile `mizban` در `docker-compose.prod.yml`، هم در deploy-kit مستقل) اجرا می‌شود |
 | [`mizban-restore.sh`](./backup/mizban-restore.sh) | بازگردانی `mizban_db` از یک فایل بک‌آپ محلی. `./scripts/backup/mizban-restore.sh <path-to.sql.gz>` |
 

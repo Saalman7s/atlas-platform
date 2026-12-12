@@ -1,6 +1,6 @@
 # Atlas Platform — Monorepo
 
-پلتفرم یکپارچه مبتنی بر pnpm workspace شامل پنج اپلیکیشن Next.js و یک سرویس NestJS API برای مدیریت اعتبارات، فیش حقوقی، اسکان، چاپ هوشمند و مدیریت زیرساخت.
+پلتفرم یکپارچه مبتنی بر pnpm workspace شامل شش اپلیکیشن Next.js و یک سرویس NestJS API برای مدیریت اعتبارات، فیش حقوقی، اسکان، چاپ هوشمند و مدیریت زیرساخت.
 
 | اپلیکیشن | توضیح | دامنه production |
 |---|---|---|
@@ -10,6 +10,7 @@
 | **ai-print** | پلتفرم چاپ هوشمند (Next.js) | `ai.aatilis.ir` |
 | **ai-print-api** | سرویس AI چاپ (NestJS + BullMQ) | `api.ai.aatilis.ir` |
 | **aatilis-panel** | پنل مدیریت زیرساخت و پرداخت (aaPanel، IranServer، Zibal، SMS.ir، WooCommerce) — فعلاً فقط dev | — |
+| **roshdaneh** | شبکهٔ اجتماعی یکپارچهٔ موسسات (port Flutter → Next.js)، شامل تب میزبان و APIهای میزبان | — |
 
 ## ویژگی‌های کلیدی
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Nightly Postgres backup for the production stack — dumps etebar_db,
-# payroll_db, aip_db, and mizban_db, compresses each, and uploads them to the
+# payroll_db, aip_db, mizban_db, and bonyad_roshd_db, compresses each, and uploads them to the
 # MinIO `atlas-backups` bucket (same MinIO instance as app storage — durable
 # and already backed by the prod host). Keeps only the newest $KEEP dumps per
 # database in the bucket; local temp dumps are always removed after upload.
@@ -42,7 +42,7 @@ KEEP="${BACKUP_KEEP:-14}"
 # more either — kalapix now runs on Saeed's personal VM `forge`
 # (192.168.100.71), backed up separately via nightly vzdump + ZFS snapshots.
 # See docs/kalapix/deployment/ONPREM.md.
-DATABASES="etebar_db payroll_db aip_db kalapix_db mizban_db"
+DATABASES="etebar_db payroll_db aip_db kalapix_db mizban_db bonyad_roshd_db"
 
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
