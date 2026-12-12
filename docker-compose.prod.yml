@@ -231,6 +231,52 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # سامانهٔ یکپارچهٔ بنیاد — دسترسی عمومی از reverse proxy، دادهٔ عکس‌ها روی volume مستقل.
+  bonyad-roshd:
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+      network: host
+      args:
+        APP_NAME: bonyad-roshd
+    container_name: atlas-bonyad-roshd-prod
+    init: true
+    image: registry.aatilis.ir/atlas/bonyad-roshd:${IMAGE_TAG:-latest}
+    profiles: ["bonyad-roshd"]
+    restart: always
+    ports:
+      - "${BONYAD_ROSHD_BIND:-127.0.0.1}:${BONYAD_ROSHD_PORT:-3019}:3000"
+    environment:
+      NODE_ENV: production
+      APP_NAME: bonyad-roshd
+      BONYAD_ROSHD_DATABASE_URL: "${BONYAD_ROSHD_DATABASE_URL}"
+      NEXTAUTH_URL: "${BONYAD_ROSHD_NEXTAUTH_URL}"
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET}"
+      BONYAD_ROSHD_BALE_API_ACCESS_KEY: "${BONYAD_ROSHD_BALE_API_ACCESS_KEY:-}"
+      BONYAD_ROSHD_BALE_BOT_ID: "${BONYAD_ROSHD_BALE_BOT_ID:-}"
+      BONYAD_ROSHD_BALE_API_URL: "${BONYAD_ROSHD_BALE_API_URL:-}"
+      BONYAD_ROSHD_SMS_DEV_MODE: "false"
+      BONYAD_HOSTING_UPLOAD_DIR: "/app/uploads/bonyad-roshd/hosting/photos"
+      NEXT_TELEMETRY_DISABLED: "1"
+    volumes:
+      - bonyad_roshd_uploads_prod:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - atlas-prod-network
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   vakil-yar:
     build:
       context: .
@@ -735,6 +781,7 @@ volumes:
   minio_prod_data:
   payroll_uploads_prod:
   mizban_uploads_prod:
+  bonyad_roshd_uploads_prod:
   # wordpress_db_prod_data و wordpress_prod_data حذف شدند (فقط dev)
 
 networks:

@@ -1,23 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { z } from 'zod'
-import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { authOptions as bonyadAuthOptions } from '@/bonyad/lib/auth'
-import { canManageClub, getClubScope } from '@/bonyad/lib/clubs/access'
-import { db as bonyadDb } from '@/bonyad/lib/db'
+import { canManageClub, getViewer } from '@/lib/club-access'
+
+type UnitTab = { id: string; title: string; body: string }
+
+function cleanText(value: unknown, max: number) {
+  return typeof value === 'string' ? value.trim().slice(0, max) : ''
+}
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const viewer = await getViewer()
+  if (!viewer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id } = await params
 
   try {
     const club = await db.club.findUnique({
       where: { id },
-      include: {
-        _count: { select: { memberships: true, posts: true } },
+      select: {
+        id: true,
+        name: true,
+        about: true,
+        city: true,
+        logoUrl: true,
+        logoMime: true,
+        managerId: true,
+        manager: { select: { id: true, displayName: true, username: true } },
         memberships: {
           include: { user: { select: { id: true, username: true, displayName: true, avatarUrl: true } } },
           orderBy: { requestedAt: 'desc' },
@@ -25,23 +33,35 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         posts: {
           include: { user: { select: { id: true, username: true, displayName: true, avatarUrl: true } } },
           orderBy: { createdAt: 'desc' },
-          take: 20,
+          take: 30,
         },
+        units: { orderBy: { sortOrder: 'asc' } },
+        challenges: { orderBy: { sortOrder: 'asc' } },
       },
     })
 
-    if (!club) return NextResponse.json({ error: 'Club not found' }, { status: 404 })
+    if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
 
-    const myMembership = club.memberships.find((m) => m.userId === session.user.id)
+    const canManage = canManageClub(viewer, club)
+    const isManager = club.managerId === viewer.id
+    const myMembership = club.memberships.find((m) => m.userId === viewer.id)
+    const visibleMembers = isManager ? club.memberships : club.memberships.filter((m) => m.status === 'approved')
 
     return NextResponse.json({
       club: {
         id: club.id,
         name: club.name,
-        memberCount: club._count.memberships,
-        postCount: club._count.posts,
+        about: club.about,
+        city: club.city,
+        logoUrl: club.logoMime ? `/api/clubs/${club.id}/logo` : club.logoUrl,
+        managerId: club.managerId,
+        managerName: club.manager?.displayName ?? club.manager?.username ?? null,
         myStatus: myMembership?.status ?? null,
-        members: club.memberships.map((m) => ({
+        canManage,
+        isManager,
+        memberCount: club.memberships.filter((m) => m.status === 'approved').length,
+        postCount: club.posts.length,
+        members: visibleMembers.map((m) => ({
           userId: m.userId,
           username: m.user.username,
           displayName: m.user.displayName,
@@ -60,62 +80,77 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
             avatarUrl: p.user.avatarUrl,
           },
         })),
+        units: club.units.map((u) => ({
+          id: u.id,
+          title: u.title,
+          kind: u.kind,
+          about: u.about,
+          members: (u.members as string[]) ?? [],
+          tabs: (u.tabs as UnitTab[]) ?? [],
+        })),
+        challenges: club.challenges.map((c) => ({
+          id: c.id,
+          title: c.title,
+          description: c.description,
+          target: c.target,
+          points: c.points,
+        })),
       },
     })
   } catch {
-    return NextResponse.json({ error: 'unavailable' }, { status: 503 })
+    return NextResponse.json({ error: 'باشگاه در دسترس نیست.' }, { status: 503 })
   }
 }
 
-const updateClubSchema = z.object({
-  name: z.string().trim().min(2).max(100).optional(),
-  summary: z.string().trim().min(10).max(300).optional(),
-  description: z.string().trim().max(3000).nullable().optional(),
-  category: z.string().trim().min(2).max(50).optional(),
-  meetingDay: z.string().trim().max(100).nullable().optional(),
-  capacity: z.number().int().min(1).max(5000).nullable().optional(),
-  status: z.enum(['OPEN', 'FULL', 'CLOSED']).optional(),
-  icon: z.string().trim().max(500).nullable().optional(),
-}).refine((value) => Object.keys(value).length > 0)
-
-export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const scope = await getClubScope()
-  if (!scope) return NextResponse.json({ error: 'عضویت فعال در مجموعهٔ جاری لازم است.' }, { status: 403 })
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const viewer = await getViewer()
+  if (!viewer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id } = await params
-  const parsed = updateClubSchema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return NextResponse.json({ error: 'اطلاعات باشگاه معتبر نیست.' }, { status: 422 })
+  const club = await db.club.findUnique({ where: { id }, select: { id: true, managerId: true } })
+  if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
+  if (!canManageClub(viewer, club)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
 
-  const club = await bonyadDb.growthClub.findFirst({
-    where: { id, organizationId: scope.organizationId },
-    select: { id: true },
+  const body = await req.json().catch(() => ({}))
+  const data: {
+    name?: string
+    about?: string | null
+    city?: string | null
+    logoUrl?: string | null
+    logoData?: null
+    logoMime?: null
+    managerId?: string | null
+  } = {}
+
+  if (typeof body.name === 'string') {
+    const name = cleanText(body.name, 100)
+    if (name.length < 2) return NextResponse.json({ error: 'نام باشگاه کوتاه است.' }, { status: 400 })
+    data.name = name
+  }
+  if ('about' in body) data.about = cleanText(body.about, 1000) || null
+  if ('city' in body) data.city = cleanText(body.city, 100) || null
+  if ('logoUrl' in body) {
+    const logo = typeof body.logoUrl === 'string' ? body.logoUrl : ''
+    data.logoUrl = logo ? logo.slice(0, 900_000) : null
+    data.logoData = null
+    data.logoMime = null
+  }
+  if ('managerId' in body) {
+    if (!viewer.isSuperuser && club.managerId !== viewer.id) {
+      return NextResponse.json({ error: 'فقط مدیر باشگاه می‌تواند مدیر را تغییر دهد.' }, { status: 403 })
+    }
+    data.managerId = typeof body.managerId === 'string' && body.managerId ? body.managerId : null
+  }
+
+  const updated = await db.club.update({ where: { id }, data })
+  return NextResponse.json({
+    club: {
+      id: updated.id,
+      name: updated.name,
+      about: updated.about,
+      city: updated.city,
+      logoUrl: updated.logoMime ? `/api/clubs/${updated.id}/logo` : updated.logoUrl,
+      managerId: updated.managerId,
+    },
   })
-  if (!club) return NextResponse.json({ error: 'باشگاه در مجموعهٔ جاری پیدا نشد.' }, { status: 404 })
-  if (!await canManageClub(scope.userId, scope.organizationId, club.id, scope.role)) {
-    return NextResponse.json({ error: 'مدیر این باشگاه نیستید.' }, { status: 403 })
-  }
-
-  const { name, summary, description, category, meetingDay, capacity, status, icon } = parsed.data
-  try {
-    const updated = await bonyadDb.growthClub.update({
-      where: { id: club.id },
-      data: {
-        ...(name !== undefined ? { name } : {}),
-        ...(summary !== undefined ? { summary } : {}),
-        ...(description !== undefined ? { description: description || null } : {}),
-        ...(category !== undefined ? { category } : {}),
-        ...(meetingDay !== undefined ? { meetingDay: meetingDay || null } : {}),
-        ...(capacity !== undefined ? { capacity } : {}),
-        ...(status !== undefined ? { status } : {}),
-        ...(icon !== undefined ? { icon: icon || null } : {}),
-      },
-      select: {
-        id: true, slug: true, name: true, summary: true, description: true, category: true,
-        capacity: true, meetingDay: true, status: true, icon: true,
-      },
-    })
-    return NextResponse.json({ club: updated })
-  } catch {
-    return NextResponse.json({ error: 'به‌روزرسانی باشگاه انجام نشد.' }, { status: 500 })
-  }
 }
