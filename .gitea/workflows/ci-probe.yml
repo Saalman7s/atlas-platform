@@ -1,0 +1,19 @@
+name: ci-probe
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: forge
+    container:
+      image: docker.arvancloud.ir/docker:27-cli
+    env:
+      DOCKER_HOST: tcp://192.168.254.30:2375
+    steps:
+      - name: docker-ci daemon over tcp
+        shell: sh
+        run: |
+          set -eux
+          docker version
+          docker info --format 'root={{.DockerRootDir}} cpu={{.NCPU}}'
+          docker run --rm docker.arvancloud.ir/library/busybox:latest echo probe_ok
