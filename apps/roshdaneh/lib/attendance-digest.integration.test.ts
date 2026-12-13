@@ -38,13 +38,13 @@ describe('attendance digest endpoint', () => {
   })
 
   afterAll(async () => {
-    await bonyadDb.growthClubAttendanceSession.deleteMany({ where: { organizationId: orgId } })
-    await bonyadDb.growthClubMember.deleteMany({ where: { clubId } })
-    await bonyadDb.growthClub.deleteMany({ where: { id: clubId } })
-    await bonyadDb.user.deleteMany({ where: { id: bonyadUserId } })
-    await roshdanehDb.userIdentityMap.deleteMany({ where: { roshdanehUserId: childId } })
+    if (orgId) await bonyadDb.growthClubAttendanceSession.deleteMany({ where: { organizationId: orgId } })
+    if (clubId) await bonyadDb.growthClubMember.deleteMany({ where: { clubId } })
+    if (clubId) await bonyadDb.growthClub.deleteMany({ where: { id: clubId } })
+    if (bonyadUserId) await bonyadDb.user.deleteMany({ where: { id: bonyadUserId } })
+    if (childId) await roshdanehDb.userIdentityMap.deleteMany({ where: { roshdanehUserId: childId } })
     await roshdanehDb.user.deleteMany({ where: { id: { in: [parentId, childId] } } })
-    await bonyadDb.organization.deleteMany({ where: { id: orgId } })
+    if (orgId) await bonyadDb.organization.deleteMany({ where: { id: orgId } })
     delete process.env.CRON_SECRET
   })
 

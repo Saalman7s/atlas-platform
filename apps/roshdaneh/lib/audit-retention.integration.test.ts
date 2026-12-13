@@ -24,10 +24,10 @@ describe('audit retention endpoint', () => {
   })
 
   afterAll(async () => {
-    await db.attendanceAuditLog.deleteMany({ where: { organizationId: orgId } })
-    await db.organizationMembership.deleteMany({ where: { organizationId: orgId } })
-    await db.user.deleteMany({ where: { id: adminId } })
-    await db.organization.deleteMany({ where: { id: orgId } })
+    if (orgId) await db.attendanceAuditLog.deleteMany({ where: { organizationId: orgId } })
+    if (orgId) await db.organizationMembership.deleteMany({ where: { organizationId: orgId } })
+    if (adminId) await db.user.deleteMany({ where: { id: adminId } })
+    if (orgId) await db.organization.deleteMany({ where: { id: orgId } })
   })
 
   it('admin mode purges old logs', async () => {

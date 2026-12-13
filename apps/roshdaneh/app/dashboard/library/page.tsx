@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useSession } from 'next-auth/react'
 import { Card, CardContent } from '@atlas/ui'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@atlas/ui'
 
@@ -19,18 +21,20 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 export default function LibraryPage() {
-  const [entries, setEntries] = useState<Entry[]>([])
-  const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState('all')
-
-  useEffect(() => {
-    setLoading(true)
-    const url = tab === 'all' ? '/api/library' : `/api/library?status=${tab}`
-    fetch(url)
-      .then((r) => r.json())
-      .then((d) => setEntries(d.entries ?? []))
-      .finally(() => setLoading(false))
-  }, [tab])
+  const { data: session, status } = useSession()
+  const userId = session?.user?.id
+  const { data: entries = [], isLoading, isError } = useQuery({
+    queryKey: ['personal-library', userId, tab],
+    enabled: Boolean(userId),
+    async queryFn({ signal }): Promise<Entry[]> {
+      const url = tab === 'all' ? '/api/library' : `/api/library?status=${encodeURIComponent(tab)}`
+      const response = await fetch(url, { signal })
+      if (!response.ok) throw new Error('دریافت کتابخانه انجام نشد.')
+      const data = await response.json() as { entries: Entry[] }
+      return data.entries
+    },
+  })
 
   return (
     <div className="container mx-auto p-6">
@@ -44,8 +48,10 @@ export default function LibraryPage() {
           <TabsTrigger value="abandoned">نیمه‌تمام</TabsTrigger>
         </TabsList>
         <TabsContent value={tab}>
-          {loading ? (
-            <p className="text-muted-foreground">در حال بارگذاری…</p>
+          {status === 'loading' || isLoading ? (
+            <p role="status" className="text-muted-foreground">در حال بارگذاری…</p>
+          ) : isError ? (
+            <p className="text-muted-foreground">دریافت کتابخانه انجام نشد.</p>
           ) : entries.length === 0 ? (
             <p className="text-muted-foreground">کتابی در این دسته نیست.</p>
           ) : (

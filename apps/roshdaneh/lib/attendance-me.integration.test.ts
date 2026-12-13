@@ -33,12 +33,12 @@ describe('attendance me endpoint', () => {
   })
 
   afterAll(async () => {
-    await db.growthClubAttendanceSession.deleteMany({ where: { organizationId: orgId } })
-    await db.growthClubMember.deleteMany({ where: { clubId } })
-    await db.growthClub.deleteMany({ where: { id: clubId } })
-    await db.organizationMembership.deleteMany({ where: { organizationId: orgId } }).catch(() => {})
+    if (orgId) await db.growthClubAttendanceSession.deleteMany({ where: { organizationId: orgId } })
+    if (clubId) await db.growthClubMember.deleteMany({ where: { clubId } })
+    if (clubId) await db.growthClub.deleteMany({ where: { id: clubId } })
+    if (orgId) await db.organizationMembership.deleteMany({ where: { organizationId: orgId } }).catch(() => {})
     await db.user.deleteMany({ where: { id: { in: [memberId] } } })
-    await db.organization.deleteMany({ where: { id: orgId } })
+    if (orgId) await db.organization.deleteMany({ where: { id: orgId } })
   })
 
   it('returns member sessions', async () => {

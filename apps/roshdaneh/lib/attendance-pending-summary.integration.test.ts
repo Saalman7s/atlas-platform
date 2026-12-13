@@ -35,11 +35,11 @@ describe('attendance pending + summary', () => {
   })
 
   afterAll(async () => {
-    await db.growthClubAttendanceSession.deleteMany({ where: { organizationId: orgId } })
-    await db.growthClubMember.deleteMany({ where: { clubId } })
-    await db.growthClub.deleteMany({ where: { id: clubId } })
+    if (orgId) await db.growthClubAttendanceSession.deleteMany({ where: { organizationId: orgId } })
+    if (clubId) await db.growthClubMember.deleteMany({ where: { clubId } })
+    if (clubId) await db.growthClub.deleteMany({ where: { id: clubId } })
     await db.user.deleteMany({ where: { id: { in: [adminId, memberId] } } })
-    await db.organization.deleteMany({ where: { id: orgId } })
+    if (orgId) await db.organization.deleteMany({ where: { id: orgId } })
   })
 
   it('pending excludes clubs with a session today', async () => {

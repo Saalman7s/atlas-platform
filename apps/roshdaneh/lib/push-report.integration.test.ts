@@ -11,8 +11,8 @@ describe('push report', () => {
   })
 
   afterAll(async () => {
-    await bonyadDb.pushJob.deleteMany({ where: { userId } })
-    await db.user.deleteMany({ where: { id: userId } })
+    if (userId) await bonyadDb.pushJob.deleteMany({ where: { userId } })
+    if (userId) await db.user.deleteMany({ where: { id: userId } })
   })
 
   it('returns counts', async () => {

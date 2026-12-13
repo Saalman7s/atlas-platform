@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { db } from '@/bonyad/lib/db'
 
 vi.mock('next-auth', async (importOriginal) => {
@@ -10,8 +13,11 @@ describe('backup endpoint', () => {
   let orgId: string
   let adminId: string
   let clubId: string
+  let backupDir: string | undefined
 
   beforeAll(async () => {
+    backupDir = await mkdtemp(join(tmpdir(), 'roshdaneh-backup-test-'))
+    vi.stubEnv('BACKUP_DIR', backupDir)
     const org = await db.organization.create({ data: { name: 'Bak Org', slug: `bak-org-${Date.now()}` }, select: { id: true } })
     orgId = org.id
     const admin = await db.user.create({ data: { name: 'AdminBak', email: `adminbak-${Date.now()}@example.com`, password: '!', role: 'ADMIN' }, select: { id: true } })
@@ -25,10 +31,15 @@ describe('backup endpoint', () => {
   })
 
   afterAll(async () => {
-    await db.growthClub.deleteMany({ where: { organizationId: orgId } })
-    await db.organizationMembership.deleteMany({ where: { organizationId: orgId } })
-    await db.user.deleteMany({ where: { id: adminId } })
-    await db.organization.deleteMany({ where: { id: orgId } })
+    try {
+      if (orgId) await db.growthClub.deleteMany({ where: { organizationId: orgId } })
+      if (orgId) await db.organizationMembership.deleteMany({ where: { organizationId: orgId } })
+      if (adminId) await db.user.deleteMany({ where: { id: adminId } })
+      if (orgId) await db.organization.deleteMany({ where: { id: orgId } })
+    } finally {
+      vi.unstubAllEnvs()
+      if (backupDir) await rm(backupDir, { recursive: true, force: true })
+    }
   })
 
   it('admin mode returns clubs', async () => {

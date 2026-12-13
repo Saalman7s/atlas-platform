@@ -17,7 +17,7 @@ describe('push preferences', () => {
   })
 
   afterAll(async () => {
-    await db.user.deleteMany({ where: { id: userId } })
+    if (userId) await db.user.deleteMany({ where: { id: userId } })
   })
 
   it('GET returns default preferences', async () => {

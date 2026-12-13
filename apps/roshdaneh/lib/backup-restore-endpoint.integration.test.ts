@@ -38,13 +38,13 @@ describe('backup restore endpoint', () => {
   })
 
   afterAll(async () => {
-    await db.growthClubAttendanceRecord.deleteMany({ where: { sessionId } })
-    await db.growthClubAttendanceSession.deleteMany({ where: { organizationId: orgId } })
-    await db.growthClubMember.deleteMany({ where: { clubId } })
-    await db.growthClub.deleteMany({ where: { organizationId: orgId } })
-    await db.organizationMembership.deleteMany({ where: { organizationId: orgId } })
+    if (sessionId) await db.growthClubAttendanceRecord.deleteMany({ where: { sessionId } })
+    if (orgId) await db.growthClubAttendanceSession.deleteMany({ where: { organizationId: orgId } })
+    if (clubId) await db.growthClubMember.deleteMany({ where: { clubId } })
+    if (orgId) await db.growthClub.deleteMany({ where: { organizationId: orgId } })
+    if (orgId) await db.organizationMembership.deleteMany({ where: { organizationId: orgId } })
     await db.user.deleteMany({ where: { id: { in: [adminId, memberId].filter(Boolean) as string[] } } })
-    await db.organization.deleteMany({ where: { id: orgId } })
+    if (orgId) await db.organization.deleteMany({ where: { id: orgId } })
   })
 
   it('admin can restore a backup', async () => {

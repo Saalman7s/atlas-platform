@@ -19,8 +19,8 @@ describe('push receipts endpoint', () => {
   })
 
   afterAll(async () => {
-    await db.pushJob.deleteMany({ where: { userId } })
-    await db.user.deleteMany({ where: { id: userId } })
+    if (userId) await db.pushJob.deleteMany({ where: { userId } })
+    if (userId) await db.user.deleteMany({ where: { id: userId } })
   })
 
   it('returns jobs for the user', async () => {

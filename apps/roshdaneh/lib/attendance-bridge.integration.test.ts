@@ -23,8 +23,8 @@ describe('findRoshdanehUser (DB-backed)', () => {
   })
 
   afterAll(async () => {
-    await db.userIdentityMap.deleteMany({ where: { bonyadUserId } })
-    await db.user.deleteMany({ where: { id: roshdanehUserId } })
+    if (bonyadUserId) await db.userIdentityMap.deleteMany({ where: { bonyadUserId } })
+    if (roshdanehUserId) await db.user.deleteMany({ where: { id: roshdanehUserId } })
   })
 
   it('falls back to email on first call and creates a mapping', async () => {
