@@ -26,25 +26,33 @@ export default function ClubsPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
 
-  const fetchClubs = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch('/api/clubs')
-      if (!res.ok) {
+  const fetchClubs = useCallback((signal?: AbortSignal) => {
+    return fetch('/api/clubs', { signal })
+      .then(async (res) => {
         if (res.status === 401) throw new Error('برای دیدن باشگاه‌ها باید وارد شوید')
-        throw new Error('خطا در دریافت باشگاه‌ها')
-      }
-      const data = await res.json()
-      setClubs(data.clubs ?? [])
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطا')
-    } finally {
-      setLoading(false)
-    }
+        if (!res.ok) throw new Error('خطا در دریافت باشگاه‌ها')
+        const data = await res.json()
+        if (!signal?.aborted) setClubs(data.clubs ?? [])
+      })
+      .catch((error: unknown) => {
+        if (!signal?.aborted) setError(error instanceof Error ? error.message : 'خطا')
+      })
+      .finally(() => {
+        if (!signal?.aborted) setLoading(false)
+      })
   }, [])
 
-  useEffect(() => { fetchClubs() }, [fetchClubs])
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetchClubs(controller.signal)
+    return () => controller.abort()
+  }, [fetchClubs])
+
+  const retryClubs = () => {
+    setError(null)
+    setLoading(true)
+    void fetchClubs()
+  }
 
   const handleJoin = async (clubId: string, leave: boolean) => {
     setBusy(clubId)
@@ -70,13 +78,14 @@ export default function ClubsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6" dir="rtl">
       <div className="flex items-center gap-3">
-        <Link href="/dashboard/roshdaneh" className="text-muted-foreground">
+        <Link href="/dashboard/roshdaneh" aria-label="بازگشت به رشدانه" className="text-muted-foreground">
           <ChevronLeft className="h-5 w-5" />
         </Link>
         <div>
           <h1 className="text-xl font-black">باشگاه‌ها</h1>
           <p className="text-xs text-muted-foreground">باشگاه‌ها، واحدها و چالش‌های رشدانه</p>
         </div>
+        <Button size="sm" variant="outline" asChild><Link href="/dashboard/roshdaneh/clubs/organization">باشگاه‌های مجموعه</Link></Button>
       </div>
 
       {loading && (
@@ -89,7 +98,7 @@ export default function ClubsPage() {
         <Card>
           <CardContent className="p-6 text-center">
             <p className="mb-2 text-sm text-red-500">{error}</p>
-            <Button size="sm" onClick={fetchClubs}>تلاش مجدد</Button>
+            <Button size="sm" onClick={retryClubs}>تلاش مجدد</Button>
           </CardContent>
         </Card>
       )}
@@ -126,9 +135,9 @@ export default function ClubsPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/dashboard/roshdaneh/clubs/${club.id}`}>
-                      <Button size="sm" variant="ghost">ورود به باشگاه</Button>
-                    </Link>
+                    <Button size="sm" variant="ghost" asChild>
+                      <Link href={`/dashboard/roshdaneh/clubs/${club.id}`}>ورود به باشگاه</Link>
+                    </Button>
                     {!club.membershipStatus && (
                       <Button size="sm" variant="primary" onClick={() => handleJoin(club.id, false)} disabled={busy === club.id}>
                         {busy === club.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Plus className="ml-1 h-4 w-4" />درخواست عضویت</>}

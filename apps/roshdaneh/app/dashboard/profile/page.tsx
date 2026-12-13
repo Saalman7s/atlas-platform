@@ -139,6 +139,9 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-0" dir="rtl">
+      <div className="px-4 py-3 md:px-6">
+        <Button size="sm" variant="outline" asChild><Link href="/dashboard/profile/growth">مطالعه و مسیر رشد من</Link></Button>
+      </div>
       {/* Banner (Twitter/GitHub/LinkedIn style) */}
       <div className="relative h-40 md:h-52 w-full overflow-hidden bg-gradient-to-br from-emerald-600 via-cyan-600 to-blue-700">
         {u.bannerUrl ? (

@@ -3,10 +3,12 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { ArrowRight, CalendarDays, MapPin, Users } from 'lucide-react'
 import { db } from '@/bonyad/lib/db'
-import { clubAccessWhere, getClubScope } from '@/bonyad/lib/clubs/access'
+import { canManageClub, clubAccessWhere, getClubScope } from '@/bonyad/lib/clubs/access'
+import { ClubSubdivisionTree } from './club-subdivision-tree'
 
 const roleLabel: Record<string, string> = { OWNER: 'مالک باشگاه', MANAGER: 'مدیر باشگاه', MEMBER: 'عضو' }
-const statusLabel: Record<string, string> = { OPEN: 'باز برای عضویت', CLOSED: 'بسته', ARCHIVED: 'بایگانی‌شده' }
+const statusLabel: Record<string, string> = { OPEN: 'باز برای عضویت', FULL: 'ظرفیت تکمیل', CLOSED: 'بسته' }
+const attendanceLabel = { PRESENT: 'حاضر', ABSENT: 'غایب', LATE: 'با تأخیر', EXCUSED: 'غیبت موجه' }
 
 function faDate(value: Date) {
   return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long' }).format(value)
@@ -22,11 +24,14 @@ export default async function ClubProfilePage({ params }: { params: Promise<{ sl
     select: {
       id: true, name: true, slug: true, summary: true, description: true, category: true,
       capacity: true, meetingDay: true, status: true, icon: true, createdAt: true,
+      subdivisions: { orderBy: [{ name: 'asc' }, { id: 'asc' }], select: { id: true, name: true, kind: true, parentId: true } },
       members: {
         where: { status: 'ACTIVE', user: { isActive: true } },
         orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],
+        take: 30,
         select: { id: true, role: true, joinedAt: true, user: { select: { id: true, name: true } } },
       },
+      _count: { select: { members: { where: { status: 'ACTIVE', user: { isActive: true } } } } },
       posts: {
         where: { status: 'PUBLISHED', organizationId: scope.organizationId },
         orderBy: { createdAt: 'desc' },
@@ -37,10 +42,22 @@ export default async function ClubProfilePage({ params }: { params: Promise<{ sl
   })
   if (!club) notFound()
 
-  const memberCount = club.members.length
+  const memberCount = club._count.members
+  const canManage = await canManageClub(scope.userId, scope.organizationId, club.id, scope.role)
+  const since = new Date()
+  since.setUTCHours(0, 0, 0, 0)
+  since.setUTCDate(since.getUTCDate() - 29)
+  const attendance = canManage ? await db.growthClubAttendanceRecord.groupBy({
+    by: ['status'],
+    where: {
+      membership: { clubId: club.id },
+      session: { clubId: club.id, organizationId: scope.organizationId, archivedAt: null, sessionDate: { gte: since } },
+    },
+    _count: { _all: true },
+  }) : []
 
   return <div className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
-    <Link href="/dashboard/clubs" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+    <Link href="/dashboard/roshdaneh/clubs/organization" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
       <ArrowRight className="size-4" aria-hidden="true" />
       بازگشت به باشگاه‌ها
     </Link>
@@ -86,10 +103,25 @@ export default async function ClubProfilePage({ params }: { params: Promise<{ sl
       <p className="mt-3 whitespace-pre-line text-sm leading-8 text-muted-foreground">{club.description || club.summary}</p>
     </section>
 
+    <ClubSubdivisionTree key={club.id} clubId={club.id} nodes={club.subdivisions} canManage={canManage} />
+
+    {canManage && <section className="space-y-3 rounded-2xl border bg-background p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-bold">حضور و غیاب ۳۰ روز اخیر</h2>
+        <Link href="/dashboard/roshdaneh/attendance" className="text-sm text-primary">مدیریت حضور و غیاب</Link>
+      </div>
+      {attendance.length ? <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {Object.entries(attendanceLabel).map(([status, label]) => <div key={status} className="rounded-lg border p-3">
+          <dt className="text-sm text-muted-foreground">{label}</dt>
+          <dd className="text-lg font-bold">{(attendance.find((row) => row.status === status)?._count._all ?? 0).toLocaleString('fa-IR')}</dd>
+        </div>)}
+      </dl> : <p className="text-sm text-muted-foreground">در این بازه حضور و غیابی ثبت نشده است.</p>}
+    </section>}
+
     <section className="rounded-2xl border bg-background p-5">
       <div className="flex items-center justify-between">
         <h2 className="text-base font-bold">اعضای باشگاه</h2>
-        <span className="text-xs text-muted-foreground">{memberCount} نفر</span>
+        <span className="text-xs text-muted-foreground">{club.members.length.toLocaleString('fa-IR')} از {memberCount.toLocaleString('fa-IR')} نفر</span>
       </div>
       {memberCount
         ? <ul className="mt-4 grid gap-3 sm:grid-cols-2">

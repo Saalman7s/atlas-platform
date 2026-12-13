@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { db } from '@/bonyad/lib/db'
 import { getClubScope } from '@/bonyad/lib/clubs/access'
@@ -16,10 +17,12 @@ export async function POST(request: Request) {
 
   try {
     const club = await db.growthClub.create({
-      data: { organizationId: scope.organizationId, slug: `club-${Date.now().toString(36)}`, name, summary: name },
+      data: {
+        organizationId: scope.organizationId, slug: `club-${randomUUID()}`, name, summary: name,
+        members: { create: { userId: scope.userId, role: 'OWNER', status: 'ACTIVE' } },
+      },
       select: { id: true, name: true, slug: true },
     })
-    await db.growthClubMember.create({ data: { clubId: club.id, userId: scope.userId, role: 'OWNER', status: 'ACTIVE' } })
     return NextResponse.json({ club }, { status: 201 })
   } catch {
     return NextResponse.json({ error: 'ایجاد باشگاه انجام نشد؛ دوباره تلاش کنید.' }, { status: 500 })

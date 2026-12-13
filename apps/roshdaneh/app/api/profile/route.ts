@@ -8,8 +8,8 @@ import { z } from 'zod'
 const patchSchema = z.object({
   displayName: z.string().max(80).optional(),
   bio: z.string().max(500).optional(),
-  avatarUrl: z.string().url().optional().or(z.literal('')),
-  bannerUrl: z.string().url().optional().or(z.literal('')),
+  avatarUrl: z.string().url().or(z.literal('')).nullable().optional(),
+  bannerUrl: z.string().url().or(z.literal('')).nullable().optional(),
   username: z.string().regex(/^[A-Za-z0-9_.]{3,32}$/).optional(),
   libraryVisibility: z.enum(['public', 'followers', 'private']).optional(),
 })
@@ -77,8 +77,8 @@ export async function PATCH(req: NextRequest) {
       data: {
         displayName: data.displayName ?? undefined,
         bio: data.bio ?? undefined,
-        avatarUrl: data.avatarUrl === '' ? null : data.avatarUrl ?? undefined,
-        bannerUrl: data.bannerUrl === '' ? null : data.bannerUrl ?? undefined,
+        avatarUrl: data.avatarUrl === '' ? null : data.avatarUrl,
+        bannerUrl: data.bannerUrl === '' ? null : data.bannerUrl,
         username: data.username ?? undefined,
         libraryVisibility: data.libraryVisibility ?? undefined,
       },
