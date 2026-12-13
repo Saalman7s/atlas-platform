@@ -27,12 +27,12 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   if (access.error) return access.error
 
   const activities = await db.growthPost.findMany({
-    where: { clubId: id },
+    where: { clubId: id, organizationId: access.scope.organizationId },
     orderBy: { createdAt: 'desc' },
     take: 50,
     select: { id: true, content: true, status: true, createdAt: true, author: { select: { name: true } } },
   })
-  return NextResponse.json({ activities })
+  return NextResponse.json({ activities }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {

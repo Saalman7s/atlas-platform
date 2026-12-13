@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { getClubScope } from '@/bonyad/lib/clubs/access'
-import { db } from '@/bonyad/lib/db'
+import { clubAccessWhere, getClubScope } from '@/bonyad/lib/clubs/access'
+import { db, type Prisma } from '@/bonyad/lib/db'
 
 export async function GET(_request: Request, context: { params: Promise<{ userId: string }> }) {
   const scope = await getClubScope()
@@ -11,10 +11,19 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
     select: { id: true, name: true, bio: true, location: true, website: true, avatarMimeType: true, createdAt: true },
   })
   if (!user) return NextResponse.json({ error: 'پروفایل در مجموعهٔ جاری پیدا نشد.' }, { status: 404 })
+  const visibleClub = clubAccessWhere(scope)
+  const postsByUser: Prisma.GrowthPostWhereInput = {
+    authorId: user.id,
+    organizationId: scope.organizationId,
+    status: 'PUBLISHED',
+    OR: [{ clubId: null }, { club: visibleClub }],
+  }
   const [posts, clubs, likesReceived] = await Promise.all([
-    db.growthPost.count({ where: { authorId: user.id, organizationId: scope.organizationId, status: 'PUBLISHED' } }),
-    db.growthClubMember.count({ where: { userId: user.id, status: 'ACTIVE', club: { organizationId: scope.organizationId } } }),
-    db.growthPostReaction.count({ where: { post: { authorId: user.id, organizationId: scope.organizationId, status: 'PUBLISHED' } } }),
+    db.growthPost.count({ where: postsByUser }),
+    db.growthClubMember.count({ where: { userId: user.id, status: 'ACTIVE', club: visibleClub } }),
+    db.growthPostReaction.count({ where: { post: postsByUser } }),
   ])
-  return NextResponse.json({ profile: { ...user, hasAvatar: Boolean(user.avatarMimeType), stats: { posts, clubs, likesReceived } } })
+  return NextResponse.json({ profile: { ...user, hasAvatar: Boolean(user.avatarMimeType), stats: { posts, clubs, likesReceived } } }, {
+    headers: { 'Cache-Control': 'private, no-store' },
+  })
 }

@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { ArrowRight, CalendarDays, MapPin, Users } from 'lucide-react'
 import { db } from '@/bonyad/lib/db'
+import { clubAccessWhere, getClubScope } from '@/bonyad/lib/clubs/access'
 
 const roleLabel: Record<string, string> = { OWNER: 'مالک باشگاه', MANAGER: 'مدیر باشگاه', MEMBER: 'عضو' }
 const statusLabel: Record<string, string> = { OPEN: 'باز برای عضویت', CLOSED: 'بسته', ARCHIVED: 'بایگانی‌شده' }
@@ -13,18 +14,21 @@ function faDate(value: Date) {
 
 export default async function ClubProfilePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
+  const scope = await getClubScope()
+  if (!scope) notFound()
+
   const club = await db.growthClub.findFirst({
-    where: { slug },
+    where: { ...clubAccessWhere(scope), slug },
     select: {
       id: true, name: true, slug: true, summary: true, description: true, category: true,
       capacity: true, meetingDay: true, status: true, icon: true, createdAt: true,
       members: {
-        where: { status: 'ACTIVE' },
+        where: { status: 'ACTIVE', user: { isActive: true } },
         orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],
         select: { id: true, role: true, joinedAt: true, user: { select: { id: true, name: true } } },
       },
       posts: {
-        where: { status: 'PUBLISHED' },
+        where: { status: 'PUBLISHED', organizationId: scope.organizationId },
         orderBy: { createdAt: 'desc' },
         take: 20,
         select: { id: true, content: true, createdAt: true, author: { select: { name: true } } },

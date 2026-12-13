@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/bonyad/lib/auth'
-import { db } from '@/bonyad/lib/db'
+import { db, type Prisma } from '@/bonyad/lib/db'
+import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 export async function getClubScope() {
   const session = await getServerSession(authOptions)
@@ -22,6 +23,21 @@ export async function hasApprovedOrganizationAccess(userId: string, organization
     where: { userId }, select: { organizationId: true, status: true },
   })
   return application?.organizationId === organizationId && application.status === 'APPROVED'
+}
+
+export type ClubScope = NonNullable<Awaited<ReturnType<typeof getClubScope>>>
+
+export function clubAccessWhere(scope: ClubScope, managersOnly = false): Prisma.GrowthClubWhereInput {
+  return {
+    organizationId: scope.organizationId,
+    ...(isOrgAdmin(scope.role) ? {} : {
+      members: { some: {
+        userId: scope.userId,
+        status: 'ACTIVE',
+        ...(managersOnly ? { role: { in: ['OWNER', 'MANAGER'] } } : {}),
+      } },
+    }),
+  }
 }
 
 export async function canManageClub(userId: string, organizationId: string, clubId: string, organizationRole: string) {
