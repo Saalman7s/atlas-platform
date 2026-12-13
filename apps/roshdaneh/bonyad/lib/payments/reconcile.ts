@@ -21,14 +21,14 @@ export const ZIBAL_SESSION_LIFETIME_MS = 30 * 60 * 1000
 
 let reconcileRunning = false
 
-async function reconcileOne(
+export async function resolveGatewayPayment(
   transaction: { trackId: string; createdAt: Date },
-  now: number,
-): Promise<'paid' | 'failed' | 'wait' | 'error'> {
+  now = Date.now(),
+): Promise<{ result: 'success' | 'failed' | 'pending'; code?: number }> {
   const inquiry = await inquiryZibalPayment(transaction.trackId)
   if (!inquiry.ok) {
     console.warn(`[payments-reconcile] inquiry error trackId=${transaction.trackId}`)
-    return 'error'
+    return { result: 'pending' }
   }
 
   const action = classifyInquiryStatus(
@@ -36,28 +36,30 @@ async function reconcileOne(
     now - transaction.createdAt.getTime(),
     ZIBAL_SESSION_LIFETIME_MS,
   )
-  if (action === 'WAIT') return 'wait'
+  if (action === 'WAIT') return { result: 'pending' }
 
   if (action === 'MARK_FAILED') {
-    await finalizePaymentTransaction({
+    const outcome = await finalizePaymentTransaction({
       trackId: transaction.trackId,
       paid: false,
       gatewayStatus: inquiry.status ?? null,
     })
-    return 'failed'
+    return outcome === 'ALREADY_PAID' ? { result: 'success' } : { result: 'failed', code: inquiry.status }
   }
 
   const verified = await verifyZibalPayment(transaction.trackId)
-  if (!verified.ok) return 'error'
+  if (!verified.ok || !verified.paid) return { result: 'pending' }
   const outcome = await finalizePaymentTransaction({
     trackId: transaction.trackId,
-    paid: verified.paid,
+    paid: true,
     refNumber: verified.refNumber,
     cardNumber: verified.cardNumber,
     gatewayStatus: inquiry.status ?? null,
-    verifiedAmountRial: verified.amountRial,
+    verifiedAmountRial: verified.amountRial ?? inquiry.amountRial,
   })
-  return outcome === 'PAID' || outcome === 'ALREADY_PAID' ? 'paid' : 'failed'
+  if (outcome === 'PAID' || outcome === 'ALREADY_PAID') return { result: 'success' }
+  if (outcome === 'AMOUNT_MISMATCH') return { result: 'failed' }
+  return { result: 'pending' }
 }
 
 /** یک تیک reconcile. صدا زدن هم‌زمان ایمن است. */
@@ -77,12 +79,18 @@ export async function runPaymentReconcile(): Promise<void> {
     const now = Date.now()
     for (const candidate of candidates) {
       if (!candidate.trackId) continue
-      const result = await reconcileOne({ trackId: candidate.trackId, createdAt: candidate.createdAt }, now)
-      if (result === 'paid' || result === 'failed') changed++
+      try {
+        const { result } = await resolveGatewayPayment({ trackId: candidate.trackId, createdAt: candidate.createdAt }, now)
+        if (result !== 'pending') changed++
+      } catch (error) {
+        console.error('[payments-reconcile] transaction check failed', error instanceof Error ? error.name : 'unknown')
+      }
     }
     if (changed > 0) {
       console.log(`[payments-reconcile] checked ${candidates.length}, resolved ${changed}`)
     }
+  } catch (error) {
+    console.error('[payments-reconcile] batch failed', error instanceof Error ? error.name : 'unknown')
   } finally {
     reconcileRunning = false
   }

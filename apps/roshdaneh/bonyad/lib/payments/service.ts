@@ -34,6 +34,8 @@ export type StartPaymentResult =
   | { ok: true; paymentUrl: string; transactionId: string; reused: boolean }
   | { ok: false; status: number; error: string }
 
+type PaymentReservation = StartPaymentResult | { transaction: { id: string; amountRial: number; description: string } }
+
 /** callback فقط روی همین دامنه ساخته می‌شود، نه از هدر قابل‌دستکاری Host. */
 export function buildCallbackUrl(requestUrl: string, callbackPath: string): string {
   const base = process.env.NEXTAUTH_URL || new URL(requestUrl).origin
@@ -45,41 +47,63 @@ export async function startPayment(input: StartPaymentInput): Promise<StartPayme
     return { ok: false, status: 503, error: 'درگاه پرداخت زیبال هنوز برای این محیط پیکربندی نشده است.' }
   }
 
-  if (input.applicationId) {
-    const reusable = await db.paymentTransaction.findFirst({
-      where: {
-        applicationId: input.applicationId,
-        userId: input.userId,
-        status: 'PENDING',
-        trackId: { not: null },
-        amountRial: input.amountRial,
-        createdAt: { gt: new Date(Date.now() - PAYMENT_REUSE_WINDOW_MS) },
-      },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true, trackId: true },
-    })
-    if (reusable?.trackId) {
-      return {
-        ok: true,
-        paymentUrl: `https://gateway.zibal.ir/start/${encodeURIComponent(reusable.trackId)}`,
-        transactionId: reusable.id,
-        reused: true,
+  const reservation = await db.$transaction<PaymentReservation>(async (tx) => {
+    if (input.applicationId) {
+      const application = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "ItekafApplication"
+        WHERE id = ${input.applicationId}
+          AND "organizationId" = ${input.organizationId}
+          AND "userId" = ${input.userId}
+          AND status = 'APPROVED'
+        FOR UPDATE
+      `
+      if (!application.length) {
+        return { ok: false, status: 403, error: 'پرداخت پس از پذیرش درخواست اعتکاف در دسترس است.' }
+      }
+
+      const scope = { applicationId: input.applicationId, userId: input.userId, organizationId: input.organizationId }
+      const paid = await tx.paymentTransaction.findFirst({ where: { ...scope, status: 'PAID' }, select: { id: true } })
+      if (paid) return { ok: false, status: 409, error: 'هزینهٔ این ثبت‌نام قبلاً پرداخت شده است.' }
+
+      const reuseCutoff = new Date(Date.now() - PAYMENT_REUSE_WINDOW_MS)
+      const pending = await tx.paymentTransaction.findFirst({
+        where: {
+          ...scope,
+          status: 'PENDING',
+          OR: [{ trackId: { not: null } }, { createdAt: { gt: reuseCutoff } }],
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, trackId: true, amountRial: true, createdAt: true },
+      })
+      if (pending) {
+        if (pending.trackId && pending.amountRial === input.amountRial && pending.createdAt > reuseCutoff) {
+          return {
+            ok: true,
+            paymentUrl: `https://gateway.zibal.ir/start/${encodeURIComponent(pending.trackId)}`,
+            transactionId: pending.id,
+            reused: true,
+          }
+        }
+        return { ok: false, status: 409, error: 'تراکنش قبلی در حال بررسی است. پس از تعیین وضعیت دوباره تلاش کنید.' }
       }
     }
-  }
 
-  const transaction = await db.paymentTransaction.create({
-    data: {
-      organizationId: input.organizationId,
-      userId: input.userId,
-      programId: input.programId ?? null,
-      applicationId: input.applicationId ?? null,
-      purpose: input.purpose,
-      amountRial: input.amountRial,
-      description: input.description.slice(0, 250),
-    },
-    select: { id: true, amountRial: true, description: true },
+    const transaction = await tx.paymentTransaction.create({
+      data: {
+        organizationId: input.organizationId,
+        userId: input.userId,
+        programId: input.programId ?? null,
+        applicationId: input.applicationId ?? null,
+        purpose: input.purpose,
+        amountRial: input.amountRial,
+        description: input.description.slice(0, 250),
+      },
+      select: { id: true, amountRial: true, description: true },
+    })
+    return { transaction }
   })
+  if ('ok' in reservation) return reservation
+  const { transaction } = reservation
 
   const gateway = await requestZibalPayment({
     amountRial: transaction.amountRial,
