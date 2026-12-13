@@ -1,12 +1,12 @@
 export type Action = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'reject' | 'assign' | 'manage' | 'export' | 'delegate' | 'audit'
-export type Resource = 'organization' | 'club-directory' | 'club' | 'subdivision' | 'club-membership'
+export type Resource = 'organization' | 'club-directory' | 'club' | 'subdivision' | 'subdivision-roster' | 'club-membership'
   | 'club-member-role' | 'club-owner-role' | 'attendance' | 'attendance-excuse' | 'attendance-audit'
   | 'attendance-job' | 'attendance-retention' | 'attendance-backup' | 'attendance-notification' | 'registration-document'
   | 'guardian-attendance' | 'personal-attendance' | 'profile' | 'report' | 'program' | 'social-club' | 'social-club-roster'
   | 'registration-review' | 'organization-privilege' | 'social-administration'
 
 export type ScopeSegment = {
-  kind: 'organization' | 'club' | 'department' | 'team' | 'group' | 'member' | 'attendance-list' | 'report' | 'program' | 'social-club'
+  kind: 'organization' | 'club' | 'department' | 'team' | 'group' | 'member' | 'attendance-list' | 'report' | 'program' | 'social-club' | 'subdivision'
   id: string
 }
 

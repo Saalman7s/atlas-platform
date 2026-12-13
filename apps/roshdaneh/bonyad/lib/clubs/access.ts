@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/bonyad/lib/auth'
 import { db, type Prisma } from '@/bonyad/lib/db'
+import { loadScopedGrants } from '@/lib/governance/scoped-roles'
 import { levelTwoUserIds } from '@/lib/governance/level-two'
 import { allow, authorize, clubScope, organizationScope, platformScope, policyFor, type Actor, type Permission } from '@/lib/governance/policy'
 
@@ -13,6 +14,8 @@ export const attendanceExport = { action: 'export', resource: 'attendance' } as 
 export const membershipManage = { action: 'manage', resource: 'club-membership' } as const
 export const memberRoleAssign = { action: 'assign', resource: 'club-member-role' } as const
 export const ownerRoleAssign = { action: 'assign', resource: 'club-owner-role' } as const
+export const subdivisionView = { action: 'view', resource: 'subdivision' } as const
+export const subdivisionRosterView = { action: 'view', resource: 'subdivision-roster' } as const
 export const subdivisionManage = { action: 'manage', resource: 'subdivision' } as const
 export const attendanceNotification = { action: 'view', resource: 'attendance-notification' } as const
 export const attendanceAudit = { action: 'audit', resource: 'attendance-audit' } as const
@@ -27,8 +30,8 @@ export const registrationDocumentView = { action: 'view', resource: 'registratio
 export const clubCreate = { action: 'create', resource: 'club' } as const
 
 const organizationMember = [directoryView, { action: 'view', resource: 'profile' }] satisfies Permission[]
-const clubMember = [clubView, personalAttendanceView] satisfies Permission[]
-const clubManager = [...clubMember, attendanceView, attendanceExport, attendanceReportView, membershipManage, subdivisionManage, attendanceNotification,
+const clubMember = [clubView, personalAttendanceView, subdivisionView] satisfies Permission[]
+const clubManager = [...clubMember, attendanceView, attendanceExport, attendanceReportView, membershipManage, subdivisionManage, subdivisionRosterView, attendanceNotification,
   attendanceAudit, attendanceAuditExport, { action: 'create', resource: 'attendance' }, { action: 'edit', resource: 'attendance' },
   { action: 'delete', resource: 'attendance' }, { action: 'view', resource: 'attendance-excuse' },
   { action: 'approve', resource: 'attendance-excuse' }, { action: 'reject', resource: 'attendance-excuse' }] satisfies Permission[]
@@ -41,7 +44,7 @@ export type ClubScope = { userId: string; organizationId: string; role: string; 
 
 export async function loadClubScopes(userIds: readonly string[], organizationId: string, client: Prisma.TransactionClient = db, clubId?: string): Promise<ClubScope[]> {
   if (!userIds.length) return []
-  const [organization, users] = await Promise.all([
+  const [organization, users, scopedGrants] = await Promise.all([
     client.organization.findFirst({ where: { id: organizationId, active: true }, select: { id: true } }),
     client.user.findMany({
     where: { id: { in: [...userIds] }, isActive: true },
@@ -54,6 +57,7 @@ export async function loadClubScopes(userIds: readonly string[], organizationId:
       },
     },
     }),
+    loadScopedGrants(organizationId, userIds, client),
   ])
   if (!organization) return []
   const privilegedIds = users.filter((user) => user.role === 'SUPER_ADMIN'
@@ -72,6 +76,7 @@ export async function loadClubScopes(userIds: readonly string[], organizationId:
         : membership.role === 'OWNER' ? [...clubManager, memberRoleAssign] : clubManager
       grants.push(...allow(clubScope(organizationId, membership.clubId), permissions))
     }
+    grants.push(...(scopedGrants.get(user.id) ?? []))
     return [{ userId: user.id, organizationId, role, levelTwoVerified, actor: { id: user.id, grants } }]
   })
 }

@@ -45,5 +45,5 @@ export async function GET(request: Request) {
     membershipId, ...v, rate: v.total ? Math.round((v.present + v.late + v.excused) / v.total * 100) : 0,
   })).sort((a, b) => a.clubName.localeCompare(b.clubName) || a.name.localeCompare(b.name))
 
-  return NextResponse.json({ months, rows })
+  return NextResponse.json({ months, rows }, { headers: { 'Cache-Control': 'private, no-store' } })
 }

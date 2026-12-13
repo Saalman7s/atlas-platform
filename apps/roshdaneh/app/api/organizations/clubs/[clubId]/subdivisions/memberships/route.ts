@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { recordAttendanceAudit } from '@/lib/attendance-audit'
-import { getClubScope } from '@/bonyad/lib/clubs/access'
-import { isClubMembershipWriteConflict, resolveAttendanceClubManager } from '@/bonyad/lib/clubs/attendance-membership'
+import { canAccessClub, getClubScope, loadClubScope, membershipManage, subdivisionManage, subdivisionRosterView } from '@/bonyad/lib/clubs/access'
+import { isClubMembershipWriteConflict } from '@/bonyad/lib/clubs/attendance-membership'
 import { db } from '@/bonyad/lib/db'
+import { authorize, policyFor } from '@/lib/governance/policy'
+import { resolveScopeTargets } from '@/lib/governance/scoped-roles'
 
 const id = z.string().min(1).max(100)
 const assignment = z.strictObject({ membershipId: id, subdivisionId: id })
@@ -24,8 +26,21 @@ async function changePlacement(request: Request, { params }: Context, remove: bo
   const { clubId } = await params
   try {
     return await db.$transaction(async (tx) => {
-      const access = await resolveAttendanceClubManager(tx, scope, clubId)
-      if ('error' in access) return NextResponse.json({ error: access.error }, { status: access.status, headers })
+      const current = await loadClubScope(scope.userId, scope.organizationId, tx, clubId)
+      const hasManagementGrant = current && policyFor(current.actor, subdivisionManage).grants.some(({ effect, scope: path }) => (
+        effect === 'allow' && (path.length < 2 || path[1].kind === 'club' && path[1].id === clubId)
+      ))
+      if (!current || !hasManagementGrant) return NextResponse.json({ error: 'اختیار مدیریت بخش لازم است.' }, { status: 403, headers })
+      const targets = [subdivisionId, ...(from ? [from] : [])].map((id) => ({ clubId, subdivisionId: id }))
+      const resolve = await resolveScopeTargets(scope.organizationId, targets, tx)
+      const paths = targets.map(resolve)
+      if (paths.some((path) => !path)) return NextResponse.json({ error: 'بخش در این باشگاه پیدا نشد.' }, { status: 404, headers })
+      if (paths.some((path) => !path || !authorize(current.actor, subdivisionManage, path).allowed)) {
+        return NextResponse.json({ error: 'بخش در دسترس نیست یا در این باشگاه پیدا نشد.' }, { status: 404, headers })
+      }
+      if (!remove && !from && !canAccessClub(current, clubId, membershipManage)) {
+        return NextResponse.json({ error: 'برای انتقال، بخش مبدأ را مشخص کنید.' }, { status: 403, headers })
+      }
       const member = await tx.growthClubMember.findFirst({
         where: {
           id: membershipId, clubId, status: 'ACTIVE',
@@ -33,9 +48,7 @@ async function changePlacement(request: Request, { params }: Context, remove: bo
         },
         select: { id: true },
       })
-      const subdivisionIds = from ? [subdivisionId, from] : [subdivisionId]
-      const validSubdivisions = await tx.growthClubSubdivision.count({ where: { clubId, id: { in: subdivisionIds } } })
-      if (!member || validSubdivisions !== subdivisionIds.length) return NextResponse.json({ error: 'عضو یا بخش فعال در این باشگاه پیدا نشد.' }, { status: 404, headers })
+      if (!member) return NextResponse.json({ error: 'عضو فعال در این باشگاه پیدا نشد.' }, { status: 404, headers })
 
       const destination = { clubId, membershipId, subdivisionId }
       let changed = false
@@ -66,6 +79,30 @@ async function changePlacement(request: Request, { params }: Context, remove: bo
     }
     throw error
   }
+}
+
+export async function GET(request: Request, { params }: Context) {
+  const scope = await getClubScope()
+  if (!scope) return NextResponse.json({ error: 'عضویت فعال در مجموعه لازم است.' }, { status: 403, headers })
+  const query = new URL(request.url).searchParams
+  const subdivisionId = id.safeParse(query.get('subdivisionId'))
+  const after = id.optional().safeParse(query.get('after') ?? undefined)
+  if (!subdivisionId.success || !after.success) return NextResponse.json({ error: 'بخش یا صفحه معتبر نیست.' }, { status: 422, headers })
+  const { clubId } = await params
+  const target = { clubId, subdivisionId: subdivisionId.data }
+  const resolve = await resolveScopeTargets(scope.organizationId, [target], db)
+  const path = resolve(target)
+  if (!path || !authorize(scope.actor, subdivisionRosterView, path).allowed) {
+    return NextResponse.json({ error: 'فهرست بخش در دسترس نیست.' }, { status: 404, headers })
+  }
+  const placements = await db.growthClubSubdivisionMember.findMany({
+    where: { ...target, ...(after.data && { membershipId: { gt: after.data } }),
+      membership: { status: 'ACTIVE', user: { isActive: true, memberships: { some: { organizationId: scope.organizationId, active: true } } } },
+    }, orderBy: { membershipId: 'asc' }, take: 101,
+    select: { membershipId: true, membership: { select: { user: { select: { name: true } } } } },
+  })
+  const members = placements.slice(0, 100).map(({ membershipId, membership }) => ({ membershipId, name: membership.user.name }))
+  return NextResponse.json({ members, next: placements.length > 100 ? members.at(-1)?.membershipId : null }, { headers })
 }
 
 export function POST(request: Request, context: Context) {
