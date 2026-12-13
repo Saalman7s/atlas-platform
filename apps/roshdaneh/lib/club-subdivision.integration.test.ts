@@ -3,6 +3,8 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { getServerSession } from 'next-auth'
 import { db } from '@/bonyad/lib/db'
 import { GET, PATCH, POST } from '@/app/api/organizations/clubs/[clubId]/subdivisions/route'
+import { DELETE as unassign, POST as assign } from '@/app/api/organizations/clubs/[clubId]/subdivisions/memberships/route'
+import { GET as growthProfile } from '@/app/api/profile/growth/route'
 
 vi.mock('next-auth', async (importOriginal) => ({
   ...await importOriginal<typeof import('next-auth')>(), getServerSession: vi.fn(),
@@ -13,6 +15,8 @@ let organizationId: string
 let userId: string
 let clubId: string
 let otherClubId: string
+let membershipId: string
+let ordinaryUserId: string
 const path = 'http://localhost/api/organizations/clubs/subdivisions'
 const context = (clubId: string) => ({ params: Promise.resolve({ clubId }) })
 const request = (method: string, body: object) => new Request(path, { method, body: JSON.stringify(body) })
@@ -27,13 +31,18 @@ beforeAll(async () => {
   const other = await db.growthClub.create({ data: { organizationId, slug: `${seed}-other`, name: 'Other club', summary: 'test' } })
   clubId = club.id
   otherClubId = other.id
-  await db.growthClubMember.create({ data: { clubId, userId, role: 'MANAGER' } })
+  const manager = await db.growthClubMember.create({ data: { clubId, userId, role: 'MANAGER' } })
+  membershipId = manager.id
+  const member = await db.user.create({ data: { name: 'Member', email: `${seed}-member@example.com`, password: '!', organizationId } })
+  ordinaryUserId = member.id
+  await db.organizationMembership.create({ data: { userId: ordinaryUserId, organizationId, role: 'OPERATOR' } })
+  await db.growthClubMember.create({ data: { clubId, userId: ordinaryUserId } })
   vi.mocked(getServerSession).mockResolvedValue({ user: { id: userId, role: 'OPERATOR', organizationId, email: `${seed}@example.com`, name: 'Manager' }, expires: new Date(Date.now() + 60_000).toISOString() })
 })
 
 afterAll(async () => {
   if (organizationId) await db.organization.delete({ where: { id: organizationId } })
-  if (userId) await db.user.delete({ where: { id: userId } })
+  await db.user.deleteMany({ where: { id: { in: [userId, ordinaryUserId].filter(Boolean) } } })
 })
 
 it('prevents assigning a parent outside the authorized club in both the API and database', async () => {
@@ -55,4 +64,40 @@ it('allows hierarchy changes and serializes concurrent moves that would form a c
   ])
   expect(updates.map(({ status }) => status).sort()).toEqual([200, 409])
   expect(await db.growthClubSubdivision.count({ where: { clubId, parentId: null } })).toBe(1)
+})
+
+
+it('prevents cross-club placements and keeps transfer results private to the assigned account', async () => {
+  const [from, to, foreign] = await Promise.all(['Placement A', 'Placement B', 'Foreign placement'].map((name, index) => (
+    db.growthClubSubdivision.create({ data: { clubId: index === 2 ? otherClubId : clubId, name, kind: 'TEAM' } })
+  )))
+  const requestPlacement = (subdivisionId: string, fromSubdivisionId?: string) => (
+    request('POST', { membershipId, subdivisionId, fromSubdivisionId })
+  )
+  expect((await assign(requestPlacement(foreign.id), context(clubId))).status).toBe(404)
+  await expect(db.growthClubSubdivisionMember.create({ data: { clubId, membershipId, subdivisionId: foreign.id } }))
+    .rejects.toMatchObject({ code: 'P2003' })
+  expect((await assign(requestPlacement(from.id), context(clubId))).status).toBe(200)
+  expect((await assign(requestPlacement(to.id, from.id), context(clubId))).status).toBe(200)
+  expect((await assign(requestPlacement(to.id, from.id), context(clubId))).status).toBe(200)
+  expect(await db.growthClubSubdivisionMember.count({ where: { clubId, membershipId } })).toBe(1)
+
+  const ownProfile = await growthProfile()
+  expect(ownProfile.headers.get('cache-control')).toBe('private, no-store')
+  expect((await ownProfile.json()).memberships[0].subdivisionMemberships).toEqual([{ subdivision: { id: to.id, name: to.name } }])
+  const session = await getServerSession()
+  vi.mocked(getServerSession).mockResolvedValue({ user: { id: ordinaryUserId, role: 'OPERATOR', organizationId, email: `${seed}-member@example.com`, name: 'Member' }, expires: new Date(Date.now() + 60_000).toISOString() })
+  expect((await assign(requestPlacement(from.id), context(clubId))).status).toBe(403)
+  expect((await (await growthProfile()).json()).memberships[0].subdivisionMemberships).toEqual([])
+  vi.mocked(getServerSession).mockResolvedValue(await session)
+  expect((await unassign(request('DELETE', { membershipId, subdivisionId: to.id }), context(clubId))).status).toBe(200)
+  expect(await db.growthClubSubdivisionMember.count({ where: { clubId, membershipId } })).toBe(0)
+
+  const alternative = await db.growthClubSubdivision.create({ data: { clubId, name: 'Placement C', kind: 'GROUP' } })
+  expect((await assign(requestPlacement(from.id), context(clubId))).status).toBe(200)
+  const transfers = await Promise.all([to.id, alternative.id].map((id) => assign(requestPlacement(id, from.id), context(clubId))))
+  expect(transfers.map(({ status }) => status).sort()).toEqual([200, 409])
+  const [remaining] = await db.growthClubSubdivisionMember.findMany({ where: { clubId, membershipId }, select: { subdivisionId: true } })
+  expect(await db.growthClubSubdivisionMember.count({ where: { clubId, membershipId } })).toBe(1)
+  expect([to.id, alternative.id]).toContain(remaining?.subdivisionId)
 })

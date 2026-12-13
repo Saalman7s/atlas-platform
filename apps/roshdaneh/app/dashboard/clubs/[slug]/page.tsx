@@ -119,9 +119,12 @@ export default async function ClubProfilePage({ params }: { params: Promise<{ sl
     </section>}
 
     <section className="rounded-2xl border bg-background p-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-bold">اعضای باشگاه</h2>
-        <span className="text-xs text-muted-foreground">{club.members.length.toLocaleString('fa-IR')} از {memberCount.toLocaleString('fa-IR')} نفر</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs text-muted-foreground">{club.members.length.toLocaleString('fa-IR')} از {memberCount.toLocaleString('fa-IR')} نفر</span>
+          {canManage && <Link href={`/dashboard/clubs/${encodeURIComponent(club.slug)}/roster`} className="text-sm text-primary">تخصیص اعضا به بخش‌ها</Link>}
+        </div>
       </div>
       {memberCount
         ? <ul className="mt-4 grid gap-3 sm:grid-cols-2">

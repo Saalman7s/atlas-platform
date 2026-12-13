@@ -9,9 +9,11 @@ type Growth = {
   days: { date: string; read: boolean }[]
   monthlyGoal: number | null
   shelf: { id: string; pagesRead: number; status: string; book: { title: string; pages: number | null } }[]
+  memberships: { id: string; role: keyof typeof roleLabels; club: { name: string; slug: string }; subdivisionMemberships: { subdivision: { id: string; name: string } }[] }[]
   completed: { id: string; completedAt: string; step: { title: string; track: { title: string } } }[]
 }
 
+const roleLabels = { OWNER: 'مالک', MANAGER: 'مدیر', MEMBER: 'عضو' }
 const dateFormat = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeZone: 'Asia/Tehran' })
 const numberFormat = new Intl.NumberFormat('fa-IR')
 
@@ -52,6 +54,23 @@ export default function PersonalGrowthPage() {
             return <li key={day.date} title={label} aria-label={label} className={`aspect-square rounded-sm ${day.read ? 'bg-primary' : 'bg-muted'}`} />
           })}
         </ul>
+      </CardContent></Card>
+      <Card><CardContent className="space-y-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-bold">باشگاه‌های من در مجموعهٔ جاری</h2>
+          {growth.memberships.length > 0 && <Link className="text-sm text-primary" href="/dashboard/roshdaneh/attendance/me">حضور و غیاب من</Link>}
+        </div>
+        {growth.memberships.length ? <ul className="divide-y">
+          {growth.memberships.map((member) => <li key={member.id} className="space-y-2 py-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link className="font-medium text-primary" href={`/dashboard/clubs/${encodeURIComponent(member.club.slug)}`}>{member.club.name}</Link>
+              <span className="text-muted-foreground">{roleLabels[member.role]}</span>
+            </div>
+            {member.subdivisionMemberships.length > 0 && <ul aria-label="بخش‌های عضویت" className="flex flex-wrap gap-2">
+              {member.subdivisionMemberships.map(({ subdivision }) => <li key={subdivision.id} className="rounded-md bg-muted px-2 py-1">{subdivision.name}</li>)}
+            </ul>}
+          </li>)}
+        </ul> : <p className="text-sm text-muted-foreground">عضویت فعالی در مجموعهٔ جاری ثبت نشده است.</p>}
       </CardContent></Card>
       <div className="grid gap-4 sm:grid-cols-2">
         <Card><CardContent className="space-y-3 p-4 sm:p-5">

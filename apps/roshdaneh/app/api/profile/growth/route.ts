@@ -27,20 +27,30 @@ export async function GET() {
     getClubScope(),
   ])
 
-  const completed = scope?.userId === id ? await foundation.growthStepProgress.findMany({
-    where: {
-      status: 'COMPLETED', completedAt: { not: null },
-      enrollment: { userId: id, organizationId: scope.organizationId, track: { organizationId: scope.organizationId } },
-      step: { track: { organizationId: scope.organizationId } },
-    },
-    orderBy: [{ completedAt: 'desc' }, { id: 'desc' }], take: 12,
-    select: { id: true, completedAt: true, step: { select: { title: true, track: { select: { title: true } } } } },
-  }) : []
+  const [completed, memberships] = scope?.userId === id ? await Promise.all([
+    foundation.growthStepProgress.findMany({
+      where: {
+        status: 'COMPLETED', completedAt: { not: null },
+        enrollment: { userId: id, organizationId: scope.organizationId, track: { organizationId: scope.organizationId } },
+        step: { track: { organizationId: scope.organizationId } },
+      },
+      orderBy: [{ completedAt: 'desc' }, { id: 'desc' }], take: 12,
+      select: { id: true, completedAt: true, step: { select: { title: true, track: { select: { title: true } } } } },
+    }),
+    foundation.growthClubMember.findMany({
+      where: { userId: id, status: 'ACTIVE', club: { organizationId: scope.organizationId } },
+      orderBy: [{ joinedAt: 'desc' }, { id: 'desc' }], take: 12,
+      select: {
+        id: true, role: true, club: { select: { name: true, slug: true } },
+        subdivisionMemberships: { orderBy: [{ subdivision: { name: 'asc' } }, { subdivisionId: 'asc' }], select: { subdivision: { select: { id: true, name: true } } } },
+      },
+    }),
+  ]) : [[], []]
 
   const recordedDays = new Set(reading.map(({ day }) => day.toISOString().slice(0, 10)))
   const days = Array.from({ length: DAYS }, (_, i) => {
     const date = new Date(since.getTime() + i * DAY).toISOString().slice(0, 10)
     return { date, read: recordedDays.has(date) }
   })
-  return NextResponse.json({ days, monthlyGoal: goal?.daysPerMonth ?? null, shelf, completed }, { headers })
+  return NextResponse.json({ days, monthlyGoal: goal?.daysPerMonth ?? null, shelf, completed, memberships }, { headers })
 }

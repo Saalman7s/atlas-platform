@@ -1,19 +1,22 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button, Input, Label } from '@atlas/ui'
 
 const kindLabels = { DEPARTMENT: 'بخش', SUB_CLUB: 'زیرباشگاه', TEAM: 'تیم', GROUP: 'گروه', PROGRAM: 'برنامه' } as const
 export type ClubSubdivision = { id: string; name: string; kind: keyof typeof kindLabels; parentId: string | null }
 
-export function ClubSubdivisionTree({ clubId, nodes, canManage }: { clubId: string; nodes: ClubSubdivision[]; canManage: boolean }) {
-  const router = useRouter()
+export function ClubSubdivisionTree({ clubId, nodes: initialNodes, canManage }: { clubId: string; nodes: ClubSubdivision[]; canManage: boolean }) {
+  const [nodes, setNodes] = useState(initialNodes)
   const [editing, setEditing] = useState<ClubSubdivision | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const children = new Map<string | null, ClubSubdivision[]>()
-  for (const node of nodes) children.set(node.parentId, [...(children.get(node.parentId) ?? []), node])
+  for (const node of nodes) {
+    const group = children.get(node.parentId)
+    if (group) group.push(node)
+    else children.set(node.parentId, [node])
+  }
 
   function renderBranch(parentId: string | null) {
     const branch = children.get(parentId)
@@ -44,10 +47,12 @@ export function ClubSubdivisionTree({ clubId, nodes, canManage }: { clubId: stri
         const body = await response.json().catch(() => null)
         throw new Error(body?.error || 'ذخیرهٔ بخش انجام نشد.')
       }
+      const { subdivision } = await response.json() as { subdivision: ClubSubdivision }
+      setNodes((current) => [...current.filter((node) => node.id !== subdivision.id), subdivision]
+        .sort((first, second) => first.name.localeCompare(second.name, 'fa') || first.id.localeCompare(second.id)))
       form.reset()
       setEditing(null)
       setMessage({ text: 'بخش ذخیره شد.', error: false })
-      router.refresh()
     } catch (issue) {
       setMessage({ text: issue instanceof Error ? issue.message : 'ذخیرهٔ بخش انجام نشد.', error: true })
     } finally {
