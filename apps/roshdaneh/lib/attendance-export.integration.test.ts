@@ -30,8 +30,8 @@ describe('attendance CSV export', () => {
     membershipId = gm.id
 
     // Session 1 (in range)
-    const s1 = await db.growthClubAttendanceSession.create({
-      data: { organizationId: orgId, clubId, createdById: adminId, title: 'Session 1', sessionDate: new Date('2026-01-10T00:00:00.000Z'), records: { create: [{ membershipId, status: 'PRESENT' }] } },
+    await db.growthClubAttendanceSession.create({
+      data: { organizationId: orgId, clubId, createdById: adminId, title: 'Session 1', sessionDate: new Date('2026-01-10T00:00:00.000Z'), records: { create: [{ membershipId, status: 'PRESENT', note: '=1+1' }] } },
       select: { id: true },
     })
     // Session 2 (out of range)
@@ -61,6 +61,7 @@ describe('attendance CSV export', () => {
     expect(text).toContain('Session 1')
     expect(text).toContain('Session 2')
     expect(text).toContain('Member One')
+    expect(text).toContain(",'=1+1")
   })
 
   it('filters by clubId', async () => {

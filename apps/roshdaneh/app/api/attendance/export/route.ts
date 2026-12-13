@@ -5,7 +5,8 @@ import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 function csvEscape(value: unknown): string {
   if (value == null) return ''
-  const str = String(value)
+  const text = String(value)
+  const str = typeof value === 'string' && /^\s*[=+@-]/u.test(text) ? `'${text}` : text
   if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`
   return str
 }

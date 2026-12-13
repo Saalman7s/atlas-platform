@@ -29,7 +29,7 @@ export async function GET() {
   const scope = await getClubScope()
   if (!scope) return NextResponse.json({ error: 'عضویت فعال در مجموعهٔ جاری لازم است.' }, { status: 403 })
 
-  const clubs = await db.growthClub.findMany({
+  const clubRows = await db.growthClub.findMany({
     where: {
       organizationId: scope.organizationId,
       ...(isOrgAdmin(scope.role) ? {} : {
@@ -45,6 +45,11 @@ export async function GET() {
       },
     },
   })
+  const canCreateClub = isOrgAdmin(scope.role)
+  const clubs = clubRows.map((club) => ({
+    ...club,
+    canAssignMemberRoles: canCreateClub || club.members.some((member) => member.role === 'OWNER' && member.user.id === scope.userId),
+  }))
   const sessions = await db.growthClubAttendanceSession.findMany({
     where: { organizationId: scope.organizationId, clubId: { in: clubs.map((club) => club.id) }, archivedAt: null },
     orderBy: [{ sessionDate: 'desc' }, { createdAt: 'desc' }], take: 100,
@@ -55,8 +60,7 @@ export async function GET() {
       records: { select: { id: true, membershipId: true, status: true, lateMinutes: true, note: true, membership: { select: { user: { select: { name: true } } } } } },
     },
   })
-  const canCreateClub = isOrgAdmin(scope.role)
-  return NextResponse.json({ clubs, sessions, canCreateClub })
+  return NextResponse.json({ clubs, sessions, canCreateClub }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
 
 export async function POST(request: Request) {
