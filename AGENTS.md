@@ -46,3 +46,12 @@ kalapix-worker), `packages/{core,ai-print,aatilis}`, `vendor/metronic` (never ed
   `outputFileTracingIncludes` lists only the app's own `@prisma/<app>-client`.
 - `prisma`, `@prisma/*`, `next`, `eslint-config-next` stay pinned to `"*"`; bump with `pnpm update --latest <pkgs>` only.
 - Fresh prod DB: empty ⇒ `migrate deploy` handles it; existing schema without `_prisma_migrations` ⇒ baseline first.
+
+## Development Cost and Delegation: Codex, FreeDev, and TypeSafe/Jev
+
+Optimize the total cost of development per completed task without compromising quality or security. Codex leads the work, sequences steps by dependency and complexity, and owns the final result.
+
+- Use deterministic rules for trivial decisions. Use TypeSafe/Jev only as an optional, low-cost decision aid for bounded classification, prioritization, relevance scoring, task routing, and preliminary risk assessment. Verify authenticated connectivity with a small synthetic check before relying on Jev. If it is unavailable or the answer is uncertain, fall back to Codex or a deterministic rule; do not delay the work.
+- Batch independent Jev questions when they can safely share the same sanitized context. Send only the minimum context needed. Never send credentials, personal user data, private code, or sensitive project information. Skip Jev when latency, context preparation, or review is likely to cost more than it saves. Treat Jev's answers as advisory; never use them to grant authorization or approve high-risk actions.
+- Hand off bounded, low-risk implementation to FreeDev when it arises. Give it a small scope, acceptance criteria, and a shared checkpoint with the files changed, checks run, and open issues. Resume from that checkpoint instead of repeating work. Keep complex engineering, architecture, security, and final verification in Codex. Escalate uncertain or high-risk decisions to Codex, and obtain human approval where required.
+- For each completed task, record available Codex usage, Jev cost, elapsed time, and quality evidence (tests, acceptance checks, or rework). Mark unavailable numbers as unknown rather than guessing. Disable delegation patterns that do not save time or cost without maintaining quality. Persist only validated optimization rules in this AGENTS.md.
