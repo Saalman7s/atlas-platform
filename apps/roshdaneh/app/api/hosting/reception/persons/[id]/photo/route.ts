@@ -53,8 +53,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { tenantId } = await getTenantScope()
-  if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
+  const { user, tenantId } = await getTenantScope()
+  if (!tenantId || !hasModuleAccess(user, Module.RECEPTION)) {
+    return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
+  }
 
   const { id } = await params
   const person = await getPersonForPhotoView(tenantId, id)
@@ -65,7 +67,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const buffer = await readPersonPhoto(person.photoUrl)
     return new NextResponse(new Uint8Array(buffer), {
-      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' },
+      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' },
     })
   } catch {
     return NextResponse.json({ success: false, error: 'عکس یافت نشد' }, { status: 404 })

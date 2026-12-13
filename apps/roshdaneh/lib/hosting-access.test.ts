@@ -86,6 +86,14 @@ describe('دسترسی میزبان سازمانی', () => {
     expect(mocks.upsertTenant).not.toHaveBeenCalled()
   })
 
+  it('عضویت سازمانی بدون ماژول میزبان باعث آماده‌سازی مستأجر نمی‌شود', async () => {
+    mocks.session.mockResolvedValue({ user: { id: 'user', organizationId: 'org', role: 'PERSONNEL' } })
+    mocks.membership.mockResolvedValue({ organizationId: 'org', role: 'PERSONNEL', hostingModules: [] })
+
+    await expect(getHostingTenantScope()).resolves.toMatchObject({ tenantId: null, user: { modules: [] } })
+    expect(mocks.upsertTenant).not.toHaveBeenCalled()
+  })
+
   it('نقش و ماژول‌ها را از عضویت سازمان جاری می‌گیرد', async () => {
     mocks.session.mockResolvedValue({ user: { id: 'user', organizationId: 'org', role: 'ADMIN' } })
     mocks.membership.mockResolvedValue({ organizationId: 'org', role: 'OPERATOR', hostingModules: ['GATE'] })

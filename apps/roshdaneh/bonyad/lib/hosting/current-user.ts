@@ -54,7 +54,7 @@ export async function currentUser(): Promise<CurrentUser | null> {
     username: sessionUser.phone ?? sessionUser.email ?? '',
     role,
     modules: role === Role.OPERATOR ? modules : [Module.RECEPTION, Module.GATE, Module.DEPOSIT],
-    tenantId,
+    tenantId: role !== Role.OPERATOR || modules.length > 0 ? tenantId : undefined,
   }
 }
 
