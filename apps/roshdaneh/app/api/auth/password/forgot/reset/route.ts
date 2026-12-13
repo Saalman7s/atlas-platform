@@ -11,13 +11,24 @@ export async function POST(request: Request) {
   if (!mobile) return NextResponse.json({ error: 'شمارهٔ همراه معتبر وارد کنید.' }, { status: 422 })
   if (!resetToken) return NextResponse.json({ error: 'توکن بازنشانی معتبر نیست.' }, { status: 422 })
   if (password.length < 8) return NextResponse.json({ error: 'رمز عبور باید حداقل ۸ کاراکتر باشد.' }, { status: 422 })
+  if (Buffer.byteLength(password, 'utf8') > 72) return NextResponse.json({ error: 'رمز عبور بیش از حد طولانی است.' }, { status: 422 })
 
   const parsed = readPasswordResetToken(resetToken)
   if (!parsed || parsed.mobile !== mobile) return NextResponse.json({ error: 'توکن بازنشانی معتبر نیست یا منقضی شده.' }, { status: 400 })
 
   const hashed = await bcrypt.hash(password, 10)
-  const result = await db.$executeRaw`UPDATE "User" SET password = ${hashed} WHERE phone = ${mobile}`
-  if (result === 0) return NextResponse.json({ error: 'کاربری با این شماره یافت نشد.' }, { status: 404 })
+  const status = await db.$transaction(async (tx) => {
+    const now = new Date()
+    const consumed = await tx.oTP.updateMany({
+      where: { id: parsed.otpId, mobile, isUsed: true, expiresAt: { gt: now } },
+      data: { expiresAt: now },
+    })
+    if (!consumed.count) return 400
+    const updated = await tx.user.updateMany({ where: { phone: mobile }, data: { password: hashed } })
+    return updated.count ? 200 : 404
+  })
+  if (status === 400) return NextResponse.json({ error: 'توکن بازنشانی معتبر نیست یا منقضی شده.' }, { status })
+  if (status === 404) return NextResponse.json({ error: 'کاربری با این شماره یافت نشد.' }, { status })
 
   return NextResponse.json({ success: true })
 }
