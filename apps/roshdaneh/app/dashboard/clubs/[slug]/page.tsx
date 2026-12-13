@@ -3,7 +3,7 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { ArrowRight, CalendarDays, MapPin, Users } from 'lucide-react'
 import { db } from '@/bonyad/lib/db'
-import { canManageClub, clubAccessWhere, getClubScope } from '@/bonyad/lib/clubs/access'
+import { attendanceView, canAccessClub, clubAccessWhere, getClubScope, membershipManage, subdivisionManage } from '@/bonyad/lib/clubs/access'
 import { ClubSubdivisionTree } from './club-subdivision-tree'
 
 const roleLabel: Record<string, string> = { OWNER: 'مالک باشگاه', MANAGER: 'مدیر باشگاه', MEMBER: 'عضو' }
@@ -43,11 +43,12 @@ export default async function ClubProfilePage({ params }: { params: Promise<{ sl
   if (!club) notFound()
 
   const memberCount = club._count.members
-  const canManage = await canManageClub(scope.userId, scope.organizationId, club.id, scope.role)
+  const canManage = canAccessClub(scope, club.id, subdivisionManage)
+  const canViewAttendance = canAccessClub(scope, club.id, attendanceView)
   const since = new Date()
   since.setUTCHours(0, 0, 0, 0)
   since.setUTCDate(since.getUTCDate() - 29)
-  const attendance = canManage ? await db.growthClubAttendanceRecord.groupBy({
+  const attendance = canViewAttendance ? await db.growthClubAttendanceRecord.groupBy({
     by: ['status'],
     where: {
       membership: { clubId: club.id },
@@ -105,7 +106,7 @@ export default async function ClubProfilePage({ params }: { params: Promise<{ sl
 
     <ClubSubdivisionTree key={club.id} clubId={club.id} nodes={club.subdivisions} canManage={canManage} />
 
-    {canManage && <section className="space-y-3 rounded-2xl border bg-background p-5">
+    {canViewAttendance && <section className="space-y-3 rounded-2xl border bg-background p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-bold">حضور و غیاب ۳۰ روز اخیر</h2>
         <Link href="/dashboard/roshdaneh/attendance" className="text-sm text-primary">مدیریت حضور و غیاب</Link>
@@ -123,7 +124,7 @@ export default async function ClubProfilePage({ params }: { params: Promise<{ sl
         <h2 className="text-base font-bold">اعضای باشگاه</h2>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-xs text-muted-foreground">{club.members.length.toLocaleString('fa-IR')} از {memberCount.toLocaleString('fa-IR')} نفر</span>
-          {canManage && <Link href={`/dashboard/clubs/${encodeURIComponent(club.slug)}/roster`} className="text-sm text-primary">تخصیص اعضا به بخش‌ها</Link>}
+          {canAccessClub(scope, club.id, membershipManage) && <Link href={`/dashboard/clubs/${encodeURIComponent(club.slug)}/roster`} className="text-sm text-primary">تخصیص اعضا به بخش‌ها</Link>}
         </div>
       </div>
       {memberCount

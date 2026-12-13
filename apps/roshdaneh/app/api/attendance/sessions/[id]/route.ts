@@ -1,4 +1,4 @@
-import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
+import { canAccessClub, getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -31,7 +31,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const session = await db.growthClubAttendanceSession.findUnique({ where: { id }, select: { id: true, clubId: true, organizationId: true, version: true, title: true, sessionDate: true, startTime: true, records: { select: { id: true, membershipId: true, status: true, lateMinutes: true, arrivalTime: true, note: true } } } })
   if (!session || session.organizationId !== scope.organizationId) return NextResponse.json({ error: 'جلسه پیدا نشد.' }, { status: 404 })
-  if (!await canManageClub(scope.userId, scope.organizationId, session.clubId, scope.role)) return NextResponse.json({ error: 'فقط مدیر یا مالک باشگاه می‌تواند ویرایش کند.' }, { status: 403 })
+  if (!canAccessClub(scope, session.clubId, { action: 'edit', resource: 'attendance' })) return NextResponse.json({ error: 'فقط مدیر یا مالک باشگاه می‌تواند ویرایش کند.' }, { status: 403 })
   if (value.version !== session.version) {
     return NextResponse.json({ error: 'این جلسه توسط شخص دیگری تغییر یافته است. لطفاً صفحه را تازه‌سازی کنید.', conflict: true, serverSession: session }, { status: 409 })
   }
@@ -108,7 +108,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const { id } = await params
   const session = await db.growthClubAttendanceSession.findUnique({ where: { id }, select: { id: true, clubId: true, organizationId: true } })
   if (!session || session.organizationId !== scope.organizationId) return NextResponse.json({ error: 'جلسه پیدا نشد.' }, { status: 404 })
-  if (!await canManageClub(scope.userId, scope.organizationId, session.clubId, scope.role)) return NextResponse.json({ error: 'فقط مدیر یا مالک باشگاه می‌تواند حذف کند.' }, { status: 403 })
+  if (!canAccessClub(scope, session.clubId, { action: 'delete', resource: 'attendance' })) return NextResponse.json({ error: 'فقط مدیر یا مالک باشگاه می‌تواند حذف کند.' }, { status: 403 })
   await db.growthClubAttendanceSession.delete({ where: { id } })
   void logAttendanceAudit({ organizationId: session.organizationId, clubId: session.clubId, sessionId: id, actorId: scope.userId, action: 'DELETE' })
   return NextResponse.json({ ok: true })

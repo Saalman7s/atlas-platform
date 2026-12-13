@@ -1,8 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Button, Card, CardContent, Input, Label } from '@atlas/ui'
-import { clubAccessWhere, getClubScope } from '@/bonyad/lib/clubs/access'
-import { resolveAttendanceClubManager } from '@/bonyad/lib/clubs/attendance-membership'
+import { clubAccessWhere, getClubScope, membershipManage } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { MemberPlacements } from './member-placements'
 
@@ -16,8 +15,8 @@ export default async function ClubRosterPage({ params, searchParams }: {
   const scope = await getClubScope()
   if (!scope) notFound()
   const [{ slug }, query] = await Promise.all([params, searchParams])
-  const club = await db.growthClub.findFirst({ where: { ...clubAccessWhere(scope, true), slug }, select: { id: true, name: true } })
-  if (!club || 'error' in await resolveAttendanceClubManager(db, scope, club.id)) notFound()
+  const club = await db.growthClub.findFirst({ where: { ...clubAccessWhere(scope, membershipManage), slug }, select: { id: true, name: true } })
+  if (!club) notFound()
 
   const search = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : ''
   const requestedPage = Number(query.page ?? 1)

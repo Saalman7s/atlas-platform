@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
-import { getClubScope } from '@/bonyad/lib/clubs/access'
+import { attendanceExport, clubAccessWhere, getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
-import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 function csvEscape(value: unknown): string {
   if (value == null) return ''
@@ -29,10 +28,7 @@ export async function GET(request: Request) {
   // Determine which clubs this user can export
   const clubs = await db.growthClub.findMany({
     where: {
-      organizationId: scope.organizationId,
-      ...(isOrgAdmin(scope.role) ? {} : {
-        members: { some: { userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } } },
-      }),
+      ...clubAccessWhere(scope, attendanceExport),
       ...(clubId ? { id: clubId } : {}),
     },
     select: { id: true, name: true },

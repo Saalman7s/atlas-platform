@@ -1,4 +1,4 @@
-import { getClubScope } from '@/bonyad/lib/clubs/access'
+import { clubAccessWhere, getClubScope, personalAttendanceView } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
 
@@ -9,7 +9,7 @@ export async function GET() {
   if (!scope) return NextResponse.json({ error: 'عضویت فعال در مجموعهٔ جاری لازم است.' }, { status: 403, headers })
 
   const memberships = await db.growthClubMember.findMany({
-    where: { userId: scope.userId, status: 'ACTIVE', club: { organizationId: scope.organizationId } },
+    where: { userId: scope.userId, status: 'ACTIVE', club: clubAccessWhere(scope, personalAttendanceView) },
     select: { id: true, clubId: true, club: { select: { id: true, name: true } } },
   })
   const clubByMembership = new Map(memberships.map(({ id, clubId }) => [id, clubId]))

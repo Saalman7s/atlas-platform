@@ -1,6 +1,5 @@
-import { type ClubScope } from '@/bonyad/lib/clubs/access'
+import { canAccessClub, loadClubScope, membershipManage, memberRoleAssign, ownerRoleAssign, type ClubScope } from '@/bonyad/lib/clubs/access'
 import { type Prisma } from '@/bonyad/lib/db'
-import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 export async function resolveAttendanceClubManager(tx: Prisma.TransactionClient, scope: ClubScope, id: string) {
   const club = await tx.growthClub.findFirst({
@@ -9,21 +8,11 @@ export async function resolveAttendanceClubManager(tx: Prisma.TransactionClient,
   })
   if (!club) return { error: 'باشگاه در مجموعهٔ جاری پیدا نشد.', status: 404 } as const
 
-  if (scope.role === 'SUPER_ADMIN' && await tx.user.findFirst({
-    where: { id: scope.userId, isActive: true, role: 'SUPER_ADMIN' }, select: { id: true },
-  })) return { club, canAssignRoles: true, canAssignOwner: true }
-
-  const membership = await tx.organizationMembership.findFirst({
-    where: { userId: scope.userId, organizationId: scope.organizationId, active: true, user: { isActive: true } },
-    select: { role: true },
-  })
-  if (membership) {
-    if (isOrgAdmin(membership.role)) return { club, canAssignRoles: true, canAssignOwner: true }
-    const actor = await tx.growthClubMember.findFirst({
-      where: { clubId: club.id, userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } },
-      select: { role: true },
-    })
-    if (actor) return { club, canAssignRoles: actor.role === 'OWNER', canAssignOwner: false }
+  const current = await loadClubScope(scope.userId, scope.organizationId, tx, club.id)
+  if (current && canAccessClub(current, club.id, membershipManage)) return {
+    club,
+    canAssignRoles: canAccessClub(current, club.id, memberRoleAssign),
+    canAssignOwner: canAccessClub(current, club.id, ownerRoleAssign),
   }
   return { error: 'اختیار مدیریت اعضای این باشگاه لازم است.', status: 403 } as const
 }

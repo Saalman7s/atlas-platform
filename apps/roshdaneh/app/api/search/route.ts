@@ -1,4 +1,4 @@
-import { clubAccessWhere, getClubScope } from '@/bonyad/lib/clubs/access'
+import { attendanceView, clubAccessWhere, directoryView, getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
 
@@ -16,12 +16,12 @@ export async function GET(request: Request) {
       select: { id: true, role: true, user: { select: { name: true } }, club: { select: { id: true, name: true } } },
     }),
     db.growthClub.findMany({
-      where: { organizationId: scope.organizationId, name: { contains: q, mode: 'insensitive' } },
+      where: { ...clubAccessWhere(scope, directoryView), name: { contains: q, mode: 'insensitive' } },
       take: 10,
       select: { id: true, name: true, summary: true },
     }),
     db.growthClubAttendanceSession.findMany({
-      where: { organizationId: scope.organizationId, club: clubAccessWhere(scope, true), archivedAt: null, title: { contains: q, mode: 'insensitive' } },
+      where: { organizationId: scope.organizationId, club: clubAccessWhere(scope, attendanceView), archivedAt: null, title: { contains: q, mode: 'insensitive' } },
       take: 10,
       select: { id: true, title: true, sessionDate: true, club: { select: { id: true, name: true } } },
     }),

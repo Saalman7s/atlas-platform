@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
+import { attendanceView, canAccessClub, getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 
 export async function GET(request: Request) {
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   const weeks = Math.min(Math.max(Number(searchParams.get('weeks') ?? 4), 1), 12)
 
   if (!clubId) return NextResponse.json({ error: 'clubId لازم است.' }, { status: 422 })
-  const ok = await canManageClub(scope.userId, scope.organizationId, clubId, scope.role)
+  const ok = canAccessClub(scope, clubId, attendanceView)
   if (!ok) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
 
   const since = new Date()

@@ -32,12 +32,14 @@ export async function POST(request: Request) {
   let sent = 0
   const { queuePushToUsers } = await import('@/lib/push')
   for (const parent of parents) {
-    if (!parent.children.some(({ id }) => childrenWithAttendance.has(id))) continue
+    const [child, ...others] = parent.children.filter(({ id }) => childrenWithAttendance.has(id)).map(({ id }) => id)
+    if (!child) continue
     try {
       await queuePushToUsers([parent.id], {
         title: 'گزارش هفتگی حضور',
         body: 'گزارش هفتگی حضور در حساب کاربری شما آماده است.',
         url: '/dashboard/roshdaneh/attendance/children',
+        authorization: { kind: 'guardian-attendance', childIds: [child, ...others] },
       })
       sent++
     } catch (error) {

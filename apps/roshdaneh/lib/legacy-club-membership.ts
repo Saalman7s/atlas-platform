@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { getViewer } from '@/lib/club-access'
+import { authorizeSocialClub, getViewer } from '@/lib/club-access'
 import { queuePushToUsers } from '@/lib/push'
 
 export const legacyClubMembershipChange = z.strictObject({
@@ -17,12 +17,11 @@ export async function updateLegacyClubMember(id: string, userId: string, change:
   if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
 
   const { status, manager: makeManager } = change
-  const isManager = club.managerId === viewer.id
-
-  if (status && !isManager) {
-    return NextResponse.json({ error: 'فقط مدیر باشگاه می‌تواند وضعیت عضویت را تغییر دهد.' }, { status: 403 })
+  const resource = { id, managerId: club.managerId }
+  if (status && !authorizeSocialClub(viewer, resource, { action: status === 'approved' ? 'approve' : 'reject', resource: 'social-club-roster' }, userId)) {
+    return NextResponse.json({ error: 'اختیار تغییر وضعیت این عضویت لازم است.' }, { status: 403 })
   }
-  if (makeManager && !viewer.isSuperuser && !isManager) {
+  if (makeManager && !authorizeSocialClub(viewer, resource, { action: 'assign', resource: 'social-club' })) {
     return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
   }
 
@@ -69,6 +68,7 @@ export async function updateLegacyClubMember(id: string, userId: string, change:
       body: snippet,
       url: `/dashboard/roshdaneh/clubs/${id}`,
       clubId: id,
+      authorization: { kind: 'social-membership-result', clubId: id, status },
     })
   }
 

@@ -1,8 +1,7 @@
 import Link from 'next/link'
 import { Button, Card, CardContent } from '@atlas/ui'
-import { getClubScope, hasApprovedOrganizationAccess } from '@/bonyad/lib/clubs/access'
+import { canAccessOrganization, clubAccessWhere, clubCreate, directoryView, getClubScope, hasApprovedOrganizationAccess } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
-import { isOrgAdmin } from '@/bonyad/lib/permissions'
 import { OrganizationClubMembership } from './organization-club-membership'
 
 const PAGE_SIZE = 24
@@ -17,10 +16,10 @@ export default async function OrganizationClubsPage({ searchParams }: { searchPa
     <Link className="text-primary" href="/dashboard/roshdaneh/clubs">باشگاه‌های اجتماعی</Link>
   </main>
 
-  const admin = isOrgAdmin(scope.role)
+  const admin = canAccessOrganization(scope, clubCreate)
   const [results, canApply] = await Promise.all([
     db.growthClub.findMany({
-      where: { organizationId: scope.organizationId },
+      where: clubAccessWhere(scope, directoryView),
       orderBy: [{ name: 'asc' }, { id: 'asc' }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE + 1,
       select: {
         id: true, slug: true, name: true, summary: true, category: true, status: true,

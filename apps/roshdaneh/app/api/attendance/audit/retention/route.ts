@@ -1,12 +1,11 @@
-import { getClubScope } from '@/bonyad/lib/clubs/access'
+import { attendanceAuditDelete, getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
-import { isOrgAdmin } from '@/bonyad/lib/permissions'
+import { authorizeAttendanceCron } from '@/lib/cron-auth'
+import { authorize, organizationScope } from '@/lib/governance/policy'
 
 export async function POST(request: Request) {
-  const secret = process.env.CRON_SECRET ?? ''
-  const cronHeader = request.headers.get('x-cron-secret') ?? ''
-  const isCron = !!secret && cronHeader === secret
+  const isCron = authorizeAttendanceCron(request, attendanceAuditDelete)
 
   const body = await request.json().catch(() => ({})) as { days?: number; organizationId?: string }
   const days = Math.max(30, Math.min(365, Number(body.days) || 90))
@@ -18,11 +17,11 @@ export async function POST(request: Request) {
   }
 
   const scope = await getClubScope()
-  if (!scope || (scope.role !== 'ADMIN' && scope.role !== 'SUPER_ADMIN')) {
+  if (!scope) {
     return NextResponse.json({ error: 'فقط مدیر سازمان می‌تواند پاک‌سازی کند.' }, { status: 403 })
   }
   const orgId = body.organizationId || scope.organizationId
-  if (orgId !== scope.organizationId && scope.role !== 'SUPER_ADMIN') {
+  if (!authorize(scope.actor, attendanceAuditDelete, organizationScope(orgId)).allowed) {
     return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
   }
   const res = await db.attendanceAuditLog.deleteMany({

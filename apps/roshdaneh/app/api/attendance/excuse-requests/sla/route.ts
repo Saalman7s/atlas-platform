@@ -42,6 +42,7 @@ export async function POST(request: Request) {
           title: 'درخواست‌های عذرخواهی معوق',
           body: `${count} درخواست عذرخواهی بیش از ${days} روز منتظر بررسی است.`,
           url: '/dashboard/roshdaneh/attendance',
+          authorization: { kind: 'organization-attendance', organizationId: orgId },
         })
         notified += adminIds.length
       } catch {}

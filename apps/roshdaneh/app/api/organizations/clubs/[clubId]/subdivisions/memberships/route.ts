@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { recordAttendanceAudit } from '@/lib/attendance-audit'
 import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { isClubMembershipWriteConflict, resolveAttendanceClubManager } from '@/bonyad/lib/clubs/attendance-membership'
 import { db } from '@/bonyad/lib/db'
@@ -37,8 +38,9 @@ async function changePlacement(request: Request, { params }: Context, remove: bo
       if (!member || validSubdivisions !== subdivisionIds.length) return NextResponse.json({ error: 'عضو یا بخش فعال در این باشگاه پیدا نشد.' }, { status: 404, headers })
 
       const destination = { clubId, membershipId, subdivisionId }
+      let changed = false
       if (remove) {
-        await tx.growthClubSubdivisionMember.deleteMany({ where: destination })
+        changed = (await tx.growthClubSubdivisionMember.deleteMany({ where: destination })).count > 0
       } else {
         if (from) {
           const moved = await tx.growthClubSubdivisionMember.deleteMany({ where: { clubId, membershipId, subdivisionId: from } })
@@ -47,9 +49,15 @@ async function changePlacement(request: Request, { params }: Context, remove: bo
             if (alreadyMoved) return NextResponse.json({ ok: true }, { headers })
             return NextResponse.json({ error: 'تخصیص مبدأ تغییر کرده است. فهرست را تازه‌سازی کنید.' }, { status: 409, headers })
           }
+          changed = true
         }
-        await tx.growthClubSubdivisionMember.createMany({ data: [destination], skipDuplicates: true })
+        const assigned = await tx.growthClubSubdivisionMember.createMany({ data: [destination], skipDuplicates: true })
+        changed = changed || assigned.count > 0
       }
+      if (changed) await recordAttendanceAudit(tx, { organizationId: scope.organizationId, clubId, actorId: scope.userId,
+        action: remove ? 'SUBDIVISION_UNASSIGN' : 'SUBDIVISION_ASSIGN',
+        details: { membershipId, subdivisionId, fromSubdivisionId: from ?? null },
+      })
       return NextResponse.json({ ok: true }, { headers })
     }, { isolationLevel: 'Serializable' })
   } catch (error) {

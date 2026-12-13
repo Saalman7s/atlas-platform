@@ -27,7 +27,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!viewer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id, unitId } = await params
-  const club = await db.club.findUnique({ where: { id }, select: { managerId: true } })
+  const club = await db.club.findUnique({ where: { id }, select: { id: true, managerId: true } })
   if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
   if (!canManageClub(viewer, club)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
 
@@ -56,7 +56,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!viewer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id, unitId } = await params
-  const club = await db.club.findUnique({ where: { id }, select: { managerId: true } })
+  const club = await db.club.findUnique({ where: { id }, select: { id: true, managerId: true } })
   if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
   if (!canManageClub(viewer, club)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
 

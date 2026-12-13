@@ -11,7 +11,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/bonyad/lib/clubs/access', () => ({ getClubScope: mocks.clubScope }))
 vi.mock('@/bonyad/lib/db', () => ({ db: {} }))
-vi.mock('@/lib/club-access', () => ({ getViewer: mocks.legacyViewer }))
+vi.mock('@/lib/club-access', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/club-access')>(), getViewer: mocks.legacyViewer,
+}))
 vi.mock('@/lib/db', () => ({
   db: {
     club: { findUnique: mocks.legacyClub, update: mocks.updateClub },

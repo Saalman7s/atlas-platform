@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { clubAccessWhere, getClubScope, type ClubScope } from '@/bonyad/lib/clubs/access'
+import { recordAttendanceAudit } from '@/lib/attendance-audit'
+import { canAccessClub, clubAccessWhere, getClubScope, loadClubScope, subdivisionManage, type ClubScope } from '@/bonyad/lib/clubs/access'
 import { db, GrowthClubSubdivisionKind, type Prisma } from '@/bonyad/lib/db'
-import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 const idSchema = z.string().min(1).max(100)
 const fields = z.strictObject({
@@ -35,18 +35,8 @@ async function lockManagedClub(tx: Prisma.TransactionClient, scope: ClubScope, c
     WHERE c.id = ${clubId} AND o.id = ${scope.organizationId} AND o.active FOR UPDATE OF c
   `
   if (!club) return false
-  if (scope.role === 'SUPER_ADMIN') {
-    return Boolean(await tx.user.findFirst({ where: { id: scope.userId, isActive: true, role: 'SUPER_ADMIN' }, select: { id: true } }))
-  }
-  const membership = await tx.organizationMembership.findFirst({
-    where: { userId: scope.userId, organizationId: scope.organizationId, active: true, user: { isActive: true } },
-    select: { role: true },
-  })
-  if (!membership) return false
-  if (isOrgAdmin(membership.role)) return true
-  return Boolean(await tx.growthClubMember.findFirst({
-    where: { clubId, userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } }, select: { id: true },
-  }))
+  const current = await loadClubScope(scope.userId, scope.organizationId, tx, clubId)
+  return current !== null && canAccessClub(current, clubId, subdivisionManage)
 }
 
 export async function POST(request: Request, { params }: Context) {
@@ -62,6 +52,9 @@ export async function POST(request: Request, { params }: Context) {
       return NextResponse.json({ error: 'بخش والد در این باشگاه پیدا نشد.' }, { status: 422, headers })
     }
     const subdivision = await tx.growthClubSubdivision.create({ data: { ...data, parentId, clubId }, select })
+    await recordAttendanceAudit(tx, { organizationId: scope.organizationId, clubId, actorId: scope.userId,
+      action: 'SUBDIVISION_CREATE', details: { subdivisionId: subdivision.id, parentId: subdivision.parentId, kind: subdivision.kind },
+    })
     return NextResponse.json({ subdivision }, { status: 201, headers })
   })
 }
@@ -75,7 +68,8 @@ export async function PATCH(request: Request, { params }: Context) {
   const { id, parentId, ...data } = parsed.data
   return db.$transaction(async (tx) => {
     if (!await lockManagedClub(tx, scope, clubId)) return NextResponse.json({ error: 'اختیار مدیریت این باشگاه لازم است.' }, { status: 403, headers })
-    if (!await tx.growthClubSubdivision.findUnique({ where: { clubId_id: { clubId, id } }, select: { id: true } })) {
+    const previous = await tx.growthClubSubdivision.findUnique({ where: { clubId_id: { clubId, id } }, select })
+    if (!previous) {
       return NextResponse.json({ error: 'این بخش در باشگاه پیدا نشد.' }, { status: 404, headers })
     }
     if (parentId) {
@@ -89,6 +83,11 @@ export async function PATCH(request: Request, { params }: Context) {
       }
     }
     const subdivision = await tx.growthClubSubdivision.update({ where: { clubId_id: { clubId, id } }, data: { ...data, parentId }, select })
+    if (previous.name !== subdivision.name || previous.kind !== subdivision.kind || previous.parentId !== subdivision.parentId) {
+      await recordAttendanceAudit(tx, { organizationId: scope.organizationId, clubId, actorId: scope.userId,
+        action: 'SUBDIVISION_EDIT', details: { subdivisionId: id, previous, current: subdivision },
+      })
+    }
     return NextResponse.json({ subdivision }, { headers })
   })
 }

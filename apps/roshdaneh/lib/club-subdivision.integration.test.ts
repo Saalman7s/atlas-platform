@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { getServerSession } from 'next-auth'
 import { db } from '@/bonyad/lib/db'
+import { db as social } from '@/lib/db'
 import { GET, PATCH, POST } from '@/app/api/organizations/clubs/[clubId]/subdivisions/route'
 import { DELETE as unassign, POST as assign } from '@/app/api/organizations/clubs/[clubId]/subdivisions/memberships/route'
 import { GET as growthProfile } from '@/app/api/profile/growth/route'
@@ -37,11 +38,16 @@ beforeAll(async () => {
   ordinaryUserId = member.id
   await db.organizationMembership.create({ data: { userId: ordinaryUserId, organizationId, role: 'OPERATOR' } })
   await db.growthClubMember.create({ data: { clubId, userId: ordinaryUserId } })
+  await social.user.createMany({ data: [account, member].map(({ id, email }) => ({ id, email: email!, username: `p1-${id}`, password: '!' })) })
   vi.mocked(getServerSession).mockResolvedValue({ user: { id: userId, role: 'OPERATOR', organizationId, email: `${seed}@example.com`, name: 'Manager' }, expires: new Date(Date.now() + 60_000).toISOString() })
 })
 
 afterAll(async () => {
-  if (organizationId) await db.organization.delete({ where: { id: organizationId } })
+  if (organizationId) {
+    await db.attendanceAuditLog.deleteMany({ where: { organizationId } })
+    await db.organization.delete({ where: { id: organizationId } })
+  }
+  await social.user.deleteMany({ where: { id: { in: [userId, ordinaryUserId].filter(Boolean) } } })
   await db.user.deleteMany({ where: { id: { in: [userId, ordinaryUserId].filter(Boolean) } } })
 })
 
@@ -81,6 +87,7 @@ it('prevents cross-club placements and keeps transfer results private to the ass
   expect((await assign(requestPlacement(to.id, from.id), context(clubId))).status).toBe(200)
   expect((await assign(requestPlacement(to.id, from.id), context(clubId))).status).toBe(200)
   expect(await db.growthClubSubdivisionMember.count({ where: { clubId, membershipId } })).toBe(1)
+  expect(await db.attendanceAuditLog.count({ where: { organizationId, clubId, actorId: userId, action: 'SUBDIVISION_ASSIGN' } })).toBe(2)
 
   const ownProfile = await growthProfile()
   expect(ownProfile.headers.get('cache-control')).toBe('private, no-store')

@@ -136,7 +136,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     data.logoMime = null
   }
   if ('managerId' in body) {
-    if (!viewer.isSuperuser && club.managerId !== viewer.id) {
+    if (!canManageClub(viewer, club)) {
       return NextResponse.json({ error: 'فقط مدیر باشگاه می‌تواند مدیر را تغییر دهد.' }, { status: 403 })
     }
     data.managerId = typeof body.managerId === 'string' && body.managerId ? body.managerId : null

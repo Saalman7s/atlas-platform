@@ -17,7 +17,7 @@ describe('attendance CSV export', () => {
     const org = await db.organization.create({ data: { name: 'Test Org', slug: `test-org-${Date.now()}` }, select: { id: true } })
     orgId = org.id
 
-    const admin = await db.user.create({ data: { name: 'Admin', email: `admin-${Date.now()}@example.com`, password: '!', role: 'ADMIN' }, select: { id: true } })
+    const admin = await db.user.create({ data: { name: 'Admin', email: `admin-${Date.now()}@example.com`, password: '!', role: 'SUPER_ADMIN' }, select: { id: true } })
     adminId = admin.id
 
     const memberUser = await db.user.create({ data: { name: 'Member One', email: `member-${Date.now()}@example.com`, password: '!', role: 'PERSONNEL' }, select: { id: true } })

@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { db } from '@/bonyad/lib/db'
-import { getClubScope } from '@/bonyad/lib/clubs/access'
+import { canAccessOrganization, clubCreate, getClubScope } from '@/bonyad/lib/clubs/access'
 
 export async function POST(request: Request) {
   const scope = await getClubScope()
-  if (!scope || (scope.role !== 'ADMIN' && scope.role !== 'SUPER_ADMIN')) {
+  if (!scope || !canAccessOrganization(scope, clubCreate)) {
     return NextResponse.json({ error: 'فقط مدیر مجموعه می‌تواند باشگاه ایجاد کند.' }, { status: 403 })
   }
 

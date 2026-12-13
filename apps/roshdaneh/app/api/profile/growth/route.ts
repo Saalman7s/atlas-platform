@@ -1,6 +1,5 @@
-import { getServerSession } from 'next-auth'
 import { NextResponse } from 'next/server'
-import { authOptions } from '@/lib/auth'
+import { canViewOwnProfile, getViewer } from '@/lib/club-access'
 import { db } from '@/lib/db'
 import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db as foundation } from '@/bonyad/lib/db'
@@ -10,9 +9,10 @@ const DAY = 86_400_000
 const DAYS = 84
 
 export async function GET() {
-  const session = await getServerSession(authOptions)
-  const id = session?.user?.id
-  if (!id) return NextResponse.json({ error: 'برای دیدن مسیر رشد وارد شوید.' }, { status: 401, headers })
+  const viewer = await getViewer()
+  if (!viewer) return NextResponse.json({ error: 'برای دیدن مسیر رشد وارد شوید.' }, { status: 401, headers })
+  const id = viewer.id
+  if (!canViewOwnProfile(viewer, id)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403, headers })
   const today = new Date()
   today.setUTCHours(0, 0, 0, 0)
   const since = new Date(today.getTime() - (DAYS - 1) * DAY)

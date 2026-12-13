@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       if (!roshdanehIds.length) continue
       try {
         const { queuePushToUsers } = await import('@/lib/push')
-        await queuePushToUsers(roshdanehIds, { title: 'یادآوری حضور و غیاب', body: `باشگاه «${club.name}» امروز ثبت حضور نداشته است.`, url: '/dashboard/roshdaneh/attendance' })
+        await queuePushToUsers(roshdanehIds, { title: 'یادآوری حضور و غیاب', body: `باشگاه «${club.name}» امروز ثبت حضور نداشته است.`, url: '/dashboard/roshdaneh/attendance', clubId: club.id, authorization: { kind: 'club-attendance', clubId: club.id } })
         remindedClubs++
       } catch {}
     }

@@ -1,16 +1,14 @@
-import { getClubScope } from '@/bonyad/lib/clubs/access'
+import { backupExport, backupRestore, canAccessOrganization, getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
-import { isOrgAdmin } from '@/bonyad/lib/permissions'
+import { authorizeAttendanceCron } from '@/lib/cron-auth'
 import { randomUUID } from 'node:crypto'
 import { mkdir, open, opendir, rename, stat, unlink } from 'node:fs/promises'
 import path from 'node:path'
 
 export async function GET(request?: Request) {
   const req = request ?? new Request('http://localhost/api/attendance/backup')
-  const secret = process.env.CRON_SECRET ?? ''
-  const cronHeader = req.headers.get('x-cron-secret') ?? ''
-  const isCron = !!secret && cronHeader === secret
+  const isCron = authorizeAttendanceCron(req, backupExport)
 
   if (isCron) {
     const backupDir = process.env.BACKUP_DIR || 'backups'
@@ -56,7 +54,7 @@ export async function GET(request?: Request) {
   }
 
   const scope = await getClubScope()
-  if (!scope || !isOrgAdmin(scope.role)) {
+  if (!scope || !canAccessOrganization(scope, backupExport)) {
     return NextResponse.json({ error: 'فقط مدیر سازمان می‌تواند پشتیبان بگیرد.' }, { status: 403 })
   }
   const sessions = await db.growthClubAttendanceSession.findMany({
@@ -71,9 +69,7 @@ export async function GET(request?: Request) {
 }
 
 export async function POST(request: Request) {
-  const secret = process.env.CRON_SECRET ?? ''
-  const cronHeader = request.headers.get('x-cron-secret') ?? ''
-  const isCron = !!secret && cronHeader === secret
+  const isCron = authorizeAttendanceCron(request, backupRestore)
 
   let body: { organizationId?: string; clubs?: any[]; sessions?: any[] }
   try {
@@ -91,7 +87,7 @@ export async function POST(request: Request) {
     if (!orgId) return NextResponse.json({ error: 'organizationId لازم است.' }, { status: 400 })
   } else {
     const scope = await getClubScope()
-    if (!scope || !isOrgAdmin(scope.role)) {
+    if (!scope || !canAccessOrganization(scope, backupRestore)) {
       return NextResponse.json({ error: 'فقط مدیر سازمان می‌تواند بازیابی کند.' }, { status: 403 })
     }
     orgId = scope.organizationId
