@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { getLegacyMizbanAccess } from '@/lib/mizban-current-user'
 import { mizbanDb } from '@/lib/mizban-db'
 
 export async function GET(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const access = await getLegacyMizbanAccess()
+  if ('error' in access) return NextResponse.json({ error: access.error }, { status: access.status })
 
   try {
-    const tenant = await mizbanDb.tenant.findFirst()
+    const { tenant } = access
     if (!tenant) return NextResponse.json({ persons: [], stats: {} })
 
     const event = await mizbanDb.event.findFirst({
@@ -50,8 +49,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const access = await getLegacyMizbanAccess()
+  if ('error' in access) return NextResponse.json({ error: access.error }, { status: access.status })
 
   try {
     const body = await req.json()

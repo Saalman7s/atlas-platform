@@ -3,14 +3,19 @@ import { z } from 'zod'
 import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { canRemoveActiveOwner } from '@/bonyad/lib/clubs/policy'
+import { legacyClubMembershipChange, updateLegacyClubMember } from '@/lib/legacy-club-membership'
 
 const schema = z.object({ status: z.enum(['ACTIVE', 'INACTIVE']).optional(), role: z.enum(['MEMBER', 'MANAGER', 'OWNER']).optional() }).refine((value) => value.status || value.role)
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string; membershipId: string }> }) {
+  const { id: clubId, membershipId } = await context.params
+  const body: unknown = await request.json().catch(() => null)
+  const legacyChange = legacyClubMembershipChange.safeParse(body)
+  if (legacyChange.success) return updateLegacyClubMember(clubId, membershipId, legacyChange.data)
+
   const scope = await getClubScope()
   if (!scope) return NextResponse.json({ error: 'عضویت فعال در مجموعهٔ جاری لازم است.' }, { status: 403 })
-  const { id: clubId, membershipId } = await context.params
-  const parsed = schema.safeParse(await request.json().catch(() => null))
+  const parsed = schema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: 'وضعیت عضویت معتبر نیست.' }, { status: 422 })
   const club = await db.growthClub.findFirst({ where: { id: clubId, organizationId: scope.organizationId }, select: { id: true, capacity: true } })
   if (!club) return NextResponse.json({ error: 'باشگاه در مجموعهٔ جاری پیدا نشد.' }, { status: 404 })

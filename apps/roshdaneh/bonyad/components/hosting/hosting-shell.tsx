@@ -61,7 +61,7 @@ function HostingNavigation({ onNavigate }: { onNavigate?: () => void }) {
   const isAdmin = canManageMemberships
   const canSee = (item: HostingNavItem) => {
     if (item.roles?.includes(role)) return true
-    if (item.modules?.some((module) => modules.includes(module))) return true
+    if (item.modules?.length && (isAdmin || item.modules.some((module) => modules.includes(module)))) return true
     return !item.roles?.length && !item.modules?.length
   }
   const visibleGroups = groups.map((group) => ({ ...group, items: group.items.filter(canSee) }))

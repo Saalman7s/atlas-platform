@@ -10,7 +10,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "pretest": "cd ../../packages/core/database && ../../../node_modules/.bin/prisma generate --config prisma.config.roshdaneh.ts",
+    "pretest": "pnpm --filter @atlas/database db:generate:roshdaneh && pnpm --filter @atlas/database db:generate:bonyad-roshd && pnpm --filter @atlas/database db:generate:mizban",
     "db:seed": "tsx ../../packages/core/database/prisma/roshdaneh/seed.ts"
   },
   "dependencies": {

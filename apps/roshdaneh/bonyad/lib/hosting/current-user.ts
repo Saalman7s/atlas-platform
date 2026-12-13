@@ -12,47 +12,49 @@ export type CurrentUser = {
   tenantId?: string
 }
 
-function normalizedRole(actualRole: string | undefined, role: string | undefined): Role {
-  if (actualRole === 'SUPER_ADMIN' || role === 'SUPER_ADMIN') return Role.SUPERADMIN
-  if (role === 'ADMIN') return Role.ADMIN
-  return Role.OPERATOR
-}
-
 export async function currentUser(): Promise<CurrentUser | null> {
   const session = await getServerSession(authOptions)
-  const sessionUser = session?.user as (NonNullable<typeof session>['user'] & { id: string; organizationId?: string; actualRole?: string }) | undefined
+  const sessionUser = session?.user
   if (!sessionUser?.id) return null
-  const role = normalizedRole(sessionUser.actualRole, sessionUser.role)
-  let organizationId = sessionUser.organizationId
-  if (!organizationId && role === Role.SUPERADMIN) {
+
+  const isPlatformAdmin = sessionUser.actualRole === 'SUPER_ADMIN'
+  let tenantId: string | undefined
+  let role: Role = Role.OPERATOR
+  let modules: Module[] = []
+
+  if (isPlatformAdmin) {
     const organization = await db.organization.findFirst({
-      where: { active: true },
+      where: { id: sessionUser.organizationId || undefined, active: true },
       select: { id: true },
-      orderBy: { name: 'asc' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
     })
-    organizationId = organization?.id
-  } else if (!organizationId) {
+    tenantId = organization?.id
+    role = Role.SUPERADMIN
+  } else {
     const membership = await db.organizationMembership.findFirst({
-      where: { userId: sessionUser.id, active: true, organization: { active: true } },
-      select: { organizationId: true },
-      orderBy: { createdAt: 'asc' },
+      where: {
+        userId: sessionUser.id,
+        organizationId: sessionUser.organizationId || undefined,
+        active: true,
+        organization: { active: true },
+      },
+      select: { organizationId: true, role: true, hostingModules: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     })
-    organizationId = membership?.organizationId
+    if (membership) {
+      tenantId = membership.organizationId
+      role = membership.role === 'ADMIN' ? Role.ADMIN : Role.OPERATOR
+      modules = membership.hostingModules
+    }
   }
-  const membership = organizationId && role !== Role.SUPERADMIN
-    ? await db.organizationMembership.findUnique({
-        where: { userId_organizationId: { userId: sessionUser.id, organizationId } },
-        select: { hostingModules: true, active: true, organization: { select: { active: true } } },
-      })
-    : null
-  if (membership && (!membership.active || !membership.organization.active)) return null
+
   return {
     id: sessionUser.id,
     name: sessionUser.name ?? '',
     username: sessionUser.phone ?? sessionUser.email ?? '',
     role,
-    modules: role === Role.ADMIN || role === Role.SUPERADMIN ? [Module.RECEPTION, Module.GATE, Module.DEPOSIT] : membership?.hostingModules ?? [],
-    tenantId: organizationId,
+    modules: role === Role.OPERATOR ? modules : [Module.RECEPTION, Module.GATE, Module.DEPOSIT],
+    tenantId,
   }
 }
 
@@ -71,7 +73,7 @@ export async function requireRole(roles: Role[]): Promise<CurrentUser> {
 }
 
 export function hasModuleAccess(user: CurrentUser, module: Module): boolean {
-  return user.role === Role.SUPERADMIN || user.role === Role.ADMIN || user.modules.includes(module)
+  return Boolean(user.tenantId) && (user.role === Role.SUPERADMIN || user.role === Role.ADMIN || user.modules.includes(module))
 }
 
 export async function requireModule(module: Module): Promise<CurrentUser> {

@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
       userId: true,
       role: true,
       active: true,
+      hostingModules: true,
       user: { select: { name: true, email: true, phone: true } },
     },
     orderBy: { createdAt: 'asc' },
@@ -58,6 +59,7 @@ export async function GET(request: NextRequest) {
       displayName: membership.user.name,
       email: membership.user.email,
       phone: membership.user.phone,
+      modules: membership.hostingModules,
     })),
     canManage,
   })

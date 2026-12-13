@@ -1,21 +1,22 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getViewer } from '@/lib/club-access'
 import { queuePushToUsers } from '@/lib/push'
 
-const STATUSES = new Set(['pending', 'approved', 'rejected'])
+export const legacyClubMembershipChange = z.strictObject({
+  status: z.enum(['pending', 'approved', 'rejected']).optional(),
+  manager: z.boolean().optional(),
+}).refine(({ status, manager }) => Boolean(status) || manager === true)
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string; userId: string }> }) {
+export async function updateLegacyClubMember(id: string, userId: string, change: z.infer<typeof legacyClubMembershipChange>) {
   const viewer = await getViewer()
   if (!viewer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { id, userId } = await params
   const club = await db.club.findUnique({ where: { id }, select: { managerId: true, name: true } })
   if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
 
-  const body = await req.json().catch(() => ({}))
-  const status = typeof body.status === 'string' && STATUSES.has(body.status) ? body.status : undefined
-  const makeManager = body.manager === true
+  const { status, manager: makeManager } = change
   const isManager = club.managerId === viewer.id
 
   if (status && !isManager) {
