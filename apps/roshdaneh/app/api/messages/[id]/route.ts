@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
+import { z } from 'zod'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { appendDirectMessage, canSendDirectMessage, messageContentSchema } from '@/lib/direct-messages'
+
+const replySchema = z.object({ content: messageContentSchema })
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions)
@@ -49,26 +53,27 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const senderId = session?.user?.id
+  if (!senderId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id } = await params
+  const parsed = replySchema.safeParse(await req.json().catch(() => null))
+  if (!parsed.success) return NextResponse.json({ error: 'متن پیام معتبر نیست.' }, { status: 400 })
 
   try {
-    const conv = await db.conversation.findUnique({ where: { id } })
-    if (!conv) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    if (conv.userAId !== session.user.id && conv.userBId !== session.user.id) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    }
-
-    const body = await req.json()
-    const content = String(body?.content ?? '').trim()
-    if (!content) return NextResponse.json({ error: 'required' }, { status: 400 })
-
-    const msg = await db.message.create({
-      data: { conversationId: conv.id, senderId: session.user.id, body: content },
+    const result = await db.$transaction(async (tx) => {
+      const conv = await tx.conversation.findUnique({ where: { id }, select: { userAId: true, userBId: true } })
+      if (!conv) return { status: 404 } as const
+      if (conv.userAId !== senderId && conv.userBId !== senderId) return { status: 403 } as const
+      const recipientId = conv.userAId === senderId ? conv.userBId : conv.userAId
+      if (!await canSendDirectMessage(tx, senderId, recipientId)) return { status: 403 } as const
+      const message = await appendDirectMessage(tx, id, senderId, parsed.data.content)
+      return { status: 201, message } as const
     })
-    await db.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } })
-    return NextResponse.json({ message: { id: msg.id, body: msg.body, mine: true, createdAt: msg.createdAt } }, { status: 201 })
+    if (result.status === 404) return NextResponse.json({ error: 'گفت‌وگو پیدا نشد.' }, { status: 404 })
+    if (result.status === 403) return NextResponse.json({ error: 'ارسال پیام در این گفت‌وگو مجاز نیست.' }, { status: 403 })
+    const { message } = result
+    return NextResponse.json({ message: { id: message.id, body: message.body, mine: true, createdAt: message.createdAt } }, { status: 201 })
   } catch (e) {
     console.error('messages POST error', e)
     return NextResponse.json({ error: 'failed' }, { status: 500 })

@@ -39,8 +39,7 @@ export function issueRegistrationVerificationToken(mobile: string, otpId: string
   return `${payload}.${signature}`
 }
 
-export function issuePasswordResetToken(mobile: string, otpId: string): string {
-  const expiresAt = Date.now() + REGISTRATION_VERIFICATION_TTL_SECONDS * 1000
+function issuePasswordResetToken(mobile: string, otpId: string, expiresAt: number): string {
   const payload = Buffer.from(`password-reset:${mobile}:${otpId}:${expiresAt}`).toString('base64url')
   const signature = createHmac('sha256', registrationTokenSecret()).update(payload).digest('base64url')
   return `${payload}.${signature}`
@@ -154,13 +153,20 @@ export async function verifyRegistrationOtp(mobile: string, code: string) {
 export async function verifyPasswordResetOtp(mobile: string, code: string) {
   const otp = await db.oTP.findFirst({ where: { mobile, isUsed: false }, orderBy: { createdAt: 'desc' } })
   if (!otp) return { ok: false as const, message: 'کد معتبر پیدا نشد؛ کد تازه بگیرید.' }
-  if (otp.expiresAt < new Date()) return { ok: false as const, message: 'مهلت کد پایان یافته؛ کد تازه بگیرید.' }
+  const now = new Date()
+  if (otp.expiresAt <= now) return { ok: false as const, message: 'مهلت کد پایان یافته؛ کد تازه بگیرید.' }
   if (otp.attempts >= MAX_OTP_ATTEMPTS) return { ok: false as const, message: 'تعداد تلاش‌ها تمام شده؛ کد تازه بگیرید.' }
+  const usableOtp = { id: otp.id, mobile, isUsed: false, attempts: { lt: MAX_OTP_ATTEMPTS }, expiresAt: { gt: now } }
   if (otp.code !== code) {
-    await db.oTP.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } })
+    await db.oTP.updateMany({ where: usableOtp, data: { attempts: { increment: 1 } } })
     return { ok: false as const, message: 'کد واردشده درست نیست.' }
   }
-  await db.oTP.update({ where: { id: otp.id }, data: { isUsed: true } })
-  const resetToken = issuePasswordResetToken(mobile, otp.id)
+  const expiresAt = now.getTime() + REGISTRATION_VERIFICATION_TTL_SECONDS * 1000
+  const resetToken = issuePasswordResetToken(mobile, otp.id, expiresAt)
+  const consumed = await db.oTP.updateMany({
+    where: { ...usableOtp, code },
+    data: { isUsed: true, expiresAt: new Date(expiresAt) },
+  })
+  if (!consumed.count) return { ok: false as const, message: 'کد معتبر پیدا نشد؛ کد تازه بگیرید.' }
   return { ok: true as const, resetToken }
 }

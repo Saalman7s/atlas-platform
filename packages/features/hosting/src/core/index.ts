@@ -25,6 +25,7 @@ export interface Membership {
   displayName?: string;
   email?: string;
   phone?: string;
+  modules?: string[];
 }
 
 export type TenantMembershipRole = Exclude<HostingRole, 'platform-admin' | 'member'>;

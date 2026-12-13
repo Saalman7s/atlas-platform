@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
-import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
+import { canAccessOrganization, clubAccessWhere, getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
-import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 export async function GET(request: Request) {
   const scope = await getClubScope()
@@ -13,10 +12,7 @@ export async function GET(request: Request) {
 
   const clubs = await db.growthClub.findMany({
     where: {
-      organizationId: scope.organizationId,
-      ...(isOrgAdmin(scope.role) ? {} : {
-        members: { some: { userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } } },
-      }),
+      ...clubAccessWhere(scope, { action: 'view', resource: 'attendance-excuse' }),
       ...(clubId ? { id: clubId } : {}),
     },
     select: { id: true },
@@ -62,9 +58,13 @@ export async function POST(request: Request) {
   if (!member) return NextResponse.json({ error: 'عضو فعال پیدا نشد.' }, { status: 404 })
 
   // Only the member themselves (or admin) can request
-  if (member.userId !== scope.userId && scope.role !== 'ADMIN' && scope.role !== 'SUPER_ADMIN') {
+  if (member.userId !== scope.userId && !canAccessOrganization(scope, { action: 'create', resource: 'attendance-excuse' })) {
     return NextResponse.json({ error: 'فقط خود عضو یا مدیر می‌تواند درخواست عذر بدهد.' }, { status: 403 })
   }
+
+  if (sessionId && (typeof sessionId !== 'string' || !await db.growthClubAttendanceSession.findFirst({
+    where: { id: sessionId, clubId, organizationId: scope.organizationId, archivedAt: null }, select: { id: true },
+  }))) return NextResponse.json({ error: 'جلسه در این باشگاه پیدا نشد.' }, { status: 404 })
 
   const created = await db.attendanceExcuseRequest.create({
     data: {

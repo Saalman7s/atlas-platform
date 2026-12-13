@@ -1,87 +1,50 @@
 import { db } from '@/lib/db'
 import { db as bonyadDb } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
-import { requireCronOrAdmin } from '@/lib/cron-auth'
+import { getAttendanceJobAccess } from '@/lib/cron-auth'
 
 export async function POST(request: Request) {
-  const authError = await requireCronOrAdmin(request)
-  if (authError) return authError
+  const access = await getAttendanceJobAccess(request, true)
+  if (access instanceof NextResponse) return access
 
   const since = new Date(Date.now() - 7 * 86400000)
-  const nameOf = (u: { displayName: string | null; username: string }) => u.displayName || u.username
+  const parents = await db.user.findMany({
+    where: { isActive: true, accountStatus: 'active', children: { some: { isActive: true } } },
+    select: { id: true, children: { where: { isActive: true }, select: { id: true } } },
+  })
+  const childIds = parents.flatMap(({ children }) => children.map(({ id }) => id))
+  if (!childIds.length) return NextResponse.json({ ok: true, parents: 0, sent: 0 })
 
-  const parents = await db.user.findMany({ where: { children: { some: {} } }, select: { id: true, displayName: true, username: true } })
-  if (!parents.length) return NextResponse.json({ ok: true, parents: 0, sent: 0 })
-
-  const parentIds = parents.map((p) => p.id)
-  const children = await db.user.findMany({ where: { parentId: { in: parentIds } }, select: { id: true, parentId: true, displayName: true, username: true } })
-  const childIds = children.map((c) => c.id)
-
-  const identityMaps = childIds.length ? await db.userIdentityMap.findMany({ where: { roshdanehUserId: { in: childIds } }, select: { roshdanehUserId: true, bonyadUserId: true } }) : []
-  const identityByChild = new Map(identityMaps.map((m) => [m.roshdanehUserId, m.bonyadUserId]))
-  const bonyadUserIds = [...new Set(identityMaps.map((m) => m.bonyadUserId))]
-
-  const memberships = bonyadUserIds.length ? await bonyadDb.growthClubMember.findMany({ where: { userId: { in: bonyadUserIds }, status: 'ACTIVE' }, select: { id: true, userId: true } }) : []
-  const membershipIds = memberships.map((m) => m.id)
-  const sessions = membershipIds.length ? await bonyadDb.growthClubAttendanceSession.findMany({ where: { records: { some: { membershipId: { in: membershipIds } } }, sessionDate: { gte: since } }, select: { records: { where: { membershipId: { in: membershipIds } }, select: { membershipId: true, status: true } } } }) : []
-
-  // Aggregate counts per membership
-  const countsByMembership = new Map<string, { present: number; absent: number; late: number; total: number }>()
-  for (const m of memberships) countsByMembership.set(m.id, { present: 0, absent: 0, late: 0, total: 0 })
-  for (const s of sessions) {
-    for (const r of s.records) {
-      const agg = countsByMembership.get(r.membershipId)
-      if (!agg) continue
-      agg.total += 1
-      if (r.status === 'PRESENT') agg.present += 1
-      else if (r.status === 'ABSENT') agg.absent += 1
-      else if (r.status === 'LATE') agg.late += 1
-    }
-  }
-
-  // Map bonyadUserId -> membership ids
-  const membershipsByBonyadUser = new Map<string, string[]>()
-  for (const m of memberships) {
-    const list = membershipsByBonyadUser.get(m.userId) ?? []
-    list.push(m.id)
-    membershipsByBonyadUser.set(m.userId, list)
-  }
-
-  const childrenByParent = new Map<string, typeof children>()
-  for (const c of children) {
-    const list = childrenByParent.get(c.parentId!) ?? []
-    list.push(c)
-    childrenByParent.set(c.parentId!, list)
-  }
+  const identityMaps = await db.userIdentityMap.findMany({
+    where: { roshdanehUserId: { in: childIds } }, select: { roshdanehUserId: true, bonyadUserId: true },
+  })
+  const memberships = await bonyadDb.growthClubMember.findMany({
+    where: {
+      userId: { in: identityMaps.map(({ bonyadUserId }) => bonyadUserId) }, status: 'ACTIVE',
+      user: { isActive: true }, club: { organization: { active: true } },
+      attendanceRecords: { some: { session: { archivedAt: null, sessionDate: { gte: since } } } },
+    },
+    select: { userId: true },
+  })
+  const withAttendance = new Set(memberships.map(({ userId }) => userId))
+  const childrenWithAttendance = new Set(identityMaps.filter(({ bonyadUserId }) => withAttendance.has(bonyadUserId)).map(({ roshdanehUserId }) => roshdanehUserId))
 
   let sent = 0
+  const { queuePushToUsers } = await import('@/lib/push')
   for (const parent of parents) {
-    const kids = childrenByParent.get(parent.id) ?? []
-    if (!kids.length) continue
-
-    const lines: string[] = []
-    for (const child of kids) {
-      const bonyadUserId = identityByChild.get(child.id)
-      if (!bonyadUserId) { lines.push(`${nameOf(child)}: اطلاعات حضور در دسترس نیست.`); continue }
-      const mids = membershipsByBonyadUser.get(bonyadUserId) ?? []
-      if (!mids.length) { lines.push(`${nameOf(child)}: عضو باشگاهی نیست.`); continue }
-
-      let present = 0, absent = 0, late = 0, total = 0
-      for (const mid of mids) {
-        const c = countsByMembership.get(mid)
-        if (!c) continue
-        present += c.present; absent += c.absent; late += c.late; total += c.total
-      }
-      lines.push(`${nameOf(child)}: ${present} حاضر، ${absent} غایب، ${late} تأخیر (از ${total} جلسه)`)
-    }
-
-    const body = `گزارش هفتگی حضور فرزندان:\n${lines.join('\n')}`
+    const [child, ...others] = parent.children.filter(({ id }) => childrenWithAttendance.has(id)).map(({ id }) => id)
+    if (!child) continue
     try {
-      const { queuePushToUsers } = await import('@/lib/push')
-      await queuePushToUsers([parent.id], { title: 'گزارش هفتگی حضور', body, url: '/dashboard/roshdaneh/attendance/children' })
+      await queuePushToUsers([parent.id], {
+        title: 'گزارش هفتگی حضور',
+        body: 'گزارش هفتگی حضور در حساب کاربری شما آماده است.',
+        url: '/dashboard/roshdaneh/attendance/children',
+        authorization: { kind: 'guardian-attendance', childIds: [child, ...others] },
+      })
       sent++
-    } catch {}
+    } catch (error) {
+      console.error('[attendance-digest] queue failed', error instanceof Error ? error.name : 'unknown')
+    }
   }
-
   return NextResponse.json({ ok: true, parents: parents.length, sent })
 }

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { authOptions } from '@/bonyad/lib/auth'
 import { db } from '@/bonyad/lib/db'
 import { isValidIranianNationalCode, normalizeIranianDigits } from '@/bonyad/lib/iranian-identity'
+import { governanceResponse } from '@/lib/governance/errors'
 import { readFormDataWithLimit, RequestBodyTooLargeError } from '@/bonyad/lib/form-data'
 
 const MAX_IDENTITY_DOCUMENT_BYTES = 5 * 1024 * 1024
@@ -75,19 +76,26 @@ export async function POST(request: Request) {
   const value = parsed.data
   const organization = await db.organization.findFirst({ where: { id: value.organizationId, active: true }, select: { id: true } })
   if (!organization) return NextResponse.json({ error: 'مجموعهٔ انتخاب‌شده فعال نیست.' }, { status: 404 })
-  const existingMembership = await db.organizationMembership.findUnique({ where: { userId_organizationId: { userId: session.user.id, organizationId: organization.id } } })
-  if (existingMembership?.active) return NextResponse.json({ error: 'شما هم‌اکنون عضو فعال این مجموعه هستید.' }, { status: 409 })
   const prior = await db.registrationApplication.findUnique({ where: { userId: session.user.id }, select: { status: true } })
   if (prior?.status === 'APPROVED') return NextResponse.json({ error: 'درخواست شما قبلاً تأیید شده است.' }, { status: 409 })
   if (prior?.status === 'PENDING') return NextResponse.json({ error: 'درخواست شما در حال بررسی است و فعلاً قابل ویرایش نیست.' }, { status: 409 })
   const birthDate = value.birthDate ? new Date(value.birthDate) : null
   if (birthDate && (Number.isNaN(birthDate.getTime()) || birthDate > new Date())) return NextResponse.json({ error: 'تاریخ تولد معتبر نیست.' }, { status: 422 })
   const { consent: _consent, ...applicationData } = value
-  const application = await db.registrationApplication.upsert({
-    where: { userId: session.user.id },
-    update: { ...applicationData, birthDate, consentAt: new Date(), identityDocument, identityDocumentMime: file.type, status: 'PENDING', reviewNote: null, reviewedById: null, reviewedAt: null },
-    create: { ...applicationData, userId: session.user.id, birthDate, consentAt: new Date(), identityDocument, identityDocumentMime: file.type, status: 'PENDING' },
-    select: { id: true, status: true },
-  })
-  return NextResponse.json({ application }, { status: 201 })
+  const data = { ...applicationData, birthDate, consentAt: new Date(), identityDocument, identityDocumentMime: file.type, status: 'PENDING' as const }
+  const select = { id: true, status: true } as const
+  try {
+    const application = prior
+      ? await db.registrationApplication.update({
+        where: { userId: session.user.id, status: 'REJECTED' },
+        data: { ...data, reviewNote: null, reviewedById: null, reviewedAt: null }, select,
+      })
+      : await db.registrationApplication.create({ data: { ...data, userId: session.user.id }, select })
+    return NextResponse.json({ application }, { status: 201 })
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && ['P2002', 'P2025'].includes(String(error.code))) {
+      return NextResponse.json({ error: 'وضعیت درخواست تغییر کرده است. صفحه را تازه‌سازی کنید.' }, { status: 409 })
+    }
+    return governanceResponse(error) ?? NextResponse.json({ error: 'ثبت درخواست انجام نشد.' }, { status: 500 })
+  }
 }

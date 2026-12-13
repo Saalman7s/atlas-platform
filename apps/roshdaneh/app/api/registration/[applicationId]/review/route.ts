@@ -1,55 +1,62 @@
-import { getServerSession } from 'next-auth'
 import { NextResponse } from 'next/server'
-import { authOptions } from '@/bonyad/lib/auth'
 import { db, Role } from '@/bonyad/lib/db'
+import { canAccessOrganization, getClubScope, registrationReviewView } from '@/bonyad/lib/clubs/access'
 import { hasIdentityEvidence, registrationReviewSchema } from '@/bonyad/lib/registration-review'
 import { hasItekafClubAccess } from '@/bonyad/lib/itekaf/eligibility'
+import { auditFoundation, beginFoundationChange } from '@/lib/governance/foundation-admin'
+import { GovernanceError, governanceResponse } from '@/lib/governance/errors'
 
 export async function POST(request: Request, { params }: { params: Promise<{ applicationId: string }> }) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user?.id || !session.user.organizationId) return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
-  if (session.user.role !== Role.ADMIN && session.user.role !== Role.SUPER_ADMIN) return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
-  const parsed = registrationReviewSchema.safeParse(await request.json().catch(() => null))
+  const scope = await getClubScope()
+  if (!scope) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
+  const body = await request.json().catch(() => null)
+  const parsed = registrationReviewSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: 'وضعیت بررسی معتبر نیست.' }, { status: 422 })
   const { applicationId } = await params
   try {
+    if (!scope.levelTwoVerified) throw new GovernanceError('L2_REQUIRED')
+    if (!canAccessOrganization(scope, registrationReviewView)) throw new GovernanceError('FORBIDDEN')
+    const subject = await db.registrationApplication.findFirst({
+      where: { id: applicationId, organizationId: scope.organizationId, status: 'PENDING' }, select: { userId: true },
+    })
+    if (!subject) throw new Error('APPLICATION_NOT_PENDING')
+    if (subject.userId === scope.userId) throw new GovernanceError('SELF_ACTION')
+    const approval = parsed.data.status === 'APPROVED'
+    const verify = await beginFoundationChange(scope.userId, scope.organizationId, body?.reauthPassword,
+      { action: approval ? 'approve' : 'reject', resource: 'registration-review' }, { subjectId: subject.userId })
     await db.$transaction(async (transaction) => {
+      const actor = await verify(transaction)
       const application = await transaction.registrationApplication.findFirst({
-        where: { id: applicationId, organizationId: session.user.organizationId, status: 'PENDING' },
+        where: { id: applicationId, userId: subject.userId, organizationId: actor.organizationId, status: 'PENDING' },
         select: { id: true, userId: true, organizationId: true, identityDocument: true, identityDocumentMime: true, wantsItekaf: true, clubs: true },
       })
       if (!application) throw new Error('APPLICATION_NOT_PENDING')
-      if (parsed.data.status === 'APPROVED' && !hasIdentityEvidence(application.identityDocument, application.identityDocumentMime)) {
-        throw new Error('IDENTITY_DOCUMENT_MISSING')
-      }
-      if (parsed.data.status === 'APPROVED' && application.wantsItekaf && hasItekafClubAccess(application.clubs) && !parsed.data.clubMembershipVerified) {
+      if (approval && !hasIdentityEvidence(application.identityDocument, application.identityDocumentMime)) throw new Error('IDENTITY_DOCUMENT_MISSING')
+      if (approval && application.wantsItekaf && hasItekafClubAccess(application.clubs) && !parsed.data.clubMembershipVerified) {
         throw new Error('ITEKAF_CLUB_UNVERIFIED')
       }
-
-      const reviewedAt = new Date()
       const updated = await transaction.registrationApplication.updateMany({
-        where: { id: application.id, organizationId: application.organizationId, status: 'PENDING' },
-        data: { status: parsed.data.status, reviewNote: parsed.data.note || null, reviewedById: session.user.id, reviewedAt },
+        where: { id: application.id, organizationId: actor.organizationId, status: 'PENDING' },
+        data: { status: parsed.data.status, reviewNote: parsed.data.note || null, reviewedById: actor.userId, reviewedAt: new Date() },
       })
       if (!updated.count) throw new Error('APPLICATION_NOT_PENDING')
-      if (parsed.data.status === 'APPROVED') {
+      if (approval) {
         await transaction.organizationMembership.upsert({
           where: { userId_organizationId: { userId: application.userId, organizationId: application.organizationId } },
-          update: { active: true, role: Role.OPERATOR },
-          create: { userId: application.userId, organizationId: application.organizationId, role: Role.OPERATOR, active: true },
+          update: {}, create: { userId: application.userId, organizationId: application.organizationId, role: Role.OPERATOR, active: true },
         })
-        await transaction.user.updateMany({
-          where: { id: application.userId, organizationId: null },
-          data: { organizationId: application.organizationId },
-        })
+        await transaction.user.updateMany({ where: { id: application.userId, organizationId: null }, data: { organizationId: application.organizationId } })
       }
+      await auditFoundation(transaction, actor, application.userId, approval ? 'LEVEL_TWO_APPROVE' : 'LEVEL_TWO_REJECT', { applicationId })
     }, { isolationLevel: 'Serializable' })
   } catch (error) {
+    const denied = governanceResponse(error)
+    if (denied) return denied
     if (error instanceof Error && error.message === 'IDENTITY_DOCUMENT_MISSING') {
-      return NextResponse.json({ error: 'مدرک هویتی موجود نیست؛ این درخواست را نمی‌توان تأیید کرد.' }, { status: 409 })
+      return NextResponse.json({ error: 'مدرک هویتی معتبر موجود نیست.' }, { status: 409 })
     }
     if (error instanceof Error && error.message === 'ITEKAF_CLUB_UNVERIFIED') {
-      return NextResponse.json({ error: 'برای تأیید پیش‌ثبت‌نام اعتکاف، عضویت واقعی متقاضی در باشگاه انتخابی را نیز بررسی کنید.' }, { status: 409 })
+      return NextResponse.json({ error: 'ابتدا عضویت واقعی متقاضی در باشگاه انتخابی را بررسی کنید.' }, { status: 409 })
     }
     if (error instanceof Error && error.message === 'APPLICATION_NOT_PENDING') {
       return NextResponse.json({ error: 'درخواست پیدا نشد یا قبلاً بررسی شده است.' }, { status: 409 })

@@ -19,6 +19,6 @@ export function classifyInquiryStatus(
 ): ReconcileAction {
   if (status == null) return 'WAIT'
   if (PAID_STATUSES.has(status)) return 'VERIFY_AND_FINALIZE'
-  if (status === STILL_AT_GATEWAY && ageMs < sessionLifetimeMs) return 'WAIT'
-  return 'MARK_FAILED'
+  if (status === STILL_AT_GATEWAY) return ageMs >= sessionLifetimeMs ? 'MARK_FAILED' : 'WAIT'
+  return Number.isInteger(status) && status >= 3 && status <= 12 ? 'MARK_FAILED' : 'WAIT'
 }

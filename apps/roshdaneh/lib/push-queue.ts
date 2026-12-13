@@ -1,12 +1,17 @@
 import crypto from 'crypto'
 import { db } from '@/bonyad/lib/db'
 import { sendWebPush } from '@/lib/web-push'
+import { eligiblePushRecipients } from '@/lib/governance/push-recipient'
+import { allow, authorize, platformScope } from '@/lib/governance/policy'
 import { isPushEnabled, isInQuietHours, nextQuietEnd } from './push-preferences'
 
 import { RETRY_DELAYS_MS, retryDelayForAttempt } from './push-retry'
 export { RETRY_DELAYS_MS, retryDelayForAttempt }
 
-async function processJob(id: string) {
+const retentionPermission = { action: 'manage', resource: 'attendance-retention' } as const
+const retentionActor = { id: 'attendance-retention-worker', grants: allow(platformScope, [retentionPermission]) }
+
+export async function processPushJob(id: string) {
   // Claim with a fresh token, then re-read by that token to prove ownership.
   const token = crypto.randomUUID()
   const claimed = await db.pushJob.updateMany({
@@ -17,7 +22,7 @@ async function processJob(id: string) {
 
   const locked = await db.pushJob.findFirst({
     where: { id, lockToken: token, status: 'processing' },
-    select: { endpoint: true, p256dh: true, auth: true, title: true, body: true, url: true, attempts: true, maxAttempts: true, userId: true },
+    select: { endpoint: true, p256dh: true, auth: true, title: true, body: true, url: true, attempts: true, maxAttempts: true, userId: true, clubId: true, authorization: true },
   })
   if (!locked) return
 
@@ -49,6 +54,25 @@ async function processJob(id: string) {
       return
     }
   } catch {}
+
+  try {
+    const recipients = await eligiblePushRecipients([locked.userId], locked.authorization, locked.clubId)
+    const subscription = recipients.length && await db.pushSubscription.findFirst({
+      where: { userId: locked.userId, endpoint: locked.endpoint, p256dh: locked.p256dh, auth: locked.auth },
+      select: { id: true },
+    })
+    if (!subscription) {
+      await db.pushJob.updateMany({ where: guard, data: { status: 'failed', lockedAt: null, lockToken: null, lastError: 'recipient not authorized' } })
+      return
+    }
+  } catch {
+    const attempts = locked.attempts + 1
+    await db.pushJob.updateMany({ where: guard, data: {
+      status: attempts >= locked.maxAttempts ? 'failed' : 'pending', attempts, lockedAt: null, lockToken: null,
+      nextAttemptAt: new Date(Date.now() + retryDelayForAttempt(attempts)), lastError: 'recipient authorization unavailable',
+    } })
+    return
+  }
 
   const result = await sendWebPush(
     { endpoint: locked.endpoint, p256dh: locked.p256dh, auth: locked.auth },
@@ -128,7 +152,7 @@ async function drain() {
 
   for (const job of jobs) {
     try {
-      await processJob(job.id)
+      await processPushJob(job.id)
     } catch (error) {
       console.error('[push] job processing failed', job.id, error instanceof Error ? error.message : error)
     }
@@ -143,18 +167,17 @@ async function drain() {
       .catch(() => {})
     // Retention: soft-archive attendance sessions older than 180 days,
     // then hard-delete archived sessions older than 365 days.
-    try {
-      const { db: bonyadDb } = await import('@/bonyad/lib/db')
+    if (authorize(retentionActor, retentionPermission, platformScope).allowed) {
       const archiveCutoff = new Date(Date.now() - 180 * 86400_000)
-      await bonyadDb.growthClubAttendanceSession.updateMany({
+      await db.growthClubAttendanceSession.updateMany({
         where: { sessionDate: { lt: archiveCutoff }, archivedAt: null },
         data: { archivedAt: new Date() },
       }).catch(() => {})
       const purgeCutoff = new Date(Date.now() - 365 * 86400_000)
-      await bonyadDb.growthClubAttendanceSession.deleteMany({
+      await db.growthClubAttendanceSession.deleteMany({
         where: { archivedAt: { not: null, lt: purgeCutoff } },
       }).catch(() => {})
-    } catch {}
+    }
   }
 
   return jobs.length

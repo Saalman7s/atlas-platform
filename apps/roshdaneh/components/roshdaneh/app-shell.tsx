@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { signOut, useSession } from 'next-auth/react'
+import { signOut } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
 import {
   Bell, BookOpen, CalendarDays, Compass, CreditCard,
@@ -43,39 +43,51 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
-export function RoshdanehAppShell({ children }: { children: React.ReactNode }) {
+export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: { children: React.ReactNode; userId: string; name?: string }) {
   const pathname = usePathname()
-  const { data: session } = useSession()
-  const name = session?.user?.name || 'حساب من'
+  const hosting = pathname.startsWith('/dashboard/hosting')
   const [unread, setUnread] = useState(0)
 
   useEffect(() => {
-    if (!session?.user) return
-    let alive = true
+    if (hosting) return
+    const controller = new AbortController()
+    let pending = false
+    let refreshRequested = false
     const load = async () => {
+      if (pending || controller.signal.aborted) return
+      pending = true
       try {
-        const res = await fetch('/api/notifications')
+        const res = await fetch('/api/notifications?summary=unread', { signal: controller.signal })
         if (!res.ok) return
         const data = await res.json()
-        if (alive && typeof data?.unreadCount === 'number') setUnread(data.unreadCount)
+        if (!controller.signal.aborted && typeof data?.unreadCount === 'number') setUnread(data.unreadCount)
       } catch {
-        // ignore network errors; the next poll retries
+        // The next poll retries transient errors.
+      } finally {
+        pending = false
+        if (refreshRequested) {
+          refreshRequested = false
+          void load()
+        }
       }
     }
     load()
     const timer = setInterval(load, 60_000)
-    const onChange = () => load()
+    const onChange = () => {
+      if (pending) refreshRequested = true
+      else void load()
+    }
     window.addEventListener('notifications:changed', onChange)
     return () => {
-      alive = false
+      controller.abort()
       clearInterval(timer)
       window.removeEventListener('notifications:changed', onChange)
     }
-  }, [session?.user])
+  }, [userId, hosting])
 
   // صفحه‌های میزبان پوستهٔ کامل خودشان را دارند؛ پوستهٔ رشدانه نباید دوباره دورشان بنشیند
   // (وگرنه دو منو و دو سرصفحه روی هم می‌افتد).
-  if (pathname.startsWith('/dashboard/hosting')) {
+  if (hosting) {
     return <div className="min-h-screen bg-muted/20 text-foreground" dir="rtl">{children}</div>
   }
 

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/bonyad/lib/db'
-import { isAllowedPushEndpoint } from '@/lib/web-push'
+import { areValidPushKeys, isAllowedPushEndpoint } from '@/lib/web-push'
 
 const OS_NAMES: Record<string, string> = {
   ios: 'آیفون/iPad',
@@ -80,7 +80,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const userId = session?.user?.id
+  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await req.json().catch(() => ({}))
   const endpoint = typeof body?.endpoint === 'string' ? body.endpoint : ''
@@ -92,13 +93,20 @@ export async function POST(req: NextRequest) {
   if (!isAllowedPushEndpoint(endpoint)) {
     return NextResponse.json({ error: 'آدرس پوش مجاز نیست.' }, { status: 400 })
   }
+  if (!areValidPushKeys(p256dh, auth)) return NextResponse.json({ error: 'کلیدهای اشتراک پوش معتبر نیستند.' }, { status: 400 })
 
   const userAgent = req.headers.get('user-agent')?.slice(0, 300) || null
-  await db.pushSubscription.upsert({
-    where: { endpoint },
-    update: { userId: session.user.id, p256dh, auth, userAgent },
-    create: { userId: session.user.id, endpoint, p256dh, auth, userAgent },
+  const saved = await db.$transaction(async (tx) => {
+    const data = { userId, p256dh, auth, userAgent, lastUsedAt: new Date() }
+    const created = await tx.pushSubscription.createMany({ data: { endpoint, ...data }, skipDuplicates: true })
+    if (created.count) return true
+    const updated = await tx.pushSubscription.updateMany({
+      where: { endpoint, OR: [{ userId }, { p256dh, auth }] },
+      data,
+    })
+    return updated.count === 1
   })
+  if (!saved) return NextResponse.json({ error: 'این اشتراک با اطلاعات دستگاه هم‌خوانی ندارد.' }, { status: 409 })
 
   return NextResponse.json({ ok: true })
 }

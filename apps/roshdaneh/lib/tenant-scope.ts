@@ -8,12 +8,16 @@ export type TenantScope = {
 
 export async function getTenantScope(): Promise<TenantScope> {
   const user = await requireAuth()
-  const tenant = await mizbanDb.tenant.findFirst({ select: { id: true } })
-  return { user, tenantId: tenant?.id ?? null }
+  return { user, tenantId: user.tenantId ?? null }
 }
 
 export async function requireTenantId(requestedTenantId?: string): Promise<string> {
-  const tenant = await mizbanDb.tenant.findFirst({ select: { id: true } })
+  const user = await requireAuth()
+  if (!requestedTenantId && user.tenantId) return user.tenantId
+  const tenant = requestedTenantId && await mizbanDb.tenant.findFirst({
+    where: { id: requestedTenantId, active: true },
+    select: { id: true },
+  })
   if (!tenant) throw new Error('tenant not found')
-  return requestedTenantId ?? tenant.id
+  return tenant.id
 }

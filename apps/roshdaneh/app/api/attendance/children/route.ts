@@ -2,32 +2,32 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db as roshdanehDb } from '@/lib/db'
 import { NextResponse } from 'next/server'
+import { visibleChildren } from '@/lib/governance/guardian'
 
 export async function GET() {
   const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
-    const children = await roshdanehDb.user.findMany({
-      where: { parentId: session.user.id },
-      select: { id: true, displayName: true, username: true, email: true },
+    const children = await visibleChildren(session.user.id)
+    const mappedIdentities = await roshdanehDb.userIdentityMap.findMany({
+      where: { roshdanehUserId: { in: children.map(({ id }) => id) } },
+      select: { roshdanehUserId: true, bonyadUserId: true },
     })
 
     const bonyadDb = (await import('@/bonyad/lib/db')).db
     const result: Array<{ child: { id: string; name: string }; sessions: any[] }> = []
 
     for (const child of children) {
-      if (!child.email) { result.push({ child: { id: child.id, name: child.displayName ?? child.username }, sessions: [] }); continue }
-      const bonyadUser = await bonyadDb.user.findUnique({ where: { email: child.email }, select: { id: true } })
-      if (!bonyadUser) { result.push({ child: { id: child.id, name: child.displayName ?? child.username }, sessions: [] }); continue }
-
+      const bonyadIds = mappedIdentities.filter((item) => item.roshdanehUserId === child.id).map((item) => item.bonyadUserId)
       const memberships = await bonyadDb.growthClubMember.findMany({
-        where: { userId: bonyadUser.id, status: 'ACTIVE' },
-        select: { id: true, club: { select: { id: true, name: true } } },
+        where: { userId: { in: bonyadIds }, user: { isActive: true }, status: 'ACTIVE', club: { organization: { active: true } } },
+        select: { id: true, clubId: true, club: { select: { organizationId: true } } },
       })
-      const membershipIds = memberships.map((m) => m.id)
       const records = await bonyadDb.growthClubAttendanceRecord.findMany({
-        where: { membershipId: { in: membershipIds } },
+        where: { OR: memberships.map(({ id, clubId, club }) => ({
+          membershipId: id, session: { archivedAt: null, clubId, organizationId: club.organizationId },
+        })) },
         orderBy: { createdAt: 'desc' },
         take: 50,
         select: {
@@ -54,7 +54,7 @@ export async function GET() {
       result.push({ child: { id: child.id, name: child.displayName ?? child.username }, sessions })
     }
 
-    return NextResponse.json({ children: result })
+    return NextResponse.json({ children: result }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     console.error('[attendance] children fetch failed', error instanceof Error ? error.message : error)
     return NextResponse.json({ error: 'unavailable' }, { status: 503 })

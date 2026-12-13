@@ -26,9 +26,7 @@ const defaultValues: CreateTenantValues = {
   name: '',
   venueType: 'MOSQUE',
   city: '',
-  adminFullName: '',
   adminUsername: '',
-  adminPassword: '',
 }
 
 function FieldError({ message }: { message?: string }) {
@@ -92,19 +90,9 @@ export function TenantFormDialog({ open, onOpenChange }: { open: boolean; onOpen
               <FieldError message={errors.city?.message} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="adminFullName">نام مدیر مجموعه <span className="text-destructive">*</span></Label>
-              <Input id="adminFullName" {...register('adminFullName')} placeholder="مثال: علی محمدی" />
-              <FieldError message={errors.adminFullName?.message} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="adminUsername">شمارهٔ موبایل یا ایمیل مدیر <span className="text-destructive">*</span></Label>
+              <Label htmlFor="adminUsername">شمارهٔ موبایل یا ایمیل مدیر تأییدشده <span className="text-destructive">*</span></Label>
               <Input id="adminUsername" {...register('adminUsername')} placeholder="مثال: ۰۹۱۲۱۲۳۴۵۶۷" />
               <FieldError message={errors.adminUsername?.message} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="adminPassword">رمز عبور مدیر <span className="text-destructive">*</span></Label>
-              <Input id="adminPassword" type="password" {...register('adminPassword')} placeholder="حداقل ۸ کاراکتر" />
-              <FieldError message={errors.adminPassword?.message} />
             </div>
           </form>
         </DialogBody>

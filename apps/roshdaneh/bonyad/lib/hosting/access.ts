@@ -1,3 +1,4 @@
+import { hasLevelTwo } from '@/lib/governance/level-two'
 import { Role, db } from '@/bonyad/lib/db'
 import { normalizeHostingRole } from '@atlas/hosting/core'
 import type { TenantMembershipRole } from '@atlas/hosting/core'
@@ -15,7 +16,7 @@ export async function isPlatformAdmin(user: HostingSessionUser): Promise<boolean
     select: { role: true, isActive: true },
   })
   if (!account?.isActive) throw new Error('حساب کاربری غیرفعال است')
-  return account.role === Role.SUPER_ADMIN
+  return account.role === Role.SUPER_ADMIN && await hasLevelTwo(user.id)
 }
 
 export async function listAccessibleOrganizations(user: HostingSessionUser) {
@@ -60,5 +61,5 @@ export async function canManageMemberships(user: HostingSessionUser, tenantId: s
     where: { userId_organizationId: { userId: user.id, organizationId: tenantId } },
     select: { role: true, active: true },
   })
-  return membership?.active === true && membership.role === Role.ADMIN
+  return membership?.active === true && (membership.role === Role.ADMIN || membership.role === Role.SUPER_ADMIN) && await hasLevelTwo(user.id)
 }

@@ -9,6 +9,7 @@ import {
   Sheet, SheetBody, SheetContent, SheetHeader, SheetTrigger, Button, KeenIcon,
 } from '@atlas/ui'
 import { HostingProvider, TenantSwitcher, useHosting } from '@atlas/hosting'
+import { useReauthRequest } from '@/app/reauth-provider'
 import { createHostingAdapter } from '@/bonyad/lib/adapters/hosting-client'
 import { BottomNav } from './bottom-nav'
 import { Menu } from 'lucide-react'
@@ -61,7 +62,7 @@ function HostingNavigation({ onNavigate }: { onNavigate?: () => void }) {
   const isAdmin = canManageMemberships
   const canSee = (item: HostingNavItem) => {
     if (item.roles?.includes(role)) return true
-    if (item.modules?.some((module) => modules.includes(module))) return true
+    if (item.modules?.length && (isAdmin || item.modules.some((module) => modules.includes(module)))) return true
     return !item.roles?.length && !item.modules?.length
   }
   const visibleGroups = groups.map((group) => ({ ...group, items: group.items.filter(canSee) }))
@@ -148,12 +149,13 @@ function HostingModuleLayout({ children, adapter }: { children: ReactNode; adapt
 
 export function HostingShell({ children }: { children: ReactNode }) {
   const { update } = useSession()
+  const privilegedRequest = useReauthRequest()
   const pathname = usePathname()
   const router = useRouter()
   const adapter = useMemo(() => createHostingAdapter(async (selection) => {
     await update(selection)
     router.refresh()
-  }), [update, router])
+  }, privilegedRequest), [update, router, privilegedRequest])
   if (pathname.startsWith('/dashboard/hosting')) return <HostingModuleLayout adapter={adapter}>{children}</HostingModuleLayout>
 
   return <HostingProvider adapter={adapter}><header className="flex flex-wrap items-center justify-between gap-5 border-b px-4 py-3 sm:px-6"><nav aria-label="ناوبری مدیریت" className="hidden items-center gap-1 lg:flex"><Link href="/dashboard" className="rounded-md px-3 py-2 text-sm">اکسپلور</Link><Link href="/dashboard/profile" className="rounded-md px-3 py-2 text-sm">پروفایل</Link><Link href="/dashboard/assessments" className="rounded-md px-3 py-2 text-sm">ارزیابی</Link><Link href="/dashboard/hosting/overview" className="rounded-md px-3 py-2 text-sm">ماژول میزبان</Link><Link href="/dashboard/registration" className="rounded-md px-3 py-2 text-sm">ثبت‌نام تکمیلی</Link><Link href="/dashboard/itekaf" className="rounded-md px-3 py-2 text-sm">اعتکاف</Link><Link href="/dashboard/itekaf/manage" className="rounded-md px-3 py-2 text-sm">پنل اعتکاف</Link><Link href="/dashboard/clubs" className="rounded-md px-3 py-2 text-sm">باشگاه‌ها</Link></nav><TenantSwitcher /></header><div className="pb-24 lg:pb-0">{children}</div><BottomNav /></HostingProvider>

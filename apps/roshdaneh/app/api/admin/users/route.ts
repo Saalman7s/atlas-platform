@@ -1,111 +1,120 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { db } from '@/lib/db'
+import { z } from 'zod'
+import { db, type Prisma } from '@/lib/db'
+import { GovernanceError, governanceResponse } from '@/lib/governance/errors'
+import { hasLevelTwo } from '@/lib/governance/level-two'
+import { verifyCurrentPassword } from '@/lib/governance/reauth'
+import { assertSocialAdministrator, getSocialAdministrator, isPrivilegedSocialRole, requireAlternateSocialAdmin } from '@/lib/governance/social-admin'
 
-async function requireAdmin() {
-  const session = await getServerSession(authOptions)
-  if (!session) return { response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
-  const actor = await db.user.findUnique({ where: { id: session.user.id }, select: { isSuperuser: true, role: true } })
-  if (!actor || (!actor.isSuperuser && actor.role !== 'admin')) return { response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
-  return { session }
+const headers = { 'Cache-Control': 'private, no-store' }
+const userSelect = {
+  id: true, username: true, email: true, displayName: true, phone: true, role: true, requestedRole: true,
+  approvalStatus: true, accountStatus: true, isSuperuser: true, profileData: true, reviewIssues: true, createdAt: true,
+} as const
+
+const update = z.strictObject({
+  id: z.string().min(1).max(100), approvalStatus: z.enum(['pending', 'approved', 'rejected']).optional(),
+  accountStatus: z.enum(['active', 'blocked', 'suspended']).optional(), role: z.enum(['personal', 'guide', 'admin', 'coach']).optional(),
+  adminNote: z.string().max(1000).optional(), attendanceRecipients: z.array(z.string().min(1).max(100)).max(200).optional(),
+  reauthPassword: z.unknown().optional(),
+}).refine(({ approvalStatus, accountStatus, role, adminNote, attendanceRecipients }) =>
+  approvalStatus !== undefined || accountStatus !== undefined || role !== undefined || adminNote !== undefined || attendanceRecipients !== undefined)
+
+function unauthorized() {
+  return NextResponse.json({ error: 'برای ادامه وارد حساب کاربری شوید.' }, { status: 401, headers })
 }
 
 export async function GET(req: NextRequest) {
-  const access = await requireAdmin()
-  if (access.response) return access.response
-
   try {
-    const { searchParams } = new URL(req.url)
+    const actor = await getSocialAdministrator()
+    if (!actor) return unauthorized()
+    const { searchParams } = req.nextUrl
     const status = searchParams.get('status') ?? undefined
-    const search = searchParams.get('search') ?? undefined
-
-    const where: Record<string, unknown> = {}
-    if (status) where.approvalStatus = status
-    if (search) where.OR = [
-      { username: { contains: search, mode: 'insensitive' } },
-      { displayName: { contains: search, mode: 'insensitive' } },
-      { email: { contains: search, mode: 'insensitive' } },
-    ]
-
-    const users = await db.user.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-    })
-
-    return NextResponse.json({
-      users: users.map((u) => ({
-        id: u.id,
-        username: u.username,
-        email: u.email,
-        displayName: u.displayName,
-        phone: u.phone,
-        role: u.role,
-        requestedRole: u.requestedRole,
-        approvalStatus: u.approvalStatus,
-        accountStatus: u.accountStatus,
-        isSuperuser: u.isSuperuser,
-        profileData: u.profileData,
-        reviewIssues: u.reviewIssues,
-        createdAt: u.createdAt.toISOString(),
-      })),
-    })
-  } catch (e) {
-    console.error('Admin users fetch error:', e)
-    return NextResponse.json({ users: [], error: 'unavailable' }, { status: 503 })
+    const search = searchParams.get('search')?.trim().slice(0, 100)
+    const where: Prisma.UserWhereInput = {
+      ...(status ? { approvalStatus: status } : {}),
+      ...(search ? { OR: [
+        { username: { contains: search, mode: 'insensitive' } },
+        { displayName: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+      ] } : {}),
+    }
+    const users = await db.user.findMany({ where, orderBy: { createdAt: 'desc' }, take: 200, select: userSelect })
+    return NextResponse.json({ users, viewerCanAssignAdmin: actor.canAssignAdmin }, { headers })
+  } catch (error) {
+    return governanceResponse(error) ?? NextResponse.json({ users: [], error: 'دریافت کاربران انجام نشد.' }, { status: 503, headers })
   }
 }
 
 export async function PATCH(req: NextRequest) {
-  const access = await requireAdmin()
-  if (access.response) return access.response
-
   try {
-    const body = await req.json()
-    const { id, approvalStatus, accountStatus, role, adminNote, attendanceRecipients } = body
-    if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 })
-    if (approvalStatus !== undefined && !['pending', 'approved', 'rejected'].includes(approvalStatus)) return NextResponse.json({ error: 'invalid approvalStatus' }, { status: 422 })
-    if (accountStatus !== undefined && !['active', 'blocked', 'suspended'].includes(accountStatus)) return NextResponse.json({ error: 'invalid accountStatus' }, { status: 422 })
-    if (role !== undefined && !['personal', 'guide', 'admin', 'coach'].includes(role)) return NextResponse.json({ error: 'invalid role' }, { status: 422 })
-    if (adminNote !== undefined && (typeof adminNote !== 'string' || adminNote.length > 1000)) return NextResponse.json({ error: 'invalid adminNote' }, { status: 422 })
-    if (attendanceRecipients !== undefined && (!Array.isArray(attendanceRecipients) || attendanceRecipients.some((x) => typeof x !== 'string'))) {
-      return NextResponse.json({ error: 'invalid attendanceRecipients' }, { status: 422 })
-    }
+    const actor = await getSocialAdministrator()
+    if (!actor) return unauthorized()
+    const result = update.safeParse(await req.json().catch(() => null))
+    if (!result.success) return NextResponse.json({ error: 'درخواست نامعتبر است.' }, { status: 422, headers })
+    const { id, approvalStatus, accountStatus, role, adminNote, attendanceRecipients, reauthPassword } = result.data
+    if (id === actor.id) throw new GovernanceError('SELF_ACTION')
+    const proof = await verifyCurrentPassword(actor.id, 'social', reauthPassword)
+    const user = await db.$transaction(async (tx) => {
+      const currentActor = await assertSocialAdministrator(actor.id, tx)
+      await proof.assertCurrent({ social: tx })
+      const target = await tx.user.findUnique({
+        where: { id }, select: { role: true, isSuperuser: true, isActive: true, accountStatus: true, approvalStatus: true, profileData: true },
+      })
+      if (!target) return null
+      if (target.isSuperuser || (!currentActor.canAssignAdmin && (target.role === 'admin' || role === 'admin'))) throw new GovernanceError('FORBIDDEN')
+      const nextRole = role ?? target.role
+      if (isPrivilegedSocialRole(nextRole) && (role !== undefined || accountStatus === 'active' || attendanceRecipients !== undefined)
+        && !await hasLevelTwo(id)) throw new GovernanceError('TARGET_L2_REQUIRED')
+      if (target.role === 'admin' && target.isActive && target.accountStatus === 'active'
+        && (nextRole !== 'admin' || (accountStatus !== undefined && accountStatus !== 'active'))) await requireAlternateSocialAdmin(tx, id)
 
-    const data: Record<string, unknown> = {}
-    if (approvalStatus) data.approvalStatus = approvalStatus
-    if (accountStatus) data.accountStatus = accountStatus
-    if (role) data.role = role
-    if (adminNote !== undefined) data.adminNote = adminNote
-    if (approvalStatus === 'approved') data.reviewedAt = new Date()
-    if (attendanceRecipients !== undefined) {
-      const existing = await db.user.findUnique({ where: { id }, select: { profileData: true } })
-      const prev = (existing?.profileData && typeof existing.profileData === 'object' && !Array.isArray(existing.profileData)) ? (existing.profileData as Record<string, unknown>) : {}
-      data.profileData = { ...prev, attendanceRecipients }
-    }
-
-    const user = await db.user.update({ where: { id }, data })
-    return NextResponse.json({ user: { id: user.id, approvalStatus: user.approvalStatus, accountStatus: user.accountStatus } })
-  } catch (e) {
-    console.error('Admin user update error:', e)
-    return NextResponse.json({ error: 'failed' }, { status: 500 })
+      const profile = target.profileData
+      const previous = profile && typeof profile === 'object' && !Array.isArray(profile) ? profile as Prisma.InputJsonObject : {}
+      const changed = await tx.user.update({
+        where: { id }, data: {
+          approvalStatus, accountStatus, role, adminNote,
+          ...(approvalStatus === 'approved' ? { reviewedAt: new Date() } : {}),
+          ...(attendanceRecipients !== undefined ? { profileData: { ...previous, attendanceRecipients: [...new Set(attendanceRecipients)] } } : {}),
+        }, select: { id: true, role: true, approvalStatus: true, accountStatus: true },
+      })
+      await tx.governanceAudit.create({ data: {
+        actorId: actor.id, targetId: id, action: 'SOCIAL_USER_UPDATE', details: {
+          before: { role: target.role, approvalStatus: target.approvalStatus, accountStatus: target.accountStatus },
+          after: { role: changed.role, approvalStatus: changed.approvalStatus, accountStatus: changed.accountStatus },
+          recipientsChanged: attendanceRecipients !== undefined, noteChanged: adminNote !== undefined,
+        },
+      } })
+      return changed
+    }, { isolationLevel: 'Serializable' })
+    return user ? NextResponse.json({ user }, { headers }) : NextResponse.json({ error: 'کاربر پیدا نشد.' }, { status: 404, headers })
+  } catch (error) {
+    return governanceResponse(error) ?? NextResponse.json({ error: 'ثبت تغییرات انجام نشد.' }, { status: 500, headers })
   }
 }
 
 export async function DELETE(req: NextRequest) {
-  const access = await requireAdmin()
-  if (access.response) return access.response
-
   try {
-    const { searchParams } = new URL(req.url)
-    const id = searchParams.get('id')
-    if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 })
-
-    await db.user.delete({ where: { id } })
-    return NextResponse.json({ ok: true })
-  } catch (e) {
-    console.error('Admin user delete error:', e)
-    return NextResponse.json({ error: 'failed' }, { status: 500 })
+    const actor = await getSocialAdministrator()
+    if (!actor) return unauthorized()
+    const id = req.nextUrl.searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'شناسهٔ کاربر لازم است.' }, { status: 422, headers })
+    if (id === actor.id) throw new GovernanceError('SELF_ACTION')
+    const body = await req.json().catch(() => null)
+    const proof = await verifyCurrentPassword(actor.id, 'social', body?.reauthPassword)
+    const deleted = await db.$transaction(async (tx) => {
+      const currentActor = await assertSocialAdministrator(actor.id, tx)
+      await proof.assertCurrent({ social: tx })
+      const target = await tx.user.findUnique({ where: { id }, select: { isSuperuser: true, role: true, isActive: true, accountStatus: true } })
+      if (!target) return false
+      if (target.isSuperuser || (target.role === 'admin' && !currentActor.canAssignAdmin)) throw new GovernanceError('FORBIDDEN')
+      if (target.role === 'admin' && target.isActive && target.accountStatus === 'active') await requireAlternateSocialAdmin(tx, id)
+      await tx.user.delete({ where: { id } })
+      await tx.governanceAudit.create({ data: { actorId: actor.id, targetId: id, action: 'SOCIAL_USER_DELETE', details: { role: target.role } } })
+      return true
+    }, { isolationLevel: 'Serializable' })
+    return deleted ? NextResponse.json({ ok: true }, { headers }) : NextResponse.json({ error: 'کاربر پیدا نشد.' }, { status: 404, headers })
+  } catch (error) {
+    return governanceResponse(error) ?? NextResponse.json({ error: 'حذف کاربر انجام نشد.' }, { status: 500, headers })
   }
 }

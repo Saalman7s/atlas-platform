@@ -1,79 +1,70 @@
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { db } from '@/bonyad/lib/db'
-import { getClubScope, canManageClub } from '@/bonyad/lib/clubs/access'
-import { logAttendanceAudit } from '@/lib/attendance-audit'
-import { isOrgAdmin } from '@/bonyad/lib/permissions'
+import { getClubScope } from '@/bonyad/lib/clubs/access'
+import { isClubMembershipWriteConflict, resolveAttendanceClubManager } from '@/bonyad/lib/clubs/attendance-membership'
+import { confirmClubRoleChange, isPrivilegedClubRole, requireAlternateClubOwner } from '@/lib/governance/club-privilege'
+import { governanceResponse } from '@/lib/governance/errors'
 
-const ROLES = ['MEMBER', 'MANAGER', 'OWNER'] as const
+const roleSchema = z.object({ role: z.enum(['MEMBER', 'MANAGER', 'OWNER']), reauthPassword: z.unknown().optional() })
+type Params = Promise<{ id: string; memberId: string }>
 
-async function loadMember(params: Promise<{ id: string; memberId: string }>) {
+async function changeMember(params: Params, password: unknown, role?: z.infer<typeof roleSchema>['role']) {
   const scope = await getClubScope()
-  if (!scope) return { error: NextResponse.json({ error: 'عضویت فعال در مجموعهٔ جاری لازم است.' }, { status: 403 }) }
-
+  if (!scope) return NextResponse.json({ error: 'عضویت فعال در مجموعهٔ جاری لازم است.' }, { status: 403 })
   const { id, memberId } = await params
-  const club = await db.growthClub.findFirst({ where: { id, organizationId: scope.organizationId }, select: { id: true } })
-  if (!club) return { error: NextResponse.json({ error: 'باشگاه در مجموعهٔ جاری پیدا نشد.' }, { status: 404 }) }
-  if (!await canManageClub(scope.userId, scope.organizationId, club.id, scope.role)) {
-    return { error: NextResponse.json({ error: 'فقط مدیر یا مالک باشگاه می‌تواند اعضا را تغییر دهد.' }, { status: 403 }) }
+  try {
+    return await db.$transaction(async (tx) => {
+      const access = await resolveAttendanceClubManager(tx, scope, id)
+      if ('error' in access) return NextResponse.json({ error: access.error }, { status: access.status })
+      const { club, canAssignRoles, canAssignOwner } = access
+      const member = await tx.growthClubMember.findFirst({
+        where: { id: memberId, clubId: club.id },
+        select: { id: true, role: true, status: true, user: { select: { id: true, name: true } } },
+      })
+      if (!member) return NextResponse.json({ error: 'عضو در این باشگاه پیدا نشد.' }, { status: 404 })
+      if ((!canAssignRoles && (role || member.role !== 'MEMBER')) || (!canAssignOwner && role === 'OWNER')) {
+        return NextResponse.json({ error: 'اختیار تغییر این عضویت را ندارید.' }, { status: 403 })
+      }
+      if (role && member.status !== 'ACTIVE') return NextResponse.json({ error: 'ابتدا عضویت کاربر را فعال کنید.' }, { status: 409 })
+      if (!role && member.status === 'INACTIVE') return NextResponse.json({ ok: true })
+      if (role === member.role) return NextResponse.json({ member: { id: member.id, role: member.role, user: member.user } })
+      const grantsPrivilege = Boolean(role && isPrivilegedClubRole(role))
+      if (grantsPrivilege || isPrivilegedClubRole(member.role)) await confirmClubRoleChange(tx, scope.userId, member.user.id, password, grantsPrivilege)
+      if (member.role === 'OWNER' && member.status === 'ACTIVE' && role !== 'OWNER') {
+        await requireAlternateClubOwner(tx, scope.organizationId, club.id, member.user.id)
+      }
+
+      const updated = await tx.growthClubMember.update({
+        where: { id: member.id }, data: role ? { role } : { status: 'INACTIVE', role: 'MEMBER' },
+        select: { id: true, role: true, user: { select: { id: true, name: true } } },
+      })
+      await tx.attendanceAuditLog.create({ data: {
+        organizationId: scope.organizationId, clubId: club.id, actorId: scope.userId, action: role ? 'MEMBER_ROLE' : 'MEMBER_REMOVE',
+        details: {
+          memberId: member.id, userId: member.user.id, userName: member.user.name,
+          ...(role ? { fromRole: member.role, toRole: role } : { role: member.role }),
+        },
+      } })
+      return NextResponse.json(role ? { member: updated } : { ok: true })
+    }, { isolationLevel: 'Serializable' })
+  } catch (error) {
+    const denied = governanceResponse(error)
+    if (denied) return denied
+    if (isClubMembershipWriteConflict(error)) {
+      return NextResponse.json({ error: 'عضویت هم‌زمان تغییر کرد؛ دوباره تلاش کنید.' }, { status: 409 })
+    }
+    throw error
   }
-
-  const member = await db.growthClubMember.findFirst({
-    where: { id: memberId, clubId: club.id },
-    select: { id: true, userId: true, role: true, status: true, user: { select: { name: true } } },
-  })
-  if (!member) return { error: NextResponse.json({ error: 'عضو در این باشگاه پیدا نشد.' }, { status: 404 }) }
-
-  return { scope, club, member }
 }
 
-async function isLastOwner(clubId: string, member: { role: string; status: string }, nextRole?: string) {
-  if (member.role !== 'OWNER' || member.status !== 'ACTIVE') return false
-  if (nextRole === 'OWNER') return false
-  const owners = await db.growthClubMember.count({ where: { clubId, role: 'OWNER', status: 'ACTIVE' } })
-  return owners <= 1
+export async function PATCH(request: Request, { params }: { params: Params }) {
+  const result = roleSchema.safeParse(await request.json().catch(() => null))
+  if (!result.success) return NextResponse.json({ error: 'نقش معتبر نیست.' }, { status: 422 })
+  return changeMember(params, result.data.reauthPassword, result.data.role)
 }
 
-export async function PATCH(request: Request, { params }: { params: Promise<{ id: string; memberId: string }> }) {
-  const loaded = await loadMember(params)
-  if ('error' in loaded) return loaded.error
-  const { scope, club, member } = loaded
-  const orgAdmin = isOrgAdmin(scope.role)
-
+export async function DELETE(request: Request, { params }: { params: Params }) {
   const body = await request.json().catch(() => null)
-  const role = body?.role
-  if (!ROLES.includes(role)) return NextResponse.json({ error: 'نقش معتبر نیست.' }, { status: 422 })
-  if (!orgAdmin && role === 'OWNER') {
-    return NextResponse.json({ error: 'فقط مدیر مجموعه می‌تواند مالک تعیین کند.' }, { status: 403 })
-  }
-  if (await isLastOwner(club.id, member, role)) {
-    return NextResponse.json({ error: 'باشگاه باید حداقل یک مالک فعال داشته باشد.' }, { status: 422 })
-  }
-
-  const updated = await db.growthClubMember.update({
-    where: { id: member.id },
-    data: { role },
-    select: { id: true, role: true, user: { select: { id: true, name: true } } },
-  })
-  void logAttendanceAudit({
-    organizationId: scope.organizationId, clubId: club.id, actorId: scope.userId, action: 'MEMBER_ROLE',
-    details: { memberId: member.id, userId: member.userId, userName: member.user.name, fromRole: member.role, toRole: role },
-  })
-  return NextResponse.json({ member: updated })
-}
-
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string; memberId: string }> }) {
-  const loaded = await loadMember(params)
-  if ('error' in loaded) return loaded.error
-  const { scope, club, member } = loaded
-
-  if (await isLastOwner(club.id, member)) {
-    return NextResponse.json({ error: 'باشگاه باید حداقل یک مالک فعال داشته باشد.' }, { status: 422 })
-  }
-
-  await db.growthClubMember.update({ where: { id: member.id }, data: { status: 'INACTIVE' } })
-  void logAttendanceAudit({
-    organizationId: scope.organizationId, clubId: club.id, actorId: scope.userId, action: 'MEMBER_REMOVE',
-    details: { memberId: member.id, userId: member.userId, userName: member.user.name, role: member.role },
-  })
-  return NextResponse.json({ ok: true })
+  return changeMember(params, body?.reauthPassword)
 }

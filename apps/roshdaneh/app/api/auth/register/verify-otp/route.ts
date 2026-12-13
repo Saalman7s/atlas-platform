@@ -49,16 +49,15 @@ export async function POST(request: Request) {
       if (!verifiedOtp || verifiedOtp.isUsed || verifiedOtp.expiresAt <= new Date() || verifiedOtp.attempts >= 3) {
         return NextResponse.json({ error: 'مهلت کد پایان یافته؛ کد تازه بگیرید.' }, { status: 400 })
       }
-      const legacyOtp = await socialDb.oTP.create({ data: { mobile, code: verifiedOtp.code, attempts: verifiedOtp.attempts, expiresAt: verifiedOtp.expiresAt } })
       const consumed = await db.oTP.updateMany({ where: { id: result.otpId, isUsed: false, attempts: { lt: 3 }, expiresAt: { gt: new Date() } }, data: { isUsed: true } })
       if (consumed.count !== 1) {
-        await socialDb.oTP.update({ where: { id: legacyOtp.id }, data: { isUsed: true } })
         return NextResponse.json({ error: 'کد تأیید قبلاً مصرف شده یا مهلتش پایان یافته است.' }, { status: 400 })
       }
+      await socialDb.oTP.create({ data: { mobile, code: verifiedOtp.code, attempts: verifiedOtp.attempts, expiresAt: verifiedOtp.expiresAt } })
       return NextResponse.json({ success: true, existing: true, mobile })
     } catch (error) {
       console.error('[roshdaneh][otp] account mirror unavailable', error instanceof Error ? error.message : 'unknown')
-      return NextResponse.json({ error: 'ورود این حساب کامل نشد؛ دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.' }, { status: 503 })
+      return NextResponse.json({ error: 'ورود این حساب کامل نشد؛ کد تازه بگیرید.' }, { status: 503 })
     }
   }
 

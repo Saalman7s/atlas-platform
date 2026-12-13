@@ -1,6 +1,7 @@
 'use client'
 
-import { useParams } from 'next/navigation'
+import { useParams, useSearchParams } from 'next/navigation'
+import { useReauthRequest } from '@/app/reauth-provider'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Card, CardContent, Button } from '@atlas/ui'
@@ -38,6 +39,7 @@ function timeAgo(dateStr: string): string {
 type Tab = 'posts' | 'members' | 'units' | 'challenges' | 'manage'
 
 export default function ClubDetailPage() {
+  const privilegedRequest = useReauthRequest()
   const params = useParams<{ id: string }>()
   const id = params.id
 
@@ -45,7 +47,12 @@ export default function ClubDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState('')
-  const [tab, setTab] = useState<Tab>('posts')
+  const [selectedTab, setTab] = useState<Tab>()
+  const search = useSearchParams()
+  const requested = search.get('tab')
+  const initialTab = requested === 'members' || requested === 'units' || requested === 'challenges' || requested === 'manage' ? requested : 'posts'
+  const visibleTab = selectedTab ?? initialTab
+  const tab = visibleTab === 'manage' && !club?.canManage ? 'posts' : visibleTab
   const [busy, setBusy] = useState(false)
 
   const [newPost, setNewPost] = useState('')
@@ -66,44 +73,34 @@ export default function ClubDetailPage() {
   const [chTarget, setChTarget] = useState('')
   const [chPoints, setChPoints] = useState('')
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/clubs/${id}`)
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || 'خطا در دریافت باشگاه')
-      setClub(data.club)
-      setEditName(data.club.name ?? '')
-      setEditAbout(data.club.about ?? '')
-      setEditCity(data.club.city ?? '')
-      setError(null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطا')
-    } finally {
-      setLoading(false)
+  const load = useCallback((signal?: AbortSignal) => fetch(`/api/clubs/${id}`, { signal }).then(async (res) => {
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error || 'خطا در دریافت باشگاه')
+    if (signal?.aborted) return
+    setClub(data.club)
+    setEditName(data.club.name ?? '')
+    setEditAbout(data.club.about ?? '')
+    setEditCity(data.club.city ?? '')
+    setError(null)
+  }).catch((error) => {
+    if (!signal?.aborted) setError(error instanceof Error ? error.message : 'خطا')
+  }).finally(() => {
+    if (!signal?.aborted) setLoading(false)
+  }), [id])
+
+  useEffect(() => {
+    if (!id) return
+    const controller = new AbortController()
+    void load(controller.signal)
+    return () => controller.abort()
+  }, [id, load])
+
+  const focusPending = search.has('focus')
+  useEffect(() => {
+    if (club && tab === 'members' && focusPending) {
+      document.getElementById('pending-members')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
-  }, [id])
-
-  useEffect(() => { if (id) load() }, [id, load])
-
-  // Open the tab named in the URL, so notifications can deep-link.
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get('tab')
-    if (requested === 'posts' || requested === 'members' || requested === 'units' || requested === 'challenges' || requested === 'manage') {
-      setTab(requested)
-    }
-  }, [])
-
-  // A non-manager must not sit on the hidden manage tab.
-  useEffect(() => {
-    if (club && tab === 'manage' && !club.canManage) setTab('posts')
-  }, [club, tab])
-
-  // Bring the pending requests into view when a notification links here.
-  useEffect(() => {
-    if (!club || tab !== 'members') return
-    if (!new URLSearchParams(window.location.search).get('focus')) return
-    document.getElementById('pending-members')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [club, tab])
+  }, [club, tab, focusPending])
 
   const flash = (message: string) => { setSuccess(message); window.setTimeout(() => setSuccess(''), 3000) }
 
@@ -120,7 +117,7 @@ export default function ClubDetailPage() {
     if (!newPost.trim()) return
     setBusy(true)
     try {
-      const res = await fetch(`/api/clubs/${id}/posts`, {
+      const res = await privilegedRequest(`/api/clubs/${id}/posts`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: newPost.trim() }),
       })
       if (!res.ok) throw new Error('خطا در ارسال پست')
@@ -132,7 +129,7 @@ export default function ClubDetailPage() {
   const saveInfo = async () => {
     setBusy(true)
     try {
-      const res = await fetch(`/api/clubs/${id}`, {
+      const res = await privilegedRequest(`/api/clubs/${id}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: editName, about: editAbout, city: editCity }),
       })
@@ -150,7 +147,7 @@ export default function ClubDetailPage() {
         reader.onerror = () => reject(new Error('خواندن فایل انجام نشد'))
         reader.readAsDataURL(file)
       })
-      const res = await fetch(`/api/clubs/${id}/logo`, {
+      const res = await privilegedRequest(`/api/clubs/${id}/logo`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl }),
       })
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'آپلود انجام نشد')
@@ -162,7 +159,7 @@ export default function ClubDetailPage() {
     if (unitTitle.trim().length < 2) return setError('عنوان واحد را کامل کنید.')
     setBusy(true)
     try {
-      const res = await fetch(`/api/clubs/${id}/units`, {
+      const res = await privilegedRequest(`/api/clubs/${id}/units`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: unitTitle, kind: unitKind, about: unitAbout,
@@ -180,7 +177,7 @@ export default function ClubDetailPage() {
     if (!window.confirm('این واحد حذف شود؟')) return
     setBusy(true)
     try {
-      await fetch(`/api/clubs/${id}/units/${unitId}`, { method: 'DELETE' })
+      await privilegedRequest(`/api/clubs/${id}/units/${unitId}`, { method: 'DELETE' })
       await load()
     } finally { setBusy(false) }
   }
@@ -189,7 +186,7 @@ export default function ClubDetailPage() {
     if (chTitle.trim().length < 2) return setError('عنوان چالش را کامل کنید.')
     setBusy(true)
     try {
-      const res = await fetch(`/api/clubs/${id}/challenges`, {
+      const res = await privilegedRequest(`/api/clubs/${id}/challenges`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: chTitle, description: chDescription, target: Number(chTarget || 0), points: Number(chPoints || 0) }),
       })
@@ -203,7 +200,7 @@ export default function ClubDetailPage() {
     if (!window.confirm('این چالش حذف شود؟')) return
     setBusy(true)
     try {
-      await fetch(`/api/clubs/${id}/challenges/${challengeId}`, { method: 'DELETE' })
+      await privilegedRequest(`/api/clubs/${id}/challenges/${challengeId}`, { method: 'DELETE' })
       await load()
     } finally { setBusy(false) }
   }
@@ -211,7 +208,7 @@ export default function ClubDetailPage() {
   const setMemberStatus = async (userId: string, status: string) => {
     setBusy(true)
     try {
-      const res = await fetch(`/api/clubs/${id}/members/${userId}`, {
+      const res = await privilegedRequest(`/api/clubs/${id}/members/${userId}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }),
       })
       if (!res.ok) throw new Error('به‌روزرسانی عضو انجام نشد')
@@ -223,7 +220,7 @@ export default function ClubDetailPage() {
     if (!window.confirm('مدیریت باشگاه به این عضو واگذار شود؟')) return
     setBusy(true)
     try {
-      const res = await fetch(`/api/clubs/${id}/members/${userId}`, {
+      const res = await privilegedRequest(`/api/clubs/${id}/members/${userId}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ manager: true }),
       })
       if (!res.ok) throw new Error('واگذاری مدیریت انجام نشد')

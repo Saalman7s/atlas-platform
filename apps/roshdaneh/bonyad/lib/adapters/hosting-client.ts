@@ -15,6 +15,7 @@ async function getContext(): Promise<ContextResponse> {
 
 export function createHostingAdapter(
   updateSession: (data: { organizationId: TenantId }) => Promise<unknown>,
+  privilegedRequest: typeof fetch = fetch,
 ): HostingAdapter {
   // درخواست فهرست مجموعه و مجموعهٔ فعال را بین فراخوانی‌های هم‌زمان مشترک می‌کنیم.
   let contextRequest: Promise<ContextResponse> | null = null
@@ -51,7 +52,7 @@ export function createHostingAdapter(
       if (currentTenantId !== tenantId) throw new Error('تعویض مجموعه تأیید نشد')
     },
     async upsertMembership(input) {
-      const response = await fetch('/api/hosting/memberships', {
+      const response = await privilegedRequest('/api/hosting/memberships', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input),
       })
       const result = (await response.json()) as { error?: string }
@@ -59,7 +60,7 @@ export function createHostingAdapter(
       invalidateContext()
     },
     async updateMembershipRole(input) {
-      const response = await fetch(`/api/hosting/memberships/${input.membershipId}`, {
+      const response = await privilegedRequest(`/api/hosting/memberships/${input.membershipId}`, {
         method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ role: input.role }),
       })
       const result = (await response.json()) as { error?: string }
@@ -67,7 +68,7 @@ export function createHostingAdapter(
       invalidateContext()
     },
     async setMembershipActive(input) {
-      const response = await fetch(`/api/hosting/memberships/${input.membershipId}`, {
+      const response = await privilegedRequest(`/api/hosting/memberships/${input.membershipId}`, {
         method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ active: input.active }),
       })
       const result = (await response.json()) as { error?: string }

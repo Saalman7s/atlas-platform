@@ -14,6 +14,8 @@ export const registrationReviewSchema = z.object({
   message: 'تأیید عضویت باشگاهی فقط پس از تطبیق مدرک هویتی ثبت می‌شود.',
 })
 
+export const identityDocumentMimes = ['image/jpeg', 'image/png', 'image/webp'] as const
+
 export function hasIdentityEvidence(document: Uint8Array | null, mime: string | null): boolean {
-  return Boolean(document?.byteLength && mime && ['image/jpeg', 'image/png', 'image/webp'].includes(mime))
+  return Boolean(document?.byteLength && mime && identityDocumentMimes.some((supported) => supported === mime))
 }

@@ -1,16 +1,15 @@
-import { getServerSession } from 'next-auth'
 import { NextResponse } from 'next/server'
-import { authOptions } from '@/bonyad/lib/auth'
-import { db, Role } from '@/bonyad/lib/db'
+import { canAccessOrganization, getClubScope, registrationDocumentView } from '@/bonyad/lib/clubs/access'
+import { db } from '@/bonyad/lib/db'
 
 export async function GET(_request: Request, { params }: { params: Promise<{ applicationId: string }> }) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user?.id || !session.user.organizationId || (session.user.role !== Role.ADMIN && session.user.role !== Role.SUPER_ADMIN)) {
+  const scope = await getClubScope()
+  if (!scope || !canAccessOrganization(scope, registrationDocumentView)) {
     return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
   }
   const { applicationId } = await params
   const application = await db.registrationApplication.findFirst({
-    where: { id: applicationId, organizationId: session.user.organizationId },
+    where: { id: applicationId, organizationId: scope.organizationId },
     select: { identityDocument: true, identityDocumentMime: true },
   })
   if (!application?.identityDocument || !application.identityDocumentMime) return NextResponse.json({ error: 'مدرک این درخواست موجود نیست.' }, { status: 404 })

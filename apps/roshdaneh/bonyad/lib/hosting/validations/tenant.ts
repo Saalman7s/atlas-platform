@@ -13,10 +13,8 @@ export const createTenantSchema = z.object({
   name: z.string().trim().min(2, 'نام مجموعه باید حداقل ۲ کاراکتر باشد').max(150),
   venueType: z.enum(VenueType),
   city: z.string().trim().max(100).optional().or(z.literal('')),
-  adminFullName: z.string().trim().min(2, 'نام باید حداقل ۲ کاراکتر باشد').max(150),
   adminUsername: z.string().trim().min(3, 'شمارهٔ موبایل یا ایمیل معتبر وارد کنید').max(254)
     .refine(isEmailOrIranMobile, 'شمارهٔ موبایل یا ایمیل معتبر وارد کنید'),
-  adminPassword: z.string().min(8, 'رمز عبور باید حداقل ۸ کاراکتر باشد'),
 })
 
 export type CreateTenantValues = z.infer<typeof createTenantSchema>

@@ -8,6 +8,7 @@ import { AuthSessionProvider } from "@/components/providers/session-provider"
 import { I18nProvider } from "@/providers/i18n-provider"
 import { SettingsProvider } from "@atlas/ui"
 import { ThemeProvider } from "@/providers/theme-provider"
+import { ReauthProvider } from "./reauth-provider"
 import { APP_SETTINGS } from "@/config/settings.config"
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -29,7 +30,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <SettingsProvider initialSettings={APP_SETTINGS}>
           <ThemeProvider storageKey="roshdaneh-theme">
             <QueryClientProvider client={queryClient}>
-              {children}
+              <ReauthProvider>{children}</ReauthProvider>
             </QueryClientProvider>
           </ThemeProvider>
         </SettingsProvider>

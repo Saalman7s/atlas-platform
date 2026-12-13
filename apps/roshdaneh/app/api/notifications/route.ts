@@ -2,20 +2,26 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { verifyCurrentPassword } from '@/lib/governance/reauth'
+import { assertSocialAdministrator, getSocialAdministrator } from '@/lib/governance/social-admin'
+import { governanceResponse } from '@/lib/governance/errors'
+import { z } from 'zod'
 
-export async function GET() {
+const privateHeaders = { 'Cache-Control': 'private, no-store' }
+
+export async function GET(request?: NextRequest) {
   const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const notifications = await db.notification.findMany({
-    where: { userId: session.user.id },
-    orderBy: { createdAt: 'desc' },
-    take: 50,
-  })
-  const unreadCount = await db.notification.count({ where: { userId: session.user.id, readAt: null } })
-  return NextResponse.json({
-    notifications: notifications.map((n) => ({ ...n, isRead: n.readAt !== null })),
-    unreadCount,
-  })
+  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: privateHeaders })
+  const userId = session.user.id
+  const unread = db.notification.count({ where: { userId, readAt: null } })
+  if (request?.nextUrl.searchParams.get('summary') === 'unread') {
+    return NextResponse.json({ unreadCount: await unread }, { headers: privateHeaders })
+  }
+  const [unreadCount, notifications] = await Promise.all([
+    unread,
+    db.notification.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 50 }),
+  ])
+  return NextResponse.json({ notifications: notifications.map((notification) => ({ ...notification, isRead: notification.readAt !== null })), unreadCount }, { headers: privateHeaders })
 }
 
 export async function PATCH(req: NextRequest) {
@@ -57,30 +63,27 @@ export async function DELETE(req: NextRequest) {
   return NextResponse.json({ ok: true, unreadCount })
 }
 
+const broadcast = z.object({ title: z.string().trim().max(120).optional(), body: z.string().trim().min(1).max(200), reauthPassword: z.unknown().optional() })
+
 export async function POST(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  const body = await req.json().catch(() => ({}))
-  const title = (body?.title ?? '').toString().trim()
-  const text = (body?.body ?? '').toString().trim()
-  if (!text) return NextResponse.json({ error: 'body is required' }, { status: 400 })
-
   try {
-    const users = await db.user.findMany({ select: { id: true } })
-    const snippet = title ? `${title}: ${text}` : text
-    await db.notification.createMany({
-      data: users
-        .filter((u) => u.id !== session.user.id)
-        .map((u) => ({
-          userId: u.id,
-          actorId: session.user.id,
-          type: 'message',
-          snippet: snippet.slice(0, 200),
-        })),
-    })
-    return NextResponse.json({ ok: true, count: users.length - 1 })
-  } catch {
-    return NextResponse.json({ error: 'failed' }, { status: 500 })
+    const actor = await getSocialAdministrator()
+    if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: privateHeaders })
+    const parsed = broadcast.safeParse(await req.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: 'متن اعلان معتبر نیست.' }, { status: 422, headers: privateHeaders })
+    const { reauthPassword, title, body } = parsed.data
+    const proof = await verifyCurrentPassword(actor.id, 'social', reauthPassword)
+    const text = title ? `${title}: ${body}` : body
+    const count = await db.$transaction(async (tx) => {
+      await assertSocialAdministrator(actor.id, tx)
+      await proof.assertCurrent({ social: tx })
+      const users = await tx.user.findMany({ where: { id: { not: actor.id }, isActive: true, accountStatus: 'active' }, select: { id: true } })
+      await tx.notification.createMany({ data: users.map(({ id }) => ({ userId: id, actorId: actor.id, type: 'message', snippet: text.slice(0, 200) })) })
+      await tx.governanceAudit.create({ data: { actorId: actor.id, targetId: actor.id, action: 'SOCIAL_BROADCAST', details: { recipients: users.length } } })
+      return users.length
+    }, { isolationLevel: 'Serializable' })
+    return NextResponse.json({ ok: true, count }, { headers: privateHeaders })
+  } catch (error) {
+    return governanceResponse(error) ?? NextResponse.json({ error: 'ارسال اعلان انجام نشد.' }, { status: 500, headers: privateHeaders })
   }
 }

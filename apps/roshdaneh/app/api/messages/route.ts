@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
+import { z } from 'zod'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { appendDirectMessage, canSendDirectMessage, messageContentSchema } from '@/lib/direct-messages'
 
-export async function GET(req: NextRequest) {
+const sendSchema = z.object({ toUserId: z.string().trim().min(1).max(128), content: messageContentSchema })
+
+export async function GET() {
   const session = await getServerSession(authOptions)
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -39,24 +43,32 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const senderId = session?.user?.id
+  if (!senderId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const parsed = sendSchema.safeParse(await req.json().catch(() => null))
+  if (!parsed.success) return NextResponse.json({ error: 'گیرنده یا متن پیام معتبر نیست.' }, { status: 400 })
+  const { toUserId, content } = parsed.data
 
   try {
-    const body = await req.json()
-    const { toUserId, content } = body
-    if (!toUserId || !content?.trim()) return NextResponse.json({ error: 'required' }, { status: 400 })
-
-    let conv = await db.conversation.findFirst({
-      where: { OR: [{ userAId: session.user.id, userBId: toUserId }, { userAId: toUserId, userBId: session.user.id }] },
+    const message = await db.$transaction(async (tx) => {
+      if (!await canSendDirectMessage(tx, senderId, toUserId)) return null
+      const [userAId, userBId] = [senderId, toUserId].sort()
+      const existing = await tx.conversation.findFirst({
+        where: { OR: [{ userAId, userBId }, { userAId: userBId, userBId: userAId }] },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+      })
+      const conversation = existing ?? await tx.conversation.upsert({
+        where: { userAId_userBId: { userAId, userBId } },
+        create: { userAId, userBId },
+        update: { userAId },
+        select: { id: true },
+      })
+      return appendDirectMessage(tx, conversation.id, senderId, content)
     })
-    if (!conv) {
-      conv = await db.conversation.create({ data: { userAId: session.user.id, userBId: toUserId } })
-    }
-    const msg = await db.message.create({
-      data: { conversationId: conv.id, senderId: session.user.id, body: content.trim() },
-    })
-    await db.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } })
-    return NextResponse.json({ message: msg, conversationId: conv.id }, { status: 201 })
+    if (!message) return NextResponse.json({ error: 'ارسال پیام به این کاربر مجاز نیست.' }, { status: 403 })
+    return NextResponse.json({ message, conversationId: message.conversationId }, { status: 201 })
   } catch (e) {
     console.error('Message send error:', e)
     return NextResponse.json({ error: 'failed' }, { status: 500 })

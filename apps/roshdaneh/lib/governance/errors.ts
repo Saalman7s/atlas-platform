@@ -1,0 +1,29 @@
+import { NextResponse } from 'next/server'
+
+const errors = {
+  FORBIDDEN: [403, 'برای این عملیات مجوز ندارید.'],
+  L2_REQUIRED: [403, 'این عملیات به احراز هویت سطح دو برای شما نیاز دارد.'],
+  TARGET_L2_REQUIRED: [422, 'قبل از تخصیص نقش ممتاز، احراز هویت سطح دو کاربر را تکمیل کنید.'],
+  REAUTH_REQUIRED: [428, 'برای ادامه، رمز عبور فعلی خود را وارد کنید.'],
+  REAUTH_INVALID: [401, 'رمز عبور فعلی صحیح نیست.'],
+  REAUTH_LIMIT: [429, 'تعداد تلاش‌ها بیش از حد مجاز است. چند دقیقهٔ دیگر دوباره تلاش کنید.'],
+  SELF_ACTION: [403, 'بررسی یا تغییر این دسترسی برای حساب خودتان مجاز نیست.'],
+  LAST_ELIGIBLE_ADMIN: [409, 'ابتدا مدیر فعال دیگری با احراز هویت سطح دو تعیین کنید.'],
+  GOVERNANCE_CONFLICT: [409, 'دسترسی یا وضعیت هم‌زمان تغییر کرد. صفحه را تازه‌سازی کنید.'],
+} as const
+
+export class GovernanceError extends Error {
+  constructor(readonly code: keyof typeof errors) { super(code) }
+}
+
+export function governanceResponse(error: unknown) {
+  if (error instanceof GovernanceError) {
+    const [status, message] = errors[error.code]
+    return NextResponse.json({ code: error.code, error: message }, { status, headers: { 'Cache-Control': 'private, no-store' } })
+  }
+  if (error && typeof error === 'object' && ('code' in error && error.code === 'P2034' || 'cause' in error
+    && error.cause && typeof error.cause === 'object' && 'kind' in error.cause && error.cause.kind === 'TransactionWriteConflict')) {
+    return governanceResponse(new GovernanceError('GOVERNANCE_CONFLICT'))
+  }
+  return null
+}

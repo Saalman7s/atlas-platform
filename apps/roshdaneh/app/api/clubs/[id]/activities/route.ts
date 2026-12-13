@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { canManageClub, getClubScope } from '@/bonyad/lib/clubs/access'
+import { attendanceView, canAccessClub, getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 
 const createActivitySchema = z.object({
@@ -15,7 +15,7 @@ async function getManagedClub(clubId: string) {
     select: { id: true },
   })
   if (!club) return { error: NextResponse.json({ error: 'باشگاه در مجموعهٔ جاری پیدا نشد.' }, { status: 404 }) }
-  if (!await canManageClub(scope.userId, scope.organizationId, club.id, scope.role)) {
+  if (!canAccessClub(scope, club.id, attendanceView)) {
     return { error: NextResponse.json({ error: 'مدیر این باشگاه نیستید.' }, { status: 403 }) }
   }
   return { scope, club }
@@ -27,12 +27,12 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   if (access.error) return access.error
 
   const activities = await db.growthPost.findMany({
-    where: { clubId: id },
+    where: { clubId: id, organizationId: access.scope.organizationId },
     orderBy: { createdAt: 'desc' },
     take: 50,
     select: { id: true, content: true, status: true, createdAt: true, author: { select: { name: true } } },
   })
-  return NextResponse.json({ activities })
+  return NextResponse.json({ activities }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {

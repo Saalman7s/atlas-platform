@@ -1,6 +1,7 @@
 // Source: apps/mizban/hooks/use-events.ts (الگوی react-query query/mutation)
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { useReauthRequest } from '@/app/reauth-provider'
 import type { CreateUserValues, UpdateUserValues } from '@/bonyad/lib/hosting/validations/user'
 
 export function useUsersList(params: { page: number; pageSize: number; search: string }) {
@@ -20,10 +21,11 @@ export function useUsersList(params: { page: number; pageSize: number; search: s
 }
 
 export function useCreateUser() {
+  const request = useReauthRequest()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (data: CreateUserValues) => {
-      const res = await fetch('/api/hosting/users', {
+      const res = await request('/api/hosting/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
@@ -40,10 +42,11 @@ export function useCreateUser() {
 }
 
 export function useUpdateUserAccess() {
+  const request = useReauthRequest()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, ...data }: UpdateUserValues & { id: string }) => {
-      const res = await fetch(`/api/hosting/users/${id}`, {
+      const res = await request(`/api/hosting/users/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
@@ -60,10 +63,11 @@ export function useUpdateUserAccess() {
 }
 
 export function useSetUserActive() {
+  const request = useReauthRequest()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, active }: { id: string; active: boolean }) => {
-      const res = await fetch(`/api/hosting/users/${id}`, {
+      const res = await request(`/api/hosting/users/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ active }),
@@ -80,10 +84,11 @@ export function useSetUserActive() {
 }
 
 export function useUpdateUserName() {
+  const request = useReauthRequest()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, fullName }: { id: string; fullName: string }) => {
-      const res = await fetch(`/api/hosting/users/${id}`, {
+      const res = await request(`/api/hosting/users/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ fullName }),
@@ -100,10 +105,11 @@ export function useUpdateUserName() {
 }
 
 export function useUpdateUserPassword() {
+  const request = useReauthRequest()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, password }: { id: string; password: string }) => {
-      const res = await fetch(`/api/hosting/users/${id}`, {
+      const res = await request(`/api/hosting/users/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password }),
@@ -120,10 +126,11 @@ export function useUpdateUserPassword() {
 }
 
 export function useDeleteUser() {
+  const request = useReauthRequest()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/hosting/users/${id}`, { method: 'DELETE' })
+      const res = await request(`/api/hosting/users/${id}`, { method: 'DELETE' })
       if (!res.ok) { const e = await res.json(); throw new Error(e.error || 'خطا در حذف کاربر') }
       return res.json()
     },

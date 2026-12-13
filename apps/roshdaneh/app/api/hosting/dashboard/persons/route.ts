@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getTenantScope } from '@/bonyad/lib/hosting/tenant-scope'
 import { getActiveEvent, getEventOrThrow } from '@/bonyad/lib/hosting/services/event-service'
 import { listPersons, isPersonSortField } from '@/bonyad/lib/hosting/services/stats-service'
-import { PersonStatus, Gender, AgeGroup, PresenceStatus } from '@/bonyad/lib/hosting/db'
+import { PersonStatus, Gender, AgeGroup, PresenceStatus, EventStatus, Role } from '@/bonyad/lib/hosting/db'
 
 export async function GET(req: NextRequest) {
-  const { tenantId } = await getTenantScope()
+  const { user, tenantId } = await getTenantScope()
   if (!tenantId) return NextResponse.json({ success: true, data: { items: [], total: 0 } })
 
   const { searchParams } = new URL(req.url)
@@ -13,11 +13,16 @@ export async function GET(req: NextRequest) {
   // eventId=all یعنی افراد همه‌ی دوره‌ها؛ eventId=<id> یعنی همان دوره؛ بدون پارامتر یعنی دوره‌ی فعال (رفتار پیش‌فرض صفحه‌ی میهمانان)
   const eventIdParam = searchParams.get('eventId')
   let eventId: string | undefined
+  const canViewHistory = user.role === Role.ADMIN || user.role === Role.SUPERADMIN
   if (eventIdParam === 'all') {
+    if (!canViewHistory) return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
     eventId = undefined
   } else if (eventIdParam) {
     try {
       const event = await getEventOrThrow(tenantId, eventIdParam)
+      if (!canViewHistory && event.status !== EventStatus.ACTIVE) {
+        return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
+      }
       eventId = event.id
     } catch {
       return NextResponse.json({ success: true, data: { items: [], total: 0 } })

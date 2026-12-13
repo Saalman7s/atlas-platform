@@ -1,11 +1,29 @@
 'use client'
 
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useState, useSyncExternalStore } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { Alert, AlertDescription, AlertIcon, Button, Card, CardContent, CardHeader, CardTitle, InputOTP, InputOTPGroup, InputOTPSlot, KeenIcon } from '@atlas/ui'
 
 const RESEND_SECONDS = 120
+const SIGNUP_MOBILE_KEY = 'bonyad-signup-mobile'
+
+function subscribeToStorage(notify: () => void) {
+  window.addEventListener('storage', notify)
+  return () => window.removeEventListener('storage', notify)
+}
+
+function storedMobile() {
+  try {
+    return sessionStorage.getItem(SIGNUP_MOBILE_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function initialMobile() {
+  return null
+}
 
 function westernDigits(value: string) {
   return value.replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
@@ -14,20 +32,15 @@ function westernDigits(value: string) {
 
 export default function VerifyLoginOtpPage() {
   const router = useRouter()
-  const [mobile, setMobile] = useState('')
+  const mobile = useSyncExternalStore<string | null>(subscribeToStorage, storedMobile, initialMobile)
   const [code, setCode] = useState('')
   const [countdown, setCountdown] = useState(RESEND_SECONDS)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    const storedMobile = sessionStorage.getItem('bonyad-signup-mobile')
-    if (!storedMobile) {
-      router.replace('/login')
-      return
-    }
-    setMobile(storedMobile)
-  }, [router])
+    if (mobile === '') router.replace('/login')
+  }, [mobile, router])
 
   useEffect(() => {
     if (countdown <= 0) return
@@ -61,7 +74,7 @@ export default function VerifyLoginOtpPage() {
           setCode('')
           return
         }
-        sessionStorage.removeItem('bonyad-signup-mobile')
+        sessionStorage.removeItem(SIGNUP_MOBILE_KEY)
         router.replace('/dashboard')
         router.refresh()
         return

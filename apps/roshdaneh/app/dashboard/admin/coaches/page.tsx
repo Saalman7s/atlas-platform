@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback, useDeferredValue } from 'react'
+import { useReauthRequest } from '@/app/reauth-provider'
 import Link from 'next/link'
 import { Card, CardContent, Button, Input } from '@atlas/ui'
 import { Users, ChevronLeft, Plus, Search, Trash2, Loader2, UserCheck, MessageSquare } from 'lucide-react'
@@ -22,6 +23,7 @@ interface AdminUser {
 }
 
 export default function CoachesPage() {
+  const privilegedRequest = useReauthRequest()
   const [coaches, setCoaches] = useState<Coach[]>([])
   const [allUsers, setAllUsers] = useState<AdminUser[]>([])
   const [loading, setLoading] = useState(true)
@@ -33,11 +35,13 @@ export default function CoachesPage() {
   const [selected, setSelected] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
 
-  const load = async () => {
-    setLoading(true)
+  const [error, setError] = useState('')
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await fetch('/api/admin/users')
+      const res = await fetch('/api/admin/users', { signal })
       const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'دریافت مربیان انجام نشد.')
+      if (signal?.aborted) return
       const list = (data.users ?? [])
         .filter((u: any) => u.role === 'coach' || u.requestedRole === 'coach')
         .map((u: any) => ({
@@ -50,30 +54,38 @@ export default function CoachesPage() {
         }))
       setCoaches(list)
       setAllUsers((data.users ?? []).map((u: any) => ({ id: u.id, displayName: u.displayName, username: u.username, role: u.role })))
+    } catch (issue) {
+      if (!signal?.aborted) setError(issue instanceof Error ? issue.message : 'دریافت مربیان انجام نشد.')
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) setLoading(false)
     }
-  }
+  }, [])
 
-  useEffect(() => { void load() }, [])
+  useEffect(() => {
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => { void load(controller.signal) }, 0)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [load])
 
   const addCoach = async () => {
     if (!newName.trim() || !newUsername.trim()) return
     const target = allUsers.find((u) => u.username === newUsername.trim())
     if (!target) { alert('کاربری با این نام کاربری یافت نشد.'); return }
-    const res = await fetch('/api/admin/users', {
+    const res = await privilegedRequest('/api/admin/users', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: target.id, role: 'coach' }),
     })
-    if (!res.ok) { alert('ثبت نقش مربی انجام نشد.'); return }
+    if (!res.ok) { setError((await res.json().catch(() => null))?.error || 'ثبت نقش مربی انجام نشد.'); return }
     setCoaches((c) => [...c, { id: target.id, name: target.displayName ?? target.username, username: target.username, cohorts: [], active: true, recipients: [] }])
     setNewName(''); setNewUsername(''); setShowAdd(false)
   }
 
-  const removeCoach = (id: string) => {
-    if (!confirm('حذف شود؟')) return
-    setCoaches((c) => c.filter((x) => x.id !== id))
+  const removeCoach = async (id: string) => {
+    if (!confirm('نقش مربی لغو شود؟')) return
+    const response = await privilegedRequest('/api/admin/users', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, role: 'personal' }) })
+    if (!response.ok) { setError((await response.json().catch(() => null))?.error || 'لغو نقش مربی انجام نشد.'); return }
+    await load()
   }
 
   const openRecipients = (coach: Coach) => {
@@ -89,11 +101,12 @@ export default function CoachesPage() {
     if (!editing) return
     setSaving(true)
     try {
-      await fetch('/api/admin/users', {
+      const response = await privilegedRequest('/api/admin/users', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: editing.id, attendanceRecipients: selected }),
       })
+      if (!response.ok) { setError((await response.json().catch(() => null))?.error || 'ذخیرهٔ گیرندگان انجام نشد.'); return }
       setCoaches((prev) => prev.map((c) => c.id === editing.id ? { ...c, recipients: selected } : c))
       setEditing(null)
     } finally {
@@ -101,7 +114,8 @@ export default function CoachesPage() {
     }
   }
 
-  const filtered = coaches.filter((c) => !search || c.name.includes(search) || c.username.includes(search))
+  const filter = useDeferredValue(search)
+  const filtered = coaches.filter((coach) => !filter || coach.name.includes(filter) || coach.username.includes(filter))
 
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
@@ -115,6 +129,7 @@ export default function CoachesPage() {
         <Plus className="h-4 w-4 ml-1" /> افزودن راهبر
       </Button>
 
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {showAdd && (
         <Card><CardContent className="p-4 space-y-2">
           <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="نام" />

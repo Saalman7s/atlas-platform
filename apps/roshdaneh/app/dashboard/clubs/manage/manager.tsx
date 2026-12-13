@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useReauthRequest } from '@/app/reauth-provider'
 import { FormEvent, useEffect, useState } from 'react'
 import { Alert, AlertDescription, Button, Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
 
@@ -33,6 +34,7 @@ function faDate(value: string) {
 }
 
 export default function ClubManager({ initialClubId }: { initialClubId: string }) {
+  const privilegedRequest = useReauthRequest()
   const [clubs, setClubs] = useState<Club[]>([])
   const [clubId, setClubId] = useState(initialClubId)
   const [club, setClub] = useState<ClubDetails | null>(null)
@@ -89,7 +91,7 @@ export default function ClubManager({ initialClubId }: { initialClubId: string }
 
   async function updateMembership(memberId: string, change: { status?: 'ACTIVE' | 'INACTIVE'; role?: 'MEMBER' | 'MANAGER' | 'OWNER' }) {
     setError(''); setSuccess('')
-    const response = await fetch(`/api/clubs/${clubId}/members/${memberId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) })
+    const response = await privilegedRequest(`/api/clubs/${clubId}/members/${memberId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) })
     const body = await response.json().catch(() => ({}))
     if (!response.ok) return setError(body.error || 'به‌روزرسانی عضو انجام نشد.')
     setSuccess(change.role ? 'اختیار باشگاه به‌روزرسانی شد.' : change.status === 'ACTIVE' ? 'درخواست عضویت تأیید شد.' : 'عضویت غیرفعال شد.')
@@ -101,7 +103,7 @@ export default function ClubManager({ initialClubId }: { initialClubId: string }
     event.preventDefault()
     if (!form) return
     setSavingInfo(true); setError(''); setSuccess('')
-    const response = await fetch(`/api/clubs/${clubId}`, {
+    const response = await privilegedRequest(`/api/clubs/${clubId}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -126,7 +128,7 @@ export default function ClubManager({ initialClubId }: { initialClubId: string }
     event.preventDefault()
     if (!activityText.trim()) return
     setSavingActivity(true); setError(''); setSuccess('')
-    const response = await fetch(`/api/clubs/${clubId}/activities`, {
+    const response = await privilegedRequest(`/api/clubs/${clubId}/activities`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ content: activityText }),

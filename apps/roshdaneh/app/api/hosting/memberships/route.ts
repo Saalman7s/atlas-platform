@@ -3,6 +3,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authOptions } from '@/bonyad/lib/auth'
 import { z } from 'zod'
 import { db } from '@/bonyad/lib/db'
+import { changeOrganizationMembership } from '@/lib/governance/organization-membership'
+import { governanceResponse } from '@/lib/governance/errors'
+import { requireFoundationPermission } from '@/lib/governance/foundation-admin'
 import { normalizeMobile } from '@/bonyad/lib/registration'
 import {
   canManageMemberships,
@@ -32,6 +35,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 })
   }
 
+  if (canManage) {
+    try { await requireFoundationPermission(session.user.id, tenantId) }
+    catch (error) { return governanceResponse(error) ?? NextResponse.json({ error: 'دسترسی قابل بررسی نیست.' }, { status: 503 }) }
+  }
+
   const memberships = await db.organizationMembership.findMany({
     where: {
       organizationId: tenantId,
@@ -43,6 +51,7 @@ export async function GET(request: NextRequest) {
       userId: true,
       role: true,
       active: true,
+      hostingModules: true,
       user: { select: { name: true, email: true, phone: true } },
     },
     orderBy: { createdAt: 'asc' },
@@ -58,6 +67,7 @@ export async function GET(request: NextRequest) {
       displayName: membership.user.name,
       email: membership.user.email,
       phone: membership.user.phone,
+      modules: membership.hostingModules,
     })),
     canManage,
   })
@@ -67,6 +77,7 @@ const createMembershipSchema = z.object({
   tenantId: z.string().min(1),
   identifier: z.string().trim().min(1).max(254),
   role: z.enum(['tenant-admin', 'operator', 'personnel']),
+  reauthPassword: z.unknown().optional(),
 })
 
 export async function POST(request: NextRequest) {
@@ -75,7 +86,7 @@ export async function POST(request: NextRequest) {
 
   const parsed = createMembershipSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: 'درخواست نامعتبر است' }, { status: 400 })
-  const { tenantId, identifier, role } = parsed.data
+  const { tenantId, identifier, role, reauthPassword } = parsed.data
   const isEmail = identifier.includes('@')
   const mobile = isEmail ? null : normalizeMobile(identifier)
   if (isEmail ? !z.string().email().safeParse(identifier).success : !mobile) {
@@ -100,42 +111,15 @@ export async function POST(request: NextRequest) {
   })
   if (!user?.isActive) return NextResponse.json({ error: 'کاربر فعال پیدا نشد' }, { status: 404 })
 
-  const nextRole = fromHostingRole(role)
   let membership
   try {
-    membership = await db.$transaction(async (transaction) => {
-      const existing = await transaction.organizationMembership.findUnique({
-        where: { userId_organizationId: { userId: user.id, organizationId: tenantId } },
-        select: { role: true, active: true },
-      })
-      if (existing?.active && existing.role === 'ADMIN' && nextRole !== 'ADMIN') {
-        const otherAdmins = await transaction.organizationMembership.count({
-          where: {
-            organizationId: tenantId,
-            active: true,
-            role: 'ADMIN',
-            userId: { not: user.id },
-          },
-        })
-        if (otherAdmins === 0) throw new Error('LAST_ACTIVE_ADMIN')
-      }
-
-      return transaction.organizationMembership.upsert({
-        where: { userId_organizationId: { userId: user.id, organizationId: tenantId } },
-        update: { role: nextRole, active: true },
-        create: { userId: user.id, organizationId: tenantId, role: nextRole, active: true },
-        select: { id: true, organizationId: true, userId: true, role: true, active: true },
-      })
-    }, { isolationLevel: 'Serializable' })
-  } catch (cause) {
-    if (cause instanceof Error && cause.message === 'LAST_ACTIVE_ADMIN') {
-      return NextResponse.json({ error: 'آخرین مدیر فعال مجموعه را نمی‌توان تنزل داد' }, { status: 409 })
-    }
-    if (typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'P2034') {
-      return NextResponse.json({ error: 'تغییر هم‌زمان عضویت رخ داد؛ دوباره تلاش کنید' }, { status: 409 })
-    }
-    throw cause
+    membership = await changeOrganizationMembership({ actorId: session.user.id, organizationId: tenantId, targetId: user.id,
+      password: reauthPassword, assignment: { create: true, role: fromHostingRole(role), active: true },
+    })
+  } catch (error) {
+    return governanceResponse(error) ?? NextResponse.json({ error: 'ثبت عضویت انجام نشد.' }, { status: 500 })
   }
+  if (!membership) return NextResponse.json({ error: 'عضویت پیدا نشد.' }, { status: 404 })
 
   return NextResponse.json({
     membership: {

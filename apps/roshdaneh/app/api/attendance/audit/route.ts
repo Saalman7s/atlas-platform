@@ -1,36 +1,28 @@
-import { getClubScope } from '@/bonyad/lib/clubs/access'
+import { attendanceAudit, attendanceAuditExport, canAccessOrganization, clubAccessWhere, getClubScope } from '@/bonyad/lib/clubs/access'
 import { db, Prisma } from '@/bonyad/lib/db'
 import { attendanceAuditActionLabels, describeAudit } from '@/lib/attendance-audit-format'
 import { NextResponse } from 'next/server'
-import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 export async function GET(request: Request) {
   const scope = await getClubScope()
   if (!scope) return NextResponse.json({ error: 'دسترسی مجاز نیست.' }, { status: 403 })
 
-  const isAdmin = isOrgAdmin(scope.role)
+  const url = new URL(request.url)
+  const permission = url.searchParams.get('format') === 'csv' ? attendanceAuditExport : attendanceAudit
   const clubs = await db.growthClub.findMany({
-    where: isAdmin
-      ? { organizationId: scope.organizationId }
-      : {
-          organizationId: scope.organizationId,
-          members: { some: { userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } } },
-        },
+    where: clubAccessWhere(scope, permission),
     select: { id: true, name: true },
     orderBy: { name: 'asc' },
   })
-  if (!isAdmin && clubs.length === 0) {
+  if (!canAccessOrganization(scope, permission) && clubs.length === 0) {
     return NextResponse.json({ error: 'دسترسی مجاز نیست.' }, { status: 403 })
   }
 
-  const url = new URL(request.url)
   const page = Math.max(1, Number(url.searchParams.get('page') || '1') || 1)
   const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get('pageSize') || '50') || 50))
   const requestedClubId = url.searchParams.get('clubId') || undefined
   const allowedClubIds = clubs.map((club) => club.id)
-  const clubScope = isAdmin
-    ? (requestedClubId ? [requestedClubId] : allowedClubIds)
-    : (requestedClubId ? allowedClubIds.filter((id) => id === requestedClubId) : allowedClubIds)
+  const clubScope = requestedClubId ? allowedClubIds.filter((id) => id === requestedClubId) : allowedClubIds
 
   const fromParam = new Date(url.searchParams.get('from') || '')
   const toParam = new Date(url.searchParams.get('to') || '')

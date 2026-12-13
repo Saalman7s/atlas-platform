@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getViewer } from '@/lib/club-access'
+import { canManageClub, getViewer } from '@/lib/club-access'
 
 export async function GET() {
   const viewer = await getViewer()
@@ -18,8 +18,7 @@ export async function GET() {
           logoUrl: true,
           logoMime: true,
           managerId: true,
-          _count: { select: { posts: true, units: true, challenges: true } },
-          memberships: { where: { status: 'approved' }, select: { userId: true } },
+          _count: { select: { posts: true, units: true, challenges: true, memberships: { where: { status: 'approved' } } } },
           manager: { select: { displayName: true, username: true } },
         },
       }),
@@ -36,12 +35,12 @@ export async function GET() {
         city: c.city,
         logoUrl: c.logoMime ? `/api/clubs/${c.id}/logo` : c.logoUrl,
         managerName: c.manager?.displayName ?? c.manager?.username ?? null,
-        memberCount: c.memberships.length,
+        memberCount: c._count.memberships,
         postCount: c._count.posts,
         unitCount: c._count.units,
         challengeCount: c._count.challenges,
         membershipStatus: statusMap.get(c.id) ?? null,
-        canManage: viewer.isSuperuser || c.managerId === viewer.id,
+        canManage: canManageClub(viewer, c),
       })),
     })
   } catch {

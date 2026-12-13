@@ -45,6 +45,7 @@ export interface ZibalInquiryResult {
   ok: boolean;
   /** کد `status` — همان فضای کد callback (−۱ هنوز روی درگاه، ۱/۲ پرداخت‌شده، ۳..۱۲ شکست). */
   status?: number;
+  amountRial?: number;
   raw: unknown;
 }
 
@@ -144,6 +145,11 @@ export async function inquiryZibalPayment(trackId: string): Promise<ZibalInquiry
   const response = await postJson(apiBase, '/inquiry', { merchant, trackId });
   if (!response.ok) return { ok: false, raw: { error: response.error } };
 
-  const status = response.data.status;
-  return { ok: true, status: typeof status === 'number' ? status : undefined, raw: response.data };
+  const { status, amount } = response.data;
+  return {
+    ok: true,
+    status: typeof status === 'number' ? status : undefined,
+    amountRial: typeof amount === 'number' ? amount : undefined,
+    raw: response.data,
+  };
 }

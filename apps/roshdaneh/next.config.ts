@@ -28,7 +28,13 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }]
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      {
+        source: '/dashboard/hosting/:path*',
+        headers: [{ key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' }],
+      },
+    ]
   },
   async redirects() {
     return [
@@ -42,6 +48,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ['127.0.0.1', 'localhost', '192.168.*.*', '10.*.*.*', '172.*.*.*'],
  output: 'standalone',
  outputFileTracingRoot: resolve(currentDir, '../..'),
+ outputFileTracingExcludes: { '/**': ['./backups/**/*'] },
  // Next's file tracer misses the generated Prisma client (it lives outside
  // this app's own directory tree, in the monorepo-root node_modules, and
  // its real entrypoint isn't reachable via static analysis) — force-include

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { governanceResponse } from '@/lib/governance/errors'
 import { Role } from '@/bonyad/lib/hosting/db'
 import { getTenantScope } from '@/bonyad/lib/hosting/tenant-scope'
 import { updateUserStatusSchema, updateUserSchema, updateUserNameSchema, updateUserPasswordSchema } from '@/bonyad/lib/hosting/validations/user'
@@ -19,14 +20,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     await assertCanManageUser(tenantId, user.id, id)
 
-    const body = await req.json()
+    const body = await req.json().catch(() => null)
+    if (!body || typeof body !== 'object') return NextResponse.json({ success: false, error: 'درخواست نامعتبر است.' }, { status: 422 })
 
     if ('active' in body) {
       const parsed = updateUserStatusSchema.safeParse(body)
       if (!parsed.success) {
         return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
       }
-      const updated = await setUserActive(tenantId, id, parsed.data.active)
+      const updated = await setUserActive(tenantId, id, parsed.data.active, user.id, body.reauthPassword)
       return NextResponse.json({ success: true, data: updated })
     }
 
@@ -35,7 +37,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       if (!parsed.success) {
         return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
       }
-      const updated = await updateUserName(tenantId, id, parsed.data.fullName)
+      const updated = await updateUserName(tenantId, id, parsed.data.fullName, user.id, body.reauthPassword)
       return NextResponse.json({ success: true, data: updated })
     }
 
@@ -52,9 +54,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
     }
-    const updated = await updateUserAccess(tenantId, id, parsed.data)
+    const updated = await updateUserAccess(tenantId, id, parsed.data, user.id, body.reauthPassword)
     return NextResponse.json({ success: true, data: updated })
   } catch (e) {
+    const denied = governanceResponse(e)
+    if (denied) return denied
     if (e instanceof ManageUserForbiddenError) {
       return NextResponse.json({ success: false, error: e.message }, { status: 403 })
     }
@@ -62,7 +66,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { user, tenantId } = await getTenantScope()
   if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
   if (user.role !== Role.ADMIN && user.role !== Role.SUPERADMIN) {
@@ -76,9 +80,12 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 
   try {
     await assertCanManageUser(tenantId, user.id, id)
-    await deleteUser(tenantId, id)
+    const body = await req.json().catch(() => null)
+    await deleteUser(tenantId, id, user.id, body?.reauthPassword)
     return NextResponse.json({ success: true })
   } catch (e) {
+    const denied = governanceResponse(e)
+    if (denied) return denied
     if (e instanceof ManageUserForbiddenError) {
       return NextResponse.json({ success: false, error: e.message }, { status: 403 })
     }

@@ -27,19 +27,31 @@ const PUSH_HOSTS = new Set([
 ])
 
 export function isAllowedPushEndpoint(value: string): boolean {
+  if (value.length > 2048) return false
   let url: URL
   try {
     url = new URL(value)
   } catch {
     return false
   }
-  if (url.protocol !== 'https:') return false
-  if (value.length > 2048) return false
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash) return false
   const host = url.hostname.toLowerCase()
   if (PUSH_HOSTS.has(host)) return true
   if (host.endsWith('.push.apple.com')) return true
   if (host.endsWith('.notify.windows.com')) return true
   return false
+}
+
+export function areValidPushKeys(p256dh: string, auth: string): boolean {
+  if (!/^[\w-]{87}=?$/.test(p256dh) || !/^[\w-]{22}(?:==)?$/.test(auth)) return false
+  const publicKey = fromB64url(p256dh)
+  if (publicKey.length !== 65 || publicKey[0] !== 4 || fromB64url(auth).length !== 16) return false
+  try {
+    crypto.ECDH.convertKey(publicKey, 'prime256v1')
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function pushEndpointHost(endpoint: string): string {
@@ -127,6 +139,7 @@ export async function sendWebPush(subscription: PushSubscriptionKeys, message: P
   status: number
   error?: string
 }> {
+  if (!isAllowedPushEndpoint(subscription.endpoint)) return { ok: false, gone: false, status: 0, error: 'invalid push endpoint' }
   if (!hasVapidKeys()) return { ok: false, gone: false, status: 0, error: 'vapid keys missing' }
   try {
     const body = encryptPayload(subscription, Buffer.from(JSON.stringify(message)))
@@ -139,6 +152,7 @@ export async function sendWebPush(subscription: PushSubscriptionKeys, message: P
         Authorization: vapidAuthorization(subscription.endpoint),
       },
       body,
+      redirect: 'error',
       signal: AbortSignal.timeout(5000),
     })
     if (!res.ok) {

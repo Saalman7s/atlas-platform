@@ -1,13 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useReauthRequest } from '@/app/reauth-provider'
 import Link from 'next/link'
 import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
 import { CalendarDays, Check, ChevronLeft, Clock3, Loader2, RefreshCw, Users, X } from 'lucide-react'
 
 type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
 type RosterMember = { id: string; role: string; user: { id: string; name: string } }
-type Club = { id: string; name: string; lateThresholdMinutes?: number | null; members: RosterMember[] }
+type Club = { id: string; name: string; lateThresholdMinutes?: number | null; canAssignMemberRoles: boolean; members: RosterMember[] }
 type AttendanceRecord = { id: string; membershipId: string; status: AttendanceStatus; lateMinutes: number | null; arrivalTime?: string | null; note: string | null; membership: { user: { name: string } } }
 type Session = { id: string; clubId: string; title: string; sessionDate: string; startTime?: string | null; version?: number; createdAt: string; club: { name: string }; createdBy: { id: string; name: string }; records: AttendanceRecord[] }
 type ApiData = { clubs: Club[]; sessions: Session[]; canCreateClub?: boolean; error?: string }
@@ -22,6 +23,7 @@ const today = () => {
 const faDate = (value: string) => new Date(value).toLocaleDateString('fa-IR', { dateStyle: 'long', timeZone: 'UTC' })
 
 export default function AttendancePage() {
+  const privilegedRequest = useReauthRequest()
   const [clubs, setClubs] = useState<Club[]>([])
   const [sessions, setSessions] = useState<Session[]>([])
   const [clubId, setClubId] = useState('')
@@ -69,7 +71,7 @@ export default function AttendancePage() {
     if (!newClubName.trim()) return
     setCreatingClub(true); setError(''); setNotice('')
     try {
-      const res = await fetch('/api/attendance/clubs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newClubName.trim() }) })
+      const res = await privilegedRequest('/api/attendance/clubs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newClubName.trim() }) })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error((body as { error?: string }).error || 'ایجاد باشگاه انجام نشد.')
       setNotice('باشگاه جدید ایجاد شد.')
@@ -86,7 +88,7 @@ export default function AttendancePage() {
     if (!clubId || !newMemberPhone.trim()) return
     setAddingMember(true); setError(''); setNotice('')
     try {
-      const res = await fetch(`/api/attendance/clubs/${clubId}/members`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: newMemberPhone.trim() }) })
+      const res = await privilegedRequest(`/api/attendance/clubs/${clubId}/members`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: newMemberPhone.trim() }) })
       const body = await res.json().catch(() => ({})) as { error?: string; member?: { user?: { name?: string } } }
       if (!res.ok) throw new Error(body.error || 'افزودن عضو انجام نشد.')
       setNotice(`عضو «${body.member?.user?.name ?? ''}» به باشگاه افزوده شد.`)
@@ -103,7 +105,7 @@ export default function AttendancePage() {
     if (!clubId) return
     setMemberBusy(memberId); setError(''); setNotice('')
     try {
-      const res = await fetch(`/api/attendance/clubs/${clubId}/members/${memberId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }) })
+      const res = await privilegedRequest(`/api/attendance/clubs/${clubId}/members/${memberId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }) })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error((body as { error?: string }).error || 'تغییر نقش انجام نشد.')
       setNotice('نقش عضو تغییر کرد.')
@@ -120,7 +122,7 @@ export default function AttendancePage() {
     if (!clubId || !window.confirm(`حذف «${name}» از باشگاه؟`)) return
     setMemberBusy(memberId); setError(''); setNotice('')
     try {
-      const res = await fetch(`/api/attendance/clubs/${clubId}/members/${memberId}`, { method: 'DELETE' })
+      const res = await privilegedRequest(`/api/attendance/clubs/${clubId}/members/${memberId}`, { method: 'DELETE' })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error((body as { error?: string }).error || 'حذف عضو انجام نشد.')
       setNotice(`عضو «${name}» از باشگاه حذف شد.`)
@@ -132,9 +134,6 @@ export default function AttendancePage() {
     }
   }
 
-  async function loadOverdue() {
-    try { const res = await fetch('/api/attendance/excuse-requests/overdue'); if (res.ok) { const b = await res.json(); setOverdue(b.requests ?? []) } } catch {}
-  }
   async function loadReport() {
     setReportLoading(true)
     try { const params = new URLSearchParams({ months: '3' }); if (clubId) params.set('clubId', clubId); const res = await fetch(`/api/attendance/report?${params}`); if (res.ok) { const b = await res.json(); setReportRows(b.rows ?? []) } } catch {}
@@ -144,9 +143,19 @@ export default function AttendancePage() {
   function printReport() {
     const w = window.open('', '_blank')
     if (!w) return
-    const rows = reportRows.map((r) => `<tr><td>${r.name}</td><td>${r.clubName}</td><td>${r.total}</td><td>${r.present}</td><td>${r.absent}</td><td>${r.late}</td><td>${r.excused}</td><td>${r.rate}%</td></tr>`).join('')
-    w.document.write(`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>گزارش حضور</title><style>body{font-family:sans-serif;padding:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px;text-align:center}th{background:#eee}</style></head><body><h1>گزارش حضور ۳ ماهه</h1><table><thead><tr><th>نام</th><th>باشگاه</th><th>کل</th><th>حاضر</th><th>غایب</th><th>تأخیر</th><th>موجه</th><th>درصد</th></tr></thead><tbody>${rows}</tbody></table><script>window.print()</script></body></html>`)
-    w.document.close()
+    w.opener = null
+    const document = w.document
+    document.write(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>گزارش حضور</title><style>body{font-family:sans-serif;padding:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px;text-align:center}th{background:#eee}</style></head><body><h1>گزارش حضور ۳ ماهه</h1><table><thead><tr><th>نام</th><th>باشگاه</th><th>کل</th><th>حاضر</th><th>غایب</th><th>تأخیر</th><th>موجه</th><th>درصد</th></tr></thead><tbody></tbody></table></body></html>`)
+    document.close()
+    const table = document.querySelector('tbody')
+    if (!table) return
+    for (const row of reportRows) {
+      const target = table.insertRow()
+      for (const value of [row.name, row.clubName, row.total, row.present, row.absent, row.late, row.excused, `${row.rate}%`]) {
+        target.insertCell().textContent = String(value)
+      }
+    }
+    w.print()
   }
 
   async function exportCsv() {
@@ -206,23 +215,47 @@ export default function AttendancePage() {
       navigator.serviceWorker.addEventListener('message', onMsg)
       return () => { window.removeEventListener('online', drain); navigator.serviceWorker.removeEventListener('message', onMsg) }
     }
-    void loadOverdue()
     return () => window.removeEventListener('online', drain)
+  }, [load])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetch('/api/attendance/excuse-requests/overdue', { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return
+        const body = await response.json()
+        if (!controller.signal.aborted) setOverdue(body.requests ?? [])
+      })
+      .catch(() => {})
+    return () => controller.abort()
   }, [])
-  async function loadExcuses(cid: string) {
+
+  async function loadExcuses(cid: string, signal?: AbortSignal) {
     if (!cid) return
     setExcuseLoading(true)
     try {
-      const res = await fetch(`/api/attendance/excuse-requests?clubId=${cid}`)
-      if (res.ok) { const b = await res.json(); setExcuses(b.requests ?? []) }
-    } catch {}
-    finally { setExcuseLoading(false) }
+      const res = await fetch(`/api/attendance/excuse-requests?clubId=${cid}`, { signal })
+      if (res.ok) {
+        const body = await res.json()
+        if (!signal?.aborted) setExcuses(body.requests ?? [])
+      }
+    } catch {} finally {
+      if (!signal?.aborted) setExcuseLoading(false)
+    }
   }
-  useEffect(() => { if (clubId) void loadExcuses(clubId) }, [clubId])
+  useEffect(() => {
+    if (!clubId) return
+    const controller = new AbortController()
+    const task = window.setTimeout(() => { void loadExcuses(clubId, controller.signal) }, 0)
+    return () => {
+      window.clearTimeout(task)
+      controller.abort()
+    }
+  }, [clubId])
 
   async function reviewExcuse(id: string, action: 'approve' | 'reject') {
     try {
-      const res = await fetch(`/api/attendance/excuse-requests/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
+      const res = await privilegedRequest(`/api/attendance/excuse-requests/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
       if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error((b as { error?: string }).error || 'بررسی انجام نشد.') }
       setNotice(action === 'approve' ? 'درخواست عذر تأیید شد.' : 'درخواست عذر رد شد.')
       await loadExcuses(clubId)
@@ -236,7 +269,7 @@ export default function AttendancePage() {
     const ids = [...selectedExcuses]
     if (!ids.length) return
     try {
-      const res = await fetch('/api/attendance/excuse-requests/bulk', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, action }) })
+      const res = await privilegedRequest('/api/attendance/excuse-requests/bulk', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, action }) })
       const b = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error((b as { error?: string }).error || 'بررسی انجام نشد.')
       setNotice(`${b.updated ?? ids.length} درخواست ${action === 'approve' ? 'تأیید' : 'رد'} شد.`)
@@ -252,7 +285,7 @@ export default function AttendancePage() {
     if (!clubId || !excuseMembershipId || !excuseReason.trim()) { setError('باشگاه، عضو و دلیل را وارد کنید.'); return }
     setExcuseSubmitting(true)
     try {
-      const res = await fetch('/api/attendance/excuse-requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clubId, membershipId: excuseMembershipId, reason: excuseReason.trim() }) })
+      const res = await privilegedRequest('/api/attendance/excuse-requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clubId, membershipId: excuseMembershipId, reason: excuseReason.trim() }) })
       if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error((b as { error?: string }).error || 'ثبت درخواست انجام نشد.') }
       setNotice('درخواست عذر ثبت شد.')
       setExcuseReason(''); setExcuseMembershipId('')
@@ -304,7 +337,7 @@ export default function AttendancePage() {
     if (editRoster.some((m) => !editMarks[m.id])) { setError('وضعیت همهٔ اعضا را مشخص کنید.'); return }
     setSavingEdit(true); setError(''); setNotice('')
     try {
-      const res = await fetch(`/api/attendance/sessions/${editing.id}`, {
+      const res = await privilegedRequest(`/api/attendance/sessions/${editing.id}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: editTitle, sessionDate: editDate, startTime: editStartTime || undefined, version: editing.version,
@@ -332,7 +365,7 @@ export default function AttendancePage() {
     }
     setSaving(true); setError(''); setNotice('')
     try {
-      const response = await fetch('/api/attendance', {
+      const response = await privilegedRequest('/api/attendance', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           clubId, title, sessionDate, startTime: startTime || undefined,
@@ -364,7 +397,26 @@ export default function AttendancePage() {
 
       {canCreateClub && <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><label className="min-w-[200px] flex-1 space-y-1 text-sm">نام باشگاه جدید<input value={newClubName} onChange={(e) => setNewClubName(e.target.value)} placeholder="مثلاً باشگاه رشد" className="h-10 w-full rounded-md border bg-background px-3" /></label><Button size="sm" disabled={creatingClub || !newClubName.trim()} onClick={() => void createClub()}>{creatingClub ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}ایجاد باشگاه</Button></CardContent></Card>}
       {club && <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><label className="min-w-[200px] flex-1 space-y-1 text-sm">افزودن عضو به «{club.name}»<input type="tel" dir="ltr" value={newMemberPhone} onChange={(e) => setNewMemberPhone(e.target.value)} placeholder="09123456789" className="h-10 w-full rounded-md border bg-background px-3 text-left" /></label><Button size="sm" disabled={addingMember || !newMemberPhone.trim()} onClick={() => void addMember()}>{addingMember ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}افزودن عضو</Button></CardContent></Card>}
-      {club && <Card><CardContent className="space-y-3 p-4"><h2 className="font-bold">مدیریت اعضای «{club.name}»</h2><ul className="space-y-2">{club.members.map((m) => <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><span className="font-semibold">{m.user.name}</span><div className="flex items-center gap-2"><select aria-label={`نقش ${m.user.name}`} value={m.role} disabled={memberBusy === m.id} onChange={(e) => void changeMemberRole(m.id, e.target.value)} className="h-9 rounded-md border bg-background px-2"><option value="MEMBER">عضو</option><option value="MANAGER">مدیر</option>{(canCreateClub || m.role === 'OWNER') && <option value="OWNER">مالک</option>}</select><Button size="sm" variant="outline" disabled={memberBusy === m.id} onClick={() => void removeMember(m.id, m.user.name)}>{memberBusy === m.id ? <Loader2 className="size-4 animate-spin" /> : 'حذف'}</Button></div></li>)}</ul></CardContent></Card>}
+      {club && <Card><CardContent className="space-y-3 p-4">
+        <h2 className="font-bold">مدیریت اعضای «{club.name}»</h2>
+        <ul className="space-y-2">
+          {club.members.map((member) => <li key={member.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+            <span className="font-semibold">{member.user.name}</span>
+            <div className="flex items-center gap-2">
+              {club.canAssignMemberRoles
+                ? <select aria-label={`نقش ${member.user.name}`} value={member.role} disabled={memberBusy === member.id} onChange={(event) => void changeMemberRole(member.id, event.target.value)} className="h-9 rounded-md border bg-background px-2">
+                    <option value="MEMBER">عضو</option>
+                    <option value="MANAGER">مدیر</option>
+                    {(canCreateClub || member.role === 'OWNER') && <option value="OWNER">مالک</option>}
+                  </select>
+                : <span>{member.role === 'OWNER' ? 'مالک' : member.role === 'MANAGER' ? 'مدیر' : 'عضو'}</span>}
+              {(club.canAssignMemberRoles || member.role === 'MEMBER') && <Button size="sm" variant="outline" disabled={memberBusy === member.id} onClick={() => void removeMember(member.id, member.user.name)}>
+                {memberBusy === member.id ? <Loader2 className="size-4 animate-spin" /> : 'حذف'}
+              </Button>}
+            </div>
+          </li>)}
+        </ul>
+      </CardContent></Card>}
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
       {pendingClubs.length > 0 && <div className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700"><p className="font-bold">باشگاه‌های بدون ثبت امروز:</p><ul className="mt-1 list-disc pr-5">{pendingClubs.map((c) => <li key={c.id}>{c.name}</li>)}</ul></div>}
@@ -375,7 +427,7 @@ export default function AttendancePage() {
           <Card><CardContent className="space-y-4 p-5">
             <h2 className="font-bold">جلسهٔ تازه</h2>
             <div className="grid gap-3 sm:grid-cols-3">
-              <label className="space-y-1 text-sm">باشگاه<select value={clubId} onChange={(event) => { setClubId(event.target.value); setMarks({}); setLateMinutes({}) }} className="h-10 w-full rounded-md border bg-background px-3">{clubs.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <label className="space-y-1 text-sm">باشگاه<select value={clubId} onChange={(event) => { setClubId(event.target.value); setExcuses([]); setSelectedExcuses(new Set()); setMarks({}); setLateMinutes({}) }} className="h-10 w-full rounded-md border bg-background px-3">{clubs.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <label className="space-y-1 text-sm">عنوان جلسه<input required minLength={2} maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
               <label className="space-y-1 text-sm">تاریخ جلسه<input required type="date" value={sessionDate} onChange={(event) => setSessionDate(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>
               <label className="space-y-1 text-sm">ساعت شروع جلسه (اختیاری)<input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3" /></label>

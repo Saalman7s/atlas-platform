@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useReauthRequest } from '@/app/reauth-provider'
+
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
 import { Bell, ChevronLeft, Check, Trash2, Loader2, UserPlus, UserCheck, UserX, MessageSquare, Trophy } from 'lucide-react'
@@ -55,8 +57,10 @@ const typeColor = (type: string) => {
 }
 
 export default function NotificationsPage() {
+  const privilegedRequest = useReauthRequest()
   const [notifs, setNotifs] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
+  const [reload, setReload] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [pushEnabled, setPushEnabled] = useState(false)
   const [pushStatus, setPushStatus] = useState('')
@@ -80,16 +84,11 @@ export default function NotificationsPage() {
     await fetch('/api/push/preferences', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }).catch(() => {})
   }
 
-  const loadPushDevices = async () => {
-    try {
-      const res = await fetch('/api/push/subscribe')
-      if (!res.ok) return
-      const data = await res.json().catch(() => ({}))
-      if (Array.isArray(data?.devices)) setPushDevices(data.devices)
-    } catch {
-      // keep the last known count
-    }
-  }
+  const loadPushDevices = useCallback((signal?: AbortSignal) => fetch('/api/push/subscribe', { signal }).then(async (res) => {
+    if (!res.ok) return
+    const data = await res.json().catch(() => null)
+    if (!signal?.aborted && Array.isArray(data?.devices)) setPushDevices(data.devices)
+  }).catch(() => {}), [])
 
   const urlBase64ToUint8Array = (base64: string) => {
     const padding = '='.repeat((4 - (base64.length % 4)) % 4)
@@ -200,31 +199,29 @@ export default function NotificationsPage() {
     }
   }
 
-  const fetchNotifs = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch('/api/notifications')
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    void fetch('/api/notifications', { signal }).then(async (res) => {
       if (!res.ok) {
         if (res.status === 401) throw new Error('برای دیدن اعلان‌ها باید وارد شوید')
         throw new Error('خطا در دریافت اعلان‌ها')
       }
       const data = await res.json()
-      setNotifs(data.notifications ?? [])
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطا')
-    } finally {
-      setLoading(false)
-    }
-  }
+      if (!signal.aborted) setNotifs(data.notifications ?? [])
+    }).catch((error) => {
+      if (!signal.aborted) setError(error instanceof Error ? error.message : 'خطا')
+    }).finally(() => {
+      if (!signal.aborted) setLoading(false)
+    })
+    return () => controller.abort()
+  }, [reload])
 
   useEffect(() => {
-    fetchNotifs()
-  }, [])
-
-  useEffect(() => {
-    loadPushDevices()
-  }, [])
+    const controller = new AbortController()
+    void loadPushDevices(controller.signal)
+    return () => controller.abort()
+  }, [loadPushDevices])
 
   useEffect(() => {
     fetch('/api/push/jobs').then((r) => r.ok ? r.json() : null).then((d) => { if (d) setPushJobs(d) }).catch(() => {})
@@ -311,7 +308,7 @@ export default function NotificationsPage() {
         <Card>
           <CardContent className="p-6 text-center">
             <p className="text-sm text-red-500 mb-2">{error}</p>
-            <Button size="sm" onClick={fetchNotifs}>تلاش مجدد</Button>
+            <Button size="sm" onClick={() => { setError(null); setLoading(true); setReload((count) => count + 1) }}>تلاش مجدد</Button>
           </CardContent>
         </Card>
       )}
@@ -374,13 +371,12 @@ export default function NotificationsPage() {
             </p>
             <button
               onClick={async () => {
-                const res = await fetch('/api/push/jobs/retry', { method: 'POST' })
-                if (res.ok) {
-                  const d = await res.json().catch(() => ({}))
-                  setPushStatus(`تلاش مجدد: ${d.retried ?? 0} job`)
-                  const r2 = await fetch('/api/push/jobs')
-                  if (r2.ok) setPushJobs(await r2.json())
-                }
+                const res = await privilegedRequest('/api/push/jobs/retry', { method: 'POST' })
+                const data = await res.json().catch(() => ({}))
+                if (!res.ok) return setPushStatus(data.error || 'تلاش دوبارهٔ ارسال انجام نشد.')
+                setPushStatus(`تعداد اعلان‌های آمادهٔ ارسال دوباره ${data.retried ?? 0}`)
+                const jobs = await fetch('/api/push/jobs')
+                if (jobs.ok) setPushJobs(await jobs.json())
               }}
               className="text-xs text-primary hover:underline"
             >

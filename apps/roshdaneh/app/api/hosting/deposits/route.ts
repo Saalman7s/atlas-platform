@@ -8,8 +8,10 @@ import { getSettings } from '@/bonyad/lib/hosting/services/settings-service'
 import { createDeposit, listDeposits, PersonNotFoundError } from '@/bonyad/lib/hosting/services/deposit-service'
 
 export async function GET(req: NextRequest) {
-  const { tenantId } = await getTenantScope()
-  if (!tenantId) return NextResponse.json({ success: true, data: { items: [], total: 0 } })
+  const { user, tenantId } = await getTenantScope()
+  if (!tenantId || !hasModuleAccess(user, Module.DEPOSIT)) {
+    return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
+  }
 
   const event = await getActiveEvent(tenantId)
   if (!event) return NextResponse.json({ success: true, data: { items: [], total: 0 } })

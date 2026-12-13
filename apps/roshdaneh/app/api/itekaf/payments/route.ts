@@ -47,11 +47,6 @@ export async function POST(request: Request) {
   }
   const feeAmountRial = itekafFeeRial(application.user.registrationApplication.clubs)
 
-  const alreadyPaid = await db.paymentTransaction.findFirst({
-    where: { applicationId: application.id, status: 'PAID' }, select: { id: true },
-  })
-  if (alreadyPaid) return NextResponse.json({ error: 'هزینهٔ این ثبت‌نام قبلاً پرداخت شده است.' }, { status: 409 })
-
   const result = await startPayment({
     organizationId: application.organizationId,
     userId: application.userId,

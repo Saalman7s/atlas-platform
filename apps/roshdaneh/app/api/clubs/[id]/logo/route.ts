@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { canManageClub, getViewer } from '@/lib/club-access'
+import { authorizeSocialClub, canManageClub, getViewer } from '@/lib/club-access'
 
 const DATA_URL = /^data:(image\/(?:png|jpe?g|webp|gif));base64,/i
 const MAX_BYTES = 600 * 1024
@@ -11,6 +11,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const { id } = await params
   const club = await db.club.findUnique({ where: { id }, select: { logoData: true, logoMime: true } })
+  if (!authorizeSocialClub(viewer, { id }, { action: 'view', resource: 'social-club' })) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
   if (!club?.logoData || !club.logoMime) return NextResponse.json({ error: 'لوگویی ثبت نشده است.' }, { status: 404 })
 
   return new Response(new Uint8Array(club.logoData), {
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!viewer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id } = await params
-  const club = await db.club.findUnique({ where: { id }, select: { managerId: true } })
+  const club = await db.club.findUnique({ where: { id }, select: { id: true, managerId: true } })
   if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
   if (!canManageClub(viewer, club)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
 

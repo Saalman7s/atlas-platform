@@ -1,6 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useDeferredValue, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useDebounce } from '@/hooks/use-debounce'
+import { useReauthRequest } from '@/app/reauth-provider'
 import Link from 'next/link'
 import { Card, CardContent, Button, Input } from '@atlas/ui'
 import { Users, ChevronLeft, Search, CheckCircle, XCircle, Ban, Trash2, Eye, Loader2, Shield } from 'lucide-react'
@@ -22,53 +25,49 @@ interface AdminUser {
 }
 
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState<AdminUser[]>([])
-  const [loading, setLoading] = useState(true)
+  const privilegedRequest = useReauthRequest()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const [selected, setSelected] = useState<AdminUser | null>(null)
-  const [detailOpen, setDetailOpen] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const searchTerm = useDebounce(search.trim(), 250)
+  const query = useQuery<{ users: AdminUser[]; viewerCanAssignAdmin: boolean }>({
+    queryKey: ['admin-users', statusFilter, searchTerm],
+    placeholderData: (data) => data,
+    queryFn: async ({ signal }): Promise<{ users: AdminUser[]; viewerCanAssignAdmin: boolean }> => {
+      const params = new URLSearchParams({ ...(statusFilter ? { status: statusFilter } : {}), ...(searchTerm ? { search: searchTerm } : {}) })
+      const response = await fetch(`/api/admin/users?${params}`, { signal })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error ?? 'دریافت کاربران انجام نشد.')
+      return data
+    },
+    retry: false,
+  })
+  const users = useDeferredValue(query.data?.users)
+  const selected = users?.find(({ id }) => id === selectedId)
+  const roleOptions = query.data?.viewerCanAssignAdmin ? ['personal', 'guide', 'coach', 'admin'] : ['personal', 'guide', 'coach']
+  const roleNames: Record<string, string> = { personal: 'کاربر', guide: 'راهنما', coach: 'مربی', admin: 'مدیر' }
 
-  const load = async () => {
-    setLoading(true)
-    const params = new URLSearchParams()
-    if (statusFilter) params.set('status', statusFilter)
-    if (search) params.set('search', search)
-    const res = await fetch(`/api/admin/users?${params}`)
-    const d = await res.json()
-    setUsers(d.users ?? [])
-    setLoading(false)
+  const change = async (id: string, data?: Record<string, string>) => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const response = await privilegedRequest(data ? '/api/admin/users' : `/api/admin/users?id=${encodeURIComponent(id)}`, {
+        method: data ? 'PATCH' : 'DELETE', headers: { 'Content-Type': 'application/json' },
+        ...(data ? { body: JSON.stringify({ id, ...data }) } : {}),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.error ?? 'ثبت تغییرات انجام نشد.')
+      await query.refetch()
+    } catch (issue) {
+      setError(issue instanceof Error ? issue.message : 'ثبت تغییرات انجام نشد.')
+    } finally { setBusy(false) }
   }
-
-  useEffect(() => { load() }, [statusFilter])
-
-  const updateStatus = async (id: string, approvalStatus: string) => {
-    await fetch('/api/admin/users', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, approvalStatus }),
-    })
-    load()
-  }
-
-  const toggleBlock = async (u: AdminUser) => {
-    await fetch('/api/admin/users', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: u.id, accountStatus: u.accountStatus === 'blocked' ? 'active' : 'blocked' }),
-    })
-    load()
-  }
-
-  const deleteUser = async (id: string) => {
-    if (!confirm('حذف شود؟')) return
-    await fetch(`/api/admin/users?id=${id}`, { method: 'DELETE' })
-    load()
-  }
-
-  const filtered = users.filter((u) =>
-    !search || u.username.includes(search) || (u.displayName ?? '').includes(search) || u.email.includes(search),
-  )
+  const updateStatus = (id: string, approvalStatus: string) => change(id, { approvalStatus })
+  const toggleBlock = (account: AdminUser) => change(account.id, { accountStatus: account.accountStatus === 'active' ? 'blocked' : 'active' })
+  const deleteUser = (id: string) => { if (confirm('حذف شود؟')) void change(id) }
 
   const statusLabel = (s: string) => {
     if (s === 'approved') return 'تأیید شده'
@@ -101,13 +100,14 @@ export default function AdminUsersPage() {
           <option value="approved">تأیید شده</option>
           <option value="rejected">رد شده</option>
         </select>
-        <Button size="sm" onClick={load}>جستجو</Button>
+        <Button size="sm" onClick={() => void query.refetch()}>جستجو</Button>
       </div>
 
-      {loading && <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>}
+      {(error || query.error) && <p role="alert" className="text-sm text-destructive">{error || query.error?.message}</p>}
+      {query.isPending && <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>}
 
       <div className="space-y-2">
-        {filtered.map((u) => (
+        {(users ?? []).map((u) => (
           <Card key={u.id} className={u.accountStatus === 'blocked' ? 'opacity-60' : ''}>
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
@@ -121,7 +121,7 @@ export default function AdminUsersPage() {
                   <p className="text-xs text-muted-foreground mt-1">{u.username} · {u.email} · {u.role}</p>
                 </div>
                 <div className="flex gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => { setSelected(u); setDetailOpen(true) }}><Eye className="h-4 w-4" /></Button>
+                  <Button size="sm" variant="ghost" aria-label={`جزئیات ${u.displayName ?? u.username}`} onClick={() => setSelectedId(u.id)}><Eye className="h-4 w-4" /></Button>
                   {u.approvalStatus !== 'approved' && (
                     <Button size="sm" variant="ghost" onClick={() => updateStatus(u.id, 'approved')}><CheckCircle className="h-4 w-4 text-emerald-500" /></Button>
                   )}
@@ -137,8 +137,8 @@ export default function AdminUsersPage() {
         ))}
       </div>
 
-      {detailOpen && selected && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDetailOpen(false)}>
+      {selected && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setSelectedId(null)}>
           <Card className="max-w-lg w-full max-h-[80vh] overflow-auto" onClick={(e: any) => e.stopPropagation()}>
             <CardContent className="p-6 space-y-3">
               <h2 className="text-lg font-bold">{selected.displayName ?? selected.username}</h2>
@@ -158,10 +158,17 @@ export default function AdminUsersPage() {
                   <pre className="text-xs bg-muted p-3 rounded-lg overflow-auto">{JSON.stringify(selected.profileData, null, 2)}</pre>
                 </div>
               )}
+              {!selected.isSuperuser && (selected.role !== 'admin' || query.data?.viewerCanAssignAdmin) && <label className="block text-sm">
+                نقش کاربر
+                <select aria-label="نقش کاربر" value={selected.role} disabled={busy} onChange={(event) => void change(selected.id, { role: event.target.value })} className="ms-2 rounded-md border bg-background p-2">
+                  {roleOptions.map((role) => <option key={role} value={role}>{roleNames[role]}</option>)}
+                </select>
+              </label>}
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               <div className="flex gap-2 pt-3">
-                <Button size="sm" onClick={() => { updateStatus(selected.id, 'approved'); setDetailOpen(false) }}>تأیید</Button>
-                <Button size="sm" variant="outline" onClick={() => { updateStatus(selected.id, 'rejected'); setDetailOpen(false) }}>رد</Button>
-                <Button size="sm" variant="outline" onClick={() => setDetailOpen(false)}>بستن</Button>
+                <Button size="sm" disabled={busy} onClick={() => void updateStatus(selected.id, 'approved')}>تأیید</Button>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => void updateStatus(selected.id, 'rejected')}>رد</Button>
+                <Button size="sm" variant="outline" onClick={() => setSelectedId(null)}>بستن</Button>
               </div>
             </CardContent>
           </Card>

@@ -1,7 +1,6 @@
-import { getClubScope } from '@/bonyad/lib/clubs/access'
+import { attendanceReportView, clubAccessWhere, getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
-import { isOrgAdmin } from '@/bonyad/lib/permissions'
 
 export async function GET(request: Request) {
   const scope = await getClubScope()
@@ -16,10 +15,7 @@ export async function GET(request: Request) {
 
   const clubs = await db.growthClub.findMany({
     where: {
-      organizationId: scope.organizationId,
-      ...(isOrgAdmin(scope.role) ? {} : {
-        members: { some: { userId: scope.userId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } } },
-      }),
+      ...clubAccessWhere(scope, attendanceReportView),
       ...(clubId ? { id: clubId } : {}),
     },
     select: { id: true, name: true },

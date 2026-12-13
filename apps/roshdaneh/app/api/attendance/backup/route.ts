@@ -1,19 +1,20 @@
-import { getClubScope } from '@/bonyad/lib/clubs/access'
+import { auditFoundation, beginFoundationChange } from '@/lib/governance/foundation-admin'
+import { governanceResponse } from '@/lib/governance/errors'
+import { backupExport, backupRestore, canAccessOrganization, getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
-import { isOrgAdmin } from '@/bonyad/lib/permissions'
-import { mkdir, writeFile, readdir, stat, unlink } from 'node:fs/promises'
+import { authorizeAttendanceCron } from '@/lib/cron-auth'
+import { randomUUID } from 'node:crypto'
+import { mkdir, open, opendir, rename, stat, unlink } from 'node:fs/promises'
 import path from 'node:path'
 
 export async function GET(request?: Request) {
   const req = request ?? new Request('http://localhost/api/attendance/backup')
-  const secret = process.env.CRON_SECRET ?? ''
-  const cronHeader = req.headers.get('x-cron-secret') ?? ''
-  const isCron = !!secret && cronHeader === secret
+  const isCron = authorizeAttendanceCron(req, backupExport)
 
   if (isCron) {
-    const backupDir = process.env.BACKUP_DIR || path.join(process.cwd(), 'backups')
-    await mkdir(backupDir, { recursive: true })
+    const backupDir = process.env.BACKUP_DIR || 'backups'
+    await mkdir(backupDir, { recursive: true, mode: 0o700 })
     const orgs = await db.organization.findMany({ select: { id: true } })
     const files: string[] = []
     for (const o of orgs) {
@@ -22,26 +23,40 @@ export async function GET(request?: Request) {
         db.growthClubAttendanceSession.findMany({ where: { organizationId: o.id }, include: { records: true } }),
       ])
       const payload = { organizationId: o.id, exportedAt: new Date().toISOString(), clubs, sessions }
-      const file = path.join(backupDir, `backup-${o.id}-${Date.now()}.json`)
-      await writeFile(file, JSON.stringify(payload), 'utf8')
-      files.push(file)
+      const file = path.join(backupDir, `backup-${encodeURIComponent(o.id)}-${Date.now()}-${randomUUID()}.json`)
+      const temporaryFile = `${file}.tmp`
+      const handle = await open(temporaryFile, 'wx', 0o600)
+      try {
+        try {
+          await handle.writeFile(JSON.stringify(payload), 'utf8')
+        } finally {
+          await handle.close()
+        }
+        await rename(temporaryFile, file)
+      } catch (error) {
+        await unlink(temporaryFile).catch(() => {})
+        throw error
+      }
+      files.push(path.resolve(file))
     }
 
     // Clean up backup files older than 30 days.
-    const entries = await readdir(backupDir).catch(() => [])
+    const entries = await opendir(backupDir).catch(() => null)
     const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
-    for (const name of entries) {
-      if (!name.startsWith('backup-') || !name.endsWith('.json')) continue
-      const full = path.join(backupDir, name)
-      const info = await stat(full).catch(() => null)
-      if (info && info.mtimeMs < cutoff) await unlink(full).catch(() => {})
+    if (entries) {
+      for await (const entry of entries) {
+        if (!entry.isFile() || !entry.name.startsWith('backup-') || !entry.name.endsWith('.json')) continue
+        const full = path.join(backupDir, entry.name)
+        const info = await stat(full).catch(() => null)
+        if (info && info.mtimeMs < cutoff) await unlink(full).catch(() => {})
+      }
     }
 
     return NextResponse.json({ mode: 'cron', exportedAt: new Date().toISOString(), organizations: orgs.length, files })
   }
 
   const scope = await getClubScope()
-  if (!scope || !isOrgAdmin(scope.role)) {
+  if (!scope || !canAccessOrganization(scope, backupExport)) {
     return NextResponse.json({ error: 'فقط مدیر سازمان می‌تواند پشتیبان بگیرد.' }, { status: 403 })
   }
   const sessions = await db.growthClubAttendanceSession.findMany({
@@ -49,31 +64,41 @@ export async function GET(request?: Request) {
     include: { records: true },
   })
   const clubs = await db.growthClub.findMany({ where: { organizationId: scope.organizationId } })
-  return NextResponse.json({ organizationId: scope.organizationId, exportedAt: new Date().toISOString(), clubs, sessions })
+  return NextResponse.json(
+    { organizationId: scope.organizationId, exportedAt: new Date().toISOString(), clubs, sessions },
+    { headers: { 'Cache-Control': 'private, no-store' } },
+  )
 }
 
 export async function POST(request: Request) {
-  const secret = process.env.CRON_SECRET ?? ''
-  const cronHeader = request.headers.get('x-cron-secret') ?? ''
-  const isCron = !!secret && cronHeader === secret
+  const isCron = authorizeAttendanceCron(request, backupRestore)
 
-  let body: { organizationId?: string; clubs?: any[]; sessions?: any[] }
+  let body: { organizationId?: string; clubs?: any[]; sessions?: any[]; reauthPassword?: unknown }
   try {
     body = await request.json()
   } catch {
     return NextResponse.json({ error: 'بدنهٔ درخواست JSON نیست.' }, { status: 400 })
   }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'بدنهٔ بازیابی باید یک شیء JSON باشد.' }, { status: 400 })
+  }
 
   let orgId: string | null = null
+  let confirm: Awaited<ReturnType<typeof beginFoundationChange>> | undefined
   if (isCron) {
     orgId = typeof body.organizationId === 'string' ? body.organizationId : null
     if (!orgId) return NextResponse.json({ error: 'organizationId لازم است.' }, { status: 400 })
   } else {
     const scope = await getClubScope()
-    if (!scope || !isOrgAdmin(scope.role)) {
+    if (!scope || !canAccessOrganization(scope, backupRestore)) {
       return NextResponse.json({ error: 'فقط مدیر سازمان می‌تواند بازیابی کند.' }, { status: 403 })
     }
     orgId = scope.organizationId
+    try {
+      confirm = await beginFoundationChange(scope.userId, orgId, body.reauthPassword, backupRestore)
+    } catch (error) {
+      return governanceResponse(error) ?? NextResponse.json({ error: 'بررسی دسترسی بازیابی انجام نشد.' }, { status: 503 })
+    }
   }
 
   const org = await db.organization.findUnique({ where: { id: orgId }, select: { id: true } })
@@ -151,6 +176,7 @@ export async function POST(request: Request) {
 
   try {
     await db.$transaction(async (tx) => {
+      const actor = await confirm?.(tx)
       for (const c of clubs) {
         const { id: clubId, organizationId: _o, ...rest } = c
         const clubData: Record<string, any> = {}
@@ -158,7 +184,7 @@ export async function POST(request: Request) {
           if (!CLUB_RELATION_FIELDS.has(k)) clubData[k] = v
         }
         await tx.growthClub.upsert({
-          where: { id: clubId },
+          where: { id: clubId, organizationId: orgId },
           update: { ...clubData, organizationId: orgId } as any,
           create: { id: clubId, ...clubData, organizationId: orgId } as any,
         })
@@ -172,7 +198,7 @@ export async function POST(request: Request) {
           if (!SESSION_RELATION_FIELDS.has(k)) sessionData[k] = v
         }
         await tx.growthClubAttendanceSession.upsert({
-          where: { id: sessionId },
+          where: { id: sessionId, organizationId: orgId },
           update: { ...sessionData, organizationId: orgId, clubId: s.clubId } as any,
           create: { id: sessionId, ...sessionData, organizationId: orgId, clubId: s.clubId } as any,
         })
@@ -184,16 +210,22 @@ export async function POST(request: Request) {
             if (!RECORD_RELATION_FIELDS.has(k)) recordData[k] = v
           }
           await tx.growthClubAttendanceRecord.upsert({
-            where: { id: recordId },
+            where: { id: recordId, sessionId },
             update: { ...recordData, sessionId } as any,
             create: { id: recordId, ...recordData, sessionId } as any,
           })
           recordCount++
         }
       }
-    })
-  } catch (e) {
-    return NextResponse.json({ error: 'بازیابی ناموفق بود.', details: String(e) }, { status: 500 })
+      if (actor) await auditFoundation(tx, actor, actor.organizationId, 'ATTENDANCE_BACKUP_RESTORE', { clubCount, sessionCount, recordCount })
+    }, { isolationLevel: 'Serializable' })
+  } catch (error) {
+    const denied = governanceResponse(error)
+    if (denied) return denied
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
+      return NextResponse.json({ error: 'شناسه‌های پشتیبان با داده‌های موجود تداخل دارند.' }, { status: 409 })
+    }
+    return NextResponse.json({ error: 'بازیابی ناموفق بود.' }, { status: 500 })
   }
 
   return NextResponse.json({ mode: isCron ? 'cron' : 'admin', organizationId: orgId, restored: { clubs: clubCount, sessions: sessionCount, records: recordCount } })

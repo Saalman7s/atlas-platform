@@ -5,7 +5,7 @@
  * ایمنی:
  *  – compare-and-set روی `status`؛ callback تکراری یا هم‌زمان فقط `ALREADY_PAID` می‌بیند.
  *  – مبلغ تاییدشدهٔ درگاه باید با مبلغ سفارش برابر باشد، وگرنه PAID نمی‌شود.
- *  – code خطای یکتایی `refNumber` (callback دوباره برای همان پرداخت) نتیجه را خراب نمی‌کند.
+ *  – یکتایی `refNumber` از ثبت یک رسید برای دو تراکنش جلوگیری می‌کند.
  */
 import { db, Prisma } from '@/bonyad/lib/db'
 
@@ -19,14 +19,19 @@ export type FinalizeOutcome =
   | 'ALREADY_PAID'
   | 'FAILED'
   | 'AMOUNT_MISMATCH'
+  | 'AMOUNT_UNAVAILABLE'
+  | 'REFERENCE_CONFLICT'
   | 'IGNORED'
 
 /** compare-and-set helper: only PENDING/FAILED rows can move to a terminal state. */
-async function markFailed(trackId: string, gatewayStatus: number | null): Promise<void> {
-  await db.paymentTransaction.updateMany({
+async function markFailed(trackId: string, gatewayStatus: number | null): Promise<FinalizeOutcome> {
+  const updated = await db.paymentTransaction.updateMany({
     where: { trackId, status: { in: PROCESSABLE } },
     data: { status: 'FAILED', gatewayStatus },
   })
+  if (updated.count) return 'FAILED'
+  const current = await db.paymentTransaction.findUnique({ where: { trackId }, select: { status: true } })
+  return current?.status === 'PAID' ? 'ALREADY_PAID' : 'IGNORED'
 }
 
 export interface FinalizePaymentInput {
@@ -36,7 +41,7 @@ export interface FinalizePaymentInput {
   refNumber?: string
   cardNumber?: string
   gatewayStatus?: number | null
-  /** مبلغ تاییدشدهٔ درگاه (ریال)؛ اگر بیاید و برابر نباشد، پرداخت پذیرفته نمی‌شود. */
+  /** مبلغ تأییدشدهٔ درگاه به ریال، لازم برای ثبت وضعیت پرداخت‌شده. */
   verifiedAmountRial?: number
 }
 
@@ -55,13 +60,14 @@ export async function finalizePaymentTransaction(input: FinalizePaymentInput): P
   if (current.status === 'PAID') return 'ALREADY_PAID'
 
   if (!paid) {
-    await markFailed(trackId, gatewayStatus ?? null)
-    return 'FAILED'
+    return markFailed(trackId, gatewayStatus ?? null)
   }
 
-  if (input.verifiedAmountRial != null && input.verifiedAmountRial !== current.amountRial) {
+  if (input.verifiedAmountRial === undefined || !Number.isSafeInteger(input.verifiedAmountRial)) return 'AMOUNT_UNAVAILABLE'
+  if (input.verifiedAmountRial !== current.amountRial) {
     // پول با مبلغ دیگری تایید شد — پرداخت را PAID نکن؛ بررسی دستی لازم است.
-    await markFailed(trackId, gatewayStatus ?? null)
+    const outcome = await markFailed(trackId, gatewayStatus ?? null)
+    if (outcome !== 'FAILED') return outcome
     console.error(
       `[payments] amount mismatch trackId=${trackId}: expected ${current.amountRial}, verified ${input.verifiedAmountRial}`,
     )
@@ -82,9 +88,9 @@ export async function finalizePaymentTransaction(input: FinalizePaymentInput): P
     if (updated.count > 0) return 'PAID'
   } catch (error) {
     if (!isUniqueViolation(error)) throw error
-    // همان refNumber قبلاً روی ردیف دیگری ثبت شده — تایید دوبارهٔ callback است.
     console.warn(`[payments] duplicate refNumber for trackId=${trackId}`)
-    return 'ALREADY_PAID'
+    const after = await db.paymentTransaction.findUnique({ where: { trackId }, select: { status: true } })
+    return after?.status === 'PAID' ? 'ALREADY_PAID' : 'REFERENCE_CONFLICT'
   }
 
   const after = await db.paymentTransaction.findUnique({ where: { trackId }, select: { status: true } })
