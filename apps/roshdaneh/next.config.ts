@@ -48,6 +48,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ['127.0.0.1', 'localhost', '192.168.*.*', '10.*.*.*', '172.*.*.*'],
  output: 'standalone',
  outputFileTracingRoot: resolve(currentDir, '../..'),
+ outputFileTracingExcludes: { '/**': ['./backups/**/*'] },
  // Next's file tracer misses the generated Prisma client (it lives outside
  // this app's own directory tree, in the monorepo-root node_modules, and
  // its real entrypoint isn't reachable via static analysis) — force-include

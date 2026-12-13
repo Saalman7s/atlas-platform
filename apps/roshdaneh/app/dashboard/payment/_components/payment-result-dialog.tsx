@@ -1,24 +1,22 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, KeenIcon } from '@atlas/ui'
-import { getPaymentStatusMessage, parseGatewayStatusCode, parsePaymentResult } from '@/bonyad/lib/payments/status'
+import { getPaymentStatusMessage, parseGatewayStatusCode, parsePaymentResult, type PaymentResult } from '@/bonyad/lib/payments/status'
 
 export function PaymentResultDialog() {
-  const router = useRouter()
   const searchParams = useSearchParams()
   const result = parsePaymentResult(searchParams.get('result'))
   const code = parseGatewayStatusCode(searchParams.get('code'))
+  if (!result) return null
+  return <PaymentResultContent key={`${result}:${code}`} result={result} code={code} />
+}
 
+function PaymentResultContent({ result, code }: { result: PaymentResult; code: number | null }) {
+  const router = useRouter()
   const [dismissed, setDismissed] = useState(false)
-
-  // وقتی پارامتر result از آدرس پاک شد (بستن)، dialog را هم ببند.
-  useEffect(() => {
-    setDismissed(false)
-  }, [result, code])
-
-  if (!result || dismissed) return null
+  if (dismissed) return null
 
   const succeeded = result === 'success'
   const pending = result === 'pending'
@@ -52,10 +50,10 @@ export function PaymentResultDialog() {
               {succeeded
                 ? 'پرداخت شما با موفقیت تأیید شد. سوابق پرداخت را در این صفحه می‌بینید.'
                 : pending
-                  ? 'پاسخ درگاه هنوز قطعی نشده است. سوابق پرداخت را کمی بعد تازه‌سازی کنید؛ در صورت کسر وجه، طی ۷۲ ساعت بازمی‌گردد.'
+                  ? 'پاسخ درگاه هنوز قطعی نشده است. وضعیت را در سوابق پرداخت بررسی کنید.'
                   : reason
-                    ? `${reason}. اگر مبلغی کسر شده باشد، طی ۷۲ ساعت به‌صورت خودکار بازمی‌گردد. می‌توانید دوباره تلاش کنید.`
-                    : 'پرداخت انجام نشد و مبلغی از حساب شما کسر نشده است. اگر مبلغ کسر شده باشد، طی ۷۲ ساعت به‌صورت خودکار بازمی‌گردد.'}
+                    ? `${reason}. اگر مبلغی کسر شده است، شمارهٔ پیگیری بانک را برای بررسی نزد خود نگه دارید.`
+                    : 'پرداخت در سامانه تأیید نشد. اگر مبلغی کسر شده است، شمارهٔ پیگیری بانک را برای بررسی نزد خود نگه دارید.'}
             </p>
           </div>
         </DialogBody>

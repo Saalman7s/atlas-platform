@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { db } from '@/bonyad/lib/db'
@@ -60,6 +60,16 @@ describe('backup endpoint', () => {
     const body = await res.json()
     expect(body.mode).toBe('cron')
     expect(Array.isArray(body.files)).toBe(true)
+    const snapshot = (body.files as string[]).find((file) => file.startsWith(join(backupDir!, `backup-${orgId}-`)))
+    expect(snapshot).toBeDefined()
+    expect((await stat(snapshot!)).mode & 0o777).toBe(0o600)
+    expect((await readdir(backupDir!)).some((file) => file.endsWith('.tmp'))).toBe(false)
     delete process.env.CRON_SECRET
+  })
+
+  it('ورودی JSON بدون ساختار بازیابی را رد می‌کند', async () => {
+    const { POST } = await import('../app/api/attendance/backup/route')
+    const request = new Request('http://localhost/api/attendance/backup', { method: 'POST', body: 'null' })
+    expect((await POST(request)).status).toBe(400)
   })
 })

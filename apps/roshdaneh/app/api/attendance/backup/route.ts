@@ -2,7 +2,8 @@ import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
 import { isOrgAdmin } from '@/bonyad/lib/permissions'
-import { mkdir, writeFile, readdir, stat, unlink } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, open, opendir, rename, stat, unlink } from 'node:fs/promises'
 import path from 'node:path'
 
 export async function GET(request?: Request) {
@@ -12,8 +13,8 @@ export async function GET(request?: Request) {
   const isCron = !!secret && cronHeader === secret
 
   if (isCron) {
-    const backupDir = process.env.BACKUP_DIR || path.join(process.cwd(), 'backups')
-    await mkdir(backupDir, { recursive: true })
+    const backupDir = process.env.BACKUP_DIR || 'backups'
+    await mkdir(backupDir, { recursive: true, mode: 0o700 })
     const orgs = await db.organization.findMany({ select: { id: true } })
     const files: string[] = []
     for (const o of orgs) {
@@ -22,19 +23,33 @@ export async function GET(request?: Request) {
         db.growthClubAttendanceSession.findMany({ where: { organizationId: o.id }, include: { records: true } }),
       ])
       const payload = { organizationId: o.id, exportedAt: new Date().toISOString(), clubs, sessions }
-      const file = path.join(backupDir, `backup-${o.id}-${Date.now()}.json`)
-      await writeFile(file, JSON.stringify(payload), 'utf8')
-      files.push(file)
+      const file = path.join(backupDir, `backup-${encodeURIComponent(o.id)}-${Date.now()}-${randomUUID()}.json`)
+      const temporaryFile = `${file}.tmp`
+      const handle = await open(temporaryFile, 'wx', 0o600)
+      try {
+        try {
+          await handle.writeFile(JSON.stringify(payload), 'utf8')
+        } finally {
+          await handle.close()
+        }
+        await rename(temporaryFile, file)
+      } catch (error) {
+        await unlink(temporaryFile).catch(() => {})
+        throw error
+      }
+      files.push(path.resolve(file))
     }
 
     // Clean up backup files older than 30 days.
-    const entries = await readdir(backupDir).catch(() => [])
+    const entries = await opendir(backupDir).catch(() => null)
     const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
-    for (const name of entries) {
-      if (!name.startsWith('backup-') || !name.endsWith('.json')) continue
-      const full = path.join(backupDir, name)
-      const info = await stat(full).catch(() => null)
-      if (info && info.mtimeMs < cutoff) await unlink(full).catch(() => {})
+    if (entries) {
+      for await (const entry of entries) {
+        if (!entry.isFile() || !entry.name.startsWith('backup-') || !entry.name.endsWith('.json')) continue
+        const full = path.join(backupDir, entry.name)
+        const info = await stat(full).catch(() => null)
+        if (info && info.mtimeMs < cutoff) await unlink(full).catch(() => {})
+      }
     }
 
     return NextResponse.json({ mode: 'cron', exportedAt: new Date().toISOString(), organizations: orgs.length, files })
@@ -49,7 +64,10 @@ export async function GET(request?: Request) {
     include: { records: true },
   })
   const clubs = await db.growthClub.findMany({ where: { organizationId: scope.organizationId } })
-  return NextResponse.json({ organizationId: scope.organizationId, exportedAt: new Date().toISOString(), clubs, sessions })
+  return NextResponse.json(
+    { organizationId: scope.organizationId, exportedAt: new Date().toISOString(), clubs, sessions },
+    { headers: { 'Cache-Control': 'private, no-store' } },
+  )
 }
 
 export async function POST(request: Request) {
@@ -62,6 +80,9 @@ export async function POST(request: Request) {
     body = await request.json()
   } catch {
     return NextResponse.json({ error: 'بدنهٔ درخواست JSON نیست.' }, { status: 400 })
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'بدنهٔ بازیابی باید یک شیء JSON باشد.' }, { status: 400 })
   }
 
   let orgId: string | null = null
