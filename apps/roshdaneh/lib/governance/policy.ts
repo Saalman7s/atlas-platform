@@ -2,7 +2,8 @@ export type Action = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'reject
 export type Resource = 'organization' | 'club-directory' | 'club' | 'subdivision' | 'subdivision-roster' | 'club-membership'
   | 'club-member-role' | 'club-owner-role' | 'attendance-list' | 'attendance' | 'attendance-excuse' | 'attendance-audit'
   | 'attendance-job' | 'attendance-retention' | 'attendance-backup' | 'attendance-notification' | 'registration-document'
-  | 'guardian-attendance' | 'personal-attendance' | 'profile' | 'report' | 'program' | 'social-club' | 'social-club-roster'
+  | 'guardian-attendance' | 'guardian-summary' | 'guardian-schedule' | 'guardian-report'
+  | 'guardian-announcement' | 'guardian-notification' | 'guardian-links' | 'personal-attendance' | 'profile' | 'report' | 'program' | 'social-club' | 'social-club-roster'
   | 'registration-review' | 'organization-privilege' | 'social-administration'
 
 export type ScopeSegment = {
@@ -28,7 +29,8 @@ export const platformScope: Scope = []
 export const organizationScope = (id: string): Scope => [{ kind: 'organization', id }]
 export const clubScope = (organizationId: string, id: string): Scope => [...organizationScope(organizationId), { kind: 'club', id }]
 export const attendanceListScope = (organizationId: string, id: string): Scope => [...organizationScope(organizationId), { kind: 'attendance-list', id }]
-export const memberScope = (childId: string): Scope => [{ kind: 'member', id: childId }]
+export const memberScope = (userId: string): Scope => [{ kind: 'member', id: userId }]
+export const organizationMemberScope = (organizationId: string, userId: string): Scope => [...organizationScope(organizationId), ...memberScope(userId)]
 export const socialClubScope = (id: string): Scope => [{ kind: 'social-club', id }]
 
 function contains(parent: Scope, child: Scope): boolean {

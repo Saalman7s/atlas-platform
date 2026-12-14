@@ -1,62 +1,21 @@
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { db as roshdanehDb } from '@/lib/db'
 import { NextResponse } from 'next/server'
-import { visibleChildren } from '@/lib/governance/guardian'
+import { guardianDashboard } from '@/lib/guardians/dashboard'
 
-export async function GET() {
+const respond = (data: unknown, status = 200) =>
+  NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
+
+export async function GET(request: Request) {
   const session = await getServerSession(authOptions)
-  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!session?.user?.id) return respond({ error: 'ورود به حساب کاربری لازم است.' }, 401)
 
+  const childId = new URL(request.url).searchParams.get('childId')
+  if (childId !== null && (!childId.length || childId.length > 100)) return respond({ error: 'شناسهٔ فرزند معتبر نیست.' }, 422)
   try {
-    const children = await visibleChildren(session.user.id)
-    const mappedIdentities = await roshdanehDb.userIdentityMap.findMany({
-      where: { roshdanehUserId: { in: children.map(({ id }) => id) } },
-      select: { roshdanehUserId: true, bonyadUserId: true },
-    })
-
-    const bonyadDb = (await import('@/bonyad/lib/db')).db
-    const result: Array<{ child: { id: string; name: string }; sessions: any[] }> = []
-
-    for (const child of children) {
-      const bonyadIds = mappedIdentities.filter((item) => item.roshdanehUserId === child.id).map((item) => item.bonyadUserId)
-      const memberships = await bonyadDb.growthClubMember.findMany({
-        where: { userId: { in: bonyadIds }, user: { isActive: true }, status: 'ACTIVE', club: { organization: { active: true } } },
-        select: { id: true, clubId: true, club: { select: { organizationId: true } } },
-      })
-      const records = await bonyadDb.growthClubAttendanceRecord.findMany({
-        where: { OR: memberships.map(({ id, clubId, club }) => ({
-          membershipId: id, session: { archivedAt: null, clubId, organizationId: club.organizationId },
-        })) },
-        orderBy: { createdAt: 'desc' },
-        take: 50,
-        select: {
-          id: true,
-          status: true,
-          lateMinutes: true,
-          note: true,
-          createdAt: true,
-          session: { select: { id: true, title: true, sessionDate: true, club: { select: { name: true } } } },
-        },
-      })
-
-      const sessions = records.map((r) => ({
-        id: r.id,
-        status: r.status,
-        lateMinutes: r.lateMinutes,
-        note: r.note,
-        createdAt: r.createdAt,
-        sessionTitle: r.session.title,
-        sessionDate: r.session.sessionDate,
-        clubName: r.session.club.name,
-      }))
-
-      result.push({ child: { id: child.id, name: child.displayName ?? child.username }, sessions })
-    }
-
-    return NextResponse.json({ children: result }, { headers: { 'Cache-Control': 'private, no-store' } })
+    return respond({ children: await guardianDashboard(session.user.id, childId ?? undefined) })
   } catch (error) {
-    console.error('[attendance] children fetch failed', error instanceof Error ? error.message : error)
-    return NextResponse.json({ error: 'unavailable' }, { status: 503 })
+    console.error('[attendance] guardian dashboard failed', error instanceof Error ? error.name : 'unknown')
+    return respond({ error: 'داشبورد سرپرست موقتاً در دسترس نیست.' }, 503)
   }
 }

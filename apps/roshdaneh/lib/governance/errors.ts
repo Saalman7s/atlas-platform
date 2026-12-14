@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
 
 const errors = {
+  GUARDIAN_LINK_NOT_FOUND: [404, 'پیوند یا حساب فعال در این مجموعه پیدا نشد.'],
+  GUARDIAN_LINK_CONFLICT: [409, 'پیوند دیگری وجود دارد یا وضعیت پیوند تغییر کرده است.'],
+  GUARDIAN_L2_REQUIRED: [422, 'حساب سرپرست باید احراز هویت سطح دو را تکمیل کند.'],
+  GUARDIAN_INVALID_WINDOW: [422, 'تاریخ انقضای پیوند باید در آینده باشد.'],
   ATTENDANCE_LIST_NOT_FOUND: [404, 'فهرست، جلسه یا عضو در دسترس نیست.'],
   ATTENDANCE_LIST_ARCHIVED: [409, 'این فهرست یا جلسه بایگانی شده است.'],
   ATTENDANCE_LIST_EMPTY: [422, 'فهرست در حال حاضر عضو فعال ندارد.'],

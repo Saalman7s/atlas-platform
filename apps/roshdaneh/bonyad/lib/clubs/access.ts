@@ -29,6 +29,8 @@ export const registrationReviewView = { action: 'view', resource: 'registration-
 export const registrationDocumentView = { action: 'view', resource: 'registration-document' } as const
 export const attendanceListCreate = { action: 'create', resource: 'attendance-list' } as const
 export const attendanceListAssign = { action: 'assign', resource: 'attendance-list' } as const
+export const guardianLinksManage = { action: 'manage', resource: 'guardian-links' } as const
+export const guardianLinksApprove = { action: 'approve', resource: 'guardian-links' } as const
 export const clubCreate = { action: 'create', resource: 'club' } as const
 
 const organizationMember = [directoryView, { action: 'view', resource: 'profile' }] satisfies Permission[]
@@ -72,6 +74,9 @@ export async function loadClubScopes(userIds: readonly string[], organizationId:
     if (!role) return []
     const levelTwoVerified = verified.has(user.id)
     const grants = allow(organizationScope(organizationId), levelTwoVerified && (role === 'ADMIN' || role === 'SUPER_ADMIN') ? organizationAdmin : organizationMember)
+    if (levelTwoVerified && (membershipRole === 'ADMIN' || membershipRole === 'SUPER_ADMIN')) {
+      grants.push(...allow(organizationScope(organizationId), [guardianLinksManage, guardianLinksApprove]))
+    }
     if (levelTwoVerified && user.role === 'SUPER_ADMIN') grants.push(...allow(platformScope, platformAdmin))
     for (const membership of user.growthClubMemberships) {
       const permissions = !levelTwoVerified || membership.role === 'MEMBER' ? clubMember

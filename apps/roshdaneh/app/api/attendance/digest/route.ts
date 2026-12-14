@@ -1,50 +1,48 @@
-import { db } from '@/lib/db'
-import { db as bonyadDb } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
 import { getAttendanceJobAccess } from '@/lib/cron-auth'
+import { guardianDeliveryGroups } from '@/lib/attendance-parents'
+import { guardianAccess, type GuardianAccess } from '@/lib/governance/guardian'
+import { attendanceToday, recentlyRecordedChildren } from '@/lib/guardians/dashboard'
 
 export async function POST(request: Request) {
   const access = await getAttendanceJobAccess(request, true)
   if (access instanceof NextResponse) return access
 
-  const since = new Date(Date.now() - 7 * 86400000)
-  const parents = await db.user.findMany({
-    where: { isActive: true, accountStatus: 'active', children: { some: { isActive: true } } },
-    select: { id: true, children: { where: { isActive: true }, select: { id: true } } },
-  })
-  const childIds = parents.flatMap(({ children }) => children.map(({ id }) => id))
-  if (!childIds.length) return NextResponse.json({ ok: true, parents: 0, sent: 0 })
-
-  const identityMaps = await db.userIdentityMap.findMany({
-    where: { roshdanehUserId: { in: childIds } }, select: { roshdanehUserId: true, bonyadUserId: true },
-  })
-  const memberships = await bonyadDb.growthClubMember.findMany({
-    where: {
-      userId: { in: identityMaps.map(({ bonyadUserId }) => bonyadUserId) }, status: 'ACTIVE',
-      user: { isActive: true }, club: { organization: { active: true } },
-      attendanceRecords: { some: { session: { archivedAt: null, sessionDate: { gte: since } } } },
-    },
-    select: { userId: true },
-  })
-  const withAttendance = new Set(memberships.map(({ userId }) => userId))
-  const childrenWithAttendance = new Set(identityMaps.filter(({ bonyadUserId }) => withAttendance.has(bonyadUserId)).map(({ roshdanehUserId }) => roshdanehUserId))
+  const today = attendanceToday()
+  const since = new Date(today.getTime() - 6 * 86400000)
+  const parents = new Set<string>()
+  const eligible: GuardianAccess[] = []
+  let after: string | undefined
+  do {
+    const { links, lastId } = await guardianAccess({ notification: 'SUMMARY', after, take: 100 })
+    const byOrganization = new Map<string, GuardianAccess[]>()
+    for (const link of links) {
+      parents.add(link.guardianId)
+      const group = byOrganization.get(link.organizationId)
+      if (group) group.push(link)
+      else byOrganization.set(link.organizationId, [link])
+    }
+    for (const [organizationId, links] of byOrganization) {
+      const recentlyRecorded = await recentlyRecordedChildren(organizationId, [...new Set(links.map(({ childId }) => childId))], since, today)
+      eligible.push(...links.filter(({ childId }) => recentlyRecorded.has(childId)))
+    }
+    after = lastId
+  } while (after)
 
   let sent = 0
   const { queuePushToUsers } = await import('@/lib/push')
-  for (const parent of parents) {
-    const [child, ...others] = parent.children.filter(({ id }) => childrenWithAttendance.has(id)).map(({ id }) => id)
-    if (!child) continue
+  for (const [guardianId, linkIds] of guardianDeliveryGroups(eligible)) {
     try {
-      await queuePushToUsers([parent.id], {
+      await queuePushToUsers([guardianId], {
         title: 'گزارش هفتگی حضور',
-        body: 'گزارش هفتگی حضور در حساب کاربری شما آماده است.',
+        body: 'خلاصهٔ حضور در حساب کاربری شما آماده است.',
         url: '/dashboard/roshdaneh/attendance/children',
-        authorization: { kind: 'guardian-attendance', childIds: [child, ...others] },
+        authorization: { kind: 'guardian-attendance', linkIds, capability: 'SUMMARY' },
       })
       sent++
     } catch (error) {
       console.error('[attendance-digest] queue failed', error instanceof Error ? error.name : 'unknown')
     }
   }
-  return NextResponse.json({ ok: true, parents: parents.length, sent })
+  return NextResponse.json({ ok: true, parents: parents.size, sent })
 }

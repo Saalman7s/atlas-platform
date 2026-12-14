@@ -146,11 +146,10 @@ export async function POST(request: Request) {
       if (absentUserIds.length) {
         const { parentsOfAbsentMembers } = await import('@/lib/attendance-parents')
         const { queuePushToUsers } = await import('@/lib/push')
-        for (const { parentId, childIds } of await parentsOfAbsentMembers(absentUserIds)) {
-          if (!childIds[0]) continue
-          await queuePushToUsers([parentId], {
+        for (const [guardianId, linkIds] of await parentsOfAbsentMembers(scope.organizationId, absentUserIds)) {
+          await queuePushToUsers([guardianId], {
             title: 'به‌روزرسانی حضور', body: 'سابقهٔ حضور را در حساب کاربری خود ببینید.',
-            url: '/dashboard/roshdaneh/attendance/children', authorization: { kind: 'guardian-attendance', childIds: [childIds[0], ...childIds.slice(1)] },
+            url: '/dashboard/roshdaneh/attendance/children', authorization: { kind: 'guardian-attendance', linkIds, capability: 'ATTENDANCE' },
           })
         }
       }

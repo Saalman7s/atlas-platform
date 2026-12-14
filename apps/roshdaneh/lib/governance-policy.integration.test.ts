@@ -16,6 +16,7 @@ import { POST as digest } from '@/app/api/attendance/digest/route'
 import { GET as children } from '@/app/api/attendance/children/route'
 import { POST as requestExcuse } from '@/app/api/attendance/excuse-requests/route'
 import { PATCH as reviewExcuse } from '@/app/api/attendance/excuse-requests/[id]/route'
+import { seedLevelTwo } from './governance/fixtures.test-helper'
 
 vi.mock('next-auth', async (importOriginal) => ({
   ...await importOriginal<typeof import('next-auth')>(), getServerSession: vi.fn(),
@@ -46,6 +47,7 @@ let approvedFile: string
 let foreignFile: string
 let parentId: string
 let childId: string
+let foundationChildId: string
 
 function authenticate(id: string, organizationId = orgId, role: 'OPERATOR' | 'ADMIN' | 'SUPER_ADMIN' = 'OPERATOR') {
   vi.mocked(getServerSession).mockResolvedValue({
@@ -74,6 +76,10 @@ beforeAll(async () => {
   }
   ;[, , parentId, childId] = socialUsers as [string, string, string, string]
   await social.user.update({ where: { id: childId }, data: { parentId } })
+  await foundation.user.create({ data: { id: parentId, name: 'Guardian', password: '!' } })
+  foundationUsers.push(parentId)
+  await foundation.organizationMembership.create({ data: { userId: parentId, organizationId: orgId } })
+  await seedLevelTwo(parentId, orgId)
   const clubs = []
   for (const [organizationId, suffix] of [[orgId, 'own'], [orgId, 'peer'], [alternateOrgId, 'foreign']] as const) {
     const club = await foundation.growthClub.create({ data: { organizationId, slug: `${fixture}-${suffix}`, name: suffix, summary: 'Test' } })
@@ -93,6 +99,7 @@ beforeAll(async () => {
   } })).id
   const child = await foundation.user.create({ data: { name: 'Child fixture', email: `${fixture}-child@example.invalid`, password: '!' } })
   foundationUsers.push(child.id)
+  foundationChildId = child.id
   await foundation.organizationMembership.create({ data: { userId: child.id, organizationId: orgId, role: 'OPERATOR' } })
   const childMembership = await foundation.growthClubMember.create({ data: { clubId, userId: child.id } })
   await foundation.growthClubAttendanceRecord.create({ data: { sessionId: attendanceSessionId, membershipId: childMembership.id, status: 'PRESENT' } })
@@ -113,6 +120,7 @@ afterAll(async () => {
   await foundation.pushSubscription.deleteMany({ where: { userId: { in: socialUsers } } })
   await social.userIdentityMap.deleteMany({ where: { roshdanehUserId: { in: socialUsers } } })
   await social.user.deleteMany({ where: { id: { in: socialUsers } } })
+  await foundation.guardianLink.deleteMany({ where: { organizationId: { in: organizations } } })
   await foundation.organization.deleteMany({ where: { id: { in: organizations } } })
   await foundation.user.deleteMany({ where: { id: { in: foundationUsers } } })
 })
@@ -171,20 +179,23 @@ it('denies a cross-club session identifier and a coach approving their own excus
 })
 
 it('filters guardian data and invalidates a queued guardian notification when the link is removed', async () => {
-  // Use only the fixed legacy relationship for this phase, with the enrolled child fixture.
-  const context = { kind: 'guardian-attendance' as const, childIds: [childId] }
-  authenticate(secondCoachId)
-  expect(await (await children()).json()).toEqual({ children: [] })
   authenticate(parentId)
-  expect((await (await children()).json()).children[0].child.id).toBe(childId)
+  expect(await (await children(new Request('http://localhost/api/attendance/children'))).json()).toEqual({ children: [] })
+  expect(await eligiblePushRecipients([parentId], { kind: 'guardian-attendance', childIds: [childId] })).toEqual([])
+  const link = await foundation.guardianLink.create({ data: {
+    organizationId: orgId, guardianId: parentId, childId: foundationChildId, createdById: coachId,
+    approvedAt: new Date(), createdAt: new Date(Date.now() - 1_000), approvedById: coachId,
+    verificationRef: 'synthetic review', permissions: ['ATTENDANCE', 'NOTIFICATIONS'],
+  } })
+  const context = { kind: 'guardian-attendance', linkIds: [link.id], capability: 'ATTENDANCE' }
+  authenticate(secondCoachId)
+  expect(await (await children(new Request('http://localhost/api/attendance/children'))).json()).toEqual({ children: [] })
+  authenticate(parentId)
+  expect((await (await children(new Request('http://localhost/api/attendance/children'))).json()).children[0].child.id).toBe(foundationChildId)
   expect(await eligiblePushRecipients([secondCoachId, parentId], context)).toEqual([parentId])
-  await social.user.update({ where: { id: childId }, data: { parentId: null } })
-  try {
-    expect(await (await children()).json()).toEqual({ children: [] })
-    expect(await eligiblePushRecipients([parentId], context)).toEqual([])
-  } finally {
-    await social.user.update({ where: { id: childId }, data: { parentId } })
-  }
+  await foundation.guardianLink.update({ where: { id: link.id }, data: { revokedAt: new Date(), revokedById: coachId } })
+  expect(await (await children(new Request('http://localhost/api/attendance/children'))).json()).toEqual({ children: [] })
+  expect(await eligiblePushRecipients([parentId], context)).toEqual([])
 })
 
 it('filters at enqueue and checks the actual worker after club access is revoked', async () => {

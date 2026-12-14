@@ -5,13 +5,13 @@ import { db } from '@/lib/db'
 import { canManageClub, type Viewer } from '@/lib/club-access'
 import { allow, authorize, socialClubScope } from './policy'
 import { levelTwoUserIds } from './level-two'
-import { visibleChildren } from './guardian'
+import { guardianAccess } from './guardian'
 
 const id = z.string().min(1)
 const pushAuthorization = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('club-attendance'), clubId: id }),
   z.strictObject({ kind: z.literal('organization-attendance'), organizationId: id }),
-  z.strictObject({ kind: z.literal('guardian-attendance'), childIds: z.array(id).nonempty() }),
+  z.strictObject({ kind: z.literal('guardian-attendance'), linkIds: z.array(id).nonempty(), capability: z.enum(['ATTENDANCE', 'SUMMARY']) }),
   z.strictObject({ kind: z.literal('social-membership-result'), clubId: id, status: z.enum(['approved', 'rejected']) }),
 ])
 export type PushAuthorization = z.infer<typeof pushAuthorization>
@@ -59,9 +59,8 @@ export async function eligiblePushRecipients(userIds: readonly string[], context
       return foundationAttendanceRecipients(userIds, authorization)
     }
     if (authorization.kind === 'guardian-attendance') {
-      const recipients: string[] = []
-      for (const id of new Set(userIds)) if ((await visibleChildren(id, authorization.childIds)).length) recipients.push(id)
-      return recipients
+      const { links } = await guardianAccess({ guardianIds: userIds, linkIds: authorization.linkIds, notification: authorization.capability })
+      return [...new Set(links.map(({ guardianId }) => guardianId))]
     }
     if (authorization.clubId !== clubId) return []
     return socialRecipients(userIds, authorization.clubId, authorization.status)
