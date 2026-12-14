@@ -43,18 +43,37 @@ export async function processPushJob(id: string) {
     }
   } catch {}
 
-  // Enforce per-user daily cap at send time (defense in depth).
+  // Held claims count as reservations until their delivery is confirmed.
   try {
     const capUser = Number(process.env.PUSH_DAILY_CAP_USER ?? 20)
-    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
-    const sentToday = await db.pushJob.count({ where: { userId: locked.userId, createdAt: { gte: todayStart }, status: { in: ['sent', 'processing'] } } })
-    if (sentToday >= capUser) {
+    const todayStart = new Date()
+    todayStart.setHours(0, 0, 0, 0)
+    const daily = await db.pushJob.groupBy({
+      by: ['status'], _count: { _all: true },
+      where: {
+        userId: locked.userId,
+        OR: [
+          { status: 'sent', updatedAt: { gte: todayStart } },
+          { status: 'processing', lockedAt: { gte: todayStart } },
+        ],
+      },
+    })
+    const sent = daily.find(({ status }) => status === 'sent')?._count._all ?? 0
+    const processing = daily.find(({ status }) => status === 'processing')?._count._all ?? 0
+    if (sent >= capUser) {
       await db.pushJob.updateMany({ where: guard, data: { status: 'failed', lockedAt: null, lockToken: null, lastError: 'daily user cap reached' } })
       console.warn('[push] daily user cap reached', { userId: locked.userId })
       return
     }
+    if (sent + processing > capUser) {
+      await db.pushJob.updateMany({
+        where: guard, data: { status: 'pending', lockedAt: null, lockToken: null, nextAttemptAt: new Date(Date.now() + 5000) },
+      })
+      return
+    }
   } catch {}
 
+  let subscriptionId: string
   try {
     const recipients = await eligiblePushRecipients([locked.userId], locked.authorization, locked.clubId)
     const subscription = recipients.length && await db.pushSubscription.findFirst({
@@ -65,6 +84,7 @@ export async function processPushJob(id: string) {
       await db.pushJob.updateMany({ where: guard, data: { status: 'failed', lockedAt: null, lockToken: null, lastError: 'recipient not authorized' } })
       return
     }
+    subscriptionId = subscription.id
   } catch {
     const attempts = locked.attempts + 1
     await db.pushJob.updateMany({ where: guard, data: {
@@ -89,7 +109,6 @@ export async function processPushJob(id: string) {
   }
 
   if (result.gone) {
-    await db.pushSubscription.deleteMany({ where: { endpoint: locked.endpoint } }).catch(() => {})
     const updated = await db.pushJob.updateMany({
       where: guard,
       data: {
@@ -100,7 +119,12 @@ export async function processPushJob(id: string) {
         lastError: `gone ${result.status}`,
       },
     })
-    if (updated.count > 0) console.warn('[push] job failed: subscription gone', { status: result.status })
+    if (updated.count > 0) {
+      await db.pushSubscription.deleteMany({
+        where: { id: subscriptionId, userId: locked.userId, endpoint: locked.endpoint, p256dh: locked.p256dh, auth: locked.auth },
+      }).catch(() => {})
+      console.warn('[push] job failed: subscription gone', { status: result.status })
+    }
     return
   }
 
@@ -132,7 +156,7 @@ export async function processPushJob(id: string) {
 
 let lastCleanupAt = 0
 
-async function drain() {
+export async function drainPushQueue() {
   // Release jobs whose worker died, but only after the lock expires.
   // Also recover processing jobs with no lock timestamp (stuck rows).
   await db.pushJob.updateMany({
@@ -165,17 +189,12 @@ async function drain() {
         where: { status: { in: ['sent', 'failed'] }, updatedAt: { lt: new Date(Date.now() - 3 * 86400_000) } },
       })
       .catch(() => {})
-    // Retention: soft-archive attendance sessions older than 180 days,
-    // then hard-delete archived sessions older than 365 days.
+    // Keep attendance history and archive sessions outside the active window.
     if (authorize(retentionActor, retentionPermission, platformScope).allowed) {
       const archiveCutoff = new Date(Date.now() - 180 * 86400_000)
       await db.growthClubAttendanceSession.updateMany({
         where: { sessionDate: { lt: archiveCutoff }, archivedAt: null },
         data: { archivedAt: new Date() },
-      }).catch(() => {})
-      const purgeCutoff = new Date(Date.now() - 365 * 86400_000)
-      await db.growthClubAttendanceSession.deleteMany({
-        where: { archivedAt: { not: null, lt: purgeCutoff } },
       }).catch(() => {})
     }
   }
@@ -193,7 +212,7 @@ export function startPushWorker() {
   const tick = async () => {
     let processed = 0
     try {
-      processed = await drain()
+      processed = await drainPushQueue()
     } catch (error) {
       console.error('[push] worker error', error instanceof Error ? error.message : error)
     }
