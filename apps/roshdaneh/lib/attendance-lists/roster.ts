@@ -55,12 +55,12 @@ export async function searchListSources(tx: Prisma.TransactionClient, organizati
   const [users, clubs, groups] = await Promise.all([
     tx.user.findMany({ where: { ...eligible(organizationId), OR: [{ name: text }, { phone: { equals: q } }, { email: { equals: q, mode: 'insensitive' } }] }, select: userSelect, take: 12, orderBy: [{ name: 'asc' }, { id: 'asc' }] }),
     tx.growthClub.findMany({ where: { organizationId, name: text }, select: { id: true, name: true }, take: 12, orderBy: [{ name: 'asc' }, { id: 'asc' }] }),
-    tx.growthClubSubdivision.findMany({ where: { club: { organizationId }, name: text }, select: { id: true, name: true, club: { select: { name: true } } }, take: 12, orderBy: [{ name: 'asc' }, { id: 'asc' }] }),
+    tx.growthClubSubdivision.findMany({ where: { club: { organizationId }, name: text }, select: { id: true, name: true, clubId: true, club: { select: { name: true } } }, take: 12, orderBy: [{ name: 'asc' }, { id: 'asc' }] }),
   ])
   return [
     ...users.map((user) => ({ ...user, type: 'USER' as const })),
     ...clubs.map((club) => ({ ...club, type: 'CLUB' as const })),
-    ...groups.map(({ id, name, club }) => ({ id, name, club: club.name, type: 'GROUP' as const })),
+    ...groups.map(({ id, name, club, clubId }) => ({ id, name, clubId, club: club.name, type: 'GROUP' as const })),
   ]
 }
 

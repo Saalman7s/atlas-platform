@@ -4,7 +4,8 @@ import { normalizeMobile } from '@/bonyad/lib/registration'
 import { guardianLinksApprove, guardianLinksManage, type ClubScope } from '@/bonyad/lib/clubs/access'
 import { auditFoundation, beginFoundationChange, requireFoundationPermission } from '@/lib/governance/foundation-admin'
 import { GovernanceError } from '@/lib/governance/errors'
-import { activeGuardianAccounts, guardianCapabilities } from '@/lib/governance/guardian'
+import { guardianCapabilities } from '@/lib/governance/guardian'
+import { activeSocialAccountIds } from '@/lib/governance/social-accounts'
 import { hasLevelTwo } from '@/lib/governance/level-two'
 import { authorize, organizationMemberScope } from '@/lib/governance/policy'
 
@@ -65,7 +66,7 @@ async function memberByContact(tx: Prisma.TransactionClient, organizationId: str
 }
 
 async function requireGuardian(tx: Prisma.TransactionClient, guardianId: string) {
-  if (!(await activeGuardianAccounts([guardianId])).has(guardianId)) throw new GovernanceError('GUARDIAN_LINK_NOT_FOUND')
+  if (!(await activeSocialAccountIds([guardianId])).has(guardianId)) throw new GovernanceError('GUARDIAN_LINK_NOT_FOUND')
   if (!await hasLevelTwo(guardianId, tx)) throw new GovernanceError('GUARDIAN_L2_REQUIRED')
 }
 
@@ -111,7 +112,7 @@ export async function proposeGuardianLink(scope: Actor, input: z.infer<typeof pr
 
 export async function changeGuardianLink(scope: Actor, input: Change) {
   const confirm = await beginFoundationChange(scope.userId, scope.organizationId, input.reauthPassword, guardianLinksManage)
-  return db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     const actor = await confirm(tx)
     const link = await tx.guardianLink.findFirst({ where: { id: input.id, organizationId: actor.organizationId }, select: linkSelect })
     if (!link) throw new GovernanceError('GUARDIAN_LINK_NOT_FOUND')
@@ -120,7 +121,7 @@ export async function changeGuardianLink(scope: Actor, input: Change) {
     if (input.action === 'revoke') {
       const revoked = await tx.guardianLink.update({ where: { id: link.id }, data: { revokedAt: now, revokedById: actor.userId }, select: linkSelect })
       await auditFoundation(tx, actor, link.id, 'GUARDIAN_LINK_REVOKE')
-      return revoked
+      return { link: revoked }
     }
     if ([link.guardianId, link.childId].includes(actor.userId)) throw new GovernanceError('SELF_ACTION')
     if (link.expiresAt && link.expiresAt <= now) throw new GovernanceError('GUARDIAN_LINK_CONFLICT')
@@ -133,7 +134,7 @@ export async function changeGuardianLink(scope: Actor, input: Change) {
       const approved = await tx.guardianLink.update({ where: { id: link.id },
         data: { approvedAt: now, approvedById: actor.userId, verificationRef: input.verificationRef }, select: linkSelect })
       await auditFoundation(tx, actor, link.id, 'GUARDIAN_LINK_APPROVE')
-      return approved
+      return { link: approved }
     }
     if (!link.approvedAt) throw new GovernanceError('GUARDIAN_LINK_CONFLICT')
     if (input.action === 'permissions') {
@@ -144,7 +145,7 @@ export async function changeGuardianLink(scope: Actor, input: Change) {
         previous: { permissions: link.permissions, expiresAt: link.expiresAt?.toISOString() ?? null },
         current: { permissions: updated.permissions, expiresAt: updated.expiresAt?.toISOString() ?? null },
       })
-      return updated
+      return { link: updated }
     }
     if (!link.permissions.includes('ANNOUNCEMENTS')) throw new GovernanceError('GUARDIAN_LINK_CONFLICT')
     const announcement = await tx.guardianAnnouncement.create({
@@ -152,6 +153,15 @@ export async function changeGuardianLink(scope: Actor, input: Change) {
       select: { id: true },
     })
     await auditFoundation(tx, actor, link.id, 'GUARDIAN_LINK_ANNOUNCE', { announcementId: announcement.id })
-    return link
+    return { link, announcementId: announcement.id }
   }, { isolationLevel: 'Serializable' })
+  if (result.announcementId) {
+    try {
+      const { publishGuardianNotice } = await import('@/lib/governance/notifications')
+      await publishGuardianNotice(scope.organizationId, [result.link.childId], 'announcement', result.announcementId)
+    } catch (error) {
+      console.error('[guardian-links] announcement notification failed', error instanceof Error ? error.name : 'unknown')
+    }
+  }
+  return result.link
 }

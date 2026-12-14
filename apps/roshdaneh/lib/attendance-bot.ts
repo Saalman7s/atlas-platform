@@ -1,15 +1,13 @@
 
 
-// Ensure a system "attendance bot" user exists; used as the sender for
-// automated attendance messages in the messaging system.
+// Ensure a system "attendance bot" user exists; used across
+// authorized attendance notification channels.
 export async function ensureAttendanceBot() {
   const username = 'attendance-bot'
   const { db } = await import('@/lib/db')
-  const existing = await db.user.findUnique({ where: { username }, select: { id: true } })
-  if (existing) return existing.id
-
-  const created = await db.user.create({
-    data: {
+  const account = await db.user.upsert({
+    where: { username }, update: {},
+    create: {
       username,
       email: 'attendance-bot@roshdaneh.local',
       phone: null,
@@ -23,7 +21,7 @@ export async function ensureAttendanceBot() {
     },
     select: { id: true },
   })
-  return created.id
+  return account.id
 }
 
 export function attendanceRecipientsOf(profileData: unknown): string[] {

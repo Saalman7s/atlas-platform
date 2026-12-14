@@ -28,7 +28,7 @@ export async function POST(request: Request) {
 
   let remindedClubs = 0
   for (const org of orgs) {
-    const clubs = await db.growthClub.findMany({ where: { organizationId: org.id, status: { not: 'CLOSED' } }, select: { id: true, name: true } })
+    const clubs = await db.growthClub.findMany({ where: { organizationId: org.id, status: { not: 'CLOSED' } }, select: { id: true } })
     for (const club of clubs) {
       const hasSession = await db.growthClubAttendanceSession.findFirst({ where: { clubId: club.id, sessionDate: { gte: today, lt: tomorrow }, archivedAt: null }, select: { id: true } })
       if (hasSession) continue
@@ -37,20 +37,13 @@ export async function POST(request: Request) {
           clubId: club.id, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] },
           user: { isActive: true, memberships: { some: { organizationId: org.id, active: true } } },
         },
-        select: { userId: true, user: { select: { email: true, phone: true } } },
+        select: { userId: true },
       })
-      const roshdanehIds: string[] = []
-      for (const m of managers) {
-        try {
-          const { findRoshdanehUser } = await import('@/lib/attendance-bot')
-          const ru = await findRoshdanehUser(m.userId, m.user)
-          if (ru) roshdanehIds.push(ru.id)
-        } catch {}
-      }
+      const roshdanehIds = managers.map(({ userId }) => userId)
       if (!roshdanehIds.length) continue
       try {
-        const { queuePushToUsers } = await import('@/lib/push')
-        await queuePushToUsers(roshdanehIds, { title: 'یادآوری حضور و غیاب', body: `باشگاه «${club.name}» امروز ثبت حضور نداشته است.`, url: '/dashboard/roshdaneh/attendance', clubId: club.id, authorization: { kind: 'club-attendance', clubId: club.id } })
+        const { publishGovernanceNotice } = await import('@/lib/governance/notifications')
+        await publishGovernanceNotice(roshdanehIds, { kind: 'club-attendance', clubId: club.id, reason: 'REMINDER' }, `reminder:${club.id}:${today.toISOString()}`)
         remindedClubs++
       } catch {}
     }

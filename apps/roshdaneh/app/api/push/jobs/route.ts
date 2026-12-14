@@ -3,13 +3,15 @@ import { db } from '@/bonyad/lib/db'
 import { getSocialAdministrator } from '@/lib/governance/social-admin'
 import { governanceResponse } from '@/lib/governance/errors'
 
+const headers = { 'Cache-Control': 'private, no-store' }
+
 function hostOf(endpoint: string): string {
   try { return new URL(endpoint).hostname } catch { return 'invalid' }
 }
 
 export async function GET() {
   try {
-    if (!await getSocialAdministrator()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!(await getSocialAdministrator())?.canAuditPush) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403, headers })
     const [counts, recent] = await Promise.all([
       db.pushJob.groupBy({ by: ['status'], _count: { _all: true } }),
       db.pushJob.findMany({
@@ -35,8 +37,8 @@ export async function GET() {
         createdAt: j.createdAt,
         userId: j.userId,
       })),
-    })
+    }, { headers })
   } catch (error) {
-    return governanceResponse(error) ?? NextResponse.json({ error: 'unavailable' }, { status: 503 })
+    return governanceResponse(error) ?? NextResponse.json({ error: 'unavailable' }, { status: 503, headers })
   }
 }

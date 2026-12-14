@@ -1,11 +1,11 @@
 import { db as foundation, type Prisma } from '@/bonyad/lib/db'
-import { db as social } from '@/lib/db'
+import { activeSocialAccountIds } from './social-accounts'
 import { levelTwoUserIds } from './level-two'
 import { allow, authorize, organizationMemberScope, type Permission, type Resource } from './policy'
 
 export const guardianCapabilities = ['ATTENDANCE', 'SUMMARY', 'SCHEDULE', 'REPORTS', 'ANNOUNCEMENTS', 'NOTIFICATIONS'] as const
 export type GuardianCapability = (typeof guardianCapabilities)[number]
-export type GuardianAttendanceCapability = 'ATTENDANCE' | 'SUMMARY'
+export type GuardianNotificationCapability = 'ATTENDANCE' | 'SUMMARY' | 'ANNOUNCEMENTS'
 
 const resources: Record<GuardianCapability, Resource> = {
   ATTENDANCE: 'guardian-attendance', SUMMARY: 'guardian-summary', SCHEDULE: 'guardian-schedule',
@@ -31,16 +31,8 @@ export function canReadAsGuardian(link: GuardianAccess, capability: GuardianCapa
   return authorize({ id: link.guardianId, grants }, permission, scope, { now }).allowed
 }
 
-export function canNotifyGuardian(link: GuardianAccess, capability: GuardianAttendanceCapability) {
+export function canNotifyGuardian(link: GuardianAccess, capability: GuardianNotificationCapability) {
   return canReadAsGuardian(link, 'NOTIFICATIONS') && canReadAsGuardian(link, capability)
-}
-
-export async function activeGuardianAccounts(ids: string[]) {
-  if (!ids.length) return new Set<string>()
-  const accounts = await social.user.findMany({
-    where: { id: { in: ids }, isActive: true, accountStatus: 'active' }, select: { id: true },
-  })
-  return new Set(accounts.map(({ id }) => id))
 }
 
 export type GuardianAccessFilter = {
@@ -48,7 +40,7 @@ export type GuardianAccessFilter = {
   linkIds?: readonly string[]
   childIds?: readonly string[]
   organizationId?: string
-  notification?: GuardianAttendanceCapability
+  notification?: GuardianNotificationCapability
   after?: string
   take?: number
 }
@@ -73,7 +65,7 @@ export async function guardianAccess(filter: GuardianAccessFilter, client: Prism
   const guardians = [...new Set(candidates.map(({ guardianId }) => guardianId))]
   const members = [...new Set([...guardians, ...candidates.map(({ childId }) => childId)])]
   const [accounts, verified, memberships] = await Promise.all([
-    activeGuardianAccounts(guardians),
+    activeSocialAccountIds(guardians),
     levelTwoUserIds(guardians, client),
     client.organizationMembership.findMany({
       where: { active: true, organizationId: { in: [...new Set(candidates.map(({ organizationId }) => organizationId))] }, userId: { in: members } },

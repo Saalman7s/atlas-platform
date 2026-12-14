@@ -30,16 +30,11 @@ export async function POST(request: Request) {
   } while (after)
 
   let sent = 0
-  const { queuePushToUsers } = await import('@/lib/push')
+  const { publishGovernanceNotice } = await import('@/lib/governance/notifications')
   for (const [guardianId, linkIds] of guardianDeliveryGroups(eligible)) {
     try {
-      await queuePushToUsers([guardianId], {
-        title: 'گزارش هفتگی حضور',
-        body: 'خلاصهٔ حضور در حساب کاربری شما آماده است.',
-        url: '/dashboard/roshdaneh/attendance/children',
-        authorization: { kind: 'guardian-attendance', linkIds, capability: 'SUMMARY' },
-      })
-      sent++
+      const count = await publishGovernanceNotice([guardianId], { kind: 'guardian-attendance', linkIds, capability: 'SUMMARY' }, today.toISOString())
+      if (count) sent++
     } catch (error) {
       console.error('[attendance-digest] queue failed', error instanceof Error ? error.name : 'unknown')
     }

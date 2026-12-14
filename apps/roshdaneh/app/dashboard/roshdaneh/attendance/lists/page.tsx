@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, CardContent, Input } from '@atlas/ui'
+import { governanceNavigationKey } from '@/components/roshdaneh/governance-navigation'
 import { useReauthRequest } from '@/app/reauth-provider'
 import { control, ListSettings, listApi, readJson, type Status } from './list-settings'
 
@@ -197,6 +198,7 @@ export default function IndependentAttendancePage() {
       const response = await privilegedRequest(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
       const result = await readJson<T>(response)
       await cache.invalidateQueries({ queryKey: ['attendance-lists'] })
+      await cache.invalidateQueries({ queryKey: governanceNavigationKey })
       return result
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : 'ثبت تغییرات انجام نشد.')

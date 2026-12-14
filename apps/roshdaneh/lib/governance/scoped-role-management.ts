@@ -27,18 +27,19 @@ export const scopedChange = z.discriminatedUnion('action', [
     && (!input.subdivisionId || Boolean(input.clubId)) && (!input.delegatedFromId || Boolean(input.roleId))),
 ])
 
-function isAdministrator(scope: ClubScope) {
+export function canManageScopedRoles(scope: ClubScope) {
   return scope.levelTwoVerified && authorize(scope.actor, organizationPrivilege, organizationScope(scope.organizationId)).allowed
 }
 
 const assignmentSelect = {
   id: true, userId: true, clubId: true, subdivisionId: true, startsAt: true, expiresAt: true,
   assignedById: true, assignedAt: true, revokedAt: true, revokedById: true, delegatedFromId: true,
-  role: { select: { id: true, name: true, retiredAt: true } }, position: { select: { id: true, name: true, retiredAt: true } },
+  user: { select: { name: true } },
+  role: { select: { id: true, name: true, retiredAt: true, rules: { select: { effect: true, delegable: true } } } }, position: { select: { id: true, name: true, retiredAt: true } },
 } as const
 
 export async function listScopedGovernance(scope: ClubScope, offset: number) {
-  const admins = isAdministrator(scope)
+  const admins = canManageScopedRoles(scope)
   const { organizationId } = scope
   const [assignments, roles, positions] = await Promise.all([
     db.governanceAssignment.findMany({
@@ -48,7 +49,31 @@ export async function listScopedGovernance(scope: ClubScope, offset: number) {
     admins ? db.governanceRole.findMany({ where: { organizationId }, include: { rules: true }, orderBy: [{ name: 'asc' }, { id: 'asc' }] }) : [],
     admins ? db.governancePosition.findMany({ where: { organizationId }, orderBy: [{ name: 'asc' }, { id: 'asc' }] }) : [],
   ])
-  return { assignments: assignments.slice(0, 100), nextOffset: assignments.length > 100 ? offset + 100 : null, roles, positions }
+  const page = assignments.slice(0, 100)
+  const [verified, clubs, subdivisions] = await Promise.all([
+    admins || (page.length && await hasLevelTwo(scope.userId)),
+    db.growthClub.findMany({ where: { organizationId, id: { in: page.flatMap(({ clubId }) => clubId ? [clubId] : []) } }, select: { id: true, name: true } }),
+    db.growthClubSubdivision.findMany({ where: { club: { organizationId }, id: { in: page.flatMap(({ subdivisionId }) => subdivisionId ? [subdivisionId] : []) } }, select: { id: true, name: true } }),
+  ])
+  const clubNames = new Map(clubs.map(({ id, name }) => [id, name]))
+  const subdivisionNames = new Map(subdivisions.map(({ id, name }) => [id, name]))
+  const now = new Date()
+  const assignmentsWithControls = await Promise.all(page.map(async ({ user, role, position, ...row }) => {
+    const retired = role?.retiredAt || position?.retiredAt
+    const state = row.revokedAt || retired ? 'revoked' : row.expiresAt && row.expiresAt <= now ? 'expired' : row.startsAt > now ? 'scheduled' : 'active'
+    const candidate = verified && state === 'active' && row.userId === scope.userId && !row.delegatedFromId
+      && role?.rules.length && role.rules.every((rule) => rule.effect === 'ALLOW' && rule.delegable)
+    const source = candidate ? await getDelegationSource(db, organizationId, scope.userId, row.id, now) : []
+    const denies = scope.actor.grants.filter(({ effect }) => effect === 'deny')
+    return {
+      ...row, role: role && { id: role.id, name: role.name, retiredAt: role.retiredAt }, position, state,
+      userName: user.name, clubName: row.clubId ? clubNames.get(row.clubId) : undefined,
+      subdivisionName: row.subdivisionId ? subdivisionNames.get(row.subdivisionId) : undefined,
+      canRevoke: Boolean(verified && !row.revokedAt && (admins || (row.delegatedFromId && row.assignedById === scope.userId))),
+      canDelegate: permitsDelegation(scope.userId, [...source, ...denies], source.filter(({ action }) => action !== 'delegate'), now),
+    }
+  }))
+  return { canManage: admins, assignments: assignmentsWithControls, nextOffset: assignments.length > 100 ? offset + 100 : null, roles, positions }
 }
 
 type Change = z.infer<typeof scopedChange>
@@ -114,13 +139,13 @@ async function assign(tx: Prisma.TransactionClient, actor: ClubScope, input: Ass
 
 export async function changeScopedGovernance(initial: ClubScope, input: Change) {
   const adminOnly = input.action !== 'revoke' && !(input.action === 'assign' && input.delegatedFromId)
-  if (adminOnly && !isAdministrator(initial)) throw new GovernanceError('FORBIDDEN')
+  if (adminOnly && !canManageScopedRoles(initial)) throw new GovernanceError('FORBIDDEN')
   if (!await hasLevelTwo(initial.userId)) throw new GovernanceError('L2_REQUIRED')
   const proof = await verifyCurrentPassword(initial.userId, 'foundation', input.reauthPassword)
   return db.$transaction(async (tx) => {
     const actor = await loadClubScope(initial.userId, initial.organizationId, tx)
     if (!actor) throw new GovernanceError('FORBIDDEN')
-    const admins = isAdministrator(actor)
+    const admins = canManageScopedRoles(actor)
     if (adminOnly && !admins) throw new GovernanceError('FORBIDDEN')
     if (!await hasLevelTwo(actor.userId, tx)) throw new GovernanceError('L2_REQUIRED')
     await proof.assertCurrent({ foundation: tx })

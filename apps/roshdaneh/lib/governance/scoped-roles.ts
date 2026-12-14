@@ -3,25 +3,9 @@ import { db, type Prisma } from '@/bonyad/lib/db'
 import { levelTwoUserIds } from './level-two'
 import { canDelegate, clubScope, organizationScope, type Grant, type Scope } from './policy'
 
-// Only permissions with an existing resource-level enforcement path are configurable.
-export const scopedResources = {
-  club: ['view'],
-  subdivision: ['view', 'manage'],
-  'subdivision-roster': ['view'],
-  attendance: ['view', 'export'],
-  report: ['view'],
-  'attendance-notification': ['view'],
-} as const
+import { scopedRule, type ScopedRule } from './scoped-rules'
 
-export const scopedRule = z.strictObject({
-  resource: z.enum(['club', 'subdivision', 'subdivision-roster', 'attendance', 'report', 'attendance-notification']),
-  action: z.enum(['view', 'manage', 'export']),
-  effect: z.enum(['ALLOW', 'DENY']),
-  delegable: z.boolean().default(false),
-}).refine(({ resource, action, effect, delegable }) => (scopedResources[resource] as readonly string[]).includes(action)
-  && (effect === 'ALLOW' || !delegable))
-
-export type ScopedRule = z.infer<typeof scopedRule>
+export { scopedResources, scopedRule, type ScopedRule } from './scoped-rules'
 export type ScopeTarget = { clubId?: string | null; subdivisionId?: string | null }
 type Subdivision = { id: string; clubId: string; parentId: string | null }
 

@@ -108,54 +108,33 @@ export async function POST(request: Request) {
       return { session, roster }
     }, { isolationLevel: 'Serializable' })
 
-    try {
-      const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, phone: true } })
-      const { findRoshdanehUser, ensureAttendanceBot, attendanceRecipientsOf } = await import('@/lib/attendance-bot')
-      const socialCreator = creator ? await findRoshdanehUser(scope.userId, creator) : null
-      const { foundationAttendanceRecipients } = await import('@/lib/governance/push-recipient')
-      const authorization = { kind: 'club-attendance', clubId: club.id } as const
-      const recipients = await foundationAttendanceRecipients(attendanceRecipientsOf(socialCreator?.profileData), authorization)
-      if (recipients.length) {
-        const recentSessions = await db.growthClubAttendanceSession.findMany({
+    const { publishGovernanceNotice, publishGuardianNotice } = await import('@/lib/governance/notifications')
+    const absentMembershipIds = new Set(value.records.filter((record) => record.status === 'ABSENT').map((record) => record.membershipId))
+    const absentUserIds = roster.filter((member) => absentMembershipIds.has(member.id)).map((member) => member.user.id)
+    await Promise.allSettled([
+      (async () => {
+        const { db: socialDb } = await import('@/lib/db')
+        const { attendanceRecipientsOf } = await import('@/lib/attendance-bot')
+        const account = await socialDb.user.findUnique({ where: { id: scope.userId }, select: { profileData: true } })
+        const configured = attendanceRecipientsOf(account?.profileData)
+        if (!configured.length) return
+        const recent = absentMembershipIds.size ? await db.growthClubAttendanceSession.findMany({
           where: { clubId: club.id, organizationId: scope.organizationId, archivedAt: null },
           orderBy: [{ sessionDate: 'desc' }, { createdAt: 'desc' }], take: 3,
-          select: { records: { select: { membershipId: true, status: true } } },
-        })
-        const hasRepeatedAbsence = recentSessions.length === 3 && value.records.some(({ status, membershipId }) => status === 'ABSENT'
-          && recentSessions.every(({ records }) => records.some((record) => record.membershipId === membershipId && record.status === 'ABSENT')))
-        const title = hasRepeatedAbsence ? 'هشدار غیبت' : 'حضور و غیاب'
-        const message = 'گزارش تازه‌ای در بخش حضور و غیاب آماده است.'
-        const botId = await ensureAttendanceBot()
-        const { db: socialDb } = await import('@/lib/db')
-        for (const recipientId of recipients) {
-          let conversation = await socialDb.conversation.findFirst({ where: { OR: [{ userAId: botId, userBId: recipientId }, { userAId: recipientId, userBId: botId }] } })
-          if (!conversation) conversation = await socialDb.conversation.create({ data: { userAId: botId, userBId: recipientId } })
-          await socialDb.message.create({ data: { conversationId: conversation.id, senderId: botId, body: message } })
-          await socialDb.conversation.update({ where: { id: conversation.id }, data: { lastMessageAt: new Date() } })
-        }
-        const { queuePushToUsers } = await import('@/lib/push')
-        await queuePushToUsers(recipients, { title, body: message, url: '/dashboard/roshdaneh/attendance', clubId: club.id, authorization })
+          select: { records: { where: { membershipId: { in: [...absentMembershipIds] }, status: 'ABSENT' }, select: { membershipId: true } } },
+        }) : []
+        const repeated = recent.length === 3 && [...absentMembershipIds].some((id) =>
+          recent.every(({ records }) => records.some(({ membershipId }) => membershipId === id)))
+        await publishGovernanceNotice(configured, {
+          kind: 'club-attendance', clubId: club.id, ...(repeated && { reason: 'REPEATED_ABSENCE' }),
+        }, session.id)
+      })(),
+      publishGuardianNotice(scope.organizationId, absentUserIds, 'absence', session.id),
+    ]).then((outcomes) => {
+      for (const outcome of outcomes) if (outcome.status === 'rejected') {
+        console.error('[attendance] notification failed', outcome.reason instanceof Error ? outcome.reason.name : 'unknown')
       }
-    } catch (error) {
-      console.error('[attendance] notify failed', error instanceof Error ? error.name : 'unknown')
-    }
-
-    try {
-      const absentMembershipIds = new Set(value.records.filter((record) => record.status === 'ABSENT').map((record) => record.membershipId))
-      const absentUserIds = roster.filter((member) => absentMembershipIds.has(member.id)).map((member) => member.user.id)
-      if (absentUserIds.length) {
-        const { parentsOfAbsentMembers } = await import('@/lib/attendance-parents')
-        const { queuePushToUsers } = await import('@/lib/push')
-        for (const [guardianId, linkIds] of await parentsOfAbsentMembers(scope.organizationId, absentUserIds)) {
-          await queuePushToUsers([guardianId], {
-            title: 'به‌روزرسانی حضور', body: 'سابقهٔ حضور را در حساب کاربری خود ببینید.',
-            url: '/dashboard/roshdaneh/attendance/children', authorization: { kind: 'guardian-attendance', linkIds, capability: 'ATTENDANCE' },
-          })
-        }
-      }
-    } catch (error) {
-      console.error('[attendance] parent notify failed', error instanceof Error ? error.name : 'unknown')
-    }
+    })
 
     return NextResponse.json({ session }, { status: 201 })
   } catch (error) {

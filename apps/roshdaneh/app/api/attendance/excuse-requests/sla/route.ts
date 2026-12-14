@@ -21,12 +21,12 @@ export async function POST(request: Request) {
     })
     if (!overdue.length) return NextResponse.json({ ok: true, overdue: 0, notified: 0 })
 
-    const byOrg = new Map<string, number>()
-    for (const r of overdue) byOrg.set(r.organizationId, (byOrg.get(r.organizationId) || 0) + 1)
+    const byOrg = new Set(overdue.map(({ organizationId }) => organizationId))
 
     let notified = 0
-    const { queuePushToUsers } = await import('@/lib/push')
-    for (const [orgId, count] of byOrg) {
+    const { publishGovernanceNotice } = await import('@/lib/governance/notifications')
+    const day = new Date().toISOString().slice(0, 10)
+    for (const orgId of byOrg) {
       const memberships = await db.organizationMembership.findMany({
         where: { organizationId: orgId, active: true, role: 'ADMIN', organization: { active: true }, user: { isActive: true } },
         select: { userId: true },
@@ -38,13 +38,7 @@ export async function POST(request: Request) {
       const adminIds = admins.map((a) => a.id)
       if (!adminIds.length) continue
       try {
-        await queuePushToUsers(adminIds, {
-          title: 'درخواست‌های عذرخواهی معوق',
-          body: `${count} درخواست عذرخواهی بیش از ${days} روز منتظر بررسی است.`,
-          url: '/dashboard/roshdaneh/attendance',
-          authorization: { kind: 'organization-attendance', organizationId: orgId },
-        })
-        notified += adminIds.length
+        notified += await publishGovernanceNotice(adminIds, { kind: 'organization-attendance', organizationId: orgId }, `excuse:${orgId}:${day}`)
       } catch {}
     }
     return NextResponse.json({ ok: true, overdue: overdue.length, notified })

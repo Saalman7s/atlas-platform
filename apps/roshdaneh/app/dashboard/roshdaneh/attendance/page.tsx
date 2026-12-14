@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useGovernanceNavigation } from '@/components/roshdaneh/governance-navigation'
 import { useReauthRequest } from '@/app/reauth-provider'
 import Link from 'next/link'
 import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
@@ -24,6 +25,7 @@ const faDate = (value: string) => new Date(value).toLocaleDateString('fa-IR', { 
 
 export default function AttendancePage() {
   const privilegedRequest = useReauthRequest()
+  const capabilities = useGovernanceNavigation()
   const [clubs, setClubs] = useState<Club[]>([])
   const [sessions, setSessions] = useState<Session[]>([])
   const [clubId, setClubId] = useState('')
@@ -390,10 +392,10 @@ export default function AttendancePage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3"><Link href="/dashboard/roshdaneh" aria-label="بازگشت" className="text-muted-foreground"><ChevronLeft className="size-5" /></Link><div><h1 className="text-xl font-black">حضور و غیاب باشگاه</h1><p className="text-sm text-muted-foreground">ثبت ماندگار برای اعضای فعال باشگاه</p></div></div>
         <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
-        <Link href="/dashboard/roshdaneh/attendance/lists" className="text-sm text-primary underline">فهرست‌های مستقل</Link>
+        {capabilities?.lists && <Link href="/dashboard/roshdaneh/attendance/lists" className="text-sm text-primary underline">فهرست‌های مستقل</Link>}
         <Link href="/dashboard/roshdaneh/attendance/analytics" className="text-sm text-primary underline">تحلیل</Link>
         <Link href="/dashboard/roshdaneh/attendance/me" className="text-sm text-primary underline">حضور من</Link>
-        <Link href="/dashboard/roshdaneh/attendance/children" className="text-sm text-primary underline">داشبورد سرپرست</Link>
+        {capabilities?.guardian && <Link href="/dashboard/roshdaneh/attendance/children" className="text-sm text-primary underline">داشبورد سرپرست</Link>}
         {(canCreateClub || club) && <Link href="/dashboard/roshdaneh/attendance/audit" className="text-sm text-primary underline">گزارش تغییرات</Link>}
       </header>
 

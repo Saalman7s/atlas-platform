@@ -14,6 +14,7 @@ interface Notification {
   body?: string
   snippet?: string | null
   clubId?: string | null
+  url?: string
   isRead: boolean
   createdAt: string
 }
@@ -208,7 +209,7 @@ export default function NotificationsPage() {
         throw new Error('خطا در دریافت اعلان‌ها')
       }
       const data = await res.json()
-      if (!signal.aborted) setNotifs(data.notifications ?? [])
+      if (!signal.aborted) { setNotifs(data.notifications ?? []); setError(null) }
     }).catch((error) => {
       if (!signal.aborted) setError(error instanceof Error ? error.message : 'خطا')
     }).finally(() => {
@@ -216,6 +217,12 @@ export default function NotificationsPage() {
     })
     return () => controller.abort()
   }, [reload])
+
+  useEffect(() => {
+    const refresh = () => setReload((count) => count + 1)
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -436,9 +443,9 @@ export default function NotificationsPage() {
           <div className="space-y-2">
             {notifs.map((n) => {
               const tabForType = n.type === 'club_request' ? 'members' : n.type === 'club_post' ? 'posts' : n.type === 'club_challenge' ? 'challenges' : null
-              const href = n.clubId
+              const href = n.url ?? (n.clubId
                 ? `/dashboard/roshdaneh/clubs/${n.clubId}${tabForType ? `?tab=${tabForType}` : ''}${n.type === 'club_request' ? '&focus=pending' : ''}`
-                : null
+                : null)
               const content = (
                 <>
                   <div className="flex items-center gap-2">

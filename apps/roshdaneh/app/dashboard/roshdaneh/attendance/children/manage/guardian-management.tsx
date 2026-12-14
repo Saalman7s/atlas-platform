@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, CardContent, Input } from '@atlas/ui'
+import { governanceNavigationKey } from '@/components/roshdaneh/governance-navigation'
 import { useReauthRequest } from '@/app/reauth-provider'
 import type { GuardianCapability } from '@/lib/governance/guardian'
 import { readJson } from '../../lists/list-settings'
@@ -153,6 +154,7 @@ export default function GuardianManagement() {
       await readJson(await privilegedRequest(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }))
       if (method === 'POST') setOffset(0)
       await cache.invalidateQueries({ queryKey: ['guardian-management'] })
+      await cache.invalidateQueries({ queryKey: governanceNavigationKey })
       setNotice('تغییر ثبت شد.')
       return true
     } catch (issue) {

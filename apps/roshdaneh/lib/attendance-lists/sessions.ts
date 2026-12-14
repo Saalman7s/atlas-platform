@@ -75,7 +75,7 @@ export async function changeSession(identity: ClubScope, listId: string, session
     await listAccess(db, identity, listId, action)
     return verifyCurrentPassword(identity.userId, 'foundation', input.reauthPassword)
   })() : undefined
-  return db.$transaction(async (tx) => {
+  const { session, newlyAbsent } = await db.$transaction(async (tx) => {
     const { scope, list } = await listAccess(tx, identity, listId, action)
     await proof?.assertCurrent({ foundation: tx })
     const where = { listId, id: sessionId, archivedAt: null, version: input.version }
@@ -89,7 +89,7 @@ export async function changeSession(identity: ClubScope, listId: string, session
       const updated = await tx.attendanceListSession.updateMany({ where, data: { archivedAt: now, version: { increment: 1 } } })
       if (!updated.count) throw new GovernanceError('ATTENDANCE_LIST_CONFLICT')
       await auditFoundation(tx, auditActor, sessionId, 'ATTENDANCE_LIST_SESSION_ARCHIVE')
-      return { ...session, archivedAt: now, version: session.version + 1 }
+      return { session: { ...session, archivedAt: now, version: session.version + 1 }, newlyAbsent: [] }
     }
 
     const [existing, statuses] = await Promise.all([
@@ -106,7 +106,7 @@ export async function changeSession(identity: ClubScope, listId: string, session
       if (statusCode === before.statusCode && (note || null) === before.note) return []
       return [{ userId, before, after: { statusCode, statusLabel, note: note || null, markedById: scope.userId, markedAt: now } }]
     })
-    if (!changes.length) return session
+    if (!changes.length) return { session, newlyAbsent: [] }
     const updated = await tx.attendanceListSession.updateMany({ where, data: { version: { increment: 1 } } })
     if (!updated.count) throw new GovernanceError('ATTENDANCE_LIST_CONFLICT')
     for (const { userId, after } of changes) await tx.attendanceListRecord.update({ where: { listId_sessionId_userId: { listId, sessionId, userId } }, data: after })
@@ -114,6 +114,18 @@ export async function changeSession(identity: ClubScope, listId: string, session
       userId, previous: { ...before, markedAt: before.markedAt?.toISOString() ?? null }, current: { ...after, markedAt: now.toISOString() },
     }))
     await auditFoundation(tx, auditActor, sessionId, 'ATTENDANCE_LIST_SESSION_MARK', { version: session.version + 1, changes: history })
-    return { ...session, version: session.version + 1 }
+    return {
+      session: { ...session, version: session.version + 1 },
+      newlyAbsent: changes.filter(({ before, after }) => before.statusCode !== 'ABSENT' && after.statusCode === 'ABSENT').map(({ userId }) => userId),
+    }
   }, { isolationLevel: 'Serializable' })
+  if (newlyAbsent.length) {
+    try {
+      const { publishGuardianNotice } = await import('@/lib/governance/notifications')
+      await publishGuardianNotice(identity.organizationId, newlyAbsent, 'absence', `${session.id}:${session.version}`)
+    } catch (error) {
+      console.error('[attendance-list] guardian notification failed', error instanceof Error ? error.name : 'unknown')
+    }
+  }
+  return session
 }

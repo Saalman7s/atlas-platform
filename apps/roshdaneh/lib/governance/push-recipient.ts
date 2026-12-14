@@ -6,12 +6,17 @@ import { canManageClub, type Viewer } from '@/lib/club-access'
 import { allow, authorize, socialClubScope } from './policy'
 import { levelTwoUserIds } from './level-two'
 import { guardianAccess } from './guardian'
+import { activeSocialAccountIds } from './social-accounts'
 
 const id = z.string().min(1)
-const pushAuthorization = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('club-attendance'), clubId: id }),
+export const governanceNoticeAuthorization = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('club-attendance'), clubId: id, reason: z.enum(['REPEATED_ABSENCE', 'REMINDER']).optional() }),
   z.strictObject({ kind: z.literal('organization-attendance'), organizationId: id }),
   z.strictObject({ kind: z.literal('guardian-attendance'), linkIds: z.array(id).nonempty(), capability: z.enum(['ATTENDANCE', 'SUMMARY']) }),
+  z.strictObject({ kind: z.literal('guardian-announcement'), linkIds: z.array(id).nonempty() }),
+])
+const pushAuthorization = z.union([
+  governanceNoticeAuthorization,
   z.strictObject({ kind: z.literal('social-membership-result'), clubId: id, status: z.enum(['approved', 'rejected']) }),
 ])
 export type PushAuthorization = z.infer<typeof pushAuthorization>
@@ -23,30 +28,14 @@ export async function foundationAttendanceRecipients(userIds: readonly string[],
   )?.organizationId
   if (!organizationId) return []
 
-  const [accounts, mappings] = await Promise.all([
-    db.user.findMany({ where: { id: { in: [...userIds] }, isActive: true, accountStatus: 'active' }, select: { id: true } }),
-    db.userIdentityMap.findMany({ where: { OR: [{ roshdanehUserId: { in: [...userIds] } }, { bonyadUserId: { in: [...userIds] } }] },
-      select: { bonyadUserId: true, roshdanehUserId: true } }),
-  ])
-  const bySocial = new Map<string, string[]>()
-  const linkedFoundation = new Set<string>()
-  for (const { bonyadUserId, roshdanehUserId } of mappings) {
-    const group = bySocial.get(roshdanehUserId)
-    if (group) group.push(bonyadUserId)
-    else bySocial.set(roshdanehUserId, [bonyadUserId])
-    linkedFoundation.add(bonyadUserId)
-  }
-  const identities = accounts.flatMap((account) => {
-    // Accounts mirrored by the authentication bridge share their immutable id.
-    const matches = bySocial.get(account.id) ?? (linkedFoundation.has(account.id) ? [] : [account.id])
-    return matches.length === 1 ? [{ socialId: account.id, foundationId: matches[0] }] : []
-  })
+  // The authentication bridge mirrors immutable IDs. Contact matches cannot
+  // transfer foundation notification permissions to another social account.
+  const accounts = await activeSocialAccountIds(userIds)
   const clubId = authorization.kind === 'club-attendance' ? authorization.clubId : undefined
-  const scopes = await loadClubScopes(identities.map(({ foundationId }) => foundationId), organizationId, foundation, clubId)
-  const permitted = new Set(scopes.filter((scope) => (
+  const scopes = await loadClubScopes([...accounts], organizationId, foundation, clubId)
+  return scopes.filter((scope) => (
     clubId ? canAccessClub(scope, clubId, attendanceNotification) : canAccessOrganization(scope, attendanceJobManage)
-  )).map(({ userId }) => userId))
-  return identities.filter(({ foundationId }) => permitted.has(foundationId)).map(({ socialId }) => socialId)
+  )).map(({ userId }) => userId)
 }
 
 export async function eligiblePushRecipients(userIds: readonly string[], context: unknown, clubId?: string | null): Promise<string[]> {
@@ -58,8 +47,9 @@ export async function eligiblePushRecipients(userIds: readonly string[], context
     if (authorization.kind === 'club-attendance' || authorization.kind === 'organization-attendance') {
       return foundationAttendanceRecipients(userIds, authorization)
     }
-    if (authorization.kind === 'guardian-attendance') {
-      const { links } = await guardianAccess({ guardianIds: userIds, linkIds: authorization.linkIds, notification: authorization.capability })
+    if (authorization.kind === 'guardian-attendance' || authorization.kind === 'guardian-announcement') {
+      const notification = authorization.kind === 'guardian-announcement' ? 'ANNOUNCEMENTS' : authorization.capability
+      const { links } = await guardianAccess({ guardianIds: userIds, linkIds: authorization.linkIds, notification })
       return [...new Set(links.map(({ guardianId }) => guardianId))]
     }
     if (authorization.clubId !== clubId) return []

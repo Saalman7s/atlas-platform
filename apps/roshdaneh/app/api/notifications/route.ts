@@ -4,63 +4,47 @@ import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { verifyCurrentPassword } from '@/lib/governance/reauth'
 import { assertSocialAdministrator, getSocialAdministrator } from '@/lib/governance/social-admin'
+import { markNotificationsRead, notificationInbox } from '@/lib/governance/notifications'
+import { activeSocialAccountIds } from '@/lib/governance/social-accounts'
 import { governanceResponse } from '@/lib/governance/errors'
 import { z } from 'zod'
 
 const privateHeaders = { 'Cache-Control': 'private, no-store' }
 
-export async function GET(request?: NextRequest) {
+async function activeAccount() {
   const session = await getServerSession(authOptions)
-  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: privateHeaders })
-  const userId = session.user.id
-  const unread = db.notification.count({ where: { userId, readAt: null } })
-  if (request?.nextUrl.searchParams.get('summary') === 'unread') {
-    return NextResponse.json({ unreadCount: await unread }, { headers: privateHeaders })
-  }
-  const [unreadCount, notifications] = await Promise.all([
-    unread,
-    db.notification.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 50 }),
-  ])
-  return NextResponse.json({ notifications: notifications.map((notification) => ({ ...notification, isRead: notification.readAt !== null })), unreadCount }, { headers: privateHeaders })
+  const id = session?.user?.id
+  return id && (await activeSocialAccountIds([id])).has(id) ? id : null
 }
 
-export async function PATCH(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+const mark = z.union([z.strictObject({ all: z.literal(true) }), z.strictObject({ id: z.string().min(1).max(100) })])
+const unauthorized = () => NextResponse.json({ error: 'ورود به حساب فعال لازم است.' }, { status: 401, headers: privateHeaders })
 
-  const body = await req.json().catch(() => ({}))
-  if (body.all === true) {
-    await db.notification.updateMany({
-      where: { userId: session.user.id, readAt: null },
-      data: { readAt: new Date() },
-    })
-  } else if (typeof body.id === 'string') {
-    await db.notification.updateMany({
-      where: { id: body.id, userId: session.user.id },
-      data: { readAt: new Date() },
-    })
-  }
-
-  const unreadCount = await db.notification.count({ where: { userId: session.user.id, readAt: null } })
-  return NextResponse.json({ ok: true, unreadCount })
+export async function GET(request: NextRequest) {
+  const userId = await activeAccount()
+  if (!userId) return unauthorized()
+  const summary = request.nextUrl.searchParams.get('summary') === 'unread'
+  return NextResponse.json(await notificationInbox(userId, summary), { headers: privateHeaders })
 }
 
-export async function DELETE(req: NextRequest) {
-  const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+export async function PATCH(request: NextRequest) {
+  const userId = await activeAccount()
+  if (!userId) return unauthorized()
+  const parsed = mark.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) return NextResponse.json({ error: 'درخواست معتبر نیست.' }, { status: 422, headers: privateHeaders })
+  return NextResponse.json({ ok: true, unreadCount: await markNotificationsRead(userId, parsed.data) }, { headers: privateHeaders })
+}
 
-  const id = req.nextUrl.searchParams.get('id')
-  const all = req.nextUrl.searchParams.get('all') === 'true'
-  if (!id && !all) return NextResponse.json({ error: 'id is required' }, { status: 400 })
+export async function DELETE(request: NextRequest) {
+  const userId = await activeAccount()
+  if (!userId) return unauthorized()
+  const params = request.nextUrl.searchParams
+  const id = params.get('id')
+  const all = params.get('all') === 'true'
+  if (!all && !id) return NextResponse.json({ error: 'شناسه لازم است.' }, { status: 400, headers: privateHeaders })
 
-  if (all) {
-    await db.notification.deleteMany({ where: { userId: session.user.id } })
-  } else {
-    await db.notification.deleteMany({ where: { id: id as string, userId: session.user.id } })
-  }
-
-  const unreadCount = await db.notification.count({ where: { userId: session.user.id, readAt: null } })
-  return NextResponse.json({ ok: true, unreadCount })
+  await db.notification.deleteMany({ where: { userId, ...(all ? {} : { id: id! }) } })
+  return NextResponse.json({ ok: true, ...await notificationInbox(userId, true) }, { headers: privateHeaders })
 }
 
 const broadcast = z.object({ title: z.string().trim().max(120).optional(), body: z.string().trim().min(1).max(200), reauthPassword: z.unknown().optional() })

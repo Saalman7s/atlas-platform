@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
+import type { governanceLinks } from './governance-navigation'
 import {
   Compass,
   Search,
@@ -27,9 +28,10 @@ const moreItems = [
   { href: '/dashboard/profile', label: 'پروفایل', Icon: User },
 ]
 
-export function BottomNav() {
+export function BottomNav({ governanceItems = [] }: { governanceItems?: readonly (typeof governanceLinks)[number][] }) {
   const pathname = usePathname()
   const [moreOpen, setMoreOpen] = useState(false)
+  const secondary = [...moreItems, ...governanceItems]
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`)
@@ -46,7 +48,7 @@ export function BottomNav() {
             onClick={(e) => e.stopPropagation()}
           >
             <ul className="space-y-1">
-              {moreItems.map(({ href, label, Icon }) => (
+              {secondary.map(({ href, label, Icon }) => (
                 <li key={href}>
                   <Link
                     href={href}
@@ -95,9 +97,11 @@ export function BottomNav() {
           })}
           <li className="flex-1">
             <button
+              type="button"
+              aria-expanded={moreOpen}
               onClick={() => setMoreOpen((o) => !o)}
               className={`flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-xl text-xs transition-colors ${
-                moreItems.some((m) => isActive(m.href))
+                secondary.some((m) => isActive(m.href))
                   ? 'text-primary'
                   : 'text-muted-foreground'
               }`}

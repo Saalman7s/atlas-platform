@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { branding } from '@/config/branding'
 import { BottomNav } from './bottom-nav'
+import { governanceLinks, useGovernanceNavigation } from './governance-navigation'
 
 const navigation = [
   {
@@ -47,6 +48,11 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
   const pathname = usePathname()
   const hosting = pathname.startsWith('/dashboard/hosting')
   const [unread, setUnread] = useState(0)
+  const capabilities = useGovernanceNavigation(!hosting)
+  const dynamicLinks = governanceLinks.filter(({ capability }) => capabilities?.[capability])
+  const groups = dynamicLinks.length ? [...navigation, { title: 'دسترسی‌های مجموعه', items: dynamicLinks }] : navigation
+  const activeLink = groups.flatMap(({ items }) => items).filter(({ href }) => isActive(pathname, href))
+    .sort((a, b) => b.href.length - a.href.length)[0]
 
   useEffect(() => {
     if (hosting) return
@@ -105,12 +111,12 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
         </Link>
 
         <nav aria-label="ناوبری اصلی رشدانه" className="flex-1 space-y-6 overflow-y-auto px-4 py-6">
-          {navigation.map((group) => (
+          {groups.map((group) => (
             <section key={group.title} aria-label={group.title}>
               <h2 className="mb-2 px-3 text-xs font-bold tracking-wide text-muted-foreground">{group.title}</h2>
               <ul className="space-y-1">
                 {group.items.map(({ href, label, Icon }) => {
-                  const active = isActive(pathname, href)
+                  const active = activeLink?.href === href
                   return (
                     <li key={href}>
                       <Link
@@ -149,7 +155,7 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
           <span>{branding.name}</span>
         </Link>
         <div className="hidden text-sm text-muted-foreground lg:block">
-          رشدانه <span className="px-1 text-border">/</span> {navigation.flatMap((group) => group.items).find((item) => isActive(pathname, item.href))?.label ?? 'پیشخوان'}
+          رشدانه <span className="px-1 text-border">/</span> {activeLink?.label ?? 'پیشخوان'}
         </div>
         <Link href="/dashboard/notifications" aria-label="اعلان‌ها" className="relative flex items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
           <Bell className="size-4" aria-hidden="true" />
@@ -165,7 +171,7 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
       <main className="min-h-screen pb-24 pt-16 lg:pb-8 lg:pr-72" role="main">
         <div className="mx-auto w-full max-w-[1440px]">{children}</div>
       </main>
-      <BottomNav />
+      <BottomNav governanceItems={dynamicLinks} />
     </div>
   )
 }
