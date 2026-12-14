@@ -2,13 +2,7 @@ import { NextResponse } from 'next/server'
 import { attendanceExport, clubAccessWhere, getClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 
-function csvEscape(value: unknown): string {
-  if (value == null) return ''
-  const text = String(value)
-  const str = typeof value === 'string' && /^\s*[=+@-]/u.test(text) ? `'${text}` : text
-  if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`
-  return str
-}
+import { csvEscape } from '@/lib/attendance-csv'
 
 export async function GET(request: Request) {
   const scope = await getClubScope()
@@ -44,6 +38,7 @@ export async function GET(request: Request) {
   const sessions = await db.growthClubAttendanceSession.findMany({
     where: {
       organizationId: scope.organizationId,
+      archivedAt: null,
       clubId: { in: clubIds },
       ...(fromDate || toDate ? { sessionDate: { ...(fromDate ? { gte: fromDate } : {}), ...(toDate ? { lte: toDate } : {}) } } : {}),
     },

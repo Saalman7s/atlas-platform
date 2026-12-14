@@ -10,6 +10,7 @@ export const attendanceAuditActionLabels: Record<string, string> = {
   CREATE: 'ثبت جلسه',
   UPDATE: 'ویرایش جلسه',
   DELETE: 'حذف جلسه',
+  ARCHIVE: 'بایگانی جلسه',
   EXCUSE_APPROVE: 'تأیید عذر',
   EXCUSE_REJECT: 'رد عذر',
 }
@@ -24,7 +25,7 @@ const attendanceStatusLabels: Record<string, string> = {
 }
 
 export type AuditChange = {
-  field: 'title' | 'sessionDate' | 'startTime' | 'status' | 'lateMinutes' | 'note'
+  field: 'title' | 'sessionDate' | 'startTime' | 'arrivalTime' | 'status' | 'lateMinutes' | 'note'
   userName?: string
   from: string
   to: string
@@ -35,6 +36,7 @@ const changeFieldLabels: Record<AuditChange['field'], string> = {
   sessionDate: 'تاریخ',
   startTime: 'شروع',
   status: '',
+  arrivalTime: 'زمان ورود',
   lateMinutes: 'دقیقهٔ تأخیر',
   note: 'یادداشت',
 }

@@ -38,6 +38,7 @@ describe('attendance sessions edit/delete', () => {
   })
 
   afterAll(async () => {
+    if (orgId) await db.attendanceAuditLog.deleteMany({ where: { organizationId: orgId } })
     if (orgId) await db.growthClubAttendanceSession.deleteMany({ where: { organizationId: orgId } })
     if (clubId) await db.growthClubMember.deleteMany({ where: { clubId } })
     if (clubId) await db.growthClub.deleteMany({ where: { id: clubId } })
@@ -64,12 +65,40 @@ describe('attendance sessions edit/delete', () => {
     expect(details.changes?.some((c) => c.field === 'title' && c.from === 'Orig Title' && c.to === 'New Title')).toBe(true)
   })
 
-  it('DELETE removes session', async () => {
+  it('preserves the original roster while correcting an inactive member, and rejects stale versions', async () => {
+    const { PATCH } = await import('../app/api/attendance/sessions/[id]/route')
+    await db.growthClubMember.update({ where: { id: membershipId }, data: { status: 'INACTIVE' } })
+    const original = await db.growthClubAttendanceRecord.findFirstOrThrow({ where: { sessionId } })
+    const save = (version: number, status: string) => PATCH(new Request('http://localhost/api/attendance/sessions/test', {
+      method: 'PATCH', body: JSON.stringify({ version, records: [{ membershipId, status }] }),
+    }), { params: Promise.resolve({ id: sessionId }) })
+    expect((await save(sessionVersion + 1, 'EXCUSED')).status).toBe(200)
+    expect((await save(sessionVersion + 1, 'ABSENT')).status).toBe(409)
+    expect(await db.growthClubAttendanceRecord.findUnique({ where: { id: original.id } })).toMatchObject({ status: 'EXCUSED' })
+  })
+
+  it('DELETE archives the session and preserves its attendance records', async () => {
     const { DELETE } = await import('../app/api/attendance/sessions/[id]/route')
     const req = new Request(`http://localhost/api/attendance/sessions/${sessionId}`, { method: 'DELETE' })
     const res = await DELETE(req, { params: Promise.resolve({ id: sessionId }) })
     expect(res.status).toBe(200)
-    const found = await db.growthClubAttendanceSession.findUnique({ where: { id: sessionId } })
-    expect(found).toBeNull()
+    const found = await db.growthClubAttendanceSession.findUniqueOrThrow({ where: { id: sessionId }, include: { records: true } })
+    expect(found.archivedAt).not.toBeNull()
+    expect(found.records).toHaveLength(1)
+    expect(await db.attendanceAuditLog.count({ where: { sessionId, action: 'ARCHIVE' } })).toBe(1)
+  })
+
+  it('prevents both individual and bulk excuse approvals from changing an archived record', async () => {
+    const member = await db.growthClubMember.findUniqueOrThrow({ where: { id: membershipId }, select: { userId: true } })
+    const excuse = await db.attendanceExcuseRequest.create({ data: {
+      organizationId: orgId, clubId, sessionId, membershipId, requestedById: member.userId, reason: 'Archived fixture',
+    } })
+    const one = await import('../app/api/attendance/excuse-requests/[id]/route')
+    const bulk = await import('../app/api/attendance/excuse-requests/bulk/route')
+    const body = { action: 'approve', ids: [excuse.id] }
+    const review = () => new Request('http://localhost/api/attendance/excuse', { method: 'PATCH', body: JSON.stringify(body) })
+    expect((await one.PATCH(review(), { params: Promise.resolve({ id: excuse.id }) })).status).toBe(409)
+    expect(await (await bulk.PATCH(review())).json()).toEqual({ updated: 0 })
+    expect(await db.attendanceExcuseRequest.findUniqueOrThrow({ where: { id: excuse.id } })).toMatchObject({ status: 'PENDING' })
   })
 })

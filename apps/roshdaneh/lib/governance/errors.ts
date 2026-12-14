@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server'
 
 const errors = {
+  ATTENDANCE_LIST_NOT_FOUND: [404, 'فهرست، جلسه یا عضو در دسترس نیست.'],
+  ATTENDANCE_LIST_ARCHIVED: [409, 'این فهرست یا جلسه بایگانی شده است.'],
+  ATTENDANCE_LIST_EMPTY: [422, 'فهرست در حال حاضر عضو فعال ندارد.'],
+  ATTENDANCE_LIST_CONFLICT: [409, 'فهرست یا جلسه تغییر کرده است. صفحه را تازه‌سازی کنید.'],
+  ATTENDANCE_LIST_LAST_MANAGER: [409, 'ابتدا مدیر فعال دیگری بدون تاریخ انقضا تعیین کنید.'],
+  ATTENDANCE_LIST_INVALID_STATUS: [422, 'یکی از وضعیت‌های حضور در این فهرست فعال نیست.'],
   SCOPE_NOT_FOUND: [404, 'دامنه یا تخصیص در این مجموعه پیدا نشد.'],
   ASSIGNMENT_OVERLAP: [409, 'برای این نقش یا جایگاه، تخصیص هم‌پوشان وجود دارد.'],
   INVALID_SCOPE_WINDOW: [422, 'دامنه، مجوز یا بازهٔ زمانی تخصیص معتبر نیست.'],

@@ -1,6 +1,6 @@
 export type Action = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'reject' | 'assign' | 'manage' | 'export' | 'delegate' | 'audit'
 export type Resource = 'organization' | 'club-directory' | 'club' | 'subdivision' | 'subdivision-roster' | 'club-membership'
-  | 'club-member-role' | 'club-owner-role' | 'attendance' | 'attendance-excuse' | 'attendance-audit'
+  | 'club-member-role' | 'club-owner-role' | 'attendance-list' | 'attendance' | 'attendance-excuse' | 'attendance-audit'
   | 'attendance-job' | 'attendance-retention' | 'attendance-backup' | 'attendance-notification' | 'registration-document'
   | 'guardian-attendance' | 'personal-attendance' | 'profile' | 'report' | 'program' | 'social-club' | 'social-club-roster'
   | 'registration-review' | 'organization-privilege' | 'social-administration'
@@ -27,6 +27,7 @@ export type Decision = { allowed: true; scope: Scope } | { allowed: false }
 export const platformScope: Scope = []
 export const organizationScope = (id: string): Scope => [{ kind: 'organization', id }]
 export const clubScope = (organizationId: string, id: string): Scope => [...organizationScope(organizationId), { kind: 'club', id }]
+export const attendanceListScope = (organizationId: string, id: string): Scope => [...organizationScope(organizationId), { kind: 'attendance-list', id }]
 export const memberScope = (childId: string): Scope => [{ kind: 'member', id: childId }]
 export const socialClubScope = (id: string): Scope => [{ kind: 'social-club', id }]
 

@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   since.setUTCHours(0, 0, 0, 0)
 
   const sessions = await db.growthClubAttendanceSession.findMany({
-    where: { clubId, organizationId: scope.organizationId, sessionDate: { gte: since } },
+    where: { archivedAt: null, clubId, organizationId: scope.organizationId, sessionDate: { gte: since } },
     orderBy: { sessionDate: 'asc' },
     select: { id: true, title: true, sessionDate: true, records: { select: { status: true } } },
   })

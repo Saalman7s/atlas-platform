@@ -1,8 +1,9 @@
-import { attendanceView, canAccessClub, canAccessOrganization, clubAccessWhere, clubCreate, getClubScope } from '@/bonyad/lib/clubs/access'
+import { attendanceView, canAccessClub, canAccessOrganization, clubAccessWhere, clubCreate, getClubScope, loadClubScope } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { logAttendanceAudit } from '@/lib/attendance-audit'
+import { recordAttendanceAudit } from '@/lib/attendance-audit'
+import { GovernanceError, governanceResponse } from '@/lib/governance/errors'
 
 const recordSchema = z.object({
   membershipId: z.string().min(1).max(100),
@@ -76,12 +77,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'فقط مدیر یا مالک باشگاه می‌تواند حضور و غیاب ثبت کند.' }, { status: 403 })
   }
 
-  const roster = await db.growthClubMember.findMany({ where: { clubId: club.id, status: 'ACTIVE' }, select: { id: true, userId: true, user: { select: { id: true, name: true } } } })
-  const allowed = new Set(roster.map((member) => member.id))
-  if (roster.length !== value.records.length || value.records.some((record) => !allowed.has(record.membershipId))) {
-    return NextResponse.json({ error: 'فهرست اعضا تغییر کرده است؛ فهرست را تازه‌سازی کنید و همهٔ اعضای فعال را ثبت کنید.' }, { status: 409 })
-  }
-
   const toMinutes = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m }
   const computedRecords = value.records.map((record) => {
     let lateMinutes = record.status === 'LATE' ? (record.lateMinutes ?? null) : null
@@ -93,20 +88,25 @@ export async function POST(request: Request) {
   })
 
   try {
-    const session = await db.growthClubAttendanceSession.create({
-      data: {
-        organizationId: scope.organizationId,
-        clubId: club.id,
-        createdById: scope.userId,
-        title: value.title,
-        sessionDate: date,
-        startTime: value.startTime ?? null,
-        records: { create: computedRecords },
-      },
-      select: { id: true, title: true, sessionDate: true, version: true },
-    })
-
-    void logAttendanceAudit({ organizationId: scope.organizationId, clubId: club.id, sessionId: session.id, actorId: scope.userId, action: 'CREATE', details: { title: value.title, sessionDate: value.sessionDate, counts: value.records.reduce<Record<string, number>>((a, r) => ({ ...a, [r.status]: (a[r.status] || 0) + 1 }), {}) } })
+    const { session, roster } = await db.$transaction(async (tx) => {
+      const current = await loadClubScope(scope.userId, scope.organizationId, tx, club.id)
+      if (!current || !canAccessClub(current, club.id, { action: 'create', resource: 'attendance' })) throw new GovernanceError('FORBIDDEN')
+      const roster = await tx.growthClubMember.findMany({ where: { clubId: club.id, status: 'ACTIVE' }, select: { id: true, user: { select: { id: true } } } })
+      const allowed = new Set(roster.map((member) => member.id))
+      if (roster.length !== value.records.length || value.records.some((record) => !allowed.has(record.membershipId))) {
+        throw new GovernanceError('ATTENDANCE_LIST_CONFLICT')
+      }
+      const session = await tx.growthClubAttendanceSession.create({
+        data: { organizationId: scope.organizationId, clubId: club.id, createdById: scope.userId, title: value.title,
+          sessionDate: date, startTime: value.startTime ?? null, records: { create: computedRecords } },
+        select: { id: true, title: true, sessionDate: true, version: true },
+      })
+      await recordAttendanceAudit(tx, { organizationId: scope.organizationId, clubId: club.id, sessionId: session.id, actorId: scope.userId,
+        action: 'CREATE', details: { title: value.title, sessionDate: value.sessionDate,
+          counts: value.records.reduce<Record<string, number>>((acc, record) => { acc[record.status] = (acc[record.status] ?? 0) + 1; return acc }, {}) },
+      })
+      return { session, roster }
+    }, { isolationLevel: 'Serializable' })
 
     try {
       const creator = await db.user.findUnique({ where: { id: scope.userId }, select: { email: true, phone: true } })
@@ -163,6 +163,6 @@ export async function POST(request: Request) {
     if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
       return NextResponse.json({ error: 'جلسه‌ای با همین عنوان و تاریخ برای این باشگاه ثبت شده است.' }, { status: 409 })
     }
-    return NextResponse.json({ error: 'ثبت حضور و غیاب انجام نشد؛ دوباره تلاش کنید.' }, { status: 500 })
+    return governanceResponse(error) ?? NextResponse.json({ error: 'ثبت حضور و غیاب انجام نشد؛ دوباره تلاش کنید.' }, { status: 500 })
   }
 }
