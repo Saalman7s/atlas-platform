@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
+import { PublicActivityTimeline } from '@/components/activities/activity-timeline'
 import {
   User, ChevronLeft, Loader2, UserPlus, UserMinus, MapPin, Calendar,
   BookOpen, Users, BadgeCheck, MessageCircle, Share2, MoreHorizontal,
@@ -22,8 +23,11 @@ interface PubUser {
 }
 
 export default function UserProfilePage() {
-  const params = useParams<{ id: string }>()
-  const id = params.id
+  const { id } = useParams<{ id: string }>()
+  return <UserProfile key={id} id={id} />
+}
+
+function UserProfile({ id }: { id: string }) {
   const [user, setUser] = useState<PubUser | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -32,25 +36,32 @@ export default function UserProfilePage() {
   const [acting, setActing] = useState(false)
 
   useEffect(() => {
-    setLoading(true)
-    fetch(`/api/users/${id}`)
-      .then((r) => { if (!r.ok) throw new Error('کاربر یافت نشد'); return r.json() })
-      .then((d) => {
-        setUser(d.user); setIsFollowing(!!d.isFollowing); setIsSelf(!!d.isSelf)
+    const controller = new AbortController()
+    void fetch(`/api/users/${encodeURIComponent(id)}`, { signal: controller.signal, cache: 'no-store' })
+      .then((response) => { if (!response.ok) throw new Error('کاربر یافت نشد'); return response.json() })
+      .then((data) => {
+        if (controller.signal.aborted) return
+        setUser(data.user)
+        setIsFollowing(Boolean(data.isFollowing))
+        setIsSelf(Boolean(data.isSelf))
+        setError(null)
       })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false))
+      .catch((reason) => { if (!controller.signal.aborted) setError(reason.message) })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
   }, [id])
 
   const toggleFollow = async () => {
     setActing(true)
     try {
       if (isFollowing) {
-        await fetch(`/api/users/${id}`, { method: 'DELETE' })
+        const response = await fetch(`/api/users/${encodeURIComponent(id)}`, { method: 'DELETE' })
+        if (!response.ok) return
         setIsFollowing(false)
         setUser((u) => (u ? { ...u, _count: { ...u._count, followers: Math.max(0, u._count.followers - 1) } } : u))
       } else {
-        await fetch(`/api/users/${id}`, { method: 'POST' })
+        const response = await fetch(`/api/users/${encodeURIComponent(id)}`, { method: 'POST' })
+        if (!response.ok) return
         setIsFollowing(true)
         setUser((u) => (u ? { ...u, _count: { ...u._count, followers: u._count.followers + 1 } } : u))
       }
@@ -143,6 +154,7 @@ export default function UserProfilePage() {
           پست‌های این کاربر اینجا نمایش داده می‌شود.
         </CardContent></Card>
       </div>
+      <div className="p-4 md:p-6"><PublicActivityTimeline ownerId={id} /></div>
     </div>
   )
 }

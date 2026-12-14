@@ -2,7 +2,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/bonyad-roshd-client'
 
 const globalForPrisma = globalThis as unknown as {
-  bonyadDb: PrismaClient | undefined
+  __bonyadRoshdDb: PrismaClient | undefined
 }
 
 const adapter = new PrismaPg({
@@ -10,12 +10,12 @@ const adapter = new PrismaPg({
 })
 
 export const db =
-  globalForPrisma.bonyadDb ??
+  globalForPrisma.__bonyadRoshdDb ??
   new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
   })
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.bonyadDb = db
+if (process.env.NODE_ENV !== 'production') globalForPrisma.__bonyadRoshdDb = db
 
 export * from '@prisma/bonyad-roshd-client'

@@ -73,9 +73,6 @@
   ],
   "exclude": [
     "node_modules",
-    ".next",
-    "**/*.test.ts",
-    "**/*.test.tsx",
-    "vitest.config.ts"
+    ".next"
   ]
 }

@@ -6,7 +6,6 @@
     "dev": "next dev -p 3022",
     "build": "next build && mkdir -p .next/standalone/apps/roshdaneh/.next/static && cp -r .next/static/* .next/standalone/apps/roshdaneh/.next/static/ && cp -r public .next/standalone/apps/roshdaneh/ && node scripts/exclude-standalone-backups.mjs",
     "start": "PORT=3022 HOSTNAME=127.0.0.1 node --env-file=.env.local .next/standalone/apps/roshdaneh/server.js",
-    "start:prod": "bash scripts/start-prod.sh",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

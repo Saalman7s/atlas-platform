@@ -1,10 +1,9 @@
 'use client'
 
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useState, useEffect } from 'react'
 import { Card, CardContent } from '@atlas/ui'
 import { Input } from '@atlas/ui'
-import { useDebounce } from '@/hooks/use-debounce'
+import { Button } from '@atlas/ui'
 
 type Book = {
   id: string
@@ -16,17 +15,17 @@ type Book = {
 }
 
 export default function BooksPage() {
+  const [books, setBooks] = useState<Book[]>([])
   const [q, setQ] = useState('')
-  const search = useDebounce(q.trim())
-  const { data: books = [], isPending, isError } = useQuery({
-    queryKey: ['book-catalog', search],
-    async queryFn({ signal }): Promise<Book[]> {
-      const response = await fetch(`/api/books?q=${encodeURIComponent(search)}`, { signal })
-      if (!response.ok) throw new Error('دریافت فهرست کتاب‌ها انجام نشد.')
-      const data = await response.json() as { books: Book[] }
-      return data.books
-    },
-  })
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    setLoading(true)
+    fetch(`/api/books?q=${encodeURIComponent(q)}`)
+      .then((r) => r.json())
+      .then((d) => setBooks(d.books ?? []))
+      .finally(() => setLoading(false))
+  }, [q])
 
   return (
     <div className="container mx-auto p-6">
@@ -35,16 +34,13 @@ export default function BooksPage() {
       </div>
       <div className="mb-6">
         <Input
-          aria-label="جست‌وجوی کتاب یا نویسنده"
           placeholder="جست‌وجوی کتاب یا نویسنده…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
       </div>
-      {isPending || search !== q.trim() ? (
-        <p role="status" className="text-muted-foreground">در حال بارگذاری…</p>
-      ) : isError ? (
-        <p className="text-muted-foreground">دریافت فهرست کتاب‌ها انجام نشد.</p>
+      {loading ? (
+        <p className="text-muted-foreground">در حال بارگذاری…</p>
       ) : books.length === 0 ? (
         <p className="text-muted-foreground">کتابی یافت نشد.</p>
       ) : (

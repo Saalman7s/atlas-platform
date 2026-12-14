@@ -31,11 +31,12 @@ export const attendanceListCreate = { action: 'create', resource: 'attendance-li
 export const attendanceListAssign = { action: 'assign', resource: 'attendance-list' } as const
 export const guardianLinksManage = { action: 'manage', resource: 'guardian-links' } as const
 export const guardianLinksApprove = { action: 'approve', resource: 'guardian-links' } as const
+export const clubActivityModerate = { action: 'manage', resource: 'club-activity' } as const
 export const clubCreate = { action: 'create', resource: 'club' } as const
 
 const organizationMember = [directoryView, { action: 'view', resource: 'profile' }] satisfies Permission[]
 const clubMember = [clubView, personalAttendanceView, subdivisionView] satisfies Permission[]
-const clubManager = [...clubMember, attendanceView, attendanceExport, attendanceReportView, membershipManage, subdivisionManage, subdivisionRosterView, attendanceNotification,
+const clubManager = [...clubMember, attendanceView, attendanceExport, attendanceReportView, membershipManage, subdivisionManage, subdivisionRosterView, attendanceNotification, clubActivityModerate,
   attendanceAudit, attendanceAuditExport, { action: 'create', resource: 'attendance' }, { action: 'edit', resource: 'attendance' },
   { action: 'delete', resource: 'attendance' }, { action: 'view', resource: 'attendance-excuse' },
   { action: 'approve', resource: 'attendance-excuse' }, { action: 'reject', resource: 'attendance-excuse' }] satisfies Permission[]

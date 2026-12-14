@@ -16,7 +16,7 @@ const navigation = [
   {
     title: 'جامعه',
     items: [
-      { href: '/dashboard/feed', label: 'کاوش', Icon: Compass },
+      { href: '/dashboard/explore', label: 'کاوش', Icon: Compass },
       { href: '/dashboard/search', label: 'جست‌وجو', Icon: Search },
       { href: '/dashboard/messages', label: 'پیام‌ها', Icon: MessageCircle },
     ],

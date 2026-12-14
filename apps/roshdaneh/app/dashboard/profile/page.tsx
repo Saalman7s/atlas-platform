@@ -35,10 +35,13 @@ interface UserProfile {
 
 interface ClubMembership {
   id: string
+  slug: string
   name: string
   memberCount: number
   membershipStatus: string | null
 }
+
+const clubMembershipLabel: Record<string, string> = { ACTIVE: 'عضو فعال', REQUESTED: 'در انتظار تأیید', INACTIVE: 'عضویت لغوشده' }
 
 const isVerified = (u: UserProfile) => u.isSuperuser === true || u.role === 'admin' || u.role === 'guide'
 
@@ -139,9 +142,6 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-0" dir="rtl">
-      <div className="px-4 py-3 md:px-6">
-        <Button size="sm" variant="outline" asChild><Link href="/dashboard/profile/growth">مطالعه و مسیر رشد من</Link></Button>
-      </div>
       {/* Banner (Twitter/GitHub/LinkedIn style) */}
       <div className="relative h-40 md:h-52 w-full overflow-hidden bg-gradient-to-br from-emerald-600 via-cyan-600 to-blue-700">
         {u.bannerUrl ? (
@@ -264,13 +264,13 @@ export default function ProfilePage() {
                   <p className="text-sm text-muted-foreground">هنوز عضو باشگاهی نیستید.</p>
                 ) : (
                   clubs.map((c) => (
-                    <Link key={c.id} href={`/dashboard/roshdaneh/clubs/${c.id}`} className="flex items-center gap-3 py-2 border-b border-border/50 last:border-0 hover:bg-muted/30 rounded">
+                    <Link key={c.id} href={`/dashboard/clubs/${c.slug}`} className="flex items-center gap-3 py-2 border-b border-border/50 last:border-0 hover:bg-muted/30 rounded">
                       <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
                         <Users className="h-5 w-5 text-primary" />
                       </div>
                       <div className="flex-1">
                         <p className="font-bold text-sm">{c.name}</p>
-                        <p className="text-xs text-muted-foreground">{c.membershipStatus} • {c.memberCount} عضو</p>
+                        <p className="text-xs text-muted-foreground">{(c.membershipStatus && clubMembershipLabel[c.membershipStatus]) || c.membershipStatus} • {c.memberCount} عضو</p>
                       </div>
                     </Link>
                   ))

@@ -4,7 +4,7 @@ export type Resource = 'organization' | 'club-directory' | 'club' | 'subdivision
   | 'attendance-job' | 'attendance-retention' | 'attendance-backup' | 'attendance-notification' | 'registration-document'
   | 'guardian-attendance' | 'guardian-summary' | 'guardian-schedule' | 'guardian-report'
   | 'guardian-announcement' | 'guardian-notification' | 'guardian-links' | 'personal-attendance' | 'profile' | 'report' | 'program' | 'social-club' | 'social-club-roster'
-  | 'registration-review' | 'organization-privilege' | 'social-administration' | 'notification-delivery'
+  | 'registration-review' | 'organization-privilege' | 'social-administration' | 'notification-delivery' | 'personal-activity' | 'activity-catalog' | 'club-activity'
 
 export type ScopeSegment = {
   kind: 'organization' | 'club' | 'department' | 'team' | 'group' | 'member' | 'attendance-list' | 'report' | 'program' | 'social-club' | 'subdivision'

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, CardContent } from '@atlas/ui'
+import { ActivityDiscovery, ActivityTimeline } from '@/components/activities/activity-timeline'
 
 type Growth = {
   days: { date: string; read: boolean }[]
@@ -38,6 +39,7 @@ export default function PersonalGrowthPage() {
     </header>
     {loading && <p role="status">در حال بارگذاری…</p>}
     {query.isError && <p role="alert" className="text-destructive">{query.error.message}</p>}
+    {userId && <><ActivityTimeline userId={userId} /><ActivityDiscovery userId={userId} /></>}
     {growth && <>
       <Card><CardContent className="space-y-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

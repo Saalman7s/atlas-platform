@@ -184,7 +184,7 @@ it('confines each capability to the approved link and keeps full attendance list
   expect(payload[0]).not.toHaveProperty('reports')
   expect(await result(dashboard(new Request(`${childPath}?childId=${outsider}`)))).toEqual({ children: [] })
   expect((await exportList(request('POST', { action: 'export', reauthPassword: governanceTestPassword }), { params: Promise.resolve({ listId: ownList, sessionId: ownSession }) })).status).toBe(404)
-  const visibleProfile = await publicProfile(new NextRequest('http://localhost/api/users/' + child), { params: { id: child } })
+  const visibleProfile = await publicProfile(new NextRequest('http://localhost/api/users/' + child), { params: Promise.resolve({ id: child }) })
   expect(visibleProfile.status).toBe(200)
   const profileJson = JSON.stringify(await visibleProfile.json())
   for (const string of [guardian, otherGuardian, 'parentId', 'children', primary.id, 'SYNTHETIC-CASE']) expect(profileJson).not.toContain(string)

@@ -95,7 +95,7 @@ export async function POST(request: Request) {
     }
 
     const response = NextResponse.json({ success: true, userId: user.id, mobile: verified.mobile }, { status: 201 })
-    response.cookies.set({ name: REGISTRATION_VERIFICATION_COOKIE, value: '', path: '/api/auth/register', maxAge: 0, secure: (process.env.NEXTAUTH_URL ?? '').startsWith('https://'), sameSite: 'lax' })
+    response.cookies.set({ name: REGISTRATION_VERIFICATION_COOKIE, value: '', path: '/api/auth/register', maxAge: 0 })
     return response
   } catch (error) {
     if (error instanceof Error && error.message === 'OTP_INVALID') {

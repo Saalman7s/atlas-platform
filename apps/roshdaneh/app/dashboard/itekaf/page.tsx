@@ -162,10 +162,7 @@ export default function ItekafPage() {
             <p className="text-sm text-muted-foreground">برنامه‌های مجموعهٔ شما</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <Link href="/dashboard/payment" className="text-primary">سوابق پرداخت</Link>
-          {canManage && <><Link href="/dashboard/itekaf/manage" className="text-primary">پنل راهبر اعتکاف</Link><Link href="/dashboard/registration/review" className="text-primary">بررسی ثبت‌نام اولیه</Link></>}
-        </div>
+        {canManage && <div className="flex flex-wrap gap-3 text-sm"><Link href="/dashboard/itekaf/manage" className="text-primary">پنل راهبر اعتکاف</Link><Link href="/dashboard/registration/review" className="text-primary">بررسی ثبت‌نام اولیه</Link></div>}
       </header>
 
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}

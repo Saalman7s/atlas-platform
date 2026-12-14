@@ -16,9 +16,9 @@ import {
 } from 'lucide-react'
 
 const mainItems = [
-  { href: '/dashboard/feed', label: 'کاوش', Icon: Compass },
+  { href: '/dashboard/explore', label: 'کاوش', Icon: Compass },
   { href: '/dashboard/search', label: 'جست‌وجو', Icon: Search },
-  { href: '/dashboard/compose/note', label: 'ثبت', Icon: Plus, compose: true },
+  { href: '/dashboard/roshdaneh/record-activity', label: 'ثبت', Icon: Plus, compose: true },
   { href: '/dashboard/library', label: 'کتابخانه', Icon: Library },
   { href: '/dashboard/roshdaneh', label: 'رشدانه+', Icon: Sparkles },
 ]

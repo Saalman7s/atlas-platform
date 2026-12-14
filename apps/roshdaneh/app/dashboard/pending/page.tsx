@@ -3,22 +3,23 @@
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
 import { Clock, CheckCircle2, RefreshCw, Loader2 } from 'lucide-react'
-import { useQuery } from '@tanstack/react-query'
-import { useSession } from 'next-auth/react'
+import { useState, useEffect } from 'react'
 
 export default function PendingPage() {
-  const { data: session } = useSession()
-  const userId = session?.user?.id
-  const { data: status, isFetching: loading, isError, refetch } = useQuery({
-    queryKey: ['registration-level2-status', userId],
-    enabled: Boolean(userId),
-    async queryFn({ signal }): Promise<string> {
-      const response = await fetch('/api/auth/register-level2', { signal })
-      if (!response.ok) throw new Error('دریافت وضعیت ثبت‌نام انجام نشد.')
-      const data = await response.json() as { approvalStatus?: string }
-      return data.approvalStatus ?? 'pending'
-    },
-  })
+  const [status, setStatus] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  const check = async () => {
+    setLoading(true)
+    try {
+      const res = await fetch('/api/auth/register-level2')
+      const d = await res.json()
+      setStatus(d.approvalStatus ?? 'pending')
+    } catch {}
+    finally { setLoading(false) }
+  }
+
+  useEffect(() => { check() }, [])
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center p-4" dir="rtl">
@@ -39,8 +40,7 @@ export default function PendingPage() {
                 درخواست ثبت‌نام سطح ۲ شما ارسال شده و در حال بررسی توسط مدیر است.
                 پس از تأیید، از طریق ایتا یا پیامک به شما اطلاع داده می‌شود.
               </p>
-              {isError && <p className="text-sm text-destructive">دریافت وضعیت ثبت‌نام انجام نشد.</p>}
-              <Button variant="outline" onClick={() => { void refetch() }} disabled={loading || !userId}>
+              <Button variant="outline" onClick={check} disabled={loading}>
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><RefreshCw className="h-4 w-4 ml-1" /> بررسی وضعیت</>}
               </Button>
               <Link href="/dashboard"><Button variant="ghost">بازگشت</Button></Link>

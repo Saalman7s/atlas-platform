@@ -123,7 +123,7 @@ export default function MessagesPage() {
       <div className="space-y-2">
         {showConvs &&
           filteredConvs.map((c) => (
-            <Link key={c.id} href={`/dashboard/messages/chat/${c.id}`}>
+            <Link key={c.id} href={`/dashboard/chat/${c.id}`}>
               <Card className="cursor-pointer hover:shadow-md">
                 <CardContent className="flex items-center gap-3 p-4">
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary text-lg font-bold">
