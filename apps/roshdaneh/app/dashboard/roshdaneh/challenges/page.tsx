@@ -22,10 +22,10 @@ export default function ChallengesPage() {
       <p>{c.description}</p>
       {c.mine ? <>
         <progress className="w-full" value={c.mine.count} max={c.target} aria-label="پیشرفت مطالعه" />
-        <p>{c.mine.count} از {c.target} روز مطالعه</p>
+        <p>{c.mine.count.toLocaleString('fa-IR')} از {c.target.toLocaleString('fa-IR')} روز مطالعه</p>
         {c.mine.awarded ? <Link href="/dashboard/profile/growth">مشاهدهٔ جام من</Link> : c.mine.count >= c.target ?
-          <p>در انتظار تأیید مدیر باشگاه</p> : <Link className="text-primary" href="/dashboard/roshdaneh/record-activity">ثبت مطالعه</Link>}
-      </> : c.canJoin && <Button disabled={change.isPending} onClick={() => change.mutate({ action: 'join', challengeId: c.id })}>پیوستن به چالش</Button>}
+          <p role="status">در انتظار تأیید مدیر باشگاه</p> : <Link className="text-primary" href="/dashboard/roshdaneh/record-activity">ثبت مطالعه</Link>}
+      </> : c.canJoin && <Button className="min-h-11" disabled={change.isPending} onClick={() => change.mutate({ action: 'join', challengeId: c.id })}>پیوستن به چالش</Button>}
       {c.candidates.map(member => <div key={member.userId} className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
         <span>{member.name} · هدف تکمیل شد</span>
         <Button disabled={change.isPending} onClick={() => change.mutate({ action: 'award', challengeId: c.id, userId: member.userId })}>تأیید و اهدای جام</Button>

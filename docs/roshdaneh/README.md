@@ -21,6 +21,7 @@ compose در `/opt/atlas/bonyad-roshd`، کانتینر `atlas-bonyad-roshd-prod
 | [`MESSAGING_PLAN.md`](./MESSAGING_PLAN.md) | طرح پیام‌رسان: چت، گروه باشگاه، کانال و اکسپلور زنده روی Centrifugo (Go) |
 | [`FOLLOW_UPS.md`](./FOLLOW_UPS.md) | فهرست کارهای باقی‌مانده و اولویت‌بندی |
 | [`registration/PLAN.md`](./registration/PLAN.md) | طرح ثبت‌نام، OTP بله، تکمیل اطلاعات و اعتکاف |
+| [`registration/CARD_TO_CARD_PAYMENT_PLAN.md`](./registration/CARD_TO_CARD_PAYMENT_PLAN.md) | طرح پرداخت کارت‌به‌کارت اعتکاف: کارت‌های فعال، بارگذاری فیش، وضعیت «بررسی واریزی» و تأیید مدیر |
 | [`features/hosting-port.md`](./features/hosting-port.md) | انتقال ماژول میزبان از Mizban به رشدانه و وضعیت کارت‌های اولیه |
 
 ## نکته‌های ثابت

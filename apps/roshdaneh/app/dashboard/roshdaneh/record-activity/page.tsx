@@ -47,7 +47,7 @@ function BookPicker({ book, setBook }: { book?: Book; setBook: (value?: Book) =>
     queryFn: ({ signal }) => fetch(`/api/books?limit=8&q=${encodeURIComponent(term)}`, { signal, cache: 'no-store' }).then(readActivityJson<{ books: Book[] }>) })
   return <div className="space-y-2">
     {book ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
-      <span className="text-sm"><strong>{book.title}</strong> · {book.author}</span>
+      <span className="min-w-0 text-sm [overflow-wrap:anywhere]"><strong>{book.title}</strong> · {book.author}</span>
       <Button type="button" size="sm" variant="outline" onClick={() => setBook(undefined)}>تغییر کتاب</Button>
     </div> : <>
       <label className="grid gap-1.5 text-sm font-medium">جست‌وجوی عنوان یا نویسنده
@@ -57,7 +57,7 @@ function BookPicker({ book, setBook }: { book?: Book; setBook: (value?: Book) =>
       {result.error && <p role="alert" className="text-sm text-destructive">{result.error.message}</p>}
       {result.isSuccess && term.length >= 2 && result.data.books.length === 0 && <p className="text-sm text-muted-foreground">کتابی پیدا نشد.</p>}
       {result.data?.books.map((candidate) => <Button key={candidate.id} type="button" variant="outline" className="h-auto w-full justify-start whitespace-normal text-start"
-        onClick={() => setBook(candidate)}>{candidate.title} · {candidate.author}</Button>)}
+        onClick={() => setBook(candidate)}><span className="min-w-0 [overflow-wrap:anywhere]">{candidate.title} · {candidate.author}</span></Button>)}
     </>}
     {book && <label className="grid gap-1.5 text-sm font-medium">صفحهٔ فعلی (اختیاری)
       <Input name="endingPage" type="number" min={1} max={book.pages ?? 100000} />
@@ -107,13 +107,13 @@ function ActivityForm({ type }: { type: Type }) {
         cache.invalidateQueries({ queryKey: ['private-profile-growth'] }),
       ])
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'ثبت انجام نشد.')
+      setError(reason instanceof TypeError ? 'ارتباط برقرار نشد. پس از بررسی اتصال دوباره ثبت کنید.' : reason instanceof Error ? reason.message : 'ثبت انجام نشد.')
     } finally { setBusy(false) }
   }
 
   return <form className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6" onSubmit={(event) => void submit(event)}>
     <h2 className="text-lg font-bold">{type.label}</h2>
-    <fieldset disabled={busy} className="space-y-4">
+    <fieldset disabled={busy} className="min-w-0 space-y-4">
       {reading && <BookPicker book={book} setBook={setBook} />}
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm font-medium">زمان انجام

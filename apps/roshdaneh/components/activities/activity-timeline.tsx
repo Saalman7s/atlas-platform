@@ -47,7 +47,9 @@ export function ActivityTimeline({ userId }: { userId: string }) {
           onChange={(event) => setFrom(event.target.value)} /></label>
       </div>
       {timeline.isPending && <p role="status" className="text-sm text-muted-foreground">در حال بارگذاری فعالیت‌ها…</p>}
-      {timeline.error && <p role="alert" className="text-sm text-destructive">{timeline.error.message}</p>}
+      {timeline.error && <p role="alert" className="text-sm text-destructive">{timeline.error instanceof TypeError ? 'دریافت فعالیت‌ها ممکن نشد. اتصال خود را بررسی کنید.' : timeline.error.message}
+        <button type="button" className="ms-2 min-h-11 underline" disabled={timeline.isFetching} onClick={() => void timeline.refetch()}>تلاش دوباره</button>
+      </p>}
       {timeline.isSuccess && !events.length && <p className="text-sm text-muted-foreground">در این بازه فعالیتی ثبت نشده است.</p>}
       {[...grouped].map(([label, items]) => <section key={label} className="space-y-2">
         <h3 className="text-sm font-semibold text-muted-foreground">{label}</h3>
@@ -58,7 +60,7 @@ export function ActivityTimeline({ userId }: { userId: string }) {
               Boolean(field && typeof field === 'object' && 'key' in field && typeof field.key === 'string' && 'label' in field && typeof field.label === 'string')) : []
             return <li key={item.id} className="space-y-2 rounded-lg bg-muted/40 p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold">{item.form.type.label}{item.book ? ` · ${item.book.title}` : ''}</p>
+                <p className="min-w-0 font-semibold [overflow-wrap:anywhere]">{item.form.type.label}{item.book ? ` · ${item.book.title}` : ''}</p>
                 <time dateTime={String(item.occurredAt)} className="text-muted-foreground">{time.format(new Date(item.occurredAt))}</time>
               </div>
               <p className="text-xs text-muted-foreground">
@@ -66,7 +68,7 @@ export function ActivityTimeline({ userId }: { userId: string }) {
                 {item.durationMinutes ? ` · ${number.format(item.durationMinutes)} دقیقه` : ''}
                 {item.endingPage ? ` · صفحهٔ ${number.format(item.endingPage)}` : ''}
               </p>
-              {fields.map(({ key, label }) => values && Object.hasOwn(values, key) && <p key={key} className="break-words">
+              {fields.map(({ key, label }) => values && Object.hasOwn(values, key) && <p key={key} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                 <span className="text-muted-foreground">{label} · </span>
                 {typeof values[key] === 'boolean' ? values[key] ? 'بله' : 'خیر' : String(values[key])}
               </p>)}

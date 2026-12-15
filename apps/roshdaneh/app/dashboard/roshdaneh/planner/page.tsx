@@ -27,13 +27,13 @@ export default function PlannerPage() {
         <Input aria-label="کار جدید" placeholder="کار جدید" maxLength={160} value={title} disabled={change.isPending} onChange={e => setTitle(e.target.value)} />
         <Button type="submit" disabled={!title.trim() || change.isPending}>افزودن</Button>
       </form>
-      <p>{plan.tasks.filter(t => t.doneAt).length} از {plan.tasks.length} کار انجام شده</p>
+      <p role="status">{plan.tasks.filter(t => t.doneAt).length.toLocaleString('fa-IR')} از {plan.tasks.length.toLocaleString('fa-IR')} کار انجام شده</p>
       <ul className="divide-y">{plan.tasks.map(task => <li className="flex items-center justify-between gap-3 py-3" key={task.id}>
-        <label className="flex min-w-0 items-center gap-3">
-          <input type="checkbox" checked={!!task.doneAt} disabled={change.isPending} onChange={e => change.mutate({ action: 'set', id: task.id, done: e.target.checked })} />
-          <span className={'min-w-0 break-words ' + (task.doneAt ? 'line-through' : '')}>{task.title}</span>
+        <label className="flex min-h-11 min-w-11 flex-1 items-center gap-3">
+          <input className="size-5 shrink-0" type="checkbox" checked={!!task.doneAt} disabled={change.isPending} onChange={e => change.mutate({ action: 'set', id: task.id, done: e.target.checked })} />
+          <span className={'min-w-0 [overflow-wrap:anywhere] ' + (task.doneAt ? 'line-through' : '')}>{task.title}</span>
         </label>
-        <Button variant="outline" disabled={change.isPending} onClick={() => { if (window.confirm('این کار حذف شود؟')) change.mutate({ action: 'remove', id: task.id }) }}>حذف</Button>
+        <Button className="min-h-11 min-w-11 shrink-0" variant="outline" disabled={change.isPending} onClick={() => { if (window.confirm('این کار حذف شود؟')) change.mutate({ action: 'remove', id: task.id }) }}>حذف</Button>
       </li>)}</ul>
     </>}
     <Link className="block text-primary" href="/dashboard/profile/growth">مشاهدهٔ مسیر رشد</Link>
