@@ -1,0 +1,30 @@
+# Review in the existing services stack. Do not run as a separate project.
+services:
+  centrifugo:
+    image: centrifugo/centrifugo:v6.10.6
+    command: ["centrifugo", "-c", "/centrifugo/config.json"]
+    restart: unless-stopped
+    volumes:
+      - ./centrifugo.json:/centrifugo/config.json:ro
+    environment:
+      CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY: ${CENTRIFUGO_TOKEN_SECRET:?required}
+      CENTRIFUGO_CLIENT_SUBSCRIPTION_TOKEN_HMAC_SECRET_KEY: ${CENTRIFUGO_SUBSCRIPTION_SECRET:?required}
+      CENTRIFUGO_HTTP_API_KEY: ${CENTRIFUGO_API_KEY:?required}
+    expose: ["8000", "8001"]
+    networks: [internal, proxy]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8001/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.roshdaneh-ws.rule: "Host(`bonyad-roshd.ir`) && Path(`/realtime/connection/websocket`)"
+      traefik.http.routers.roshdaneh-ws.tls: "true"
+      traefik.http.routers.roshdaneh-ws.priority: "210"
+      traefik.http.routers.roshdaneh-ws.middlewares: roshdaneh-ws-strip
+      traefik.http.middlewares.roshdaneh-ws-strip.stripprefix.prefixes: /realtime
+      traefik.http.services.roshdaneh-ws.loadbalancer.server.port: "8000"
+networks:
+  internal: {}
+  proxy: {}

@@ -1,169 +1,77 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Card, CardContent, Button } from '@atlas/ui'
-import {
-  MessageSquare,
-  Search,
-  Edit,
-  Bookmark,
-  Users,
-  Megaphone,
-  ChevronLeft,
-  Send,
-  Building2,
-} from 'lucide-react'
+import { Button, Input } from '@atlas/ui'
+import { Bookmark, ChevronRight, Megaphone, MessageCircle, Search, Users, SquarePen } from 'lucide-react'
+import { api, errorText, RequestError, useLive } from '@/lib/messaging/client'
+import { ManageRooms } from '@/components/messaging/manage'
 
-interface Conversation {
-  id: string
-  name: string
-  lastMessage: string
-  time: string
-  unread: number
-  isMine: boolean
-}
-
-const tabs = ['همه', 'شخصی']
+const tabs = [['', 'همه'], ['DIRECT', 'شخصی'], ['GROUP', 'گروه‌ها'], ['CHANNEL', 'کانال‌ها']]
+type Conversation = { id: string; name: string; time: string; lastMessage: string; kind: string; unread: number; muted: boolean; archived: boolean }
+type Page = { conversations: Conversation[]; nextCursor: string | null }
 
 export default function MessagesPage() {
-  const [activeTab, setActiveTab] = useState(0)
-  const [search, setSearch] = useState('')
-  const [conversations, setConversations] = useState<Conversation[]>([])
-  const [loadingConvs, setLoadingConvs] = useState(true)
-
-  useEffect(() => {
-    fetch('/api/messages')
-      .then((r) => r.json())
-      .then((d) => {
-        const list = (d.conversations || []).map((c: any) => ({
-          id: c.id, name: c.name, lastMessage: c.lastMessage, time: c.time,
-          unread: c.unread ?? 0, isMine: false,
-        }))
-        setConversations(list)
+  const [kind, setKind] = useState('')
+  const [term, setTerm] = useState('')
+  const [page, setPage] = useState<Page>()
+  const [error, setError] = useState('')
+  const seq = useRef(0)
+  const load = useCallback(async (cursor?: string) => {
+    const index = ++seq.current
+    try {
+      const query = new URLSearchParams({ kind, ...(cursor && { cursor }) })
+      const next = await api<Page>('/api/conversations?' + query)
+      if (seq.current !== index) return
+      setPage(old => {
+        if (!old) return next
+        const all = cursor ? [...old.conversations, ...next.conversations] : next.conversations
+        return { ...next, conversations: Array.from(new Map(all.map(c => [c.id, c])).values()) }
       })
-      .catch(() => {})
-      .finally(() => setLoadingConvs(false))
-  }, [])
-
-  const roomIcon = (kind: string) => {
-    if (kind === 'channel') return Megaphone
-    if (kind === 'institution') return Building2
-    return Users
-  }
-
-  const filteredConvs = conversations.filter((c) => c.name.includes(search))
-
-  const showConvs = activeTab === 0 || activeTab === 1
-
-  const totalUnread = conversations.reduce((s, c) => s + c.unread, 0)
-
-  return (
-    <div className="space-y-4 p-4 md:p-6" dir="rtl">
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard" className="text-muted-foreground">
-          <ChevronLeft className="h-5 w-5" />
+      setError('')
+    } catch (e) {
+      if (seq.current !== index) return
+      if (e instanceof RequestError && [401,403].includes(e.status)) setPage(undefined)
+      setError(errorText(e))
+    }
+  }, [kind])
+  useEffect(() => {
+    const start = setTimeout(() => void load(), 0)
+    return () => clearTimeout(start)
+  }, [load])
+  const state = useLive(() => void load())
+  const list = page?.conversations.filter(c => c.name?.includes(term.trim()) || c.lastMessage.includes(term.trim()))
+  return <main className="mx-auto max-w-3xl space-y-4 px-3 py-5 sm:px-6">
+    <header className="flex items-center gap-3">
+      <Link href="/dashboard" aria-label="بازگشت"><ChevronRight /></Link>
+      <div className="flex-1"><h1 className="text-xl font-black">پیام‌ها</h1>
+        <p role="status" className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><span className={'size-2 rounded-full ' + (state === 'متصل' ? 'bg-primary' : 'bg-muted-foreground')} />{state}</p>
+      </div>
+      <Button variant="ghost" size="icon" asChild><Link aria-label="ذخیره‌شده‌ها" href="/dashboard/saved-messages"><Bookmark /></Link></Button>
+      <Button size="icon" asChild><Link aria-label="پیام تازه" href="/dashboard/users/search"><SquarePen /></Link></Button>
+    </header>
+    <ManageRooms refresh={() => void load()} />
+    <div className="relative"><Search className="absolute start-3 top-3 size-4 text-muted-foreground" />
+      <Input aria-label="جست‌وجو در فهرست" className="h-10 rounded-xl ps-10" placeholder="جست‌وجو در گفت‌وگوهای نمایش‌داده‌شده" value={term} onChange={e => setTerm(e.target.value)} /></div>
+    <nav aria-label="نوع گفت‌وگو" className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1">
+      {tabs.map(([key, label]) => <Button variant="ghost" key={key} aria-pressed={kind === key} onClick={() => { if (key !== kind) { ++seq.current; setPage(undefined); setKind(key) } }}
+        className={'min-h-11 min-w-0 rounded-lg px-1 text-sm ' + (key === kind ? 'bg-background font-bold text-primary shadow-sm' : 'text-muted-foreground')}>{label}</Button>)}
+    </nav>
+    {error && <p role="alert">{error} <Button variant="outline" onClick={() => load()}>تلاش دوباره</Button></p>}
+    {!page && !error && <p role="status">در حال دریافت گفت‌وگوها…</p>}
+    <div className="divide-y rounded-2xl border bg-card">
+      {list?.map(c => {
+        const Icon = c.kind === 'CHANNEL' ? Megaphone : c.kind === 'GROUP' ? Users : MessageCircle
+        return <Link key={c.id} href={'/dashboard/messages/chat/' + c.id} className="flex items-center gap-3 p-3 hover:bg-muted/60">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Icon className="size-5" /></span>
+          <span className="min-w-0 flex-1"><strong className="block truncate">{c.name}</strong>
+            <span className="mt-1 block truncate text-sm text-muted-foreground">{c.archived ? 'بایگانی · ' : c.muted ? 'بی‌صدا · ' : ''}{c.lastMessage || 'بدون پیام'}</span></span>
+          <span className="grid justify-items-end gap-1 text-xs text-muted-foreground">{c.time}
+            {c.unread > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-primary-foreground">{c.unread.toLocaleString('fa-IR')}</span>}</span>
         </Link>
-        <h1 className="text-xl font-black">پیام‌ها</h1>
-      </div>
-
-      {/* Header */}
-      <Card>
-        <CardContent className="flex items-center gap-3 p-4">
-          <MessageSquare className="h-7 w-7 text-cyan-500" />
-          <div className="flex-1">
-            <p className="font-bold">پیام‌رسان رشدانه</p>
-            <p className="text-xs text-muted-foreground">گفتگوی شخصی، گروه، کانال و صندوق پیام مؤسسات</p>
-          </div>
-          <Link href="/dashboard/saved-messages">
-            <Button size="sm" variant="ghost">
-              <Bookmark className="h-4 w-4" />
-            </Button>
-          </Link>
-          <Link href="/dashboard/users/search">
-            <Button size="sm" variant="ghost">
-              <Edit className="h-4 w-4" />
-            </Button>
-          </Link>
-        </CardContent>
-      </Card>
-
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <input
-          className="w-full rounded-lg border border-border bg-background pr-10 pl-3 py-2 text-sm"
-          placeholder="جستجو..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-
-      {/* Tabs */}
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        {tabs.map((t, i) => (
-          <button
-            key={t}
-            onClick={() => setActiveTab(i)}
-            className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
-              activeTab === i
-                ? 'bg-emerald-500 text-white'
-                : 'bg-muted text-muted-foreground hover:bg-muted/80'
-            }`}
-          >
-            {t}
-            {i === 0 && totalUnread > 0 && (
-              <span className="mr-1 text-xs">({totalUnread})</span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {/* Content */}
-      <div className="space-y-2">
-        {showConvs &&
-          filteredConvs.map((c) => (
-            <Link key={c.id} href={`/dashboard/messages/chat/${c.id}`}>
-              <Card className="cursor-pointer hover:shadow-md">
-                <CardContent className="flex items-center gap-3 p-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary text-lg font-bold">
-                    {c.name.charAt(0)}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      {c.unread > 0 && <span className="h-2 w-2 rounded-full bg-amber-500" />}
-                      <p className={`font-bold truncate ${c.unread > 0 ? 'text-foreground' : ''}`}>
-                        {c.name}
-                      </p>
-                    </div>
-                    <p className={`text-sm truncate ${c.unread > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>
-                      {c.isMine && <span className="text-xs">✓ </span>}
-                      {c.lastMessage}
-                    </p>
-                  </div>
-                  <div className="flex flex-col items-end gap-1">
-                    <span className="text-xs text-muted-foreground">{c.time}</span>
-                    {c.unread > 0 && (
-                      <span className="text-xs font-bold bg-amber-500 text-white px-2 py-0.5 rounded-full">
-                        {c.unread}
-                      </span>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-
-
-        {filteredConvs.length === 0 && (
-          <Card>
-            <CardContent className="p-6 text-center text-sm text-muted-foreground">
-              هنوز گفتگویی نداری. از «گفتگوی تازه» شروع کن.
-            </CardContent>
-          </Card>
-        )}
-      </div>
+      })}
+      {list?.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">{term ? 'نتیجه‌ای پیدا نشد.' : 'هنوز گفت‌وگویی در این بخش ندارید.'}</p>}
     </div>
-  )
+    {page?.nextCursor && <Button variant="outline" onClick={() => load(page.nextCursor!)}>گفت‌وگوهای بیشتر</Button>}
+  </main>
 }
-

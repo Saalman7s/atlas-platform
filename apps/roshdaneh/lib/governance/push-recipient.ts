@@ -1,3 +1,4 @@
+import { pendingRecipients } from '@/lib/messaging/recipients'
 import { z } from 'zod'
 import { db as foundation } from '@/bonyad/lib/db'
 import { attendanceJobManage, attendanceNotification, canAccessClub, canAccessOrganization, loadClubScopes } from '@/bonyad/lib/clubs/access'
@@ -17,6 +18,7 @@ export const governanceNoticeAuthorization = z.discriminatedUnion('kind', [
 ])
 const pushAuthorization = z.union([
   governanceNoticeAuthorization,
+  z.strictObject({ kind: z.literal('chat'), messageId: id }),
   z.strictObject({ kind: z.literal('social-membership-result'), clubId: id, status: z.enum(['approved', 'rejected']) }),
 ])
 export type PushAuthorization = z.infer<typeof pushAuthorization>
@@ -44,6 +46,7 @@ export async function eligiblePushRecipients(userIds: readonly string[], context
     const parsed = pushAuthorization.safeParse(context)
     if (!parsed.success) return []
     const authorization = parsed.data
+    if (authorization.kind === 'chat') return pendingRecipients(userIds, authorization.messageId, true)
     if (authorization.kind === 'club-attendance' || authorization.kind === 'organization-attendance') {
       return foundationAttendanceRecipients(userIds, authorization)
     }

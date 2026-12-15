@@ -1,5 +1,6 @@
 'use client'
 
+import { useLive } from '@/lib/messaging/client'
 import { useReauthRequest } from '@/app/reauth-provider'
 
 import { useCallback, useEffect, useState } from 'react'
@@ -217,6 +218,8 @@ export default function NotificationsPage() {
     })
     return () => controller.abort()
   }, [reload])
+
+  useLive(() => setReload(count => count + 1))
 
   useEffect(() => {
     const refresh = () => setReload((count) => count + 1)

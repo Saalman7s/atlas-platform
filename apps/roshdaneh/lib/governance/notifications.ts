@@ -1,3 +1,4 @@
+import { access, ChatError } from '@/lib/messaging/access'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { db, type Prisma } from '@/lib/db'
@@ -56,8 +57,24 @@ export async function publishGuardianNotice(organizationId: string, childIds: st
 
 // Reuse decisions for repeated notices within the current request only.
 function noticeReader(userId: string) {
+  const rooms = new Map<string, Promise<number | null>>()
   const resolutions = new Map<string, Promise<boolean>>()
   return async (authorization: unknown) => {
+    const chat = z.object({ kind: z.literal('chat'), conversationId: z.string(), sequence: z.number().int() }).safeParse(authorization)
+    if (chat.success) {
+      const { conversationId, sequence } = chat.data
+      let decision = rooms.get(conversationId)
+      if (!decision) {
+        decision = access(db, conversationId, userId).then(({ seat }) => seat.visibleAfter).catch(e => {
+          if (e instanceof ChatError) return null
+          throw e
+        })
+        rooms.set(conversationId, decision)
+      }
+      const floor = await decision
+      if (floor === null || sequence <= floor) return null
+      return { title: 'پیام تازه', body: 'پیام تازه دارید.', url: '/dashboard/messages/chat/' + encodeURIComponent(conversationId), chat: true }
+    }
     const parsed = governanceNoticeAuthorization.safeParse(authorization)
     if (!parsed.success) return null
     const details = noticeDetails(parsed.data)
@@ -115,7 +132,7 @@ export async function notificationInbox(userId: string, summary: boolean) {
       if (row.type === 'governance') {
         const details = await read(authorization)
         if (!details) continue
-        notifications.push({ id: row.id, type: row.type, title: details.title, snippet: details.body, url: details.url, createdAt: row.createdAt, isRead })
+        notifications.push({ id: row.id, type: 'chat' in details ? 'message' : row.type, title: details.title, snippet: details.body, url: details.url, createdAt: row.createdAt, isRead })
       } else {
         notifications.push({ ...row, isRead })
       }

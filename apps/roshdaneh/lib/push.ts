@@ -79,6 +79,7 @@ export async function queuePushToUsers(userIds: string[], message: ClubPushMessa
         userId: item.userId,
         clubId: message.clubId ?? null,
         ...(message.authorization ? { authorization: message.authorization } : {}),
+        ...(message.authorization?.kind === 'chat' ? { nextAttemptAt: new Date(Date.now() + 30000) } : {}),
         batchId,
         endpoint: item.endpoint,
         p256dh: item.p256dh,

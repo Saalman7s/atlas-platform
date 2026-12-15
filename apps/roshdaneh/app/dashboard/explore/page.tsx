@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useQuery } from '@tanstack/react-query'
+import { useLive } from '@/lib/messaging/client'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Avatar, AvatarFallback, AvatarImage, Button, Input } from '@atlas/ui'
 import { ArrowUpLeft, Bell, BookOpen, MessageCircle, Search, Sparkles, type LucideIcon } from 'lucide-react'
 import { activityCatalogKey, readActivityJson } from '@/components/activities/client'
@@ -35,6 +36,8 @@ function UnreadLink({ endpoint, href, label, Icon }: { endpoint: string; href: s
 }
 
 export default function ExplorePage() {
+  const client = useQueryClient()
+  useLive(() => { void client.invalidateQueries({ queryKey: ['explore-unread'] }) })
   const [following, setFollowing] = useState(false)
   const [category, setCategory] = useState('')
   const [search, setSearch] = useState('')
@@ -58,9 +61,10 @@ export default function ExplorePage() {
         <h1 className="text-3xl font-black tracking-tight">کاوش</h1>
         <p className="mt-1 text-sm text-muted-foreground">آدم‌ها را از مسیر فعالیت‌ها و یادگیری‌هایشان بشناسید.</p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/dashboard/explore/community" className="text-sm text-primary hover:underline">نوشته‌های مجموعه</Link>
         <UnreadLink endpoint="/api/notifications?summary=unread" href="/dashboard/notifications" label="اعلان‌ها" Icon={Bell} />
-        <UnreadLink endpoint="/api/messages?summary=unread" href="/dashboard/messages" label="پیام‌ها" Icon={MessageCircle} />
+        <UnreadLink endpoint="/api/conversations?summary=unread" href="/dashboard/messages" label="پیام‌ها" Icon={MessageCircle} />
         <Link href="/dashboard/feed" className="px-2 text-sm text-primary hover:underline">پست‌ها</Link>
       </div>
     </header>

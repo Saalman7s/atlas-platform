@@ -15,4 +15,4 @@
 ## ادامهٔ ثبت و پیام‌رسان
 
 - پیوست، تصحیح و تأیید فعالیت، هدف‌ها و دستاوردها، سطح دید باشگاه و راهنما، پیکربندی مدیریتی سبک کارت و پیشنهادهای مبتنی بر علاقه در مرحله‌های بعدی قرار دارند.
-- پیام خصوصی از ساختار جاری گفت‌وگو، شرط مشارکت و کنترل مسدودسازی استفاده می‌کند. گفتگوهای گروهی، کانال و سرویس‌عامل بعد از تعریف عضویت دامنه‌دار و مجوز خواندن و تحویل اضافه می‌شوند. پیام و اصلاح حضور سرپرست باید به رویداد حضور و پیوند فعال همان فرزند متصل باشند.
+- [Messaging](messaging/README.md) now covers private threads, explicit club enrollment, read-only channels and scoped live notifications. Explore keeps activity discovery separate from the organization post feed.

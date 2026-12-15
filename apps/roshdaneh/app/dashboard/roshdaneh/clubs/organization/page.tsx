@@ -36,6 +36,7 @@ export default async function OrganizationClubsPage({ searchParams }: { searchPa
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-xl font-bold">باشگاه‌های مجموعه</h1>
       <div className="flex flex-wrap gap-2">
+        <Button variant="outline" asChild><Link href="/dashboard/messages">پیام‌های باشگاه</Link></Button>
         <Button variant="outline" asChild><Link href="/dashboard/roshdaneh/clubs">باشگاه‌های اجتماعی</Link></Button>
         {admin && <Button asChild><Link href="/dashboard/roshdaneh/attendance">مدیریت باشگاه و حضور و غیاب</Link></Button>}
       </div>

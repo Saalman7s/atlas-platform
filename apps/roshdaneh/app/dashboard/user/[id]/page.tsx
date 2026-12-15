@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
+import { api, errorText } from '@/lib/messaging/client'
+import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
 import { PublicActivityTimeline } from '@/components/activities/activity-timeline'
@@ -32,6 +33,7 @@ function PublicProfile({ id }: { id: string }) {
   const [user, setUser] = useState<PubUser | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
   const [isFollowing, setIsFollowing] = useState(false)
   const [isSelf, setIsSelf] = useState(false)
   const [acting, setActing] = useState(false)
@@ -115,7 +117,11 @@ function PublicProfile({ id }: { id: string }) {
               </span>
             )}
           </div>
-          <div className="flex gap-2 pb-2">
+          <div className="flex flex-wrap gap-2 pb-2">
+            {!isSelf && <Button size="sm" variant="outline" onClick={() => {
+              api<{ id: string }>('/api/conversations', { kind: 'DIRECT', toUserId: user.id })
+                .then(room => router.push('/dashboard/messages/chat/' + room.id)).catch(e => setFollowError(errorText(e)))
+            }}>پیام</Button>}
             {!isSelf && (
               <Button size="sm" variant={isFollowing ? 'outline' : 'primary'} onClick={toggleFollow} disabled={acting}>
                 {acting ? <Loader2 className="h-4 w-4 animate-spin" /> : isFollowing ? <><UserMinus className="h-4 w-4 ml-1" /> دنبال نکردن</> : <><UserPlus className="h-4 w-4 ml-1" /> دنبال کردن</>}

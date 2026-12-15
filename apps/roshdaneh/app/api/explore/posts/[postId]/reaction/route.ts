@@ -1,3 +1,4 @@
+import { feed, invalidate } from '@/lib/messaging/transport'
 import { NextResponse } from 'next/server'
 import { accessiblePost } from '@/bonyad/lib/explore/access'
 import { db } from '@/bonyad/lib/db'
@@ -14,6 +15,7 @@ export async function POST(_request: Request, context: { params: Promise<{ postI
       return true
     }, { isolationLevel: 'Serializable' })
     const count = await db.growthPostReaction.count({ where: { postId: access.post.id } })
+    await invalidate([feed(access.scope.organizationId, access.post.clubId)])
     return NextResponse.json({ liked, count })
   } catch (error) {
     if (error && typeof error === 'object' && 'code' in error && ['P2002', 'P2034'].includes(String(error.code))) return NextResponse.json({ error: 'واکنش هم‌زمان تغییر کرد؛ دوباره تلاش کنید.' }, { status: 409 })

@@ -1,3 +1,4 @@
+import { feed, invalidate } from '@/lib/messaging/transport'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getClubScope, hasApprovedOrganizationAccess } from '@/bonyad/lib/clubs/access'
@@ -63,5 +64,6 @@ export async function POST(request: Request) {
     clubId = club.id
   }
   const post = await db.growthPost.create({ data: { organizationId: scope.organizationId, authorId: scope.userId, clubId, content: parsed.data.content }, select: { id: true } })
+  await invalidate([feed(scope.organizationId, clubId)])
   return NextResponse.json({ post }, { status: 201 })
 }

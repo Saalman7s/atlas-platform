@@ -1,5 +1,8 @@
 # طرح پیام‌رسان رشدانه — چت، گروه، کانال و اکسپلور روی Centrifugo
 
+> Implementation update, 2026-12-16 — [Approved decisions, current contracts and operational limits](messaging/README.md). The proposal below is preserved as the original design record.
+
+
 وضعیت: **طرح پیشنهادی، پیش از پیاده‌سازی** — ۱۴۰۵/۰۹/۲۵ (۲۰۲۶-۱۲-۱۵).
 دامنه: اپ `apps/roshdaneh` روی `bonyad-roshd.ir` و زیرساخت `services` (`/opt/atlas/bonyad-roshd`).
 

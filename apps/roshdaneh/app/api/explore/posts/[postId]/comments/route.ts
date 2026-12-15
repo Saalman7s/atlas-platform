@@ -1,3 +1,4 @@
+import { feed, invalidate } from '@/lib/messaging/transport'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { accessiblePost } from '@/bonyad/lib/explore/access'
@@ -17,5 +18,6 @@ export async function POST(request: Request, context: { params: Promise<{ postId
     data: { postId: access.post.id, authorId: access.scope.userId, content: parsed.data.content },
     select: { id: true, content: true, createdAt: true, author: { select: { id: true, name: true } } },
   })
+  await invalidate([feed(access.scope.organizationId, access.post.clubId)])
   return NextResponse.json({ comment }, { status: 201 })
 }
