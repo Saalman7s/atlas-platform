@@ -28,9 +28,10 @@ pnpm --filter @atlas/database db:generate:all
 اگر شبکه‌تان npmjs را نمی‌دهد، `.npmrc` بسازید با `registry=http://<آینهٔ داخلی>/…` یا از
 `--registry` استفاده کنید. (روی runner بنیاد، آینه `https://hub.megan.ir/npm/` است.)
 
-هدف این تیم یک اپ مشخص است: **`apps/bonyad-roshd`** (سامانهٔ یکپارچهٔ بنیاد)، ساخته‌شده از
-`apps/mizban` (مرجع multi-tenant). اسکیمای Prisma در `packages/core/database/prisma/bonyad-roshd/`.
-نام تجاری نهایی هنوز ثبت نشده است؛ در کد شناسهٔ `bonyad-roshd` ثابت می‌ماند.
+هدف این تیم یک اپ مشخص است: **`apps/roshdaneh`** (رشدانه، شامل کد یکپارچهٔ میزبان/بنیاد در
+`apps/roshdaneh/bonyad`). اسکیماهای Prisma در `packages/core/database/prisma/roshdaneh/` (اصلی)
+و `packages/core/database/prisma/bonyad-roshd/` (میزبان/بنیاد) قرار دارند.
+نام/دامنهٔ `bonyad-roshd` برای زیرساخت و دیتابیس میزبان حفظ شده است؛ مستندات در `docs/roshdaneh/`.
 
 ساختار را از `AGENTS.md` بخوانید — خلاصهٔ سه قاعده‌ای که بیشترین خطا را می‌سازد:
 
@@ -43,13 +44,13 @@ pnpm --filter @atlas/database db:generate:all
 
 ```bash
 git switch main && git pull                     # main همیشه سبز/هم‌گام
-git switch -c feat/<login>/bonyad-roshd         # شاخهٔ اصلی این اپ
+git switch -c feat/<login>/roshdaneh         # شاخهٔ اصلی این اپ
 # ... کار ...
-git push -u origin feat/<login>/bonyad-roshd    # ⇒ PR در گیتای بنیاد به main
+git push -u origin feat/<login>/roshdaneh    # ⇒ PR در گیتای بنیاد به main
 ```
 
 - نام شاخه: `feat|fix|docs/<login>/<موضوع>` — هر شاخه مال یک نفر.
-- Commit: `Conventional Commits`، مثل `feat(bonyad-roshd): …` (scope = اپ/پکیج).
+- Commit: `Conventional Commits`، مثل `feat(roshdaneh): …` (scope = اپ/پکیج).
 - PR را کوچک بدهید.
 
 ## ۴. CI در بنیاد
@@ -85,10 +86,10 @@ git push -u origin sync/bonyad-<topic>       # ⇒ PR در گیتای دفتر
 ## ۶. پرامپت آماده برای agent
 
 > این را همان‌طور که هست به agent بدهید (فقط `<login>` را عوض کنید).
-> هدف ثابت است: ساخت `apps/bonyad-roshd` (سامانهٔ یکپارچهٔ بنیاد). شناسهٔ اپ تغییر نمی‌کند.
+> هدف ثابت است: توسعهٔ `apps/roshdaneh` (رشدانه، سامانهٔ یکپارچهٔ بنیاد).
 
 ```
-من عضو تیم بنیاد هستم. کار من ساخت «سامانهٔ یکپارچهٔ بنیاد» است و شناسهٔ ثابت آن `bonyad-roshd` است.
+من عضو تیم بنیاد هستم. کار من توسعهٔ اپ «رشدانه» (`apps/roshdaneh`) است.
 
 قبل از هر کاری این‌ها را بخوان:
 - AGENTS.md (قواعد مخزن)
@@ -111,21 +112,19 @@ git push -u origin sync/bonyad-<topic>       # ⇒ PR در گیتای دفتر
    pnpm install --frozen-lockfile
    pnpm --filter @atlas/database db:generate:all
    (بدون این خط آخر typecheck با «cannot find module @prisma/*-client» می‌شکند.)
-۱) شاخه: git switch -c feat/<login>/bonyad-roshd
-۲) اپ `apps/bonyad-roshd` را بساز: از `apps/mizban` کپی کن (مرجع multi-tenant)، سپس
-   - نام/شناسهٔ اپ: `bonyad-roshd` (پکیج `@atlas/bonyad-roshd`)
+۱) شاخه: git switch -c feat/<login>/roshdaneh
+۲) اپ `apps/roshdaneh` را که وجود دارد توسعه بده (پکیج `@atlas/roshdaneh`)؛ از صفر تایپ نکن:
+   - کد میزبان/بنیاد در `apps/roshdaneh/bonyad` است؛ مسیرهای API/صفحه‌ها در اپ اصلی همین‌اند
    - ماژول hosting را از packages/core/* استفاده کن؛ vendor/metronic را ادیت نکن
-   - اسکیمای Prisma را در packages/core/database/prisma/bonyad-roshd/ بساز
-     (Client با adapter PrismaPg) و prisma.config.bonyad-roshd.ts را در packages/core/database/ اضافه کن
-   - db:generate:bonyad-roshd را به db:generate:all در packages/core/database/package.json اضافه کن
-   - نام تجاری نهایی هنوز ثبت نشده؛ در کد شناسهٔ bonyad-roshd ثابت بماند، نام فقط در UI/تنظیمات.
-   از صفر تایپ نکن — از apps/mizban کپی کن.
-۳) پلن کوتاه را در docs/bonyad-roshd/PLAN.md بنویس (اسکیمای قابل کپی، تصمیم‌های تثبیت‌شده،
-   تله‌ها) و همان را در PR اول بیاور؛ بعد کد بقیه را پیش ببر.
+   - اسکیماها در packages/core/database/prisma/roshdaneh/ و .../bonyad-roshd/ هستند
+     (Client با adapter PrismaPg و prisma.config.roshdaneh.ts / prisma.config.bonyad-roshd.ts)
+   - تغییر schema فقط در packages/core و با migration هماهنگ؛ مستندات: docs/roshdaneh/README.md
+۳) مستندات را در docs/roshdaneh/ بخوان/به‌روز کن (نقشهٔ پیاده‌سازی: IMPLEMENTATION_MAP.md،
+   معماری: ARCHITECTURE.md، استقرار: DEPLOYMENT.md).
 ۴) در پایان:
    - pnpm typecheck  (~۵ دقیقه؛ امروز ۴۳/۴۳ سبز است، پس هر خطای جدید مال تغییر خودت است)
-   - pnpm --filter @atlas/bonyad-roshd build
-   - git push -u origin feat/<login>/bonyad-roshd
+   - pnpm --filter @atlas/roshdaneh build
+   - git push -u origin feat/<login>/roshdaneh
    - متن PR را چاپ کن (چه/چرا/چطور تست شد). من خودم PR را در گیتا باز می‌کنم.
 
 توجه: CI بنیاد فقط روی push به main و workflow_dispatch اجرا می‌شود، پس روی شاخهٔ من

@@ -2,7 +2,7 @@
 
 Backend-neutral tenant and membership contracts with a small tenant-switcher UI. Apps provide a `HostingAdapter` that maps their own session and persistence models to the feature API. The adapter/server must authorize every read and write; UI filtering is not an authorization boundary.
 
-This package must not import `apps/*`, Prisma, Next.js, or API clients. Role names from app schemas are normalized by the adapter. See [the Bonyad extraction plan](../../../docs/bonyad-roshd/features/hosting-port.md).
+This package must not import `apps/*`, Prisma, Next.js, or API clients. Role names from app schemas are normalized by the adapter. See [the Bonyad extraction plan](../../../docs/roshdaneh/features/hosting-port.md).
 
 ```tsx
 <HostingProvider adapter={hostingAdapter}>

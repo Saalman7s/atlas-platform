@@ -271,7 +271,7 @@ targets:
     health_url: http://127.0.0.1:3012/api/health
     auto_deploy: true
 
-  # پایگاه بنیاد (pve1): اپ bonyad-roshd روی LXC services در /opt/atlas/bonyad-roshd
+  # پایگاه بنیاد (pve1): اپ roshdaneh روی LXC services در /opt/atlas/bonyad-roshd
   # (compose مستقل با postgres خودش و traefik روی bonyad-roshd.ir). deploy-built.sh
   # برای این اپ مسیر pull+up روی services را می‌رود (نه docker save/load ی دفتر).
   - name: roshdaneh-services
