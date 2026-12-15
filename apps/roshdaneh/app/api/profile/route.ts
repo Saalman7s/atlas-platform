@@ -1,3 +1,4 @@
+import { growthSummary } from '@/lib/activities/summary'
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
@@ -75,7 +76,7 @@ export async function GET() {
       replies: comments.map(({ id, createdAt, body, post }) => ({ id, createdAt, body, title: post.book.title })),
       likes: likes.map(({ createdAt, post }) => ({ id: post.id, createdAt, body: post.body, title: post.book.title })),
     }
-    return NextResponse.json({ user: { ...profile, ...organizationalProfile, activity } }, {
+    return NextResponse.json({ user: { ...profile, ...organizationalProfile, activity, summary: await growthSummary(user.id) } }, {
       headers: { 'Cache-Control': 'private, no-store' },
     })
   } catch (e) {

@@ -1,87 +1,36 @@
 'use client'
 
 import Link from 'next/link'
-import { Card, CardContent, Button } from '@atlas/ui'
-import { Trophy, ChevronLeft, Flame, Users, Calendar, CheckCircle } from 'lucide-react'
-
-interface Challenge {
-  id: string
-  title: string
-  desc: string
-  days: number
-  participants: number
-  joined: boolean
-  progress: number
-}
-
-const initialChallenges: Challenge[] = [
-  { id: '1', title: 'چالش ۳۰ روزهٔ مطالعه', desc: 'هر روز حداقل ۲۰ صفحه بخوانید', days: 30, participants: 45, joined: true, progress: 12 },
-  { id: '2', title: 'چالش نماز اول وقت', desc: '۴۰ روز نماز را اول وقت بخوانید', days: 40, participants: 32, joined: false, progress: 0 },
-  { id: '3', title: 'چالش ورزش روزانه', desc: 'هر روز ۳۰ دقیقه ورزش کنید', days: 21, participants: 28, joined: true, progress: 8 },
-]
+import { Button, Card, CardContent } from '@atlas/ui'
+import { usePersonalList } from '@/components/activities/use-personal-list'
+import type { listChallenges } from '@/lib/activities/challenges'
 
 export default function ChallengesPage() {
-  const challenges = initialChallenges
-
-  return (
-    <div className="space-y-4 p-4 md:p-6" dir="rtl">
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard/roshdaneh" className="text-muted-foreground">
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="text-xl font-black">چالش‌ها</h1>
-      </div>
-      <p role="status" className="text-sm text-muted-foreground">این صفحه پیش‌نمایش است. چالش‌ها و آمار نمونه‌اند و عضویت ذخیره نمی‌شود.</p>
-
-      <div className="space-y-3">
-        {challenges.map((c) => (
-          <Card key={c.id}>
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-start gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500/10">
-                  <Trophy className="h-6 w-6 text-amber-500" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-bold">{c.title}</h3>
-                  <p className="text-sm text-muted-foreground">{c.desc}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  <Calendar className="h-3 w-3" /> {c.days} روز
-                </span>
-                <span className="flex items-center gap-1">
-                  <Users className="h-3 w-3" /> {c.participants} شرکت‌کننده
-                </span>
-                {c.joined && (
-                  <span className="flex items-center gap-1 text-emerald-500">
-                    <Flame className="h-3 w-3" /> {c.progress}/{c.days}
-                  </span>
-                )}
-              </div>
-              {c.joined && (
-                <div className="w-full bg-muted rounded-full h-2">
-                  <div
-                    className="bg-amber-500 h-2 rounded-full"
-                    style={{ width: `${(c.progress / c.days) * 100}%` }}
-                  />
-                </div>
-              )}
-              <div className="flex gap-2">
-                {c.joined ? (
-                  <Button size="sm" className="flex-1">
-                    <CheckCircle className="h-4 w-4 ml-1" /> ثبت پیشرفت
-                  </Button>
-                ) : (
-                  <Button size="sm" className="flex-1" disabled>
-                    شرکت در چالش
-                  </Button>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
-  )
+  const { query, change } = usePersonalList<{ challenges: Awaited<ReturnType<typeof listChallenges>> }>('reading-challenges')
+  return <main className="mx-auto max-w-2xl space-y-4 p-4" dir="rtl">
+    <Link className="text-sm text-primary" href="/dashboard/roshdaneh">بازگشت به رشدانه+</Link>
+    <h1 className="text-xl font-bold">چالش‌های مطالعه</h1>
+    <p className="text-sm leading-7">هر روز از تاریخ عضویت در چالش، یک بار شمرده می‌شود. با پیوستن، نام و رسیدن به هدف را برای تأیید جام با مدیر باشگاه به اشتراک می‌گذاری. عنوان کتاب و یادداشت‌ها خصوصی می‌مانند.</p>
+    {query.isPending && <p role="status">در حال دریافت چالش‌ها…</p>}
+    {query.isError && <p role="alert">{query.error.message}</p>}
+    {change.isError && <p role="alert">{change.error.message}</p>}
+    {change.isSuccess && <p role="status">تغییر ثبت شد.</p>}
+    {query.data?.challenges.length === 0 && <p>در باشگاه‌های شما چالش مطالعه‌ای ثبت نشده است.</p>}
+    {query.data?.challenges.map(c => <Card key={c.id}><CardContent className="space-y-3 break-words p-4">
+      <h2 className="font-bold">{c.title}</h2>
+      <p className="text-sm">{c.club} · {c.target} روز · {c.points} امتیاز</p>
+      <p>{c.description}</p>
+      {c.mine ? <>
+        <progress className="w-full" value={c.mine.count} max={c.target} aria-label="پیشرفت مطالعه" />
+        <p>{c.mine.count} از {c.target} روز مطالعه</p>
+        {c.mine.awarded ? <Link href="/dashboard/profile/growth">مشاهدهٔ جام من</Link> : c.mine.count >= c.target ?
+          <p>در انتظار تأیید مدیر باشگاه</p> : <Link className="text-primary" href="/dashboard/roshdaneh/record-activity">ثبت مطالعه</Link>}
+      </> : c.canJoin && <Button disabled={change.isPending} onClick={() => change.mutate({ action: 'join', challengeId: c.id })}>پیوستن به چالش</Button>}
+      {c.candidates.map(member => <div key={member.userId} className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+        <span>{member.name} · هدف تکمیل شد</span>
+        <Button disabled={change.isPending} onClick={() => change.mutate({ action: 'award', challengeId: c.id, userId: member.userId })}>تأیید و اهدای جام</Button>
+      </div>)}
+    </CardContent></Card>)}
+    <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>به‌روزرسانی</Button>
+  </main>
 }

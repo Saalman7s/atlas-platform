@@ -271,6 +271,23 @@ targets:
     health_url: http://127.0.0.1:3012/api/health
     auto_deploy: true
 
+  # پایگاه بنیاد (pve1): اپ bonyad-roshd روی LXC services در /opt/atlas/bonyad-roshd
+  # (compose مستقل با postgres خودش و traefik روی bonyad-roshd.ir). deploy-built.sh
+  # برای این اپ مسیر pull+up روی services را می‌رود (نه docker save/load ی دفتر).
+  - name: roshdaneh-services
+    app: roshdaneh
+    host: bonyad-roshd-services-remote
+    compose_dir: /opt/atlas/bonyad-roshd
+    compose_file: docker-compose.yml
+    env_file: .env
+    project: bonyad-roshd
+    service: app
+    container_name: atlas-bonyad-roshd-prod
+    image: registry.bonyad-roshd.ir/atlas/roshdaneh
+    pull: true
+    health_url: http://127.0.0.1:3019/api/health
+    auto_deploy: true
+
   - name: bazaar-tavoni
     app: bazaar
     host: tavonigas-remote

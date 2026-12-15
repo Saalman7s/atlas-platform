@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { signOut } from 'next-auth/react'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   Bell, BookOpen, CalendarDays, Compass, CreditCard,
   MessageCircle, Search, Settings, ShieldCheck, Sparkles,
@@ -16,7 +17,7 @@ const navigation = [
   {
     title: 'جامعه',
     items: [
-      { href: '/dashboard/feed', label: 'کاوش', Icon: Compass },
+      { href: '/dashboard/explore', label: 'کاوش', Icon: Compass },
       { href: '/dashboard/search', label: 'جست‌وجو', Icon: Search },
       { href: '/dashboard/messages', label: 'پیام‌ها', Icon: MessageCircle },
     ],
@@ -47,6 +48,23 @@ function isActive(pathname: string, href: string) {
 export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: { children: React.ReactNode; userId: string; name?: string }) {
   const pathname = usePathname()
   const hosting = pathname.startsWith('/dashboard/hosting')
+  const router = useRouter()
+  const cache = useQueryClient()
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    if (!userId || hosting || typeof EventSource === 'undefined') return
+    const events = new EventSource('/api/governance/access-events')
+    let previous = ''
+    events.onmessage = ({ data }) => {
+      if (previous && previous !== data) {
+        setRevision(n => n + 1)
+        void cache.resetQueries()
+        router.refresh()
+      }
+      previous = data
+    }
+    return () => events.close()
+  }, [cache, router, userId, hosting])
   const [unread, setUnread] = useState(0)
   const capabilities = useGovernanceNavigation(!hosting)
   const dynamicLinks = governanceLinks.filter(({ capability }) => capabilities?.[capability])
@@ -169,7 +187,7 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
       </header>
 
       <main className="min-h-screen pb-24 pt-16 lg:pb-8 lg:pr-72" role="main">
-        <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+        <div key={revision} className="mx-auto w-full max-w-[1440px]">{children}</div>
       </main>
       <BottomNav governanceItems={dynamicLinks} />
     </div>

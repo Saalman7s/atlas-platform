@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
+import { PublicActivityTimeline } from '@/components/activities/activity-timeline'
 import {
   ChevronLeft, Loader2, UserPlus, UserMinus, Calendar,
   BookOpen, BadgeCheck,
@@ -155,6 +156,7 @@ function PublicProfile({ id }: { id: string }) {
           <time dateTime={post.createdAt}>{new Date(post.createdAt).toLocaleDateString('fa-IR')}</time>
         </article>)}
       </div>
+      <div className="p-4 md:p-6"><PublicActivityTimeline ownerId={id} /></div>
     </div>
   )
 }

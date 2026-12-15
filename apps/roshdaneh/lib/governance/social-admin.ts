@@ -8,11 +8,12 @@ import { hasLevelTwo, levelTwoUserIds } from './level-two'
 const manage = { action: 'manage', resource: 'social-administration' } as const
 const assign = { action: 'assign', resource: 'social-administration' } as const
 const auditPush = { action: 'audit', resource: 'notification-delivery' } as const
+const manageActivityCatalog = { action: 'manage', resource: 'activity-catalog' } as const
 const managePush = { action: 'manage', resource: 'notification-delivery' } as const
 
 export async function assertSocialAdministrator(id: string, tx: Prisma.TransactionClient = db) {
   const account = await tx.user.findFirst({ where: { id, isActive: true, accountStatus: 'active' }, select: { role: true, isSuperuser: true } })
-  const grants = account?.isSuperuser ? allow(platformScope, [manage, assign, auditPush, managePush]) : account?.role === 'admin' ? allow(platformScope, [manage]) : []
+  const grants = account?.isSuperuser ? allow(platformScope, [manage, assign, auditPush, managePush, manageActivityCatalog]) : account?.role === 'admin' ? allow(platformScope, [manage]) : []
   const actor = { id, grants }
   if (!authorize(actor, manage, platformScope).allowed) throw new GovernanceError('FORBIDDEN')
   if (!await hasLevelTwo(id)) throw new GovernanceError('L2_REQUIRED')
@@ -20,6 +21,7 @@ export async function assertSocialAdministrator(id: string, tx: Prisma.Transacti
     id, canAssignAdmin: authorize(actor, assign, platformScope).allowed,
     canAuditPush: authorize(actor, auditPush, platformScope).allowed,
     canManagePush: authorize(actor, managePush, platformScope).allowed,
+    canManageActivityCatalog: authorize(actor, manageActivityCatalog, platformScope).allowed,
   }
 }
 

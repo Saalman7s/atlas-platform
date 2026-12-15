@@ -70,6 +70,7 @@ export default function ClubDetailPage() {
 
   const [chTitle, setChTitle] = useState('')
   const [chDescription, setChDescription] = useState('')
+  const [readingDays, setReadingDays] = useState(false)
   const [chTarget, setChTarget] = useState('')
   const [chPoints, setChPoints] = useState('')
 
@@ -188,10 +189,10 @@ export default function ClubDetailPage() {
     try {
       const res = await privilegedRequest(`/api/clubs/${id}/challenges`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: chTitle, description: chDescription, target: Number(chTarget || 0), points: Number(chPoints || 0) }),
+        body: JSON.stringify({ title: chTitle, readingDays, description: chDescription, target: Number(chTarget || 0), points: Number(chPoints || 0) }),
       })
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'ساخت چالش انجام نشد')
-      setChTitle(''); setChDescription(''); setChTarget(''); setChPoints('')
+      setChTitle(''); setChDescription(''); setChTarget(''); setChPoints(''); setReadingDays(false)
       await load(); flash('چالش جدید ساخته شد.')
     } catch (e) { setError(e instanceof Error ? e.message : 'خطا') } finally { setBusy(false) }
   }
@@ -424,6 +425,7 @@ export default function ClubDetailPage() {
                 <input className="h-10 w-full rounded-md border bg-background px-3 text-sm" type="number" min="0" placeholder="هدف" value={chTarget} onChange={(e) => setChTarget(e.target.value)} />
                 <input className="h-10 w-full rounded-md border bg-background px-3 text-sm" type="number" min="0" placeholder="امتیاز" value={chPoints} onChange={(e) => setChPoints(e.target.value)} />
               </div>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={readingDays} onChange={(event) => setReadingDays(event.target.checked)} />هدف بر حسب روزهای مطالعه، با اهدای جام پس از تأیید مدیر</label>
               <Button size="sm" onClick={addChallenge} disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'افزودن چالش'}</Button>
             </CardContent></Card>
           )}

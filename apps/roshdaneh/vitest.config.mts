@@ -16,7 +16,7 @@ function databaseTarget(value: string) {
   return [parsed.hostname, parsed.port || '5432', parsed.pathname, parsed.searchParams.get('schema') || 'public'].join('/')
 }
 
-const applicationTargets = [process.env.ROSHDANEH_DATABASE_URL, process.env.BONYAD_ROSHD_DATABASE_URL, process.env.MIZBAN_DATABASE_URL]
+const applicationTargets = [process.env.ROSHDANEH_DATABASE_URL, process.env.BONYAD_ROSHD_DATABASE_URL]
   .flatMap((value) => value ? [databaseTarget(value)] : [])
 for (const testUrl of [socialTestDb, foundationTestDb]) {
   if (!testUrl) continue
@@ -42,7 +42,6 @@ export default defineConfig({
     env: {
       ROSHDANEH_DATABASE_URL: socialTestDb ?? '',
       BONYAD_ROSHD_DATABASE_URL: foundationTestDb ?? '',
-      MIZBAN_DATABASE_URL: '',
     },
   },
 })

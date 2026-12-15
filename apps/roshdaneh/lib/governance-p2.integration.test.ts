@@ -142,7 +142,7 @@ it('returns only the caller’s unread count without payloads and blocks unprivi
   authenticate(ids.ordinary)
   expect((await broadcast(mutation('/api/notifications', 'POST', { body: 'synthetic broadcast', reauthPassword: governanceTestPassword }))).status).toBe(403)
   await social.notification.createMany({ data: [
-    ...Array.from({ length: 50 }, () => ({ userId: ids.ordinary, actorId: ids.admin, type: 'message', snippet: 'my synthetic message' })),
+    ...Array.from({ length: 50 }, () => ({ userId: ids.ordinary, actorId: ids.admin, type: 'message' as const, snippet: 'my synthetic message' })),
     { userId: ids.other, actorId: ids.admin, type: 'message', snippet: 'private other message' },
   ] })
   const summary = await getNotifications(new NextRequest('http://localhost/api/notifications?summary=unread'))

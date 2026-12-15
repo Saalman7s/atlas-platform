@@ -1,3 +1,4 @@
+import { refreshAccess } from '@/lib/governance/access-events'
 import { NextResponse } from 'next/server'
 import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { GovernanceError, governanceResponse } from '@/lib/governance/errors'
@@ -23,7 +24,9 @@ export async function POST(request: Request) {
     if (!scope) throw new GovernanceError('FORBIDDEN')
     const input = scopedChange.safeParse(await request.json().catch(() => null))
     if (!input.success) return NextResponse.json({ error: 'درخواست نقش یا جایگاه معتبر نیست.' }, { status: 422, headers })
-    return NextResponse.json(await changeScopedGovernance(scope, input.data), { headers })
+    const result = await changeScopedGovernance(scope, input.data)
+    await refreshAccess(scope.organizationId)
+    return NextResponse.json(result, { headers })
   } catch (error) {
     return governanceResponse(error) ?? NextResponse.json({ error: 'تغییر نقش یا جایگاه انجام نشد.' }, { status: 500, headers })
   }

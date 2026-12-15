@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Card, CardContent } from '@atlas/ui'
 import { governanceLinks, useGovernanceNavigation } from '@/components/roshdaneh/governance-navigation'
 import {
-  BookOpen, CalendarDays, ClipboardCheck, CreditCard, Flag,
+  BookOpen, CalendarDays, Trophy, PencilLine, ListChecks, ClipboardCheck, CreditCard, Flag,
   Home, Shield, ShieldCheck, Sparkles, UserRoundCheck, Users,
 } from 'lucide-react'
 
@@ -15,6 +15,9 @@ const sections = [
   { title: 'عضویت و احراز سطح دو', description: 'ثبت جایگاه، باشگاه‌های مرتبط و پیگیری تأیید مدیر', href: '/dashboard/registration', Icon: UserRoundCheck, tone: 'text-violet-600 bg-violet-500/10' },
   { title: 'پرداخت‌ها', description: 'سوابق پرداخت ثبت‌نام‌های اعتکاف و وضعیت درگاه', href: '/dashboard/payment', Icon: CreditCard, tone: 'text-teal-600 bg-teal-500/10' },
   { title: 'پنل میزبان', description: 'ثبت دوره و مدیریت پذیرش، تردد، امانات و نیروها', href: '/dashboard/hosting/overview', Icon: Home, tone: 'text-blue-600 bg-blue-500/10' },
+  { title: 'ثبت فعالیت', description: 'ثبت خصوصی مطالعه و فعالیت‌های روزمره', href: '/dashboard/roshdaneh/record-activity', Icon: PencilLine, tone: 'text-teal-600 bg-teal-500/10' },
+  { title: 'چالش‌های مطالعه', description: 'عضویت، پیگیری هدف و دریافت جام باشگاه', href: '/dashboard/roshdaneh/challenges', Icon: Trophy, tone: 'text-amber-600 bg-amber-500/10' },
+  { title: 'برنامه‌ریز', description: 'کارهای روزانه و پیگیری انجام آن‌ها', href: '/dashboard/roshdaneh/planner', Icon: ListChecks, tone: 'text-blue-600 bg-blue-500/10' },
   { title: 'هدف مطالعه', description: 'روزهای ثبت‌شده و پیشرفت این ماه', href: '/dashboard/goals', Icon: Flag, tone: 'text-orange-600 bg-orange-500/10' },
   { title: 'کتابخانه', description: 'کتاب‌ها و سابقهٔ مطالعه', href: '/dashboard/library', Icon: BookOpen, tone: 'text-cyan-600 bg-cyan-500/10' },
   { title: 'مسیر رشد من', description: 'باشگاه‌ها، بخش‌ها و گام‌های تکمیل‌شده', href: '/dashboard/profile/growth', Icon: Sparkles, tone: 'text-emerald-600 bg-emerald-500/10' },

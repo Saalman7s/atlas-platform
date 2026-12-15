@@ -590,47 +590,6 @@ services:
     networks:
       - atlas-dev-network
 
-
-  bonyad-roshd:
-    build:
-      context: .
-      dockerfile: docker/dev/Dockerfile
-      args:
-        APP_NAME: bonyad-roshd
-    container_name: atlas-bonyad-roshd-dev
-    restart: unless-stopped
-    user: "1000:1000"
-    env_file:
-      - .env.development
-    environment:
-      NODE_ENV: development
-      BONYAD_ROSHD_DATABASE_URL: "postgresql://atlas:atlas@db:5432/bonyad_roshd_db"
-      NEXTAUTH_URL: "${BONYAD_ROSHD_NEXTAUTH_URL}"
-      NEXT_TELEMETRY_DISABLED: "1"
-      PRISMA_QUERY_ENGINE_LIBRARY: "/app/.prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node"
-      PRISMA_SCHEMA_ENGINE_BINARY: "/app/.prisma-engines/schema-engine-debian-openssl-3.0.x"
-      PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING: "1"
-      CHECKPOINT_DISABLE: "1"
-    volumes:
-      - ./apps:/app/apps:delegated
-      - ./packages:/app/packages:delegated
-      - ./vendor:/app/vendor:delegated
-      - ./node_modules:/app/node_modules
-      - ./.prisma-engines:/app/.prisma-engines:ro
-      - ./package.json:/app/package.json:ro
-      - ./pnpm-lock.yaml:/app/pnpm-lock.yaml:ro
-      - ./pnpm-workspace.yaml:/app/pnpm-workspace.yaml:ro
-      - ./docker/.npmrc:/app/.npmrc:ro
-    ports:
-      - '3021:3000'
-    depends_on:
-      core:
-        condition: service_healthy
-      db:
-        condition: service_healthy
-    networks:
-      - atlas-dev-network
-
   mizban:
     build:
       context: .

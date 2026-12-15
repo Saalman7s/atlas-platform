@@ -1,11 +1,14 @@
 'use client'
 
 import Link from 'next/link'
+import { GrowthSummary, type GrowthSummaryData } from '@/components/activities/growth-summary'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, CardContent } from '@atlas/ui'
+import { ActivityDiscovery, ActivityTimeline } from '@/components/activities/activity-timeline'
 
 type Growth = {
+  summary: GrowthSummaryData
   days: { date: string; read: boolean }[]
   monthlyGoal: number | null
   shelf: { id: string; pagesRead: number; status: string; book: { title: string; pages: number | null } }[]
@@ -38,7 +41,9 @@ export default function PersonalGrowthPage() {
     </header>
     {loading && <p role="status">در حال بارگذاری…</p>}
     {query.isError && <p role="alert" className="text-destructive">{query.error.message}</p>}
+    {userId && <><ActivityTimeline userId={userId} /><ActivityDiscovery userId={userId} /></>}
     {growth && <>
+      <GrowthSummary data={growth.summary} />
       <Card><CardContent className="space-y-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold">ثبت مطالعه در ۱۲ هفتهٔ اخیر</h2>

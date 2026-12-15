@@ -29,6 +29,9 @@ ARG APP_NAME=etebar
 # other app's schema dir matches APP_NAME exactly. docker/docker-bake.hcl
 # overrides this build-arg only for the aatilis-panel target.
 ARG PRISMA_APP=${APP_NAME}
+# Extra Prisma schemas this app imports directly (e.g. roshdaneh uses the
+# bonyad-roshd and mizban clients too). Generated alongside PRISMA_APP.
+ARG PRISMA_EXTRA_APPS=
 ARG NPM_REGISTRY
 ENV npm_config_registry=${NPM_REGISTRY}
 ENV COREPACK_NPM_REGISTRY=${NPM_REGISTRY}
@@ -141,7 +144,9 @@ RUN find apps -name '.next' -type d -exec rm -rf {} + || true
 # caches don't collide.
 RUN --mount=type=cache,id=next-cache-${APP_NAME},target=/app/apps/${APP_NAME}/.next/cache \
     cd packages/core/database && \
-    npx prisma generate --config=prisma.config.${PRISMA_APP}.ts && \
+    for cfg in ${PRISMA_APP} ${PRISMA_EXTRA_APPS}; do \
+      npx prisma generate --config=prisma.config.$cfg.ts || exit 1; \
+    done && \
     cd /app && \
     npm_config_trust_lockfile=true pnpm turbo run build --filter=@atlas/${APP_NAME}...
 

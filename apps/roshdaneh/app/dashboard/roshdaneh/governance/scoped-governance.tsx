@@ -100,13 +100,13 @@ function Assign({ data, save, busy, source, onDone }: { data: Data; save: Save; 
     const form = event.currentTarget
     const values = new FormData(form)
     const [kind, id] = String(values.get('definition') ?? '').split(':')
-    const alloc = source?.role ? { roleId: source.role.id, delegatedFromId: source.id } : kind === 'role' ? { roleId: id } : { positionId: id }
+    const alloc = source?.role ? { roleId: values.get('recipientRole'), delegatedFromId: source.id } : kind === 'role' ? { roleId: id } : { positionId: id }
     const starts = String(values.get('starts') || '')
     const expires = String(values.get('expires') || '')
     const scope = source ? { clubId: source.clubId ?? undefined, subdivisionId: source.subdivisionId ?? undefined }
       : !restricted || !target ? {} : target.type === 'CLUB' ? { clubId: target.id } : { clubId: target.clubId, subdivisionId: target.id }
     if (await save({ action: 'assign', ...alloc, ...scope, userId: source ? values.get('memberId') : member?.id,
-      startsAt: starts ? new Date(starts).toISOString() : undefined, expiresAt: expires ? new Date(expires).toISOString() : undefined })) {
+      startsAt: starts ? new Date(starts).toISOString() : undefined, expiresAt: expires ? new Date(expires).toISOString() : source?.expiresAt ?? undefined })) {
       form.reset()
       setMember(undefined)
       setTarget(undefined)
@@ -116,7 +116,13 @@ function Assign({ data, save, busy, source, onDone }: { data: Data; save: Save; 
   if (!source && !choices.length) return null
   return <form className="space-y-3" onSubmit={(event) => void submit(event)}>
     <h2 className="font-bold">{source ? `تفویض ${source.role?.name}` : 'تخصیص نقش یا جایگاه'}</h2>
-    {source ? <label className="block text-sm">شناسهٔ عضو مقصد<Input name="memberId" required maxLength={100} /></label>
+    {source ? <>
+      <label className="block text-sm">نقش مقصد<select className={control} name="recipientRole" required defaultValue="">
+        <option value="" disabled>انتخاب کنید</option>
+        {source.recipients.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label>
+      <label className="block text-sm">شناسهٔ عضو مقصد<Input name="memberId" required maxLength={100} /></label>
+    </>
       : <>
         <label className="grid gap-1 text-sm">تعریف<select name="definition" className={control} required defaultValue=""><option value="" disabled>انتخاب کنید</option>
           {choices.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
@@ -129,7 +135,7 @@ function Assign({ data, save, busy, source, onDone }: { data: Data; save: Save; 
       </>}
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="text-sm">شروع (اختیاری)<Input type="datetime-local" name="starts" /></label>
-      <label className="text-sm">انقضا{source?.expiresAt ? ' (الزامی)' : ' (اختیاری)'}<Input type="datetime-local" name="expires" required={Boolean(source?.expiresAt)} /></label>
+      <label className="text-sm">انقضا{source?.expiresAt ? ' (پیش‌فرض تا پایان تخصیص مبدأ)' : ' (اختیاری)'}<Input type="datetime-local" name="expires" /></label>
     </div>
     <Button size="sm" disabled={busy || (!source && (!member || restricted && !target))}>{source ? 'ثبت تفویض' : 'ثبت تخصیص'}</Button>
   </form>
@@ -142,7 +148,7 @@ export default function ScopedGovernance() {
   const [sourceId, setSourceId] = useState<string>()
   const cache = useQueryClient()
   const request = useReauthRequest()
-  const query = useQuery({ queryKey: [...queryKey, offset], gcTime: 0, retry: false,
+  const query = useQuery({ queryKey: [...queryKey, offset], staleTime: 0, gcTime: 0, retry: false,
     queryFn: ({ signal }) => fetch(`${api}?offset=${offset}`, { signal, cache: 'no-store' }).then(readJson<Data>) })
   const data = query.data
   const source = data?.assignments.find(({ id, canDelegate }) => id === sourceId && canDelegate)
@@ -192,6 +198,18 @@ export default function ScopedGovernance() {
           <p className="text-muted-foreground">از {dateLabel(row.startsAt)}{row.expiresAt ? ` تا ${dateLabel(row.expiresAt)}` : ''}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {data.canManage && row.role && !row.delegatedFromId && row.state === 'active' && <form className="flex flex-wrap gap-2"
+            onSubmit={event => {
+              event.preventDefault()
+              const roleId = new FormData(event.currentTarget).get('roleId')
+              if (roleId) void save({ action: 'replaceRole', id: row.id, roleId })
+            }}>
+            <select className={control} aria-label="نقش جایگزین" name="roleId" required defaultValue="">
+              <option value="" disabled>انتخاب نقش جایگزین</option>
+              {data.roles.filter(r => !r.retiredAt && r.id !== row.role?.id).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+            <Button size="sm" disabled={busy}>تغییر نقش</Button>
+          </form>}
           {row.canDelegate && <Button size="sm" variant="outline" onClick={() => setSourceId(row.id)}>تفویض</Button>}
           {row.canRevoke && <Button size="sm" variant="outline" disabled={busy}
             onClick={() => { if (window.confirm('این تخصیص لغو شود؟')) void save({ action: 'revoke', id: row.id }) }}>لغو تخصیص</Button>}

@@ -187,19 +187,20 @@ target "mizban" {
   cache-to   = ["type=local,dest=.buildcache/mizban,mode=min"]
 }
 
-# Bonyad Roshd unified platform Next.js app
-target "bonyad-roshd" {
+# رشدانه — the community reading app (apps/roshdaneh); bonyad-roshd.ir runs this app.
+target "roshdaneh" {
   inherits   = ["common"]
   dockerfile = "docker/prod/Dockerfile"
   tags = [
-    "${REGISTRY}/bonyad-roshd:${TAG}",
-    "${REGISTRY}/bonyad-roshd:latest"
+    "${REGISTRY}/roshdaneh:${TAG}",
+    "${REGISTRY}/roshdaneh:latest"
   ]
   args = {
-    APP_NAME = "bonyad-roshd"
+    APP_NAME           = "roshdaneh"
+    PRISMA_EXTRA_APPS  = "bonyad-roshd mizban"
   }
-  cache-from = ["type=local,src=.buildcache/bonyad-roshd"]
-  cache-to   = ["type=local,dest=.buildcache/bonyad-roshd,mode=min"]
+  cache-from = ["type=local,src=.buildcache/roshdaneh"]
+  cache-to   = ["type=local,dest=.buildcache/roshdaneh,mode=min"]
 }
 
 # Vakil-Yar / «وکالت خانه» — law-office platform Next.js app.

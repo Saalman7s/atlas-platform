@@ -6,7 +6,7 @@ const globalForMizban = globalThis as unknown as {
 }
 
 const adapter = new PrismaPg({
-  connectionString: process.env.MIZBAN_DATABASE_URL,
+  connectionString: process.env.ROSHDANEH_DATABASE_URL,
 })
 
 export const mizbanDb =

@@ -3,48 +3,51 @@ import { getServerSession } from 'next-auth'
 import { z } from 'zod'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/db'
+import { activeSocialAccountIds } from '@/lib/governance/social-accounts'
 import { appendDirectMessage, canSendDirectMessage, messageContentSchema } from '@/lib/direct-messages'
 
 const replySchema = z.object({ content: messageContentSchema })
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions)
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!session?.user?.id || !(await activeSocialAccountIds([session.user.id])).has(session.user.id)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'private, no-store' } })
+  }
 
   const { id } = await params
 
   try {
-    const conv = await db.conversation.findUnique({
-      where: { id },
+    const conv = await db.conversation.findFirst({
+      where: { id, OR: [{ userAId: session.user.id }, { userBId: session.user.id }] },
       include: {
-        messages: { orderBy: { createdAt: 'asc' } },
+        messages: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
         userA: { select: { id: true, displayName: true, username: true } },
         userB: { select: { id: true, displayName: true, username: true } },
       },
     })
     if (!conv) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    if (conv.userAId !== session.user.id && conv.userBId !== session.user.id) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    }
-    // mark as read
     const isA = conv.userAId === session.user.id
-    await db.conversation.update({
-      where: { id },
-      data: isA ? { aLastReadAt: new Date() } : { bLastReadAt: new Date() },
-    })
+    const latest = conv.messages[0]?.createdAt
+    if (latest) {
+      const marker = isA ? 'aLastReadAt' : 'bLastReadAt'
+      await db.conversation.updateMany({
+        where: { id, [isA ? 'userAId' : 'userBId']: session.user.id, OR: [{ [marker]: null }, { [marker]: { lt: latest } }] },
+        data: { [marker]: latest },
+      })
+    }
     return NextResponse.json({
       conversation: {
         id: conv.id,
         other: conv.userAId === session.user.id ? conv.userB : conv.userA,
       },
-      messages: conv.messages.map((m) => ({
+      messages: conv.messages.reverse().map((m) => ({
         id: m.id,
         body: m.body,
         senderId: m.senderId,
         mine: m.senderId === session.user.id,
         createdAt: m.createdAt,
       })),
-    })
+    }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (e) {
     console.error('messages GET error', e)
     return NextResponse.json({ error: 'unavailable' }, { status: 503 })

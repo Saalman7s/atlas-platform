@@ -19,6 +19,7 @@ export const scopedChange = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('createPosition'), name, reauthPassword: confirm }),
   z.strictObject({ action: z.literal('retireRole'), id, reauthPassword: confirm }),
   z.strictObject({ action: z.literal('retirePosition'), id, reauthPassword: confirm }),
+  z.strictObject({ action: z.literal('replaceRole'), id, roleId: id, reauthPassword: confirm }),
   z.strictObject({ action: z.literal('revoke'), id, reauthPassword: confirm }),
   z.strictObject({ action: z.literal('assign'), userId: id, roleId: id.optional(), positionId: id.optional(),
     clubId: id.optional(), subdivisionId: id.optional(), delegatedFromId: id.optional(),
@@ -35,6 +36,7 @@ const assignmentSelect = {
   id: true, userId: true, clubId: true, subdivisionId: true, startsAt: true, expiresAt: true,
   assignedById: true, assignedAt: true, revokedAt: true, revokedById: true, delegatedFromId: true,
   user: { select: { name: true } },
+  delegatedFrom: { select: { revokedAt: true, expiresAt: true, role: { select: { retiredAt: true } } } },
   role: { select: { id: true, name: true, retiredAt: true, rules: { select: { effect: true, delegable: true } } } }, position: { select: { id: true, name: true, retiredAt: true } },
 } as const
 
@@ -57,20 +59,35 @@ export async function listScopedGovernance(scope: ClubScope, offset: number) {
   ])
   const clubNames = new Map(clubs.map(({ id, name }) => [id, name]))
   const subdivisionNames = new Map(subdivisions.map(({ id, name }) => [id, name]))
+  const recipientRoles = admins ? roles : page.some(row => row.userId === scope.userId && row.role?.rules.some(rule => rule.delegable))
+    ? await db.governanceRole.findMany({ where: { organizationId, retiredAt: null }, include: { rules: true } }) : []
   const now = new Date()
-  const assignmentsWithControls = await Promise.all(page.map(async ({ user, role, position, ...row }) => {
-    const retired = role?.retiredAt || position?.retiredAt
+  const assignmentsWithControls = await Promise.all(page.map(async ({ user, role, position, delegatedFrom, ...row }) => {
+    const retired = role?.retiredAt || position?.retiredAt || delegatedFrom?.revokedAt || delegatedFrom?.role?.retiredAt
+      || (delegatedFrom?.expiresAt && delegatedFrom.expiresAt <= now)
     const state = row.revokedAt || retired ? 'revoked' : row.expiresAt && row.expiresAt <= now ? 'expired' : row.startsAt > now ? 'scheduled' : 'active'
     const candidate = verified && state === 'active' && row.userId === scope.userId && !row.delegatedFromId
-      && role?.rules.length && role.rules.every((rule) => rule.effect === 'ALLOW' && rule.delegable)
+      && role?.rules.some((rule) => rule.effect === 'ALLOW' && rule.delegable)
     const source = candidate ? await getDelegationSource(db, organizationId, scope.userId, row.id, now) : []
-    const denies = scope.actor.grants.filter(({ effect }) => effect === 'deny')
+    const path = source[0]?.scope
+    const recipients = path ? recipientRoles.flatMap(item => {
+      if (item.retiredAt) return []
+      const parsed = z.array(scopedRule).min(1).safeParse(item.rules.map(({ action, resource, effect, delegable }) => ({ action, resource, effect, delegable })))
+      if (!parsed.success || !validRuleScope(parsed.data, row)) return []
+      try {
+        checkRoleCeiling(parsed.data, scope, path, now, row.expiresAt, now, source)
+        return [{ id: item.id, name: item.name }]
+      } catch (error) {
+        if (error instanceof GovernanceError) return []
+        throw error
+      }
+    }) : []
     return {
       ...row, role: role && { id: role.id, name: role.name, retiredAt: role.retiredAt }, position, state,
       userName: user.name, clubName: row.clubId ? clubNames.get(row.clubId) : undefined,
       subdivisionName: row.subdivisionId ? subdivisionNames.get(row.subdivisionId) : undefined,
       canRevoke: Boolean(verified && !row.revokedAt && (admins || (row.delegatedFromId && row.assignedById === scope.userId))),
-      canDelegate: permitsDelegation(scope.userId, [...source, ...denies], source.filter(({ action }) => action !== 'delegate'), now),
+      recipients, canDelegate: recipients.length > 0,
     }
   }))
   return { canManage: admins, assignments: assignmentsWithControls, nextOffset: assignments.length > 100 ? offset + 100 : null, roles, positions }
@@ -170,6 +187,24 @@ export async function changeScopedGovernance(initial: ClubScope, input: Change) 
         if (!result.count) throw new GovernanceError('SCOPE_NOT_FOUND')
         await auditFoundation(tx, actor, input.id, role ? 'SCOPED_ROLE_RETIRE' : 'SCOPED_POSITION_RETIRE')
         return { ok: true }
+      }
+      case 'replaceRole': {
+        const previous = await tx.governanceAssignment.findFirst({
+          where: { id: input.id, organizationId, delegatedFromId: null, revokedAt: null, role: { retiredAt: null } },
+          select: { clubId: true, subdivisionId: true, userId: true, roleId: true, startsAt: true, expiresAt: true },
+        })
+        if (!previous || previous.roleId === input.roleId) throw new GovernanceError('SCOPE_NOT_FOUND')
+        const now = new Date()
+        await tx.governanceAssignment.update({ where: { id: input.id }, data: { revokedAt: now, revokedById: userId } })
+        const replacement = await assign(tx, actor, {
+          action: 'assign', userId: previous.userId, roleId: input.roleId, clubId: previous.clubId ?? undefined,
+          subdivisionId: previous.subdivisionId ?? undefined, startsAt: previous.startsAt > now ? previous.startsAt : undefined,
+          expiresAt: previous.expiresAt ?? undefined,
+        }, admins)
+        await auditFoundation(tx, actor, previous.userId, 'SCOPED_ASSIGNMENT_REPLACE', {
+          id: input.id, replacementId: replacement.id, previousRole: previous.roleId, roleId: input.roleId,
+        })
+        return replacement
       }
       case 'assign': return assign(tx, actor, input, admins)
       case 'revoke': {

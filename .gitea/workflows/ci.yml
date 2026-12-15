@@ -43,6 +43,11 @@ env:
   npm_config_registry: ${{ secrets.NPM_REGISTRY }}
   # pnpm 11 پرچم --config.minimum-release-age را در install نمی‌خواند (run 294)؛ env می‌خواند.
   pnpm_config_minimum_release_age: "0"
+  # pnpm 11 تنظیمات را از env با پیشوند pnpm_config_ می‌خواند. بدون این، هر
+  # `pnpm <script>` داخل packages/core/* (که خودش pnpm-workspace.yaml دارد) یک نصب
+  # خودکار داخل packages/core/node_modules می‌زند ⇒ دو نسخه از @types/react / bullmq
+  # / next-auth در typecheck دیده می‌شود و شکست می‌خورد.
+  pnpm_config_verify_deps_before_run: "false"
   # پبش از هر `pnpm <script>` یک deps-status check می‌زند و ممکن است نصب دوباره بزند —
   # روی پایگاهی که .npmrc ی پروژه به registry ی دفتر اشاره می‌کند، آن نصب از npmjs می‌کشد
   # و می‌شکند (run 31 ی bonyad، گام Prisma).
@@ -101,6 +106,9 @@ jobs:
           git config --global "url.${SCHEME}://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
           git config submodule.packages/core.url "${GIT_URL_BASE}${CORE_PATH}.git"
           git submodule update --init --recursive --quiet
+          # packages/core/pnpm-workspace.yaml هر بار هسته را workspace مستقل می‌کند؛ در
+          # این مونوریپو workspace ریشه است ⇒ حذفش تا نصب و اسکریپت‌ها از ریشه ببینند.
+          rm -f packages/core/pnpm-workspace.yaml
           # prisma generate هنوز schema-engine را از binaries.prisma.sh می‌خواهد و این دامنه
           # از هیچ یک از پایگاه‌ها باز نیست (run 34 ی bonyad: ECONNRESET) ⇒ همان موتورهای
           # .prisma-engines/ ی مخزن، که docker/prod/Dockerfile هم کپی می‌کند.
@@ -204,6 +212,11 @@ jobs:
           BAKE_TARGETS=$(grep -oP '^target "\K[^"]+' docker/docker-bake.hcl | sort -u)
           YAML_APPS=$(grep -oP '^\s*app:\s*\K\S+' deploy/targets.yaml | sort -u)
           BUILDABLE=$(comm -12 <(echo "$BAKE_TARGETS") <(echo "$YAML_APPS"))
+          # پایگاه بنیاد فقط bonyad-roshd را می‌سازد/دیپلوی می‌کند؛ بقیهٔ اپ‌های targets.yaml
+          # روی سرورهای دفتر/تعاونی‌اند و از این پایگاه در دسترس نیستند.
+          if [ "${{ gitea.repository_owner }}" = "bonyad-roshd" ]; then
+            BUILDABLE="roshdaneh"
+          fi
           if [ "${{ gitea.event_name }}" = "workflow_dispatch" ]; then
             # اجرای دستی به‌طور پیش‌فرض فقط سنجش known-failures روی کل مخزن است
             # (~۶۵۹). با force_apps می‌شود build/deploy ی یک اپ را دستی زد —
@@ -236,18 +249,24 @@ jobs:
     # build/deploy ی image فقط در پایگاه دفتر/تعاونی که دیمن و رجیستری ی docker-CI
     # دارد. بنیاد هنوز دیمن docker-CI ندارد ⇒ فقط gate ی quality می‌ماند و ران سبز
     # است. (vars در این runner خالی می‌رسد؛ مالکیت مخزن همیشه درست است.)
-    if: ${{ gitea.repository_owner != 'bonyad-roshd' && needs.quality.outputs.touched_apps != '' }}
+    if: ${{ needs.quality.outputs.touched_apps != '' }}
     runs-on: forge
     container:
       image: docker.arvancloud.ir/docker:27-cli
-      # ساخت باید روی دیمن docker-ci باشد، نه /var/run/docker.sock میزبان
-      # (کارت ۰۴: socket آن /run/docker-ci.sock است).
+      # ساخت روی دیمن docker میزبان runner (روی vm101 از /var/run/docker.sock).
+      # مقصد عمداً غیر از /var/run/docker.sock است: runner همین سوکت را از
+      # کانتینر خودش هم به job می‌دهد و دو bind یکسان خطای Duplicate mount point می‌دهد.
       volumes:
-        - /run/docker-ci.sock:/run/docker-ci.sock
+        - /var/run/docker.sock:/run/host-docker.sock
         - /data/docker-ci/ci-cache:/ci-cache
     env:
-      DOCKER_HOST: unix:///run/docker-ci.sock
+      DOCKER_HOST: unix:///run/host-docker.sock
       REGISTRY: ${{ secrets.REGISTRY }}
+      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+      REGISTRY_PASS: ${{ secrets.REGISTRY_PASS }}
+      # آینهٔ npm ی بنیاد متادیتای corepack را کامل نمی‌دهد (dist.tarball ندارد)؛
+      # برای بیلد Docker از npmjs استفاده می‌شود.
+      NPM_REGISTRY: ${{ secrets.BUILD_NPM_REGISTRY }}
     outputs:
       apps: ${{ needs.quality.outputs.touched_apps }}
       pushed: ${{ steps.build.outputs.pushed }}
@@ -285,6 +304,13 @@ jobs:
           git config --global "url.${SCHEME}://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
           git config submodule.packages/core.url "${GIT_URL_BASE}${CORE_PATH}.git"
           git submodule update --init --recursive --quiet
+          # packages/core/pnpm-workspace.yaml هر بار هسته را workspace مستقل می‌کند؛ در
+          # این مونوریپو workspace ریشه است ⇒ حذفش تا نصب و اسکریپت‌ها از ریشه ببینند.
+          rm -f packages/core/pnpm-workspace.yaml
+
+      - name: Login to registry
+        shell: sh
+        run: echo "$REGISTRY_PASS" | docker login "${REGISTRY%%/*}" -u "$REGISTRY_USER" --password-stdin
 
       - name: Build + (اگر رسید) push
         id: build
@@ -295,6 +321,7 @@ jobs:
           APPS="${{ needs.quality.outputs.touched_apps }}"
           echo "در حال ساخت: $APPS"
           docker buildx bake --allow=network.host -f docker/docker-bake.hcl \
+            --set "*.args.NODE_BUILD_MEMORY_MB=4096" \
             --set "*.labels.org.opencontainers.image.revision=${{ gitea.sha }}" \
             $APPS
           PUSHED="yes"
@@ -321,10 +348,10 @@ jobs:
       # لازم است، نه یک کانتینر node ی بی docker CLI.
       image: docker.arvancloud.ir/docker:27-cli
       volumes:
-        - /run/docker-ci.sock:/run/docker-ci.sock
+        - /var/run/docker.sock:/run/host-docker.sock
         - /data/docker-ci/ci-cache:/ci-cache
     env:
-      DOCKER_HOST: unix:///run/docker-ci.sock
+      DOCKER_HOST: unix:///run/host-docker.sock
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
       DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
     steps:
@@ -361,6 +388,9 @@ jobs:
           git config --global "url.${SCHEME}://oauth2:${CORE_TOKEN}@${GIT_HOST}/".insteadOf "${GIT_URL_BASE}"
           git config submodule.packages/core.url "${GIT_URL_BASE}${CORE_PATH}.git"
           git submodule update --init --recursive --quiet
+          # packages/core/pnpm-workspace.yaml هر بار هسته را workspace مستقل می‌کند؛ در
+          # این مونوریپو workspace ریشه است ⇒ حذفش تا نصب و اسکریپت‌ها از ریشه ببینند.
+          rm -f packages/core/pnpm-workspace.yaml
 
       - name: Deploy built apps (یا skip روشن)
         shell: sh

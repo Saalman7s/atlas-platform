@@ -61,7 +61,7 @@ describe('attendance sessions edit/delete', () => {
       if (!audit) await new Promise((r) => setTimeout(r, 50))
     }
     expect(audit).not.toBeNull()
-    const details = audit.details as { changes?: { field: string; from: string; to: string }[] }
+    const details = audit?.details as { changes?: { field: string; from: string; to: string }[] }
     expect(details.changes?.some((c) => c.field === 'title' && c.from === 'Orig Title' && c.to === 'New Title')).toBe(true)
   })
 

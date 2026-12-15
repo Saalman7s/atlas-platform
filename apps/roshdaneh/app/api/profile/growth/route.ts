@@ -1,3 +1,4 @@
+import { growthSummary } from '@/lib/activities/summary'
 import { NextResponse } from 'next/server'
 import { canViewOwnProfile, getViewer } from '@/lib/club-access'
 import { readingCalendar } from '@/lib/reading-calendar'
@@ -16,7 +17,7 @@ export async function GET() {
   if (!canViewOwnProfile(viewer, id)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403, headers })
   const { today } = readingCalendar()
   const since = new Date(today.getTime() - (DAYS - 1) * DAY)
-  const [reading, goal, shelf, scope] = await Promise.all([
+  const [reading, goal, shelf, scope, summary] = await Promise.all([
     db.readingDay.findMany({ where: { userId: id, day: { gte: since, lte: today } }, select: { day: true } }),
     db.readingGoal.findUnique({ where: { userId: id }, select: { daysPerMonth: true } }),
     db.shelfEntry.findMany({
@@ -24,7 +25,7 @@ export async function GET() {
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], take: 8,
       select: { id: true, pagesRead: true, status: true, book: { select: { title: true, pages: true } } },
     }),
-    getClubScope(),
+    getClubScope(), growthSummary(id),
   ])
 
   const [completed, memberships] = scope?.userId === id ? await Promise.all([
@@ -52,5 +53,5 @@ export async function GET() {
     const date = new Date(since.getTime() + i * DAY).toISOString().slice(0, 10)
     return { date, read: recordedDays.has(date) }
   })
-  return NextResponse.json({ days, monthlyGoal: goal?.daysPerMonth ?? null, shelf, completed, memberships }, { headers })
+  return NextResponse.json({ summary, days, monthlyGoal: goal?.daysPerMonth ?? null, shelf, completed, memberships }, { headers })
 }

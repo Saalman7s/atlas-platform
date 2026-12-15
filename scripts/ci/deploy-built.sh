@@ -82,6 +82,19 @@ ssh_ci() {
 
 OVERALL_RC=0
 for app in "$@"; do
+  # پایگاه بنیاد (pve1): build همین حالا image را روی registry.bonyad-roshd.ir
+  # push کرده؛ دیپلوی = pull + up روی LXC services. مسیر docker save/load ی
+  # دفتر این‌جا لازم نیست.
+  if [ "$app" = "roshdaneh" ]; then
+    echo "== bonyad-roshd → root@192.168.254.70:22 (services: compose pull + up) =="
+    if ssh_ci root 192.168.254.70 22 "cd /opt/atlas/bonyad-roshd && docker compose pull && docker compose up -d"; then
+      echo "✅ bonyad-roshd دیپلوی شد"
+    else
+      echo "❌ bonyad-roshd: deploy شکست خورد" >&2
+      OVERALL_RC=1
+    fi
+    continue
+  fi
   if [ -z "${CI_HOST[$app]:-}" ]; then
     echo "❌ $app: هدف auto_deploy ندارد (CI key فقط برای auto_deploy — open-issue 11)" >&2
     OVERALL_RC=1

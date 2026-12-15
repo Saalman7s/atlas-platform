@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { NextRequest } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { POST as startConversation } from '@/app/api/messages/route'
-import { POST as reply } from '@/app/api/messages/[id]/route'
+import { GET as inbox, POST as startConversation } from '@/app/api/messages/route'
+import { GET as conversationDetails, POST as reply } from '@/app/api/messages/[id]/route'
 import { db } from '@/lib/db'
 
 vi.mock('next-auth', async (importOriginal) => {
@@ -83,4 +83,24 @@ describe('ارسال پیام خصوصی', () => {
     })).status).toBe(403)
     expect(await db.message.count({ where: { conversationId: conversation.id } })).toBe(0)
   })
+})
+
+it('شمار خوانده‌نشده و متن فقط برای شرکت‌کننده نمایش داده می‌شود', async () => {
+  const outsider = await createUser()
+  vi.mocked(getServerSession).mockResolvedValue(sessionFor(userAId))
+  const sent = await startConversation(request('', { toUserId: userBId, content: 'متن ساختگی محرمانه' }))
+  expect(sent.status).toBe(201)
+  const { conversationId } = await sent.json()
+  const summary = new NextRequest('http://localhost/api/messages?summary=unread')
+  const detail = new NextRequest('http://localhost/api/messages/' + conversationId)
+  const context = { params: Promise.resolve({ id: conversationId }) }
+  expect(await (await inbox(summary)).json()).toEqual({ unreadCount: 0 })
+  vi.mocked(getServerSession).mockResolvedValue(sessionFor(outsider))
+  expect(await (await inbox(summary)).json()).toEqual({ unreadCount: 0 })
+  expect((await conversationDetails(detail, context)).status).toBe(404)
+  vi.mocked(getServerSession).mockResolvedValue(sessionFor(userBId))
+  expect(await (await inbox(summary)).json()).toEqual({ unreadCount: 1 })
+  const read = await conversationDetails(detail, context)
+  expect((await read.json()).messages).toEqual([expect.objectContaining({ body: 'متن ساختگی محرمانه', mine: false })])
+  expect(await (await inbox(summary)).json()).toEqual({ unreadCount: 0 })
 })

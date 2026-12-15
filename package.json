@@ -13,7 +13,6 @@
     "dev:kalapix-api": "pnpm --filter @atlas/kalapix-api start:dev",
     "dev:kalapix-worker": "pnpm --filter @atlas/kalapix-worker start:dev",
     "dev:mizban": "pnpm --filter @atlas/mizban dev",
-    "dev:bonyad-roshd": "pnpm --filter @atlas/bonyad-roshd dev",
     "dev:onboarding-uzify": "pnpm --filter @atlas/onboarding-uzify dev",
     "dev:vakil-yar": "pnpm --filter @atlas/vakil-yar dev",
     "dev:shaback": "pnpm --filter @atlas/shaback dev",

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { GrowthSummary, type GrowthSummaryData } from '@/components/activities/growth-summary'
 import { Card, CardContent, Button, Input } from '@atlas/ui'
 import { Settings, ChevronLeft, Edit3, Users, Loader2, Calendar, BadgeCheck, Eye } from 'lucide-react'
 
@@ -29,6 +30,7 @@ interface UserProfile {
   accountStatus: string
   libraryVisibility: string
   createdAt: string
+  summary: GrowthSummaryData
   activity: Record<keyof typeof tabs, Activity[]>
   _count: { posts: number; followers: number; following: number; comments?: number }
 }
@@ -258,6 +260,7 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
 
+        <GrowthSummary data={u.summary} />
         <Card><CardContent className="space-y-3 p-4">
           <h2 className="font-bold">آخرین فعالیت‌ها</h2>
           <div className="flex flex-wrap gap-2">

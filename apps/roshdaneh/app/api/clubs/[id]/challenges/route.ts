@@ -19,10 +19,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const description = typeof body.description === 'string' ? body.description.trim().slice(0, 1000) : ''
   const target = Number.isFinite(Number(body.target)) ? Math.max(0, Math.min(10000, Math.floor(Number(body.target)))) : 0
   const points = Number.isFinite(Number(body.points)) ? Math.max(0, Math.min(10000, Math.floor(Number(body.points)))) : 0
+  const readingDays = body.readingDays === true
+  if (readingDays && (!Number.isInteger(body.target) || body.target < 1 || body.target > 10000)) {
+    return NextResponse.json({ error: 'هدف مطالعه باید یک تا ده هزار روز باشد.' }, { status: 422 })
+  }
   const sortOrder = await db.clubChallenge.count({ where: { clubId: id } })
 
   const challenge = await db.clubChallenge.create({
-    data: { clubId: id, title, description, target, points, sortOrder },
+    data: { clubId: id, title, description, target, points, readingDays, sortOrder },
   })
 
   // Tell the approved members about the new challenge.
