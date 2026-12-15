@@ -26,7 +26,25 @@ export async function GET() {
         avatarKey: true, bannerUrl: true, role: true, requestedRole: true,
         approvalStatus: true, accountStatus: true, libraryVisibility: true,
         createdAt: true, updatedAt: true, lastLoginAt: true,
-        _count: { select: { posts: true, followers: true, following: true, comments: true } },
+        isSuperuser: true,
+        _count: { select: {
+          posts: true, comments: true,
+          followers: { where: { follower: { isActive: true, accountStatus: 'active' } } },
+          following: { where: { following: { isActive: true, accountStatus: 'active' } } },
+        } },
+        posts: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 10,
+          select: { id: true, createdAt: true, body: true, book: { select: { title: true } } },
+        },
+        comments: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 10,
+          select: { id: true, createdAt: true, body: true, post: { select: { book: { select: { title: true } } } } },
+        },
+        likes: {
+          where: { post: { user: { isActive: true, accountStatus: 'active' } } },
+          orderBy: [{ createdAt: 'desc' }, { postId: 'desc' }], take: 10,
+          select: { createdAt: true, post: { select: { id: true, body: true, book: { select: { title: true } } } } },
+        },
       },
     })
     if (!user) return NextResponse.json({ user: null }, { status: 404 })
@@ -34,13 +52,32 @@ export async function GET() {
     try {
       const bonyadUser = await bonyadDb.user.findFirst({
         where: { id: user.id },
-        select: { registrationApplication: { select: { membershipKind: true, status: true, reviewNote: true, organization: { select: { name: true } } } }, memberships: { where: { active: true }, orderBy: { createdAt: 'asc' }, take: 1, select: { role: true, organization: { select: { name: true } } } } },
+        select: {
+          registrationApplication: { select: {
+            organizationId: true, membershipKind: true, status: true, reviewNote: true,
+            organization: { select: { name: true } },
+          } },
+          memberships: {
+            where: { active: true, organizationId: session.user.organizationId ?? undefined, organization: { active: true } },
+            orderBy: { createdAt: 'asc' }, take: 1,
+            select: { role: true, organizationId: true, organization: { select: { name: true } } },
+          },
+        },
       })
-      const application = bonyadUser?.registrationApplication
       const membership = bonyadUser?.memberships[0]
+      const registration = bonyadUser?.registrationApplication
+      const application = membership && registration?.organizationId !== membership.organizationId ? null : registration
       organizationalProfile = { membershipKind: application?.membershipKind || null, organizationName: membership?.organization.name || application?.organization.name || null, organizationRole: membership?.role || null, registrationStatus: application?.status || null, reviewNote: application?.reviewNote || null }
     } catch (bridgeError) { console.warn('Bonyad profile details unavailable', bridgeError) }
-    return NextResponse.json({ user: { ...user, ...organizationalProfile } })
+    const { posts, comments, likes, ...profile } = user
+    const activity = {
+      posts: posts.map(({ id, createdAt, body, book }) => ({ id, createdAt, body, title: book.title })),
+      replies: comments.map(({ id, createdAt, body, post }) => ({ id, createdAt, body, title: post.book.title })),
+      likes: likes.map(({ createdAt, post }) => ({ id: post.id, createdAt, body: post.body, title: post.book.title })),
+    }
+    return NextResponse.json({ user: { ...profile, ...organizationalProfile, activity } }, {
+      headers: { 'Cache-Control': 'private, no-store' },
+    })
   } catch (e) {
     console.error('profile GET error', e)
     return NextResponse.json({ error: 'خطا در بارگذاری پروفایل' }, { status: 500 })
@@ -86,6 +123,9 @@ export async function PATCH(req: NextRequest) {
     })
     return NextResponse.json({ user })
   } catch (e) {
+    if (e && typeof e === 'object' && 'code' in e && e.code === 'P2002') {
+      return NextResponse.json({ error: 'این نام کاربری قبلاً گرفته شده است.' }, { status: 409 })
+    }
     console.error('profile PATCH error', e)
     return NextResponse.json({ error: 'خطا در ذخیره' }, { status: 500 })
   }

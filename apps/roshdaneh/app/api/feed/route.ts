@@ -8,11 +8,15 @@ export async function GET(req: NextRequest) {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { searchParams } = new URL(req.url)
-  const page = Math.max(1, Number(searchParams.get('page') ?? 1))
+  const page = Number(searchParams.get('page') ?? 1)
   const limit = Math.min(50, Number(searchParams.get('limit') ?? 20))
+  if (!Number.isSafeInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || (page - 1) * limit > 2_147_483_647) {
+    return NextResponse.json({ error: 'صفحه یا تعداد نامعتبر است.' }, { status: 400 })
+  }
 
   const posts = await db.post.findMany({
-    orderBy: { createdAt: 'desc' },
+    where: { user: { isActive: true, accountStatus: 'active' } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     skip: (page - 1) * limit,
     take: limit,
     include: {

@@ -1,6 +1,8 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
@@ -40,8 +42,7 @@ function AuditView() {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const [logs, setLogs] = useState<Log[]>([])
-  const [clubs, setClubs] = useState<Club[]>([])
+  const { data: session } = useSession()
   const [clubFilter, setClubFilter] = useState(searchParams.get('club') ?? '')
   const [fromDate, setFromDate] = useState(searchParams.get('from') ?? '')
   const [toDate, setToDate] = useState(searchParams.get('to') ?? '')
@@ -49,40 +50,29 @@ function AuditView() {
   const [actionFilter, setActionFilter] = useState(searchParams.get('action') ?? '')
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
   const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get('page')) || 1))
-  const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
-  const [error, setError] = useState('')
-  const requestRef = useRef<AbortController | null>(null)
-
-  const load = useCallback(async () => {
-    requestRef.current?.abort()
-    const controller = new AbortController()
-    requestRef.current = controller
-    setLoading(true)
-    setError('')
-    try {
+  const [exportError, setExportError] = useState('')
+  const report = useQuery({
+    queryKey: ['attendance-audit', session?.user?.id, session?.user?.organizationId, clubFilter, fromDate, toDate, search, actionFilter, page],
+    enabled: Boolean(session?.user?.id),
+    gcTime: 0,
+    retry: false,
+    async queryFn({ signal }): Promise<{ logs: Log[]; clubs: Club[]; total: number }> {
       const params = buildParams(
         { club: clubFilter, from: fromDate, to: toDate, q: search, action: actionFilter },
         { page: String(page), pageSize: String(PAGE_SIZE) },
       )
-      const res = await fetch(`/api/attendance/audit?${params.toString()}`, { cache: 'no-store', signal: controller.signal })
-      const body = await res.json().catch(() => ({}))
-      if (controller.signal.aborted) return
-      if (!res.ok) throw new Error((body as { error?: string }).error || 'دریافت گزارش انجام نشد.')
-      setLogs((body as { logs?: Log[] }).logs ?? [])
-      setClubs((body as { clubs?: Club[] }).clubs ?? [])
-      setTotal((body as { total?: number }).total ?? 0)
-    } catch (reason) {
-      if (controller.signal.aborted) return
-      setError(reason instanceof Error ? reason.message : 'دریافت گزارش انجام نشد.')
-    } finally {
-      if (!controller.signal.aborted) setLoading(false)
-    }
-  }, [clubFilter, fromDate, toDate, search, actionFilter, page])
-
-  useEffect(() => { void load() }, [load])
-  useEffect(() => () => { requestRef.current?.abort() }, [])
+      const res = await fetch(`/api/attendance/audit?${params}`, { cache: 'no-store', signal })
+      if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        throw new Error(body?.error || 'دریافت گزارش انجام نشد.')
+      }
+      return res.json()
+    },
+  })
+  const { logs = [], clubs = [], total = 0 } = report.isError ? {} : report.data ?? {}
+  const loading = report.isFetching
+  const error = report.error?.message || exportError
 
   useEffect(() => {
     const next = query.trim()
@@ -108,7 +98,7 @@ function AuditView() {
 
   async function exportCsv() {
     setExporting(true)
-    setError('')
+    setExportError('')
     try {
       const params = buildParams({ club: clubFilter, from: fromDate, to: toDate, q: search, action: actionFilter }, { format: 'csv' })
       const res = await fetch(`/api/attendance/audit?${params.toString()}`, { cache: 'no-store' })
@@ -125,7 +115,7 @@ function AuditView() {
       anchor.remove()
       URL.revokeObjectURL(url)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'خروجی انجام نشد.')
+      setExportError(reason instanceof Error ? reason.message : 'خروجی انجام نشد.')
     } finally {
       setExporting(false)
     }
@@ -153,7 +143,7 @@ function AuditView() {
         </div>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>{exporting ? <Loader2 className="ml-1 size-4 animate-spin" /> : <Download className="ml-1 size-4" />}خروجی CSV</Button>
-          <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
+          <Button size="sm" variant="outline" disabled={loading} onClick={() => { setExportError(''); void report.refetch() }}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
         </div>
       </header>
 

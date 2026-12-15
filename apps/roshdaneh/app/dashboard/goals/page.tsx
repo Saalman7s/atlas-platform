@@ -1,43 +1,36 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useSession } from 'next-auth/react'
+import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
-import { Target, ChevronLeft, Plus, Check, Loader2 } from 'lucide-react'
+import { Target, ChevronLeft, Plus, Loader2 } from 'lucide-react'
 
 export default function GoalsPage() {
-  const [daysPerMonth, setDaysPerMonth] = useState<number | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const { data: session } = useSession()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('10')
   const [saving, setSaving] = useState(false)
-
-  const fetchGoal = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch('/api/goals')
-      if (!res.ok) {
-        if (res.status === 401) throw new Error('برای دیدن اهداف باید وارد شوید')
-        throw new Error('خطا در دریافت اهداف')
-      }
-      const data = await res.json()
-      const goal = data.goals?.[0]
-      setDaysPerMonth(goal?.daysPerMonth ?? null)
-      setDraft(String(goal?.daysPerMonth ?? 10))
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطا')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    fetchGoal()
-  }, [])
+  const [saveError, setSaveError] = useState('')
+  const goal = useQuery({
+    queryKey: ['reading-goal', session?.user?.id],
+    enabled: Boolean(session?.user?.id),
+    gcTime: 0,
+    retry: false,
+    async queryFn({ signal }): Promise<{ goals: { daysPerMonth: number }[]; recordedDays: number }> {
+      const res = await fetch('/api/goals', { signal, cache: 'no-store' })
+      if (!res.ok) throw new Error('خطا در دریافت اهداف')
+      return res.json()
+    },
+  })
+  const daysPerMonth = goal.data?.goals[0]?.daysPerMonth ?? null
+  const recordedDays = goal.data?.recordedDays ?? 0
+  const loading = goal.isPending
+  const error = goal.error?.message
 
   const saveGoal = async () => {
+    setSaveError('')
     setSaving(true)
     try {
       const res = await fetch('/api/goals', {
@@ -46,17 +39,16 @@ export default function GoalsPage() {
         body: JSON.stringify({ daysPerMonth: Number(draft) }),
       })
       if (!res.ok) throw new Error('خطا')
-      const data = await res.json()
-      setDaysPerMonth(data.goal?.daysPerMonth ?? Number(draft))
+      await goal.refetch()
       setEditing(false)
     } catch {
-      setError('خطا در ذخیره')
+      setSaveError('خطا در ذخیره')
     } finally {
       setSaving(false)
     }
   }
 
-  const progress = daysPerMonth ? Math.min(100, Math.round((new Date().getDate() / daysPerMonth) * 100)) : 0
+  const progress = daysPerMonth ? Math.min(100, Math.round((recordedDays / daysPerMonth) * 100)) : 0
 
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
@@ -77,7 +69,7 @@ export default function GoalsPage() {
         <Card>
           <CardContent className="p-6 text-center">
             <p className="text-sm text-red-500 mb-2">{error}</p>
-            <Button size="sm" onClick={fetchGoal}>تلاش مجدد</Button>
+            <Button size="sm" onClick={() => void goal.refetch()}>تلاش مجدد</Button>
           </CardContent>
         </Card>
       )}
@@ -98,7 +90,11 @@ export default function GoalsPage() {
                       : 'هنوز هدفی تعیین نشده'}
                   </p>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => setEditing(!editing)}>
+                <Button size="sm" variant="outline" onClick={() => {
+                  setDraft(String(daysPerMonth ?? 10))
+                  setSaveError('')
+                  setEditing(!editing)
+                }}>
                   {editing ? 'انصراف' : 'ویرایش'}
                 </Button>
               </div>
@@ -112,15 +108,17 @@ export default function GoalsPage() {
                     />
                   </div>
                   <p className="text-xs text-muted-foreground text-center">
-                    {progress}% از هدف ماهانه
+                    {recordedDays} روز مطالعه در این ماه، {progress}٪ از هدف
                   </p>
                 </>
               )}
 
               {editing && (
                 <div className="space-y-3 pt-2 border-t border-border/50">
-                  <label className="text-sm font-medium">تعداد روزهای مطالعه در ماه</label>
+                  {saveError && <p role="alert">{saveError}</p>}
+                  <label htmlFor="goal-days" className="text-sm font-medium">تعداد روزهای مطالعه در ماه</label>
                   <input
+                    id="goal-days"
                     type="number"
                     min={1}
                     max={31}
@@ -128,7 +126,7 @@ export default function GoalsPage() {
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                   />
-                  <Button size="sm" onClick={saveGoal} disabled={saving}>
+                  <Button size="sm" onClick={saveGoal} disabled={saving || !Number.isInteger(Number(draft)) || Number(draft) < 1 || Number(draft) > 31}>
                     {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'ذخیره'}
                   </Button>
                 </div>

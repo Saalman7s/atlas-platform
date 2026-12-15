@@ -5,8 +5,8 @@ import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
 import {
-  User, ChevronLeft, Loader2, UserPlus, UserMinus, MapPin, Calendar,
-  BookOpen, Users, BadgeCheck, MessageCircle, Share2, MoreHorizontal,
+  ChevronLeft, Loader2, UserPlus, UserMinus, Calendar,
+  BookOpen, BadgeCheck,
 } from 'lucide-react'
 
 interface PubUser {
@@ -18,12 +18,16 @@ interface PubUser {
   bannerUrl: string | null
   role: string
   createdAt: string
+  posts: { id: string; body: string; createdAt: string; book: { title: string } }[]
   _count: { posts: number; followers: number; following: number }
 }
 
 export default function UserProfilePage() {
-  const params = useParams<{ id: string }>()
-  const id = params.id
+  const { id } = useParams<{ id: string }>()
+  return <PublicProfile key={id} id={id} />
+}
+
+function PublicProfile({ id }: { id: string }) {
   const [user, setUser] = useState<PubUser | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -32,30 +36,36 @@ export default function UserProfilePage() {
   const [acting, setActing] = useState(false)
 
   useEffect(() => {
-    setLoading(true)
-    fetch(`/api/users/${id}`)
+    const controller = new AbortController()
+    fetch(`/api/users/${id}`, { signal: controller.signal })
       .then((r) => { if (!r.ok) throw new Error('کاربر یافت نشد'); return r.json() })
       .then((d) => {
         setUser(d.user); setIsFollowing(!!d.isFollowing); setIsSelf(!!d.isSelf)
       })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false))
+      .catch((e) => { if (!controller.signal.aborted) setError(e.message) })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
   }, [id])
 
+  const [followError, setFollowError] = useState('')
   const toggleFollow = async () => {
     setActing(true)
+    setFollowError('')
     try {
-      if (isFollowing) {
-        await fetch(`/api/users/${id}`, { method: 'DELETE' })
-        setIsFollowing(false)
-        setUser((u) => (u ? { ...u, _count: { ...u._count, followers: Math.max(0, u._count.followers - 1) } } : u))
-      } else {
-        await fetch(`/api/users/${id}`, { method: 'POST' })
-        setIsFollowing(true)
-        setUser((u) => (u ? { ...u, _count: { ...u._count, followers: u._count.followers + 1 } } : u))
-      }
-    } catch {}
-    finally { setActing(false) }
+      const response = await fetch(`/api/users/${id}`, { method: isFollowing ? 'DELETE' : 'POST' })
+      if (!response.ok) throw new Error()
+      const { following } = await response.json()
+      setIsFollowing(following)
+      setUser((previous) => {
+        if (!previous || following === isFollowing) return previous
+        const followers = Math.max(0, previous._count.followers + (following ? 1 : -1))
+        return { ...previous, _count: { ...previous._count, followers } }
+      })
+    } catch {
+      setFollowError('تغییر وضعیت دنبال‌کردن انجام نشد. دوباره تلاش کنید.')
+    } finally {
+      setActing(false)
+    }
   }
 
   if (loading) return <div className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
@@ -110,38 +120,40 @@ export default function UserProfilePage() {
                 {acting ? <Loader2 className="h-4 w-4 animate-spin" /> : isFollowing ? <><UserMinus className="h-4 w-4 ml-1" /> دنبال نکردن</> : <><UserPlus className="h-4 w-4 ml-1" /> دنبال کردن</>}
               </Button>
             )}
-            <Button size="sm" variant="outline"><MessageCircle className="h-4 w-4" /></Button>
-            <Button size="sm" variant="outline"><Share2 className="h-4 w-4" /></Button>
           </div>
         </div>
 
+        {followError && <p role="alert" className="mt-2 text-sm text-destructive">{followError}</p>}
         <div className="mt-3">
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-2xl font-black">{displayName}</h1>
+            <h1 className="text-2xl font-black break-all">{displayName}</h1>
             {(user.role === 'admin' || user.role === 'guide') && <BadgeCheck className="h-5 w-5 text-sky-500" />}
           </div>
-          <p className="text-sm text-muted-foreground">@{user.username}</p>
+          <p className="text-sm text-muted-foreground break-all">@{user.username}</p>
         </div>
 
-        {user.bio && <p className="mt-3 text-sm leading-7 whitespace-pre-wrap">{user.bio}</p>}
+        {user.bio && <p className="mt-3 text-sm leading-7 whitespace-pre-wrap break-words">{user.bio}</p>}
 
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> ایران</span>
           <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> عضویت از {joined}</span>
-          <span className="flex items-center gap-1"><BookOpen className="h-3.5 w-3.5" /> {user.role}</span>
+          <span className="flex items-center gap-1"><BookOpen className="h-3.5 w-3.5" /> {{ personal: 'کاربر', guide: 'راهنما', coach: 'مربی', admin: 'مدیر' }[user.role] ?? user.role}</span>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-4 text-sm">
-          <span><span className="font-black">{user._count.following}</span> <span className="text-muted-foreground">دنبال‌شونده</span></span>
-          <span><span className="font-black">{user._count.followers}</span> <span className="text-muted-foreground">دنبال‌کننده</span></span>
+          <Link href={`/dashboard/user/${user.id}/following`} className="hover:underline"><span className="font-black">{user._count.following}</span> <span className="text-muted-foreground">دنبال‌شونده</span></Link>
+          <Link href={`/dashboard/user/${user.id}/followers`} className="hover:underline"><span className="font-black">{user._count.followers}</span> <span className="text-muted-foreground">دنبال‌کننده</span></Link>
           <span><span className="font-black">{user._count.posts}</span> <span className="text-muted-foreground">پست</span></span>
         </div>
       </div>
 
       <div className="p-4 md:p-6">
-        <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">
-          پست‌های این کاربر اینجا نمایش داده می‌شود.
-        </CardContent></Card>
+        <h2 className="mb-3 font-bold">آخرین پست‌ها</h2>
+        {user.posts.length === 0 && <p className="text-sm text-muted-foreground">هنوز پستی ثبت نشده است.</p>}
+        {user.posts.map((post) => <article key={post.id} className="space-y-2 border-b py-3 text-sm">
+          <h3 className="font-medium">{post.book.title}</h3>
+          <p className="whitespace-pre-wrap break-words">{post.body}</p>
+          <time dateTime={post.createdAt}>{new Date(post.createdAt).toLocaleDateString('fa-IR')}</time>
+        </article>)}
       </div>
     </div>
   )

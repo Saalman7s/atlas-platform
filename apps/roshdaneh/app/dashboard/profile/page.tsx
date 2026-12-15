@@ -3,13 +3,12 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button, Input } from '@atlas/ui'
-import {
-  User, Settings, BookOpen, Trophy, Star, ChevronLeft, Edit3, Camera,
-  Award, Users, Loader2, MapPin, Link as LinkIcon, Calendar, CheckCircle2,
-  Shield, Globe, Heart, MessageCircle, Share2, MoreHorizontal, BadgeCheck,
-  Ban, Flag, UserPlus, UserMinus, Eye,
-} from 'lucide-react'
-import { isValidIranianNationalCode, isValidUsername } from '@/app/utils/validators'
+import { Settings, ChevronLeft, Edit3, Users, Loader2, Calendar, BadgeCheck, Eye } from 'lucide-react'
+
+const tabs = { posts: 'پست‌ها', replies: 'پاسخ‌ها', likes: 'پسندها' } as const
+const emptyText = { posts: 'هنوز پستی ثبت نکرده‌اید.', replies: 'هنوز پاسخی ننوشته‌اید.', likes: 'هنوز پستی را نپسندیده‌اید.' }
+type Activity = { id: string; createdAt: string; title: string; body: string }
+const isValidUsername = (name: string) => /^[A-Za-z0-9_.]{3,32}$/.test(name)
 
 interface UserProfile {
   id: string
@@ -30,6 +29,7 @@ interface UserProfile {
   accountStatus: string
   libraryVisibility: string
   createdAt: string
+  activity: Record<keyof typeof tabs, Activity[]>
   _count: { posts: number; followers: number; following: number; comments?: number }
 }
 
@@ -54,8 +54,9 @@ export default function ProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState('')
   const [visibility, setVisibility] = useState('public')
   const [saving, setSaving] = useState(false)
-  const [tab, setTab] = useState<'posts' | 'replies' | 'media' | 'likes'>('posts')
+  const [tab, setTab] = useState<keyof typeof tabs>('posts')
   const [clubs, setClubs] = useState<ClubMembership[]>([])
+  const [clubsError, setClubsError] = useState(false)
   const [loadingClubs, setLoadingClubs] = useState(true)
 
   useEffect(() => {
@@ -63,26 +64,23 @@ export default function ProfilePage() {
       .then((r) => { if (!r.ok) throw new Error('خطا'); return r.json() })
       .then((data) => {
         setUser(data.user)
-        setName(data.user?.displayName || data.user?.username || '')
-        setBio(data.user?.bio || '')
-        setUsername(data.user?.username || '')
-        setBannerUrl(data.user?.bannerUrl || '')
-        setAvatarUrl(data.user?.avatarUrl || '')
-        setVisibility(data.user?.libraryVisibility || 'public')
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false))
 
     fetch('/api/clubs')
-      .then((r) => r.json())
-      .then((d) => setClubs((d.clubs || []).filter((c: ClubMembership) => c.membershipStatus)))
-      .catch(() => setClubs([]))
+      .then((r) => {
+        if (!r.ok) throw new Error()
+        return r.json()
+      })
+      .then((d) => setClubs((d.clubs || []).filter((c: ClubMembership) => c.membershipStatus === 'approved')))
+      .catch(() => setClubsError(true))
       .finally(() => setLoadingClubs(false))
   }, [])
 
   const saveProfile = async () => {
-    if (username && !isValidUsername(username)) {
-      setError('نام کاربری نامعتبر است (۳ تا ۳۲ حرف انگلیسی، عدد یا _)'); return
+    if (username !== user?.username && !isValidUsername(username)) {
+      setError('نام کاربری نامعتبر است (۳ تا ۳۲ حرف انگلیسی، عدد، نقطه یا _)'); return
     }
     setSaving(true)
     setError(null)
@@ -91,7 +89,7 @@ export default function ProfilePage() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          displayName: name, bio, username, bannerUrl: bannerUrl || null,
+          displayName: name, bio, username: username === user?.username ? undefined : username, bannerUrl: bannerUrl || null,
           avatarUrl: avatarUrl || null, libraryVisibility: visibility,
         }),
       })
@@ -102,8 +100,8 @@ export default function ProfilePage() {
       const data = await res.json()
       setUser((u) => (u ? { ...u, ...data.user } : u))
       setEditing(false)
-    } catch (e: any) {
-      setError(e.message)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'ذخیره انجام نشد.')
     } finally {
       setSaving(false)
     }
@@ -140,7 +138,7 @@ export default function ProfilePage() {
   return (
     <div className="space-y-0" dir="rtl">
       <div className="px-4 py-3 md:px-6">
-        <Button size="sm" variant="outline" asChild><Link href="/dashboard/profile/growth">مطالعه و مسیر رشد من</Link></Button>
+        <Button size="sm" variant="outline" asChild><Link href="/dashboard/profile/growth">باشگاه‌های مجموعه و مسیر رشد من</Link></Button>
       </div>
       {/* Banner (Twitter/GitHub/LinkedIn style) */}
       <div className="relative h-40 md:h-52 w-full overflow-hidden bg-gradient-to-br from-emerald-600 via-cyan-600 to-blue-700">
@@ -154,9 +152,7 @@ export default function ProfilePage() {
           <Link href="/dashboard" className="flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur hover:bg-black/60">
             <ChevronLeft className="h-5 w-5" />
           </Link>
-          <button className="flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur hover:bg-black/60">
-            <MoreHorizontal className="h-5 w-5" />
-          </button>
+
         </div>
       </div>
 
@@ -170,30 +166,31 @@ export default function ProfilePage() {
                 <img src={u.avatarUrl} alt={displayName} className="h-full w-full object-cover" />
               ) : initial}
             </div>
-            {/* status dot */}
-            <span className="absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-background bg-emerald-500" />
-            {/* verified badge */}
-            {(u.role === 'admin' || u.role === 'guide') && (
-              <span className="absolute -top-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-background">
-                <BadgeCheck className="h-6 w-6 text-sky-500" />
-              </span>
-            )}
+
+
           </div>
           <div className="flex gap-2 pb-2">
-            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+            <Button size="sm" variant="outline" onClick={() => {
+              setError(null)
+              setName(u.displayName ?? '')
+              setUsername(u.username)
+              setBio(u.bio ?? '')
+              setBannerUrl(u.bannerUrl ?? '')
+              setAvatarUrl(u.avatarUrl ?? '')
+              setVisibility(u.libraryVisibility)
+              setEditing(true)
+            }}>
               <Edit3 className="h-4 w-4 ml-1" /> ویرایش
             </Button>
-            <Button size="sm" variant="outline">
-              <Share2 className="h-4 w-4" />
-            </Button>
+
           </div>
         </div>
 
         {/* Name & handle */}
         <div className="mt-3">
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-2xl font-black">{displayName}</h1>
-            {(u.role === 'admin' || u.role === 'guide') && <BadgeCheck className="h-5 w-5 text-sky-500" />}
+            <h1 className="text-2xl font-black break-all">{displayName}</h1>
+            {isVerified(u) && <BadgeCheck className="h-5 w-5 text-sky-500" />}
             {u.approvalStatus === 'pending' && (
               <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-bold text-amber-600">در انتظار تأیید</span>
             )}
@@ -201,7 +198,7 @@ export default function ProfilePage() {
               <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-bold text-red-600">{u.accountStatus}</span>
             )}
           </div>
-          <p className="text-sm text-muted-foreground">@{u.username}</p>
+          <p className="text-sm text-muted-foreground break-all">@{u.username}</p>
         </div>
 
         {(u.membershipKind || u.organizationRole || u.registrationStatus) && <div className="mt-3 flex flex-wrap gap-2 text-xs">
@@ -213,14 +210,13 @@ export default function ProfilePage() {
         {u.reviewNote && <p className="mt-2 text-xs text-muted-foreground">یادداشت بررسی: {u.reviewNote}</p>}
 
         {/* Bio */}
-        {u.bio && <p className="mt-3 text-sm leading-7 whitespace-pre-wrap">{u.bio}</p>}
+        {u.bio && <p className="mt-3 text-sm leading-7 whitespace-pre-wrap break-words">{u.bio}</p>}
 
         {/* Meta (location, website, joined) - Twitter/GitHub style */}
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> ایران</span>
-          <a href="#" className="flex items-center gap-1 text-primary hover:underline"><LinkIcon className="h-3.5 w-3.5" /> roshdaneh.ir/@{u.username}</a>
+          <Link className="text-primary hover:underline" href={`/dashboard/user/${u.id}`}>مشاهدهٔ پروفایل عمومی</Link>
           <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> عضویت از {joined}</span>
-          <span className="flex items-center gap-1"><Eye className="h-3.5 w-3.5" /> {u.libraryVisibility === 'public' ? 'پروفایل عمومی' : 'پروفایل خصوصی'}</span>
+          <span className="flex items-center gap-1"><Eye className="h-3.5 w-3.5" /> کتابخانهٔ {{ public: 'عمومی', private: 'خصوصی', followers: 'ویژهٔ دنبال‌کنندگان' }[u.libraryVisibility]}</span>
         </div>
 
         {/* Stats row (GitHub style) */}
@@ -236,100 +232,52 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="mt-4 border-b border-border px-4 md:px-6">
-        <div className="flex gap-6 overflow-x-auto">
-          {(['posts', 'replies', 'media', 'likes'] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`pb-2 text-sm font-bold border-b-2 transition whitespace-nowrap ${tab === t ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            >
-              {t === 'posts' ? 'پست‌ها' : t === 'replies' ? 'پاسخ‌ها' : t === 'media' ? 'رسانه' : 'لایک‌ها'}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <div className="p-4 md:p-6 space-y-4">
-        {tab === 'posts' && (
-          <>
-            {/* Clubs (real data) */}
-            <Card>
-              <CardContent className="p-4">
-                <h3 className="font-bold mb-3 flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> باشگاه‌های من</h3>
-                {loadingClubs ? (
-                  <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
-                ) : clubs.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">هنوز عضو باشگاهی نیستید.</p>
-                ) : (
-                  clubs.map((c) => (
-                    <Link key={c.id} href={`/dashboard/roshdaneh/clubs/${c.id}`} className="flex items-center gap-3 py-2 border-b border-border/50 last:border-0 hover:bg-muted/30 rounded">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-                        <Users className="h-5 w-5 text-primary" />
-                      </div>
-                      <div className="flex-1">
-                        <p className="font-bold text-sm">{c.name}</p>
-                        <p className="text-xs text-muted-foreground">{c.membershipStatus} • {c.memberCount} عضو</p>
-                      </div>
-                    </Link>
-                  ))
-                )}
-              </CardContent>
-            </Card>
+        <Card>
+          <CardContent className="p-4">
+            <h3 className="font-bold mb-3 flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> باشگاه‌های اجتماعی من</h3>
+            {loadingClubs ? (
+              <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
+            ) : clubsError ? (
+              <p role="alert">دریافت باشگاه‌ها انجام نشد.</p>
+            ) : clubs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">هنوز عضو باشگاه اجتماعی نیستید.</p>
+            ) : (
+              clubs.map((c) => (
+                <Link key={c.id} href={`/dashboard/roshdaneh/clubs/${c.id}`} className="flex items-center gap-3 py-2 border-b border-border/50 last:border-0 hover:bg-muted/30 rounded">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                    <Users className="h-5 w-5 text-primary" />
+                  </div>
+                  <div className="min-w-0 flex-1 break-words">
+                    <p className="font-bold text-sm">{c.name}</p>
+                    <p className="text-xs text-muted-foreground">عضو • {c.memberCount} عضو</p>
+                  </div>
+                </Link>
+              ))
+            )}
+          </CardContent>
+        </Card>
 
-            {/* GitHub-style contribution grid */}
-            <Card>
-              <CardContent className="p-4">
-                <h3 className="font-bold mb-3">فعالیت‌های سال (GitHub style)</h3>
-                <div className="flex gap-1 overflow-x-auto pb-2">
-                  {Array.from({ length: 52 }).map((_, w) => (
-                    <div key={w} className="flex flex-col gap-1">
-                      {Array.from({ length: 7 }).map((_, d) => {
-                        const level = (w * 7 + d) % 5
-                        const cls = ['bg-muted', 'bg-emerald-500/20', 'bg-emerald-500/40', 'bg-emerald-500/60', 'bg-emerald-500'][level]
-                        return <div key={d} className={`h-3 w-3 rounded-sm ${cls}`} />
-                      })}
-                    </div>
-                  ))}
-                </div>
-                <p className="text-xs text-muted-foreground mt-2">نمونهٔ فعالیت‌های سال گذشته</p>
-              </CardContent>
-            </Card>
+        <Card><CardContent className="space-y-3 p-4">
+          <h2 className="font-bold">آخرین فعالیت‌ها</h2>
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(tabs) as (keyof typeof tabs)[]).map((key) => (
+              <Button key={key} size="sm" variant={tab === key ? 'primary' : 'outline'}
+                aria-pressed={tab === key} onClick={() => setTab(key)}>{tabs[key]}</Button>
+            ))}
+          </div>
+          {u.activity[tab].length === 0 && <p className="text-sm text-muted-foreground">{emptyText[tab]}</p>}
+          {u.activity[tab].map((item) => (
+            <article key={item.id} className="space-y-1 border-t py-3 text-sm">
+              <h3 className="font-medium">{item.title}</h3>
+              <p className="whitespace-pre-wrap break-words">{item.body}</p>
+              <time className="text-xs text-muted-foreground" dateTime={item.createdAt}>
+                {new Date(item.createdAt).toLocaleDateString('fa-IR')}
+              </time>
+            </article>
+          ))}
+        </CardContent></Card>
 
-            <Card>
-              <CardContent className="p-6 text-center text-sm text-muted-foreground">
-                هنوز پستی ثبت نشده است. اولین پست خود را بنویسید.
-              </CardContent>
-            </Card>
-          </>
-        )}
-
-        {tab === 'replies' && (
-          <Card>
-            <CardContent className="p-6 text-center text-sm text-muted-foreground">
-              پاسخ‌های شما اینجا نمایش داده می‌شود.
-            </CardContent>
-          </Card>
-        )}
-
-        {tab === 'media' && (
-          <Card>
-            <CardContent className="p-6 text-center text-sm text-muted-foreground">
-              رسانه‌های (تصاویر و ویدیوها) شما اینجا نمایش داده می‌شود.
-            </CardContent>
-          </Card>
-        )}
-
-        {tab === 'likes' && (
-          <Card>
-            <CardContent className="p-6 text-center text-sm text-muted-foreground">
-              پست‌های لایک‌شدهٔ شما اینجا نمایش داده می‌شود.
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Settings link */}
         <Link href="/dashboard/settings">
           <Card className="cursor-pointer hover:shadow-md">
             <CardContent className="flex items-center gap-3 p-4">
@@ -354,7 +302,7 @@ export default function ProfilePage() {
               <label className="text-sm font-medium">نام کاربری</label>
               <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="username" dir="ltr" className="text-left" />
               {username && !isValidUsername(username) && (
-                <p className="text-xs text-red-500">نام کاربری نامعتبر است (۳ تا ۳۲ حرف انگلیسی، عدد یا _)</p>
+                <p className="text-xs text-red-500">نام کاربری نامعتبر است (۳ تا ۳۲ حرف انگلیسی، عدد، نقطه یا _)</p>
               )}
             </div>
             <div className="space-y-2">

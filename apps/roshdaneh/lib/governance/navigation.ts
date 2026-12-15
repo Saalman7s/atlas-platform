@@ -22,6 +22,7 @@ export async function governanceNavigation(userId: string, scope: ClubScope | nu
     }) : null,
   ])
   return {
+    organizationManagement: Boolean(identity && ['ADMIN', 'SUPER_ADMIN'].includes(identity.role)),
     attendance: Boolean(attendance),
     personalAttendance: Boolean(personalAttendance),
     lists: Boolean(lists && (lists.canCreate || lists.lists.length)),

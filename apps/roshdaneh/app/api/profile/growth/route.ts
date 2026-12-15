@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { canViewOwnProfile, getViewer } from '@/lib/club-access'
+import { readingCalendar } from '@/lib/reading-calendar'
 import { db } from '@/lib/db'
 import { getClubScope } from '@/bonyad/lib/clubs/access'
 import { db as foundation } from '@/bonyad/lib/db'
@@ -13,8 +14,7 @@ export async function GET() {
   if (!viewer) return NextResponse.json({ error: 'برای دیدن مسیر رشد وارد شوید.' }, { status: 401, headers })
   const id = viewer.id
   if (!canViewOwnProfile(viewer, id)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403, headers })
-  const today = new Date()
-  today.setUTCHours(0, 0, 0, 0)
+  const { today } = readingCalendar()
   const since = new Date(today.getTime() - (DAYS - 1) * DAY)
   const [reading, goal, shelf, scope] = await Promise.all([
     db.readingDay.findMany({ where: { userId: id, day: { gte: since, lte: today } }, select: { day: true } }),

@@ -1,14 +1,11 @@
 'use client'
 
-import { useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
 import { kLiveSessions } from '@/lib/roshdaneh-catalog'
-import { Radio, ChevronLeft, Play, Pause } from 'lucide-react'
+import { ChevronLeft, Play } from 'lucide-react'
 
 export default function LivePage() {
-  const [playing, setPlaying] = useState<string | null>(null)
-
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
       <div className="flex items-center gap-3">
@@ -17,6 +14,7 @@ export default function LivePage() {
         </Link>
         <h1 className="text-xl font-black">پخش زنده</h1>
       </div>
+      <p role="status" className="text-sm text-muted-foreground">این صفحه پیش‌نمایش است. برنامه‌ها نمونه‌اند و پخش در دسترس نیست.</p>
       <div className="space-y-3">
         {kLiveSessions.map((s) => (
           <Card key={s.id} className={s.live ? 'border-red-500/30' : ''}>
@@ -41,32 +39,16 @@ export default function LivePage() {
                 <Button
                   size="sm"
                   variant={s.live ? 'primary' : 'secondary'}
-                  onClick={() => setPlaying(playing === s.id ? null : s.id)}
+                  disabled
                 >
-                  {playing === s.id ? (
-                    <>
-                      <Pause className="h-3 w-3 ml-1" /> توقف
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-3 w-3 ml-1" /> {s.live ? 'ورود به جلسه' : 'مشاهده'}
-                    </>
-                  )}
+                  <Play className="h-3 w-3 ml-1" /> {s.live ? 'ورود به جلسه' : 'مشاهده'}
                 </Button>
                 {!s.live && (
-                  <Button size="sm" variant="outline">
+                  <Button disabled size="sm" variant="outline">
                     آرشیو
                   </Button>
                 )}
               </div>
-              {playing === s.id && (
-                <div className="mt-2 p-4 rounded-lg bg-muted/50 text-center">
-                  <Radio className="h-8 w-8 mx-auto text-red-500 mb-2" />
-                  <p className="text-sm text-muted-foreground">
-                    {s.live ? 'در حال پخش زنده...' : 'در حال پخش آرشیو...'}
-                  </p>
-                </div>
-              )}
             </CardContent>
           </Card>
         ))}

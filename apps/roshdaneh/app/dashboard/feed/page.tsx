@@ -6,9 +6,6 @@ import { Card, CardContent, Button } from '@atlas/ui'
 import {
   Heart,
   MessageCircle,
-  Share2,
-  Bookmark,
-  MoreHorizontal,
   ChevronLeft,
   Image as ImageIcon,
   Loader2,
@@ -47,29 +44,27 @@ export default function FeedPage() {
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
 
-  const fetchPosts = useCallback(async (p: number) => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/feed?page=${p}&limit=20`)
-      if (!res.ok) {
+  const fetchPosts = useCallback((p: number, signal?: AbortSignal) => {
+    return fetch(`/api/feed?page=${p}&limit=20`, { signal })
+      .then(async (res) => {
         if (res.status === 401) throw new Error('برای دیدن فید باید وارد شوید')
-        throw new Error('خطا در دریافت فید')
-      }
-      const data = await res.json()
-      const newPosts = data.posts ?? []
-      if (p === 1) setPosts(newPosts)
-      else setPosts((prev) => [...prev, ...newPosts])
-      setHasMore(newPosts.length >= 20)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطا')
-    } finally {
-      setLoading(false)
-    }
+        if (!res.ok) throw new Error('خطا در دریافت فید')
+        const { posts: newPosts } = await res.json() as { posts: Post[] }
+        if (signal?.aborted) return
+        setPage(p)
+        setPosts((prev) => p === 1 ? newPosts : [...prev, ...newPosts])
+        setHasMore(newPosts.length >= 20)
+      })
+      .catch((e) => {
+        if (!signal?.aborted) setError(e instanceof Error ? e.message : 'خطا')
+      })
+      .finally(() => { if (!signal?.aborted) setLoading(false) })
   }, [])
 
   useEffect(() => {
-    fetchPosts(1)
+    const controller = new AbortController()
+    void fetchPosts(1, controller.signal)
+    return () => controller.abort()
   }, [fetchPosts])
 
   const toggleLike = async (postId: string) => {
@@ -103,18 +98,10 @@ export default function FeedPage() {
     }
   }
 
-  const toggleSave = async (postId: string) => {
-    const post = posts.find((p) => p.id === postId)
-    if (!post) return
-    const wasSaved = post.saved
-    setPosts((ps) => ps.map((p) => (p.id === postId ? { ...p, saved: !wasSaved } : p)))
-    // Note: save API may not exist yet; this is optimistic
-  }
-
-  const loadMore = () => {
-    const next = page + 1
-    setPage(next)
-    fetchPosts(next)
+  const loadPage = (next: number) => {
+    setLoading(true)
+    setError(null)
+    void fetchPosts(next)
   }
 
   return (
@@ -130,9 +117,6 @@ export default function FeedPage() {
       <Card>
         <CardContent className="p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary font-bold">
-              ع
-            </div>
             <Link href="/dashboard/compose" className="flex-1">
               <div className="rounded-full border border-border bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
                 چه چیزی در ذهن داری؟
@@ -155,7 +139,7 @@ export default function FeedPage() {
         <Card>
           <CardContent className="p-6 text-center">
             <p className="text-sm text-red-500 mb-2">{error}</p>
-            <Button size="sm" onClick={() => fetchPosts(1)}>تلاش مجدد</Button>
+            <Button size="sm" onClick={() => loadPage(posts.length ? page + 1 : 1)}>تلاش مجدد</Button>
           </CardContent>
         </Card>
       )}
@@ -172,9 +156,7 @@ export default function FeedPage() {
                 <p className="font-bold text-sm">{post.user.displayName || post.user.username}</p>
                 <p className="text-xs text-muted-foreground">{timeAgo(post.createdAt)}</p>
               </div>
-              <button className="text-muted-foreground">
-                <MoreHorizontal className="h-5 w-5" />
-              </button>
+              <Link className="text-sm text-primary" href={`/dashboard/user/${post.user.id}`}>پروفایل</Link>
             </div>
             {post.body && <p className="text-sm leading-relaxed">{post.body}</p>}
             {post.book && (
@@ -203,19 +185,10 @@ export default function FeedPage() {
                 <Heart className={`h-4 w-4 ${post.liked ? 'fill-red-500' : ''}`} />
                 {post._count.likes}
               </button>
-              <button className="flex items-center gap-1 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1 text-sm text-muted-foreground">
                 <MessageCircle className="h-4 w-4" />
-                {post._count.comments}
-              </button>
-              <button className="flex items-center gap-1 text-sm text-muted-foreground">
-                <Share2 className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => toggleSave(post.id)}
-                className={`mr-auto ${post.saved ? 'text-amber-500' : 'text-muted-foreground'}`}
-              >
-                <Bookmark className={`h-4 w-4 ${post.saved ? 'fill-amber-500' : ''}`} />
-              </button>
+                {post._count.comments} نظر
+              </span>
             </div>
           </CardContent>
         </Card>
@@ -233,7 +206,7 @@ export default function FeedPage() {
       {/* Load more */}
       {hasMore && posts.length > 0 && (
         <div className="text-center">
-          <Button variant="outline" onClick={loadMore} disabled={loading}>
+          <Button variant="outline" onClick={() => loadPage(page + 1)} disabled={loading}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'بارگذاری بیشتر'}
           </Button>
         </div>

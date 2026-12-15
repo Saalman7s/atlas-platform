@@ -46,6 +46,7 @@ export default function PlannerPage() {
         </Link>
         <h1 className="text-xl font-black">پلنر و حضور</h1>
       </div>
+      <p role="status" className="text-sm text-muted-foreground">این برنامه نمونه است. تغییرات فقط تا زمان خروج از این صفحه باقی می‌مانند.</p>
 
       <Card>
         <CardContent className="p-4 flex items-center justify-between">

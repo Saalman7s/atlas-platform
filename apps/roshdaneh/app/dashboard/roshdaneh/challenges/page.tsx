@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
 import { Trophy, ChevronLeft, Flame, Users, Calendar, CheckCircle } from 'lucide-react'
@@ -22,11 +21,7 @@ const initialChallenges: Challenge[] = [
 ]
 
 export default function ChallengesPage() {
-  const [challenges, setChallenges] = useState(initialChallenges)
-
-  const join = (id: string) => {
-    setChallenges((c) => c.map((x) => (x.id === id ? { ...x, joined: true, progress: 1 } : x)))
-  }
+  const challenges = initialChallenges
 
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
@@ -36,6 +31,7 @@ export default function ChallengesPage() {
         </Link>
         <h1 className="text-xl font-black">چالش‌ها</h1>
       </div>
+      <p role="status" className="text-sm text-muted-foreground">این صفحه پیش‌نمایش است. چالش‌ها و آمار نمونه‌اند و عضویت ذخیره نمی‌شود.</p>
 
       <div className="space-y-3">
         {challenges.map((c) => (
@@ -77,7 +73,7 @@ export default function ChallengesPage() {
                     <CheckCircle className="h-4 w-4 ml-1" /> ثبت پیشرفت
                   </Button>
                 ) : (
-                  <Button size="sm" className="flex-1" onClick={() => join(c.id)}>
+                  <Button size="sm" className="flex-1" disabled>
                     شرکت در چالش
                   </Button>
                 )}

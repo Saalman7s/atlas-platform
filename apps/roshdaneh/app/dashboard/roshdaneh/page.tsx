@@ -5,7 +5,7 @@ import { Card, CardContent } from '@atlas/ui'
 import { governanceLinks, useGovernanceNavigation } from '@/components/roshdaneh/governance-navigation'
 import {
   BookOpen, CalendarDays, ClipboardCheck, CreditCard, Flag,
-  Home, Radio, Shield, ShieldCheck, Sparkles, Trophy, UserRoundCheck, Users,
+  Home, Shield, ShieldCheck, Sparkles, UserRoundCheck, Users,
 } from 'lucide-react'
 
 const sections = [
@@ -15,16 +15,13 @@ const sections = [
   { title: 'عضویت و احراز سطح دو', description: 'ثبت جایگاه، باشگاه‌های مرتبط و پیگیری تأیید مدیر', href: '/dashboard/registration', Icon: UserRoundCheck, tone: 'text-violet-600 bg-violet-500/10' },
   { title: 'پرداخت‌ها', description: 'سوابق پرداخت ثبت‌نام‌های اعتکاف و وضعیت درگاه', href: '/dashboard/payment', Icon: CreditCard, tone: 'text-teal-600 bg-teal-500/10' },
   { title: 'پنل میزبان', description: 'ثبت دوره و مدیریت پذیرش، تردد، امانات و نیروها', href: '/dashboard/hosting/overview', Icon: Home, tone: 'text-blue-600 bg-blue-500/10' },
-  { title: 'چالش‌ها و هدف‌ها', description: 'مسیرهای رشد و پیگیری هدف‌های شخصی', href: '/dashboard/goals', Icon: Flag, tone: 'text-orange-600 bg-orange-500/10' },
-  { title: 'چالش‌های گروهی', description: 'چالش‌های تربیتی و کتاب‌خوانی باشگاه‌ها', href: '/dashboard/roshdaneh/challenges', Icon: Trophy, tone: 'text-yellow-700 bg-yellow-500/10' },
-  { title: 'پلنر و عادت‌ها', description: 'برنامهٔ روزانه و پیگیری عادت‌های شخصی', href: '/dashboard/roshdaneh/planner', Icon: CalendarDays, tone: 'text-lime-700 bg-lime-500/10' },
-  { title: 'کتابخانه', description: 'جست‌وجو و پیگیری کتاب‌های رشد', href: '/dashboard/library', Icon: BookOpen, tone: 'text-cyan-600 bg-cyan-500/10' },
-  { title: 'پخش زنده و آرشیو', description: 'جلسه‌ها و محتوای زندهٔ رشدانه', href: '/dashboard/roshdaneh/live', Icon: Radio, tone: 'text-fuchsia-600 bg-fuchsia-500/10' },
-  { title: 'ثبت فعالیت روزانه', description: 'ثبت فعالیت‌های تربیتی، عبادی، ورزشی و مهارتی', href: '/dashboard/roshdaneh/record-activity', Icon: Trophy, tone: 'text-pink-600 bg-pink-500/10' },
+  { title: 'هدف مطالعه', description: 'روزهای ثبت‌شده و پیشرفت این ماه', href: '/dashboard/goals', Icon: Flag, tone: 'text-orange-600 bg-orange-500/10' },
+  { title: 'کتابخانه', description: 'کتاب‌ها و سابقهٔ مطالعه', href: '/dashboard/library', Icon: BookOpen, tone: 'text-cyan-600 bg-cyan-500/10' },
+  { title: 'مسیر رشد من', description: 'باشگاه‌ها، بخش‌ها و گام‌های تکمیل‌شده', href: '/dashboard/profile/growth', Icon: Sparkles, tone: 'text-emerald-600 bg-emerald-500/10' },
 ]
 
 const management = [
-  { title: 'مدیریت باشگاه‌ها و اعضا', href: '/dashboard/clubs/manage' },
+  { title: 'مدیریت باشگاه‌ها و اعضا', href: '/dashboard/roshdaneh/clubs/organization' },
   { title: 'ساخت و مدیریت ارزیابی', href: '/dashboard/assessments/manage' },
   { title: 'مدیریت اعتکاف و درخواست‌ها', href: '/dashboard/itekaf/manage' },
   { title: 'کاربران و دسترسی‌های میزبان', href: '/dashboard/hosting/users' },
@@ -52,6 +49,6 @@ export default function RoshdanehPage() {
         </Link>)}
       </CardContent></Card>
     </section>}
-    <section aria-labelledby="growth-management"><div className="mb-3 flex items-center gap-2"><Shield className="size-5 text-primary"/><h2 id="growth-management" className="text-lg font-bold">پنل مدیریت اپ رشدانه+</h2></div><Card><CardContent className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-3">{management.map((item) => <Link key={item.href} href={item.href} className="flex min-h-12 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium hover:border-primary/40 hover:bg-muted/50"><ShieldCheck className="size-4 shrink-0 text-primary"/>{item.title}</Link>)}</CardContent></Card><Link href="/dashboard/roshdaneh/admin" className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">ورود به پنل مدیریت مرکزی</Link><p className="mt-2 text-xs leading-6 text-muted-foreground">هر پنل دسترسی مدیر مجموعه را جداگانه بررسی می‌کند؛ اگر نقشی ندارید، مدیر می‌تواند از پنل میزبان برایتان دسترسی تعیین کند.</p></section>
+    {capabilities?.organizationManagement && <section aria-labelledby="growth-management"><div className="mb-3 flex items-center gap-2"><Shield className="size-5 text-primary"/><h2 id="growth-management" className="text-lg font-bold">پنل مدیریت اپ رشدانه+</h2></div><Card><CardContent className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-3">{management.map((item) => <Link key={item.href} href={item.href} className="flex min-h-12 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium hover:border-primary/40 hover:bg-muted/50"><ShieldCheck className="size-4 shrink-0 text-primary"/>{item.title}</Link>)}</CardContent></Card><Link href="/dashboard/roshdaneh/admin" className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">ورود به پنل مدیریت مرکزی</Link><p className="mt-2 text-xs leading-6 text-muted-foreground">هر پنل دسترسی مدیر مجموعه را جداگانه بررسی می‌کند؛ اگر نقشی ندارید، مدیر می‌تواند از پنل میزبان برایتان دسترسی تعیین کند.</p></section>}
   </main>
 }

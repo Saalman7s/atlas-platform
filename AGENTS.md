@@ -131,6 +131,7 @@ Rules:
 - Use deterministic rules for trivial decisions.
 - Validate delegated outputs proportionally to risk.
 - Avoid duplicate work, redundant reviews, and excessive output.
+- On the 9 GiB desktop, run the Roshdaneh production build and full PostgreSQL regression suite sequentially. Use Vitest `--no-file-parallelism` for the shared test databases. Recheck timed-out suites in isolation before diagnosing a product failure.
 - If delegation unavailable, provide a minimal copy-ready prompt for manual execution; resume from returned results.
 
 ### PERSISTENCE & SYNC

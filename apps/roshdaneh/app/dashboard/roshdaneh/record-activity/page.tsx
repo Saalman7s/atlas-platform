@@ -41,6 +41,7 @@ export default function RecordActivityPage() {
         </Link>
         <h1 className="text-xl font-black">ثبت فعالیت روزانه</h1>
       </div>
+      <p role="status" className="text-sm text-muted-foreground">این فرم پیش‌نمایش است. فعالیت در حساب شما ذخیره نمی‌شود.</p>
 
       <p className="text-sm text-muted-foreground">کتاب‌خوانی، تربیتی، عبادی، ورزشی و مهارتی</p>
 
@@ -85,7 +86,7 @@ export default function RecordActivityPage() {
       </Card>
 
       <Button className="w-full" onClick={submit} disabled={selected.length === 0}>
-        {submitted ? 'ثبت شد ✓' : 'ثبت فعالیت'}
+        {submitted ? 'پایان پیش‌نمایش' : 'پیش‌نمایش ثبت فعالیت'}
       </Button>
     </div>
   )

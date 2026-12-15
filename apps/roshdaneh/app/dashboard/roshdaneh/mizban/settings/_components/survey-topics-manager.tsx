@@ -131,8 +131,6 @@ function ShareTemplateCard({ initialValue }: { initialValue: string }) {
   const [value, setValue] = useState(initialValue)
   const updateMutation = useUpdateSurveySettings()
 
-  useEffect(() => setValue(initialValue), [initialValue])
-
   return (
     <Card>
       <CardHeader>
@@ -193,7 +191,7 @@ export function SurveyTopicsManager() {
         </CardContent>
       </Card>
 
-      <ShareTemplateCard initialValue={surveyShareTemplate} />
+      <ShareTemplateCard key={surveyShareTemplate} initialValue={surveyShareTemplate} />
 
       <Card>
         <CardHeader>

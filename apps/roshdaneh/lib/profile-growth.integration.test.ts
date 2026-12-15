@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, expect, it, vi } from 'vitest'
 import { getServerSession } from 'next-auth'
+import { readingCalendar } from '@/lib/reading-calendar'
 import { db } from '@/lib/db'
 import { GET } from '@/app/api/profile/growth/route'
 
@@ -22,8 +23,7 @@ it('returns reading history only for the signed-in account and disables shared c
     users.push(user.id)
   }
   const [viewer, other] = users as [string, string]
-  const day = new Date()
-  day.setUTCHours(0, 0, 0, 0)
+  const { today: day } = readingCalendar()
   await db.readingDay.create({ data: { userId: other, day } })
   vi.mocked(getServerSession).mockResolvedValue({ user: { id: viewer, name: 'Reader', email: 'reader@example.com', role: 'OPERATOR' }, expires: new Date(Date.now() + 60_000).toISOString() })
   const response = await GET()
