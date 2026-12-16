@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
+import { PageHeader } from '@/components/common/page-header'
 import { ChevronLeft, ChevronRight, Download, Loader2, RefreshCw, ScrollText } from 'lucide-react'
 import { attendanceAuditActionLabels, describeAudit } from '@/lib/attendance-audit-format'
 
@@ -136,16 +137,17 @@ function AuditView() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6" dir="rtl">
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/dashboard/roshdaneh/attendance" aria-label="بازگشت" className="text-muted-foreground"><ChevronLeft className="size-5" /></Link>
-          <div><h1 className="text-xl font-black">گزارش تغییرات حضور و غیاب</h1><p className="text-sm text-muted-foreground">تغییر نقش و حذف اعضا، با ثبت‌کننده و زمان</p></div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>{exporting ? <Loader2 className="ml-1 size-4 animate-spin" /> : <Download className="ml-1 size-4" />}خروجی CSV</Button>
-          <Button size="sm" variant="outline" disabled={loading} onClick={() => { setExportError(''); void report.refetch() }}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
-        </div>
-      </header>
+      <PageHeader
+        title="گزارش تغییرات حضور و غیاب"
+        description="تغییر نقش و حذف اعضا، با ثبت‌کننده و زمان"
+        backHref="/dashboard/roshdaneh/attendance"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>{exporting ? <Loader2 className="ml-1 size-4 animate-spin" /> : <Download className="ml-1 size-4" />}خروجی CSV</Button>
+            <Button size="sm" variant="outline" disabled={loading} onClick={() => { setExportError(''); void report.refetch() }}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
+          </div>
+        }
+      />
 
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="flex flex-col gap-1">جست‌وجو<input type="search" value={query} maxLength={100} onChange={(event) => setQuery(event.target.value)} placeholder="نام عضو یا انجام‌دهنده" className="h-10 rounded-md border bg-background px-3" /></label>
