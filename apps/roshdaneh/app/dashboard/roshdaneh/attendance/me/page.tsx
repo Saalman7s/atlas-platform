@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
+import { PageHeader } from '@/components/common/page-header'
 import { ChevronLeft, Loader2, User, ChevronRight } from 'lucide-react'
 
 type Session = { id: string; title: string; sessionDate: string; club: { id: string; name: string }; records: { membershipId: string; status: string; lateMinutes: number | null; note: string | null }[] }
@@ -57,10 +58,12 @@ export default function MyAttendancePage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6" dir="rtl">
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3"><Link href="/dashboard/roshdaneh/attendance" className="text-muted-foreground"><ChevronLeft className="size-5" /></Link><div><h1 className="text-xl font-black">حضور و غیاب من</h1><p className="text-sm text-muted-foreground">تاریخچهٔ حضور شما</p></div></div>
-        <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}>تازه‌سازی</Button>
-      </header>
+      <PageHeader
+        title="حضور و غیاب من"
+        description="تاریخچهٔ حضور شما"
+        backHref="/dashboard/roshdaneh/attendance"
+        actions={<Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}>تازه‌سازی</Button>}
+      />
       {error && <p className="text-sm text-red-500">{error}</p>}
       {loading ? <div className="flex justify-center py-16"><Loader2 className="size-7 animate-spin text-primary" /></div> : (
         <>

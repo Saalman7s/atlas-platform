@@ -18,13 +18,15 @@ export function CancelPersonDialog({
   open,
   onOpenChange,
   onCancelled,
+  apiBase = 'mizban',
 }: {
   personId: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
   onCancelled?: () => void
+  apiBase?: 'mizban' | 'hosting'
 }) {
-  const cancelPerson = useCancelPerson()
+  const cancelPerson = useCancelPerson(apiBase)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

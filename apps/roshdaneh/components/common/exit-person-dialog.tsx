@@ -30,14 +30,16 @@ export function ExitPersonDialog({
   open,
   onOpenChange,
   onExited,
+  apiBase = 'mizban',
 }: {
   personId: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
   onExited?: () => void
+  apiBase?: 'mizban' | 'hosting'
 }) {
-  const exitPerson = useExitPerson()
-  const { data: depositsData } = usePersonDeposits(open ? personId : null)
+  const exitPerson = useExitPerson(apiBase)
+  const { data: depositsData } = usePersonDeposits(open ? personId : null, apiBase)
   const deposits: DepositRow[] = depositsData?.data?.items ?? []
 
   return (

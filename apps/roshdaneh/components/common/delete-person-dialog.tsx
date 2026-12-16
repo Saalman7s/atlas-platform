@@ -18,13 +18,15 @@ export function DeletePersonDialog({
   open,
   onOpenChange,
   onDeleted,
+  apiBase = 'mizban',
 }: {
   personId: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
   onDeleted?: () => void
+  apiBase?: 'mizban' | 'hosting'
 }) {
-  const deletePerson = useDeletePerson()
+  const deletePerson = useDeletePerson(apiBase)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

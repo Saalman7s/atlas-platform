@@ -8,11 +8,11 @@ import type { AddVehicleValues } from '@/lib/validations/vehicle'
  * قبض‌های امانت برجای‌مانده‌ی یک فرد — برای هشدار در دیالوگ خروج (تا اپراتور یادش بماند
  * وسیله‌ی امانتی را قبل/هنگام خروج فیزیکاً تحویل بدهد؛ بازگشت در سرویس exitPerson خودکار ثبت می‌شود).
  */
-export function usePersonDeposits(personId: string | null) {
+export function usePersonDeposits(personId: string | null, apiBase: 'mizban' | 'hosting' = 'mizban') {
   return useQuery({
     queryKey: ['reception', 'person-deposits', personId],
     queryFn: async () => {
-      const res = await fetch(`/api/mizban/reception/persons/${personId}/deposits`)
+      const res = await fetch(`/api/${apiBase}/reception/persons/${personId}/deposits`)
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'خطا در دریافت امانات')
       return json
@@ -83,11 +83,11 @@ export function useCreateGroup() {
   })
 }
 
-export function useAddMember(groupId: string) {
+export function useAddMember(groupId: string, apiBase: 'mizban' | 'hosting' = 'mizban') {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (data: Omit<AddMemberValues, 'groupId'>) => {
-      const res = await fetch(`/api/mizban/reception/groups/${groupId}/members`, {
+      const res = await fetch(`/api/${apiBase}/reception/groups/${groupId}/members`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
@@ -238,11 +238,11 @@ export function useExitGroup() {
   })
 }
 
-export function useExitPerson() {
+export function useExitPerson(apiBase: 'mizban' | 'hosting' = 'mizban') {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (personId: string) => {
-      const res = await fetch(`/api/mizban/reception/persons/${personId}/exit`, { method: 'PATCH' })
+      const res = await fetch(`/api/${apiBase}/reception/persons/${personId}/exit`, { method: 'PATCH' })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'خطا در خروج')
       return json
@@ -257,11 +257,11 @@ export function useExitPerson() {
   })
 }
 
-export function useCancelPerson() {
+export function useCancelPerson(apiBase: 'mizban' | 'hosting' = 'mizban') {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (personId: string) => {
-      const res = await fetch(`/api/mizban/reception/persons/${personId}/cancel`, { method: 'PATCH' })
+      const res = await fetch(`/api/${apiBase}/reception/persons/${personId}/cancel`, { method: 'PATCH' })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'خطا در لغو ثبت میهمان')
       return json
@@ -319,11 +319,11 @@ export function useUpdateGroupSchedule(groupId: string) {
   })
 }
 
-export function useDeletePerson() {
+export function useDeletePerson(apiBase: 'mizban' | 'hosting' = 'mizban') {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (personId: string) => {
-      const res = await fetch(`/api/mizban/reception/persons/${personId}`, { method: 'DELETE' })
+      const res = await fetch(`/api/${apiBase}/reception/persons/${personId}`, { method: 'DELETE' })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'خطا در حذف میهمان')
       return json
@@ -359,10 +359,10 @@ export function usePatchPerson() {
   })
 }
 
-export function useUploadPersonPhoto() {
+export function useUploadPersonPhoto(apiBase: 'mizban' | 'hosting' = 'mizban') {
   return useMutation({
     mutationFn: async ({ personId, dataUrl }: { personId: string; dataUrl: string }) => {
-      const res = await fetch(`/api/mizban/reception/persons/${personId}/photo`, {
+      const res = await fetch(`/api/${apiBase}/reception/persons/${personId}/photo`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dataUrl }),

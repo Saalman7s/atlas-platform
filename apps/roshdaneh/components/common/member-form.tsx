@@ -22,13 +22,15 @@ export function MemberForm({
   groupId,
   onCancel,
   onAdded,
+  apiBase = 'mizban',
 }: {
   groupId: string
   onCancel: () => void
   onAdded: (member: unknown) => void
+  apiBase?: 'mizban' | 'hosting'
 }) {
-  const addMutation = useAddMember(groupId)
-  const uploadPhoto = useUploadPersonPhoto()
+  const addMutation = useAddMember(groupId, apiBase)
+  const uploadPhoto = useUploadPersonPhoto(apiBase)
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null)
 
   const { register, control, handleSubmit, formState: { errors } } = useForm<AddMemberFormValues>({
