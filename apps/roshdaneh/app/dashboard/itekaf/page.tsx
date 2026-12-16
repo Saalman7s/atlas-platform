@@ -98,7 +98,11 @@ function CardPaymentPanel({ program, application, onChanged, onZibal, busy }: {
 
   useEffect(() => {
     let active = true
-    void loadMethods().then(() => { if (!active) return })
+    async function run() {
+      if (!active) return
+      await loadMethods()
+    }
+    void run()
     return () => { active = false }
   }, [loadMethods])
 

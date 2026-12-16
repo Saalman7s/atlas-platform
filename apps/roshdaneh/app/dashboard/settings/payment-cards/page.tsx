@@ -50,7 +50,14 @@ export default function PaymentCardsPage() {
     }
   }, [])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    let active = true
+    async function run() {
+      if (active) await load()
+    }
+    void run()
+    return () => { active = false }
+  }, [load])
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
