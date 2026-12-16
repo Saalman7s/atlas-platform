@@ -3,18 +3,15 @@
 import Link from 'next/link'
 import { Card, CardContent } from '@atlas/ui'
 import { Info, ChevronLeft, Heart, BookOpen, Users, Mail } from 'lucide-react'
+import { PageHeader } from '@/components/common/page-header'
+import { SectionCard } from '@/components/common/section-card'
 
 export default function AboutPage() {
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard" className="text-muted-foreground">
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="text-xl font-black">دربارهٔ ما</h1>
-      </div>
+      <PageHeader title="دربارهٔ ما" backHref="/dashboard" />
 
-      <Card>
+      <SectionCard>
         <CardContent className="p-6 space-y-4 text-center">
           <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 mx-auto">
             <BookOpen className="h-10 w-10 text-white" />
@@ -24,11 +21,10 @@ export default function AboutPage() {
             رشدانه پلتفرمی برای رشد فردی، مطالعه، و ارتباط با جامعهٔ خوانندگان و علاقه‌مندان به یادگیری است.
           </p>
         </CardContent>
-      </Card>
+      </SectionCard>
 
-      <Card>
+      <SectionCard title="ویژگی‌ها">
         <CardContent className="p-4 space-y-3">
-          <h3 className="font-bold">ویژگی‌ها</h3>
           {[
             { icon: BookOpen, text: 'کتابخانهٔ شخصی و قفسه‌بندی' },
             { icon: Users, text: 'باشگاه‌های مطالعاتی و گفتگو' },
@@ -44,9 +40,9 @@ export default function AboutPage() {
             )
           })}
         </CardContent>
-      </Card>
+      </SectionCard>
 
-      <Card>
+      <SectionCard>
         <CardContent className="p-4 space-y-2 text-center">
           <p className="text-xs text-muted-foreground">نسخهٔ ۱.۰.۰</p>
           <p className="text-xs text-muted-foreground">ساخته‌شده با ❤️</p>
@@ -55,7 +51,7 @@ export default function AboutPage() {
             <span className="text-xs text-muted-foreground">info@roshdaneh.ir</span>
           </div>
         </CardContent>
-      </Card>
+      </SectionCard>
     </div>
   )
 }

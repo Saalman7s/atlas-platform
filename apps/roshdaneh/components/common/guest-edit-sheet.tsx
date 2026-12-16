@@ -48,10 +48,12 @@ export function GuestEditSheet({
   guest,
   onOpenChange,
   onSaved,
+  apiBase = 'mizban',
 }: {
   guest: GuestEditData | null
   onOpenChange: (open: boolean) => void
   onSaved?: (data: UpdatePersonValues) => void
+  apiBase?: 'mizban' | 'hosting'
 }) {
   const patchMutation = usePatchPerson()
   const uploadPhoto = useUploadPersonPhoto()
@@ -91,7 +93,7 @@ export function GuestEditSheet({
         address: guest.address ?? '',
         idDocType: (guest.idDocType as UpdatePersonValues['idDocType']) ?? 'NATIONAL_CARD',
       })
-      const existingPhotoUrl = guest.photoUrl ? `/api/mizban/reception/persons/${guest.id}/photo` : null
+      const existingPhotoUrl = guest.photoUrl ? `/api/${apiBase}/reception/persons/${guest.id}/photo` : null
       setPhotoValue(existingPhotoUrl)
       setInitialPhotoUrl(existingPhotoUrl)
     }
