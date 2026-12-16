@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { Card, CardContent, Button } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { SectionCard } from '@/components/common/section-card'
 import { Clock, CheckCircle2, RefreshCw, Loader2 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from 'next-auth/react'
@@ -22,8 +23,7 @@ export default function PendingPage() {
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center p-4" dir="rtl">
-      <Card className="w-full max-w-md">
-        <CardContent className="p-6 text-center space-y-4">
+      <SectionCard className="w-full max-w-md" contentClassName="p-6 text-center space-y-4">
           {status === 'approved' ? (
             <>
               <CheckCircle2 className="h-16 w-16 text-emerald-500 mx-auto" />
@@ -46,8 +46,7 @@ export default function PendingPage() {
               <Link href="/dashboard"><Button variant="ghost">بازگشت</Button></Link>
             </>
           )}
-        </CardContent>
-      </Card>
+        </SectionCard>
     </div>
   )
 }
