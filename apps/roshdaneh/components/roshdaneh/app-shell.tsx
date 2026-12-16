@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { signOut } from 'next-auth/react'
 import { usePathname, useRouter } from 'next/navigation'
-import { useQueryClient } from '@tanstack/react-query'
+import { restricted } from '@/lib/governance/tabs'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Bell, BookOpen, CalendarDays, Compass, CreditCard,
   MessageCircle, Search, Settings, ShieldCheck, Sparkles,
@@ -68,8 +69,30 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
   }, [cache, router, userId, hosting])
   const [unread, setUnread] = useState(0)
   const capabilities = useGovernanceNavigation(!hosting)
+  const access = useQuery({
+    queryKey: ['my-tabs', userId], staleTime: 0, gcTime: 0, retry: false, refetchInterval: 30000,
+    refetchOnWindowFocus: 'always',
+    queryFn: async ({ signal }) => {
+      const res = await fetch('/api/governance/my-tabs', { signal, cache: 'no-store' })
+      if (res.status === 401 || res.status === 403) return { denied: [], admin: false, blocked: true }
+      if (!res.ok) throw new Error('بررسی دسترسی انجام نشد.')
+      return res.json() as Promise<{ denied: string[]; admin: boolean; blocked?: boolean }>
+    },
+  })
+  const denied = access.data?.denied ?? []
+  const forbidden = pathname !== '/dashboard/access-denied' && (access.data?.blocked || restricted(pathname, denied))
+  useEffect(() => {
+    if (forbidden) {
+      cache.clear()
+      window.location.replace('/dashboard/access-denied')
+    }
+  }, [forbidden, cache])
   const dynamicLinks = governanceLinks.filter(({ capability }) => capabilities?.[capability])
-  const groups = dynamicLinks.length ? [...navigation, { title: 'دسترسی‌های مجموعه', items: dynamicLinks }] : navigation
+  const allowedLinks = dynamicLinks.filter(item => !restricted(item.href, denied))
+  const visible = navigation.map(group => ({ ...group, items: group.items.filter(item => !restricted(item.href, denied)) }))
+    .filter(group => group.items.length)
+  if (access.data?.admin) visible.unshift({ title: 'مدیریت', items: [{ href: '/dashboard/admin/users', label: 'مدیریت اپ', Icon: ShieldCheck }] })
+  const groups = allowedLinks.length ? [...visible, { title: 'دسترسی‌های مجموعه', items: allowedLinks }] : visible
   const activeLink = groups.flatMap(({ items }) => items).filter(({ href }) => isActive(pathname, href))
     .sort((a, b) => b.href.length - a.href.length)[0]
 
@@ -112,6 +135,7 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
 
   // صفحه‌های میزبان پوستهٔ کامل خودشان را دارند؛ پوستهٔ رشدانه نباید دوباره دورشان بنشیند
   // (وگرنه دو منو و دو سرصفحه روی هم می‌افتد).
+  if (forbidden) return null
   if (hosting) {
     return <div className="min-h-screen bg-muted/20 text-foreground" dir="rtl">{children}</div>
   }
@@ -183,11 +207,11 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
         <div className="hidden text-sm text-muted-foreground lg:block">
           رشدانه <span className="px-1 text-border">/</span> {activeLink?.label ?? 'پیشخوان'}
         </div>
-        <Link href="/dashboard/messages" aria-label="پیام‌ها" className="relative flex items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+        {!denied.includes('messages') && <Link href="/dashboard/messages" aria-label="پیام‌ها" className="relative flex items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
           <MessageCircle className="size-4" aria-hidden="true" />
           پیام‌ها
-        </Link>
-        <Link href="/dashboard/notifications" aria-label="اعلان‌ها" className="relative flex items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+        </Link>}
+        {!denied.includes('notifications') && <Link href="/dashboard/notifications" aria-label="اعلان‌ها" className="relative flex items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
           <Bell className="size-4" aria-hidden="true" />
           اعلان‌ها
           {unread > 0 && (
@@ -195,13 +219,13 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
               {unread > 99 ? '99+' : unread}
             </span>
           )}
-        </Link>
+        </Link>}
       </header>
 
       <main className="min-h-screen pb-24 pt-16 lg:pb-8 lg:pr-72" role="main">
         <div key={revision} className="mx-auto w-full max-w-[1440px]">{children}</div>
       </main>
-      <BottomNav governanceItems={dynamicLinks} />
+      <BottomNav governanceItems={allowedLinks} denied={denied} admin={access.data?.admin} />
     </div>
   )
 }

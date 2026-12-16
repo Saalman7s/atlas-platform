@@ -1,3 +1,4 @@
+import { audience } from './recipients'
 import { randomUUID } from 'node:crypto'
 import { getServerSession } from 'next-auth'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
@@ -64,6 +65,14 @@ it('orders concurrent DMs and retries once, validates both cursors and monotone 
   expect((await write(id, 'a'.repeat(4001))).status).toBe(400)
   expect((await Promise.all(['one','two','three'].map(t => write(id,t)))).every(r => r.status === 201)).toBe(true)
   const rows = await db.message.findMany({ where: { conversationId: id }, orderBy: { sequence: 'asc' } })
+  // A second pool connection cannot see an uncommitted revocation and can exhaust the pool.
+  await db.$transaction(async tx => {
+    const room = await tx.conversation.findUniqueOrThrow({ where: { id } })
+    expect((await audience(tx, room, alice)).map(member => member.userId)).toEqual([bob])
+    await tx.user.update({ where: { id: bob }, data: { isActive: false } })
+    expect(await audience(tx, room, alice)).toEqual([])
+    await tx.user.update({ where: { id: bob }, data: { isActive: true } })
+  })
   expect(rows.map(r => r.sequence)).toEqual([1,2,3,4])
   expect(await db.notification.count({ where: { userId: bob, actorId: alice } })).toBe(4)
   as(bob)

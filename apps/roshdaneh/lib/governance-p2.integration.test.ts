@@ -57,7 +57,7 @@ beforeAll(async () => {
   const evidence = await seedLevelTwo(ids.candidate, orgId, ids.admin)
   evidenceId = evidence.id
   await foundation.registrationApplication.update({ where: { id: evidence.id }, data: { status: 'PENDING', reviewedAt: null, reviewedById: null } })
-})
+}, 120_000)
 
 afterAll(async () => {
   await social.notification.deleteMany({ where: { userId: { in: userIds } } })
@@ -68,6 +68,23 @@ afterAll(async () => {
   await foundation.organization.deleteMany({ where: { id: { in: [orgId, otherOrgId] } } })
   await foundation.user.deleteMany({ where: { id: { in: userIds } } })
   await social.user.deleteMany({ where: { id: { in: userIds } } })
+})
+
+it('restricts tabs only after reauthentication and records revocation and restoration', async () => {
+  const update = (id: string, deniedTabs: string[], reauthPassword?: string) =>
+    manageUser(mutation('/api/admin/users', 'PATCH', { id, deniedTabs, reauthPassword }))
+  authenticate(ids.candidate)
+  expect((await update(ids.foreign, ['messages'], governanceTestPassword)).status).toBe(403)
+  authenticate(ids.platform)
+  expect((await update(ids.platform, ['messages'], governanceTestPassword)).status).toBe(403)
+  expect((await update(ids.foreign, ['unknown'], governanceTestPassword)).status).toBe(422)
+  expect((await update(ids.foreign, ['messages'])).status).toBe(428)
+  expect((await update(ids.foreign, ['messages', 'messages'], governanceTestPassword)).status).toBe(200)
+  const target = () => social.user.findUniqueOrThrow({ where: { id: ids.foreign }, select: { deniedTabs: true } })
+  expect((await target()).deniedTabs).toEqual(['messages'])
+  expect((await update(ids.foreign, [], governanceTestPassword)).status).toBe(200)
+  expect((await target()).deniedTabs).toEqual([])
+  expect(await social.governanceAudit.count({ where: { actorId: ids.platform, targetId: ids.foreign, action: 'SOCIAL_USER_UPDATE' } })).toBe(2)
 })
 
 it('separates the L2 gate, password confirmation and assignment authority on social roles', async () => {

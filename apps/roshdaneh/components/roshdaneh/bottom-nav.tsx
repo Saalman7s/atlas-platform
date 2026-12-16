@@ -1,5 +1,6 @@
 'use client'
 
+import { restricted } from '@/lib/governance/tabs'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
@@ -12,7 +13,7 @@ import {
   Sparkles,
   ShoppingBag,
   User,
-  MoreHorizontal,
+  MoreHorizontal, ShieldCheck,
 } from 'lucide-react'
 
 const mainItems = [
@@ -28,10 +29,11 @@ const moreItems = [
   { href: '/dashboard/profile', label: 'پروفایل', Icon: User },
 ]
 
-export function BottomNav({ governanceItems = [] }: { governanceItems?: readonly (typeof governanceLinks)[number][] }) {
+export function BottomNav({ governanceItems = [], denied = [], admin }: { denied?: string[]; admin?: boolean; governanceItems?: readonly (typeof governanceLinks)[number][] }) {
   const pathname = usePathname()
   const [moreOpen, setMoreOpen] = useState(false)
-  const secondary = [...moreItems, ...governanceItems]
+  const secondary = [...(admin ? [{ href: '/dashboard/admin/users', label: 'مدیریت اپ', Icon: ShieldCheck }] : []),
+    ...moreItems, ...governanceItems].filter(item => !restricted(item.href, denied))
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`)
@@ -72,7 +74,7 @@ export function BottomNav({ governanceItems = [] }: { governanceItems?: readonly
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 0.5rem)' }}
       >
         <ul className="mx-auto flex max-w-lg items-center justify-around">
-          {mainItems.map(({ href, label, Icon, compose }) => {
+          {mainItems.filter(item => !restricted(item.href, denied)).map(({ href, label, Icon, compose }) => {
             const active = isActive(href)
             return (
               <li key={href} className="flex-1">

@@ -28,7 +28,7 @@ export type Identity = {
 }
 
 // The login bridge mirrors IDs. Never turn a contact match into a chat grant.
-export async function identities(org: string, ids: string[]) {
+export async function identities(org: string, ids: string[], client: Prisma.TransactionClient = db) {
   const result = new Map<string, Identity>()
   if (!ids.length) return result
   const [users, active, conflicts] = await Promise.all([
@@ -43,8 +43,8 @@ export async function identities(org: string, ids: string[]) {
         },
       },
     }),
-    activeSocialAccountIds(ids),
-    db.userIdentityMap.findMany({ where: { OR: [{ bonyadUserId: { in: ids } }, { roshdanehUserId: { in: ids } }] },
+    activeSocialAccountIds(ids, client),
+    client.userIdentityMap.findMany({ where: { OR: [{ bonyadUserId: { in: ids } }, { roshdanehUserId: { in: ids } }] },
       select: { bonyadUserId: true, roshdanehUserId: true } }),
   ])
   const conflicted = new Set(conflicts.flatMap(m => m.bonyadUserId === m.roshdanehUserId ? [] : [m.bonyadUserId, m.roshdanehUserId]))
@@ -85,7 +85,7 @@ export async function access(tx: Prisma.TransactionClient, id: string, userId: s
       throw error
     })
     if (current.organizationId !== room.organizationId) throw new ChatError(404)
-    identity = (await identities(current.organizationId, [userId])).get(userId)
+    identity = (await identities(current.organizationId, [userId], tx)).get(userId)
   }
   if (!eligible(room, seat, identity)) throw new ChatError(404)
   const canSend = !room.archivedAt && (room.kind !== 'CHANNEL' || seat.role === 'OWNER' || seat.role === 'ADMIN')

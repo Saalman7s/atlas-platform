@@ -21,6 +21,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   const file = await db.storedFile.findFirst({ where: { id: fileId, deletedAt: null } })
   if (!file) return missing()
   const { subjectId: id, scopeId, purpose } = file
+  const area = ({ logo: 'clubs', hosting: 'hosting', mizban: 'hosting', receipt: 'itekaf' } as Record<string, string>)[purpose]
+  if (area && !await db.user.count({ where: { id: session.user.id, isActive: true, accountStatus: 'active', NOT: { deniedTabs: { has: area } } } })) return missing()
   switch (purpose) {
     case 'avatar': {
       if (scopeId || id !== session.user.id || !await foundation.user.count({ where: { id, isActive: true, avatarFileId: fileId } })) return missing()

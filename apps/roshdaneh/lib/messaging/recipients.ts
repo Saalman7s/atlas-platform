@@ -8,7 +8,7 @@ export async function audience(tx: Prisma.TransactionClient, room: Conversation,
   })
   const ids = seats.map(s => s.userId)
   const [valid, blocks] = await Promise.all([
-    room.organizationId ? identities(room.organizationId, ids) : activeSocialAccountIds(ids),
+    room.organizationId ? identities(room.organizationId, ids, tx) : activeSocialAccountIds(ids, tx),
     tx.block.findMany({ where: { OR: [{ blockerId: sender, blockedId: { in: ids } }, { blockedId: sender, blockerId: { in: ids } }] },
       select: { blockerId: true, blockedId: true } }),
   ])
