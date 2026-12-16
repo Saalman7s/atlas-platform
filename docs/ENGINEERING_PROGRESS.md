@@ -312,3 +312,11 @@
   no-store` پاسخ ۲۰۰ گرفتند. مدرک هویتی فقط برای مدیر مجاز همان سازمان قابل دریافت بود.
 - محدودیت: آزمون روی همان ماشین محلی و سرویس‌های ساختگی اجرا شد؛ آزمون staging/عملیاتی،
   مهاجرت دادهٔ واقعی، deploy و اعلامیهٔ عمومی همچنان BLOCKED و نیازمند دسترسی سلمان است.
+# Checkpoint 2026-12-16 — coordination and navigation
+
+- Added `docs/roshdaneh/MIZBAN_PORTING_IMPLEMENTATION_PLAN.md` and `COORDINATED_WORKSTREAM_ROADMAP.md`.
+- Corrected the Frontend plan's app reference from «شابک» to «شبک».
+- Added RTL accordion navigation to `apps/roshdaneh/components/roshdaneh/app-shell.tsx`.
+- Verification passed: app TypeScript check, targeted ESLint, and `git diff --check`.
+- Production deployment, schema migration, and main-branch merge remain blocked pending approval and release-gate evidence.
+
