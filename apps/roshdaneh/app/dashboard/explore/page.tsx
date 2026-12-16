@@ -60,6 +60,16 @@ export default function ExplorePage() {
   const result = discovery.data
   return <div dir="rtl" className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
         <PageHeader title="کاوش" description="آدم‌ها را از مسیر فعالیت‌ها و یادگیری‌هایشان بشناسید." backHref="/dashboard/explore/community" />
+    <Link href="/dashboard/itekaf" className="block rounded-2xl border border-amber-300/60 bg-gradient-to-l from-amber-100 via-amber-50 to-background p-4 shadow-sm transition hover:shadow-md dark:from-amber-950/40 dark:via-amber-900/20">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">اعلان رسمی</p>
+          <h2 className="mt-1 text-base font-bold text-foreground">ثبت‌نام اعتکاف باز شد</h2>
+          <p className="mt-1 text-sm text-muted-foreground">برای شرکت در برنامهٔ اعتکاف رشدانه ثبت‌نام کنید.</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-amber-500 px-3 py-1.5 text-xs font-bold text-white">مشاهده</span>
+      </div>
+    </Link>
     <div className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-3 sm:p-4">
       <label className="grid min-w-48 flex-1 gap-1 text-sm font-medium">جست‌وجوی افراد
         <span className="relative block"><Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
@@ -82,7 +92,7 @@ export default function ExplorePage() {
       {result?.people.map((person) => {
         const name = person.displayName || person.username
         const Icon = person.categories.some(({ key }) => key === 'reading') ? BookOpen : Sparkles
-        return <article key={person.id} className={`relative isolate overflow-hidden rounded-3xl bg-gradient-to-br p-5 text-white shadow-sm ${cardStyle[person.style]}`}>
+        return <article key={person.id} className={`relative isolate overflow-hidden rounded-3xl bg-gradient-to-br p-5 text-white shadow-sm ${cardStyle[person.style]} ${person.style === 'balanced' ? 'ring-2 ring-amber-300/70' : ''}`}>
           <div className="pointer-events-none absolute -end-10 -top-20 size-48 rounded-full border border-white/15" aria-hidden="true" />
           <div className="pointer-events-none absolute -end-7 -top-16 size-40 rounded-full border border-white/15" aria-hidden="true" />
           <div className="relative flex items-center gap-3">
@@ -93,6 +103,7 @@ export default function ExplorePage() {
             <div className="min-w-0">
               <h2 className="truncate text-lg font-bold">{name}</h2>
               <p dir="ltr" className="truncate text-start text-xs text-white/85">@{person.username}</p>
+              <p className="mt-1 text-xs text-white/80">{{ personal: 'کاربر', guide: 'راهنما', coach: 'مربی', admin: 'مدیر' }[person.role] ?? person.role}</p>
             </div>
           </div>
           <div className="mt-5 space-y-3">
@@ -102,6 +113,8 @@ export default function ExplorePage() {
             <ul className="flex min-h-8 flex-wrap gap-1.5" aria-label="زمینه‌های فعالیت عمومی">
               {person.categories.slice(0, 4).map(({ key, label }) => <li key={key} className="rounded-full border border-white/20 bg-white/10 px-2 py-1 text-xs">{label}</li>)}
             </ul>
+            {person.clubs?.length ? <p className="text-xs text-white/80">باشگاه‌ها: {person.clubs.map((club) => club.name).join('، ')}</p> : null}
+            {person.awards?.length ? <p className="text-xs text-white/80">دستاوردها: {person.awards.map((award) => award.title).join('، ')}</p> : null}
             <Link href={`/dashboard/user/${encodeURIComponent(person.id)}`} className="inline-flex items-center gap-1 text-sm font-semibold text-white underline underline-offset-4">
               مشاهدهٔ پروفایل<ArrowUpLeft className="size-4" aria-hidden="true" />
             </Link>

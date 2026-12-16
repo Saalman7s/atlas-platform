@@ -183,6 +183,10 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
         <div className="hidden text-sm text-muted-foreground lg:block">
           رشدانه <span className="px-1 text-border">/</span> {activeLink?.label ?? 'پیشخوان'}
         </div>
+        <Link href="/dashboard/messages" aria-label="پیام‌ها" className="relative flex items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+          <MessageCircle className="size-4" aria-hidden="true" />
+          پیام‌ها
+        </Link>
         <Link href="/dashboard/notifications" aria-label="اعلان‌ها" className="relative flex items-center gap-2 rounded-full border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
           <Bell className="size-4" aria-hidden="true" />
           اعلان‌ها

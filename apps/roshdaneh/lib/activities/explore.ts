@@ -25,7 +25,9 @@ export async function exploreActivities(viewerId: string, filter: { search?: str
   const people = await db.user.findMany({
     where: { ...owner, id: { in: ids } },
     select: {
-      id: true, username: true, displayName: true, avatarUrl: true,
+      id: true, username: true, displayName: true, avatarUrl: true, role: true,
+      clubMemberships: { where: { status: 'approved' }, select: { club: { select: { id: true, name: true } } } },
+      growthAwards: { select: { kind: true, title: true }, orderBy: { issuedAt: 'desc' }, take: 6 },
       personalActivities: {
         where: { ...publicActivityWhere(viewerId), occurredAt: { gte: cutoff } },
         orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }], take: 250,
@@ -39,7 +41,9 @@ export async function exploreActivities(viewerId: string, filter: { search?: str
     people: ids.flatMap((id) => {
       const person = peopleById.get(id)
       if (!person?.personalActivities.length) return []
-      const { personalActivities, ...profile } = person
+      const { personalActivities, clubMemberships, growthAwards, ...profile } = person
+      const clubs = clubMemberships.map(({ club }) => club)
+      const awards = growthAwards
       const categories = new Map<string, { key: string; label: string }>()
       const days = new Set<string>()
       for (const activity of personalActivities) {
@@ -48,6 +52,7 @@ export async function exploreActivities(viewerId: string, filter: { search?: str
         days.add(activityDay(activity.occurredAt))
       }
       return [{ ...profile, days: days.size, categories: [...categories.values()],
+        clubs, awards,
         style: growthPresentation(days.size, categories.size) }]
     }),
   }
