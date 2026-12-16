@@ -6,6 +6,7 @@ import { Button, Card, CardContent } from '@atlas/ui'
 import { ChevronLeft, Users } from 'lucide-react'
 import type { guardianDashboard } from '@/lib/guardians/dashboard'
 import { readJson } from '../lists/list-settings'
+import { PageHeader } from '@/components/common/page-header'
 
 type Child = Awaited<ReturnType<typeof guardianDashboard>>[number]
 type Counts = { label: string; count: number }[]
@@ -27,16 +28,14 @@ export default function GuardianDashboard({ canManage }: { canManage: boolean })
   })
   const children = dashboard.data?.children ?? []
   return <main className="mx-auto max-w-4xl space-y-5 p-4 md:p-6" dir="rtl">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard/roshdaneh/attendance" aria-label="بازگشت به حضور و غیاب"><ChevronLeft className="size-5" /></Link>
-        <h1 className="text-xl font-black">داشبورد سرپرست</h1>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
+    <PageHeader
+      title="داشبورد سرپرست"
+      backHref="/dashboard/roshdaneh/attendance"
+      actions={<>
         {canManage && <Link href="/dashboard/roshdaneh/attendance/children/manage" className="text-sm text-primary underline">مدیریت پیوندها</Link>}
         <Button size="sm" variant="outline" disabled={dashboard.isFetching} onClick={() => void dashboard.refetch()}>تازه‌سازی</Button>
-      </div>
-    </header>
+      </>}
+    />
     {dashboard.isFetching ? <p role="status" className="text-sm text-muted-foreground">در حال دریافت داده‌ها…</p>
       : dashboard.error ? <p role="alert" className="text-sm text-destructive">{dashboard.error.message}</p>
       : !children.length ? <Card><CardContent className="p-6 text-sm text-muted-foreground">پیوند فعالی برای نمایش وجود ندارد. مدیر مجموعه پیوند سرپرستی را تأیید می‌کند.</CardContent></Card>

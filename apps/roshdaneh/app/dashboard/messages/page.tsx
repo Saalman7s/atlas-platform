@@ -6,6 +6,7 @@ import { Button, Input } from '@atlas/ui'
 import { Bookmark, ChevronRight, Megaphone, MessageCircle, Search, Users, SquarePen } from 'lucide-react'
 import { api, errorText, RequestError, useLive } from '@/lib/messaging/client'
 import { ManageRooms } from '@/components/messaging/manage'
+import { PageHeader } from '@/components/common/page-header'
 
 const tabs = [['', 'همه'], ['DIRECT', 'شخصی'], ['GROUP', 'گروه‌ها'], ['CHANNEL', 'کانال‌ها']]
 type Conversation = { id: string; name: string; time: string; lastMessage: string; kind: string; unread: number; muted: boolean; archived: boolean }
@@ -42,14 +43,15 @@ export default function MessagesPage() {
   const state = useLive(() => void load())
   const list = page?.conversations.filter(c => c.name?.includes(term.trim()) || c.lastMessage.includes(term.trim()))
   return <main className="mx-auto max-w-3xl space-y-4 px-3 py-5 sm:px-6">
-    <header className="flex items-center gap-3">
-      <Link href="/dashboard" aria-label="بازگشت"><ChevronRight /></Link>
-      <div className="flex-1"><h1 className="text-xl font-black">پیام‌ها</h1>
-        <p role="status" className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><span className={'size-2 rounded-full ' + (state === 'متصل' ? 'bg-primary' : 'bg-muted-foreground')} />{state}</p>
-      </div>
-      <Button variant="ghost" size="icon" asChild><Link aria-label="ذخیره‌شده‌ها" href="/dashboard/saved-messages"><Bookmark /></Link></Button>
-      <Button size="icon" asChild><Link aria-label="پیام تازه" href="/dashboard/users/search"><SquarePen /></Link></Button>
-    </header>
+    <PageHeader
+      title="پیام‌ها"
+      description={<p role="status" className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><span className={'size-2 rounded-full ' + (state === 'متصل' ? 'bg-primary' : 'bg-muted-foreground')} />{state}</p>}
+      backHref="/dashboard"
+      actions={<>
+        <Button variant="ghost" size="icon" asChild><Link aria-label="ذخیره‌شده‌ها" href="/dashboard/saved-messages"><Bookmark /></Link></Button>
+        <Button size="icon" asChild><Link aria-label="پیام تازه" href="/dashboard/users/search"><SquarePen /></Link></Button>
+      </>}
+    />
     <ManageRooms refresh={() => void load()} />
     <div className="relative"><Search className="absolute start-3 top-3 size-4 text-muted-foreground" />
       <Input aria-label="جست‌وجو در فهرست" className="h-10 rounded-xl ps-10" placeholder="جست‌وجو در گفت‌وگوهای نمایش‌داده‌شده" value={term} onChange={e => setTerm(e.target.value)} /></div>

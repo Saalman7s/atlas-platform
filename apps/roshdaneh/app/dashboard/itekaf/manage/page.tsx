@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Button, Card, CardContent } from '@atlas/ui'
+import { PageHeader } from '@/components/common/page-header'
 import { ChevronLeft, Loader2, Plus, RefreshCw, ShieldCheck } from 'lucide-react'
 import { formatToman, itekafFeeToman } from '@/bonyad/lib/itekaf/pricing'
 import { ITEKAF_APPLICATION_STATUS_LABELS } from '@/bonyad/lib/itekaf/statuses'
@@ -226,13 +227,17 @@ export default function ItekafManagementPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6" dir="rtl">
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/dashboard/itekaf" aria-label="بازگشت به اعتکاف" className="text-muted-foreground"><ChevronLeft className="h-5 w-5" /></Link>
-          <div><h1 className="text-xl font-black">پنل راهبر اعتکاف</h1><p className="text-sm text-muted-foreground">ثبت‌نام اولیه (سطح ۲)، ثبت‌نام اعتکاف و وضعیت پرداخت</p></div>
-        </div>
-        <div className="flex flex-wrap gap-2"><Link href="/dashboard/settings/payment-cards" className="inline-flex h-9 items-center rounded-md border px-3 text-sm">کارت‌های واریز</Link><Link href="/dashboard/registration/review" className="inline-flex h-9 items-center rounded-md border px-3 text-sm">بررسی ثبت‌نام اولیه</Link><Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw className="ml-1 h-4 w-4" />تازه‌سازی</Button><Button size="sm" onClick={() => setShowForm((value) => !value)}><Plus className="ml-1 h-4 w-4" />برنامهٔ جدید</Button></div>
-      </header>
+      <PageHeader
+        title="پنل راهبر اعتکاف"
+        description="ثبت‌نام اولیه (سطح ۲)، ثبت‌نام اعتکاف و وضعیت پرداخت"
+        backHref="/dashboard/itekaf"
+        actions={<>
+          <Link href="/dashboard/settings/payment-cards" className="inline-flex h-9 items-center rounded-md border px-3 text-sm">کارت‌های واریز</Link>
+          <Link href="/dashboard/registration/review" className="inline-flex h-9 items-center rounded-md border px-3 text-sm">بررسی ثبت‌نام اولیه</Link>
+          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw className="ml-1 h-4 w-4" />تازه‌سازی</Button>
+          <Button size="sm" onClick={() => setShowForm((value) => !value)}><Plus className="ml-1 h-4 w-4" />برنامهٔ جدید</Button>
+        </>}
+      />
 
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
       {error && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}

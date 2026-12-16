@@ -6,6 +6,7 @@ import { useReauthRequest } from '@/app/reauth-provider'
 import Link from 'next/link'
 import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
 import { CalendarDays, Check, ChevronLeft, Clock3, Loader2, RefreshCw, Users, X } from 'lucide-react'
+import { PageHeader } from '@/components/common/page-header'
 
 type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
 type RosterMember = { id: string; role: string; user: { id: string; name: string } }
@@ -389,15 +390,19 @@ export default function AttendancePage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6" dir="rtl">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3"><Link href="/dashboard/roshdaneh" aria-label="بازگشت" className="text-muted-foreground"><ChevronLeft className="size-5" /></Link><div><h1 className="text-xl font-black">حضور و غیاب باشگاه</h1><p className="text-sm text-muted-foreground">ثبت ماندگار برای اعضای فعال باشگاه</p></div></div>
-        <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
-        {capabilities?.lists && <Link href="/dashboard/roshdaneh/attendance/lists" className="text-sm text-primary underline">فهرست‌های مستقل</Link>}
-        <Link href="/dashboard/roshdaneh/attendance/analytics" className="text-sm text-primary underline">تحلیل</Link>
-        <Link href="/dashboard/roshdaneh/attendance/me" className="text-sm text-primary underline">حضور من</Link>
-        {capabilities?.guardian && <Link href="/dashboard/roshdaneh/attendance/children" className="text-sm text-primary underline">داشبورد سرپرست</Link>}
-        {(canCreateClub || club) && <Link href="/dashboard/roshdaneh/attendance/audit" className="text-sm text-primary underline">گزارش تغییرات</Link>}
-      </header>
+      <PageHeader
+        title="حضور و غیاب باشگاه"
+        description="ثبت ماندگار برای اعضای فعال باشگاه"
+        backHref="/dashboard/roshdaneh"
+        actions={<>
+          <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}><RefreshCw className="ml-1 size-4" />تازه‌سازی</Button>
+          {capabilities?.lists && <Link href="/dashboard/roshdaneh/attendance/lists" className="text-sm text-primary underline">فهرست‌های مستقل</Link>}
+          <Link href="/dashboard/roshdaneh/attendance/analytics" className="text-sm text-primary underline">تحلیل</Link>
+          <Link href="/dashboard/roshdaneh/attendance/me" className="text-sm text-primary underline">حضور من</Link>
+          {capabilities?.guardian && <Link href="/dashboard/roshdaneh/attendance/children" className="text-sm text-primary underline">داشبورد سرپرست</Link>}
+          {(canCreateClub || club) && <Link href="/dashboard/roshdaneh/attendance/audit" className="text-sm text-primary underline">گزارش تغییرات</Link>}
+        </>}
+      />
 
       {canCreateClub && <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><label className="min-w-[200px] flex-1 space-y-1 text-sm">نام باشگاه جدید<input value={newClubName} onChange={(e) => setNewClubName(e.target.value)} placeholder="مثلاً باشگاه رشد" className="h-10 w-full rounded-md border bg-background px-3" /></label><Button size="sm" disabled={creatingClub || !newClubName.trim()} onClick={() => void createClub()}>{creatingClub ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}ایجاد باشگاه</Button></CardContent></Card>}
       {club && <Card><CardContent className="flex flex-wrap items-end gap-3 p-4"><label className="min-w-[200px] flex-1 space-y-1 text-sm">افزودن عضو به «{club.name}»<input type="tel" dir="ltr" value={newMemberPhone} onChange={(e) => setNewMemberPhone(e.target.value)} placeholder="09123456789" className="h-10 w-full rounded-md border bg-background px-3 text-left" /></label><Button size="sm" disabled={addingMember || !newMemberPhone.trim()} onClick={() => void addMember()}>{addingMember ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}افزودن عضو</Button></CardContent></Card>}

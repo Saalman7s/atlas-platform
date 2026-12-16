@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Button, Card, CardContent } from '@atlas/ui'
 import { ChevronLeft, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { formatCardNumber, formatIban } from '@/bonyad/lib/payments/card-accounts'
+import { PageHeader } from '@/components/common/page-header'
 
 type CardAccount = {
   id: string
@@ -128,16 +129,15 @@ export default function PaymentCardsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6" dir="rtl">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/dashboard/settings" aria-label="بازگشت به تنظیمات" className="text-muted-foreground"><ChevronLeft className="h-5 w-5" /></Link>
-          <div><h1 className="text-xl font-black">کارت‌های واریز اعتکاف</h1><p className="text-sm text-muted-foreground">کارت‌های فعال به کاربران پذیرفته‌شده نمایش داده می‌شوند.</p></div>
-        </div>
-        <div className="flex gap-2">
+      <PageHeader
+        title="کارت‌های واریز اعتکاف"
+        description="کارت‌های فعال به کاربران پذیرفته‌شده نمایش داده می‌شوند."
+        backHref="/dashboard/settings"
+        actions={<>
           <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw className="ml-1 h-4 w-4" />تازه‌سازی</Button>
           <Button size="sm" onClick={() => { setEditingId(null); setForm(emptyForm); setShowForm((value) => !value) }}><Plus className="ml-1 h-4 w-4" />کارت جدید</Button>
-        </div>
-      </header>
+        </>}
+      />
 
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
       {error && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
