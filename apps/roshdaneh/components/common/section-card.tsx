@@ -17,7 +17,7 @@ export function SectionCard({
   contentClassName?: string
 }) {
   return (
-    <Card className={cn('border-border/70 shadow-sm', className)}>
+    <Card className={cn('border-border/60 shadow-sm transition-shadow hover:shadow-md', className)}>
       {title || description || action ? (
         <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
           <div className="min-w-0 space-y-1">

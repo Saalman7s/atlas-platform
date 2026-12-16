@@ -16,7 +16,13 @@ export function PageHeader({
   className?: string
 }) {
   return (
-    <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between', className)} dir="rtl">
+    <div
+      className={cn(
+        'flex flex-col gap-3 rounded-2xl border border-border/60 bg-gradient-to-l from-primary/5 via-background to-background px-4 py-3 sm:flex-row sm:items-center sm:justify-between',
+        className,
+      )}
+      dir="rtl"
+    >
       <div className="min-w-0 space-y-1">
         {backHref ? (
           <Link href={backHref} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
