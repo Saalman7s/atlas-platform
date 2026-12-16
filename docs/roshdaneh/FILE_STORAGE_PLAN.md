@@ -134,3 +134,12 @@ MinIO در این آزمایش کندتر از نوشتن DB بود؛ این ع�
 - `packages/core/s3/src/index.ts`
 - `packages/core/database/prisma/roshdaneh/schema.prisma` (`StoredFile`)
 - `packages/core/database/prisma/bonyad-roshd/schema.prisma` (`*FileId` fields)
+
+## Verified migration procedure — 2026-12-16
+
+Run from the app directory with explicit database URLs and the private S3 environment described in DEPLOYMENT.md. Supply MIZBAN_DATABASE_URL only for an approved legacy database. Mount legacy photo directories read-only. Use an isolated restore first. Never point a test at production.
+
+1. Capture coordinated database, volume and object backups. Freeze legacy writers during the final pass. Run `node scripts/migrate-files-to-storage.mjs` without flags. It validates actual image contents and paths in batches of four and writes nothing. Resolve every failure or skip.
+2. With write approval, run `node scripts/migrate-files-to-storage.mjs --apply`. Each object must match the source byte count and SHA-256 after download before publication. Conditional updates guard against changed source rows. Keep source backups including old URLs. Legacy binary columns and local files remain in place for rollback.
+3. Compare verified counts, bytes, active registry references and domain responses. Repeat the dry run to confirm no remaining candidates. An interrupted run may leave unreferenced objects. Reconcile these against the registry and live references before any cleanup. Never delete an object solely because an upload timed out.
+4. Restore to a separate environment and compare each object with the restored registry. Test both permitted and forbidden reads. Keep the public announcement blocked until actual staging and independent backup checks pass.

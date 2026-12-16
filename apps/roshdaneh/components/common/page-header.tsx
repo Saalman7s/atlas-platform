@@ -31,7 +31,7 @@ export function PageHeader({
           </Link>
         ) : null}
         <h1 className="text-xl font-black text-foreground md:text-2xl">{title}</h1>
-        {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+        {description ? <div className="text-sm text-muted-foreground">{description}</div> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
