@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent } from '@atlas/ui'
+import { PageHeader } from '@/components/common/page-header'
 import { Search, ChevronLeft, BookOpen, User, MessageSquare, FileText } from 'lucide-react'
 
 interface SearchResult {
@@ -49,12 +50,7 @@ export default function SearchPage() {
 
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard" className="text-muted-foreground">
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="text-xl font-black">جستجو</h1>
-      </div>
+      <PageHeader title="جستجو" backHref="/dashboard" />
 
       <div className="relative">
         <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

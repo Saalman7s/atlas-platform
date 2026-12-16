@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PersonPhotoField } from '@/bonyad/components/common/person-photo-field'
 import { addMemberFormSchema, type AddMemberFormValues } from '@/bonyad/lib/hosting/validations/reception'
 import { useAddMember, useUploadPersonPhoto } from '@/bonyad/hooks/use-reception'
-import { ageGroupLabels, genderLabels } from '@/bonyad/lib/hosting/constants/person'
+import { ageGroupLabels, genderLabels } from '@/lib/constants/person'
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null

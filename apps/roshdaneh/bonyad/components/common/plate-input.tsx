@@ -2,7 +2,7 @@
 
 import { Input } from '@atlas/ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@atlas/ui'
-import { PLATE_LETTERS } from '@/bonyad/lib/hosting/constants/vehicle'
+import { PLATE_LETTERS } from '@/lib/constants/vehicle'
 
 function digitsOnly(value: string, maxLength: number) {
   return value.replace(/\D/g, '').slice(0, maxLength)

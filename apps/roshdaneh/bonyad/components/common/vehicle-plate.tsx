@@ -1,5 +1,5 @@
 // Source: طراحی اختصاصی برای شبیه‌سازی پلاک خودروی ایرانی (بدون معادل مستقیم در Metronic)
-import { toPersianDigits } from '@/bonyad/lib/hosting/constants/vehicle'
+import { toPersianDigits } from '@/lib/constants/vehicle'
 
 interface CarPlateProps {
   type: 'CAR'
