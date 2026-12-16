@@ -6,6 +6,7 @@ import { useReauthRequest } from '@/app/reauth-provider'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, Button } from '@atlas/ui'
+import { PageHeader } from '@/components/common/page-header'
 import { Bell, ChevronLeft, Check, Trash2, Loader2, UserPlus, UserCheck, UserX, MessageSquare, Trophy } from 'lucide-react'
 
 interface Notification {
@@ -298,15 +299,11 @@ export default function NotificationsPage() {
 
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard" className="text-muted-foreground">
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="text-xl font-black">اعلان‌ها</h1>
-        {unreadCount > 0 && (
-          <span className="text-xs bg-red-500 text-white px-2 py-0.5 rounded-full">{unreadCount}</span>
-        )}
-      </div>
+      <PageHeader
+        title="اعلان‌ها"
+        backHref="/dashboard"
+        actions={unreadCount > 0 ? <span className="text-xs bg-red-500 text-white px-2 py-0.5 rounded-full">{unreadCount}</span> : undefined}
+      />
 
       {loading && (
         <div className="flex items-center justify-center py-12">
