@@ -3,7 +3,7 @@ export const tabs = [
   ['explore', 'کاوش', ['explore', 'post', 'compose'], ['explore', 'home/people']],
   ['feed', 'خانه و مطالب', ['feed'], ['feed']],
   ['search', 'جست‌وجو', ['search', 'users/search', 'roshdaneh/search'], ['search', 'users/search']],
-  ['messages', 'پیام‌ها', ['messages', 'chat', 'room', 'saved-messages'], ['conversations', 'messages']],
+  ['messages', 'پیام‌ها', ['messages', 'chat', 'room', 'saved-messages'], ['conversations', 'messages', 'realtime/token']],
   ['library', 'کتابخانه و کتاب‌ها', ['library', 'books', 'shelves'], ['library', 'books']],
   ['activities', 'ثبت فعالیت', ['roshdaneh/record-activity'], ['activities']],
   ['planner', 'برنامه‌ریز و اهداف', ['goals', 'roshdaneh/planner'], ['goals', 'planner']],

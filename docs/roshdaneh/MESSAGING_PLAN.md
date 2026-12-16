@@ -399,3 +399,10 @@ Postgres (roshdaneh_db + bonyad_roshd_db) ◄───────────�
    (`explore:<orgId>` و `post:<postId>`).
 4. **اعلان پیام:** پوش فقط برای DM، اشاره‌ها و کانال رسمی؛ گروه‌های باشگاه اعلان
    درون‌برنامه‌ای می‌گیرند.
+
+### Implementation checkpoint — 2026-12-17
+
+- Phase 0. Explicit enrollment by club managers supersedes automatic enrollment in section 8. Groups and channels start at the current membership boundary. Use transactional room sequences and content-free invalidations with authorized REST reads.
+- Phases 1–3. Existing handlers, room UI and local Centrifugo integration remain in place. A denied messaging tab now covers the personal realtime token endpoint. Explore uses a separate token.
+- Phase 4. Exclude restricted seats from live fan-out and notification creation. Check the current restriction again before delivering queued push. Restoring a tab does not grant room membership.
+- Phase 5. Production service configuration, off-host recovery, HTTPS device push and deployment acceptance remain unverified. No production changes.

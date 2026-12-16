@@ -4,7 +4,7 @@ import { activeSocialAccountIds } from '@/lib/governance/social-accounts'
 
 export async function audience(tx: Prisma.TransactionClient, room: Conversation, sender: string, only?: string[]) {
   const seats = await tx.conversationMember.findMany({
-    where: { conversationId: room.id, leftAt: null, userId: { not: sender, in: only } },
+    where: { conversationId: room.id, leftAt: null, user: { NOT: { deniedTabs: { has: 'messages' } } }, userId: { not: sender, in: only } },
   })
   const ids = seats.map(s => s.userId)
   const [valid, blocks] = await Promise.all([

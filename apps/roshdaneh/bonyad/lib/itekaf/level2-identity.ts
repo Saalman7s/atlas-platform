@@ -1,5 +1,6 @@
 import { db as bonyadDb } from '@/bonyad/lib/db'
 import { db as roshdanehDb } from '@/lib/db'
+import { hasLevelTwo } from '@/lib/governance/level-two'
 
 export type Level2Identity = {
   approved: boolean
@@ -8,12 +9,11 @@ export type Level2Identity = {
 }
 
 export async function getLevel2Identity(userId: string): Promise<Level2Identity> {
-  const [roshdanehUser, registration] = await Promise.all([
+  const [roshdanehUser, registration, approved] = await Promise.all([
     roshdanehDb.user.findUnique({ where: { id: userId }, select: { approvalStatus: true, organizationId: true } }),
     bonyadDb.registrationApplication.findUnique({ where: { userId }, select: { status: true, organizationId: true, clubs: true } }),
+    hasLevelTwo(userId),
   ])
-
-  const approved = registration?.status === 'APPROVED' || roshdanehUser?.approvalStatus === 'approved'
 
   let organizationId = registration?.organizationId ?? roshdanehUser?.organizationId ?? null
   if (!organizationId) {
