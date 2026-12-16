@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Button } from '@atlas/ui'
 import { cn } from '@/lib/utils'
 
@@ -6,6 +7,7 @@ export function EmptyState({
   description,
   icon,
   actionLabel,
+  actionHref,
   onAction,
   className,
 }: {
@@ -13,6 +15,7 @@ export function EmptyState({
   description?: string
   icon?: React.ReactNode
   actionLabel?: string
+  actionHref?: string
   onAction?: () => void
   className?: string
 }) {
@@ -23,7 +26,12 @@ export function EmptyState({
         <h2 className="text-base font-bold text-foreground">{title}</h2>
         {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
       </div>
-      {actionLabel && onAction ? (
+      {actionLabel && actionHref ? (
+        <Button variant="outline" size="sm" asChild>
+          <Link href={actionHref}>{actionLabel}</Link>
+        </Button>
+      ) : null}
+      {actionLabel && onAction && !actionHref ? (
         <Button variant="outline" size="sm" onClick={onAction}>
           {actionLabel}
         </Button>

@@ -77,7 +77,7 @@ export default function ExplorePage() {
     </div>
     {discovery.isPending && <LoadingState lines={4} />}
     {discovery.error && <p role="alert" className="text-sm text-destructive">{discovery.error.message}</p>}
-    {result && !result.people.length && <EmptyState title="نتیجه‌ای برای نمایش پیدا نشد" description="اینجا افرادی نمایش داده می‌شوند که به‌تازگی فعالیت عمومی ثبت کرده‌اند و نمایش در کاوش را فعال کرده‌اند." actionLabel="حریم خصوصی کاوش من" onAction={() => { window.location.href = '/dashboard/profile/growth#activity-discovery' }} />}
+    {result && !result.people.length && <EmptyState title="نتیجه‌ای برای نمایش پیدا نشد" description="اینجا افرادی نمایش داده می‌شوند که به‌تازگی فعالیت عمومی ثبت کرده‌اند و نمایش در کاوش را فعال کرده‌اند." actionLabel="حریم خصوصی کاوش من" actionHref="/dashboard/profile/growth#activity-discovery" />}
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {result?.people.map((person) => {
         const name = person.displayName || person.username
