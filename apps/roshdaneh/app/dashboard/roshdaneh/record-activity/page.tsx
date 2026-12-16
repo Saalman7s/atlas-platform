@@ -9,6 +9,7 @@ import { useDebounce } from '@/hooks/use-debounce'
 import { activityCatalogKey, activityTimelineKey, readActivityJson } from '@/components/activities/client'
 import type { activityCatalog } from '@/lib/activities/service'
 import type { ActivityField } from '@/lib/activities/contract'
+import { PageHeader } from '@/components/common/page-header'
 
 type Catalog = Awaited<ReturnType<typeof activityCatalog>>
 type Type = Catalog['types'][number]
@@ -153,15 +154,7 @@ export default function RecordActivityPage() {
   const [selection, setSelection] = useState<string>()
   const selected = catalog.data?.types.find(({ id }) => id === selection)
   return <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6" dir="rtl">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard/roshdaneh" aria-label="بازگشت به رشدانه"><ArrowRight className="size-5" aria-hidden="true" /></Link>
-        <h1 className="text-2xl font-black">ثبت فعالیت</h1>
-      </div>
-      <Link href="/dashboard/profile/growth#activity-timeline" className="flex items-center gap-1 text-sm text-primary">
-        <Clock3 className="size-4" aria-hidden="true" />خط زمانی من
-      </Link>
-    </header>
+        <PageHeader title="ثبت فعالیت" backHref="/dashboard/roshdaneh" />
     {catalog.isPending && <p role="status" className="text-sm text-muted-foreground">در حال دریافت فعالیت‌ها…</p>}
     {catalog.error && <p role="alert" className="text-sm text-destructive">{catalog.error.message}</p>}
     {catalog.data && <section aria-label="انتخاب فعالیت" className="grid gap-2 sm:grid-cols-2">

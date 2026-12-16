@@ -8,6 +8,7 @@ import { governanceNavigationKey } from '@/components/roshdaneh/governance-navig
 import { useReauthRequest } from '@/app/reauth-provider'
 import type { GuardianCapability } from '@/lib/governance/guardian'
 import { readJson } from '../../lists/list-settings'
+import { PageHeader } from '@/components/common/page-header'
 
 const path = '/api/governance/guardian-links'
 const labels: Record<GuardianCapability, string> = {
@@ -164,10 +165,7 @@ export default function GuardianManagement() {
   }
   const next = directory.data?.nextOffset
   return <main className="mx-auto max-w-4xl space-y-4 p-4 md:p-6" dir="rtl">
-    <header className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-xl font-black">مدیریت پیوندهای سرپرستی</h1>
-      <Link href="/dashboard/roshdaneh/attendance/children" className="text-sm text-primary underline">داشبورد سرپرست</Link>
-    </header>
+        <PageHeader title="مدیریت پیوندهای سرپرستی" backHref="/dashboard/roshdaneh/attendance/children" />
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
     {directory.error ? <p role="alert" className="text-sm text-destructive">{directory.error.message}</p> : directory.isPending

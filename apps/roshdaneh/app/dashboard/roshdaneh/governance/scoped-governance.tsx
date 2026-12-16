@@ -10,6 +10,7 @@ import { useDebounce } from '@/hooks/use-debounce'
 import { scopedResources, scopedRule, type ScopedRule } from '@/lib/governance/scoped-rules'
 import type { listScopedGovernance } from '@/lib/governance/scoped-role-management'
 import { control, readJson } from '../attendance/lists/list-settings'
+import { PageHeader } from '@/components/common/page-header'
 
 const api = '/api/governance/scoped-roles'
 const queryKey = ['scoped-governance']
@@ -166,10 +167,7 @@ export default function ScopedGovernance() {
   }
   const next = data?.nextOffset
   return <main className="mx-auto max-w-5xl space-y-4 p-4 md:p-6" dir="rtl">
-    <header className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-xl font-black">نقش‌ها و جایگاه‌ها</h1>
-      <Link href="/dashboard/roshdaneh" className="text-sm text-primary underline">زیست‌بوم رشدانه</Link>
-    </header>
+        <PageHeader title="نقش‌ها و جایگاه‌ها" backHref="/dashboard/roshdaneh" />
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {query.error && <p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
     {query.isPending && <p role="status" className="text-sm text-muted-foreground">در حال دریافت دسترسی‌ها…</p>}

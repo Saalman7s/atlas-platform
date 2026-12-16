@@ -7,6 +7,7 @@ import { CalendarDays, CheckCircle2, ChevronLeft, Copy, Loader2, MapPin, Tent, U
 import { ITEKAF_APPLICATION_STATUS_LABELS } from '@/bonyad/lib/itekaf/statuses'
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from '@/bonyad/lib/payments/status'
 import { formatCardNumber, formatIban } from '@/bonyad/lib/payments/card-accounts'
+import { PageHeader } from '@/components/common/page-header'
 
 type Program = {
   id: string
@@ -363,19 +364,7 @@ export default function ItekafPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6" dir="rtl">
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/dashboard" aria-label="بازگشت" className="text-muted-foreground"><ChevronLeft className="h-5 w-5" /></Link>
-          <div>
-            <h1 className="text-xl font-black">ثبت‌نام اعتکاف</h1>
-            <p className="text-sm text-muted-foreground">برنامه‌های مجموعهٔ شما</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <Link href="/dashboard/payment" className="text-primary">سوابق پرداخت</Link>
-          {canManage && <><Link href="/dashboard/itekaf/manage" className="text-primary">پنل راهبر اعتکاف</Link><Link href="/dashboard/settings/payment-cards" className="text-primary">کارت‌های واریز</Link><Link href="/dashboard/registration/review" className="text-primary">بررسی ثبت‌نام اولیه</Link></>}
-        </div>
-      </header>
+          <PageHeader title="ثبت‌نام اعتکاف" description="برنامه‌های مجموعهٔ شما" backHref="/dashboard" />
 
       {notice && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-700">{notice}</p>}
       {error && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error} <button className="mr-2 underline" onClick={() => void load()}>تلاش دوباره</button></div>}

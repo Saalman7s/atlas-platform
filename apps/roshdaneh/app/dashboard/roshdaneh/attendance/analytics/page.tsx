@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent } from '@atlas/ui'
 import { ChevronLeft, Loader2 } from 'lucide-react'
+import { PageHeader } from '@/components/common/page-header'
 
 type ClubStat = { clubId: string; clubName: string; sessions: number; totals: { present: number; absent: number; late: number; excused: number }; rate: number; atRisk: { id: string; name: string; absences: number }[] }
 
@@ -17,10 +18,7 @@ export default function AttendanceAnalyticsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6" dir="rtl">
-      <header className="flex items-center gap-3">
-        <Link href="/dashboard/roshdaneh/attendance" className="text-muted-foreground"><ChevronLeft className="size-5" /></Link>
-        <h1 className="text-xl font-black">تحلیل حضور و غیاب (۸ هفته)</h1>
-      </header>
+          <PageHeader title="تحلیل حضور و غیاب (۸ هفته)" backHref="/dashboard/roshdaneh/attendance" />
       {loading ? <div className="flex justify-center py-16"><Loader2 className="size-7 animate-spin text-primary" /></div> : (
         <div className="space-y-3">
           {clubs.map((c) => (

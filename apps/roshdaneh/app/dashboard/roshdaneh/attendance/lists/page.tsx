@@ -7,6 +7,7 @@ import { Button, Card, CardContent, Input } from '@atlas/ui'
 import { governanceNavigationKey } from '@/components/roshdaneh/governance-navigation'
 import { useReauthRequest } from '@/app/reauth-provider'
 import { control, ListSettings, listApi, readJson, type Status } from './list-settings'
+import { PageHeader } from '@/components/common/page-header'
 
 type List = { id: string; title: string; archivedAt: string | null }
 type Session = { id: string; title: string; sessionDate: string; archivedAt: string | null; version: number }
@@ -208,9 +209,7 @@ export default function IndependentAttendancePage() {
   }
   const selected = directory.data?.lists.find(({ id }) => id === selectedId) ?? directory.data?.lists[0]
   return <main className="space-y-4 p-4 md:p-6" dir="rtl">
-    <header className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-black">فهرست‌های مستقل حضور و غیاب</h1>
-      <Link href="/dashboard/roshdaneh/attendance" className="text-sm text-primary underline">حضور و غیاب باشگاه</Link>
-    </header>
+        <PageHeader title="فهرست‌های مستقل حضور و غیاب" backHref="/dashboard/roshdaneh/attendance" />
     {directory.data?.canCreate && <form className="flex flex-wrap items-end gap-2" onSubmit={async (event) => {
       event.preventDefault()
       const result = await send<{ list: List }>(listApi, 'POST', { title })

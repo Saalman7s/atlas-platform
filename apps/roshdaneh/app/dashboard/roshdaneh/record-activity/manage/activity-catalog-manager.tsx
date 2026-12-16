@@ -8,6 +8,7 @@ import { useReauthRequest } from '@/app/reauth-provider'
 import { activityCatalogKey, readActivityJson } from '@/components/activities/client'
 import { formFields } from '@/lib/activities/contract'
 import type { activityCatalog } from '@/lib/activities/service'
+import { PageHeader } from '@/components/common/page-header'
 
 type Catalog = Awaited<ReturnType<typeof activityCatalog>>
 type Mode = 'category' | 'type' | 'version'
@@ -64,10 +65,7 @@ export function ActivityCatalogManager() {
   }
 
   return <div dir="rtl" className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
-    <header className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-xl font-black">مدیریت دسته‌ها و فرم فعالیت</h1>
-      <Link href="/dashboard/roshdaneh/record-activity" className="text-sm text-primary">ثبت فعالیت</Link>
-    </header>
+        <PageHeader title="مدیریت دسته‌ها و فرم فعالیت" backHref="/dashboard/roshdaneh/record-activity" />
     {catalog.error && <p role="alert" className="text-sm text-destructive">{catalog.error.message}</p>}
     {catalog.data && <form className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6" onSubmit={(event) => void submit(event)}>
       <fieldset disabled={busy} className="space-y-4">

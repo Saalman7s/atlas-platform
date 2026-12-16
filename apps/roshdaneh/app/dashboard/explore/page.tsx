@@ -11,6 +11,7 @@ import { useDebounce } from '@/hooks/use-debounce'
 import { activityGrowth } from '@/config/activity-growth'
 import type { activityCatalog } from '@/lib/activities/service'
 import type { exploreActivities } from '@/lib/activities/explore'
+import { PageHeader } from '@/components/common/page-header'
 
 type Catalog = Awaited<ReturnType<typeof activityCatalog>>
 type Discovery = Awaited<ReturnType<typeof exploreActivities>>
@@ -56,18 +57,7 @@ export default function ExplorePage() {
   })
   const result = discovery.data
   return <div dir="rtl" className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="text-3xl font-black tracking-tight">کاوش</h1>
-        <p className="mt-1 text-sm text-muted-foreground">آدم‌ها را از مسیر فعالیت‌ها و یادگیری‌هایشان بشناسید.</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href="/dashboard/explore/community" className="text-sm text-primary hover:underline">نوشته‌های مجموعه</Link>
-        <UnreadLink endpoint="/api/notifications?summary=unread" href="/dashboard/notifications" label="اعلان‌ها" Icon={Bell} />
-        <UnreadLink endpoint="/api/conversations?summary=unread" href="/dashboard/messages" label="پیام‌ها" Icon={MessageCircle} />
-        <Link href="/dashboard/feed" className="px-2 text-sm text-primary hover:underline">پست‌ها</Link>
-      </div>
-    </header>
+        <PageHeader title="کاوش" description="آدم‌ها را از مسیر فعالیت‌ها و یادگیری‌هایشان بشناسید." backHref="/dashboard/explore/community" />
     <div className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-3 sm:p-4">
       <label className="grid min-w-48 flex-1 gap-1 text-sm font-medium">جست‌وجوی افراد
         <span className="relative block"><Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
