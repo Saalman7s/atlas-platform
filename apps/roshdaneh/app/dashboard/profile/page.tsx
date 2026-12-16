@@ -23,6 +23,7 @@ interface UserProfile {
   avatarUrl: string | null
   avatarKey: string | null
   avatarMimeType: string | null
+  bannerMimeType: string | null
   bannerUrl: string | null
   role: string
   membershipKind?: string | null
@@ -60,6 +61,7 @@ export default function ProfilePage() {
   const [bannerUrl, setBannerUrl] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [avatarUploading, setAvatarUploading] = useState(false)
+  const [bannerUploading, setBannerUploading] = useState(false)
   const [visibility, setVisibility] = useState('public')
   const [saving, setSaving] = useState(false)
   const [tab, setTab] = useState<keyof typeof tabs>('posts')
@@ -112,6 +114,26 @@ export default function ProfilePage() {
       setError(e instanceof Error ? e.message : 'ذخیره انجام نشد.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const uploadBanner = async (file: File) => {
+    setBannerUploading(true)
+    setError(null)
+    try {
+      const form = new FormData()
+      form.append('banner', file)
+      const res = await fetch('/api/profile/banner', { method: 'PUT', body: form })
+      if (!res.ok) throw new Error('آپلود تصویر بنر ناموفق بود.')
+      const profileRes = await fetch('/api/profile')
+      if (profileRes.ok) {
+        const data = await profileRes.json()
+        setUser(data.user)
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'خطا')
+    } finally {
+      setBannerUploading(false)
     }
   }
 
@@ -171,9 +193,9 @@ export default function ProfilePage() {
       </div>
       {/* Banner (Twitter/GitHub/LinkedIn style) */}
       <div className="relative h-40 md:h-52 w-full overflow-hidden bg-gradient-to-br from-emerald-600 via-cyan-600 to-blue-700">
-        {u.bannerUrl ? (
+        {u.bannerMimeType || u.bannerUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={u.bannerUrl} alt="banner" className="h-full w-full object-cover" />
+          <img src={u.bannerMimeType ? '/api/profile/banner' : (u.bannerUrl ?? '')} alt="banner" className="h-full w-full object-cover" />
         ) : (
           <div className="h-full w-full opacity-60" style={{ backgroundImage: 'radial-gradient(circle at 20% 30%, rgba(255,255,255,.25), transparent 40%), radial-gradient(circle at 80% 70%, rgba(255,255,255,.15), transparent 40%)' }} />
         )}
@@ -357,6 +379,14 @@ export default function ProfilePage() {
                 if (file) void uploadAvatar(file)
               }} disabled={avatarUploading} />
               {avatarUploading && <p className="text-xs text-muted-foreground">در حال آپلود...</p>}
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">آپلود تصویر بنر</label>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) void uploadBanner(file)
+              }} disabled={bannerUploading} />
+              {bannerUploading && <p className="text-xs text-muted-foreground">در حال آپلود...</p>}
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">نمایش کتابخانه</label>

@@ -56,6 +56,7 @@ export async function GET() {
         where: { id: user.id },
         select: {
           avatarMimeType: true,
+          bannerMimeType: true,
           registrationApplication: { select: {
             organizationId: true, membershipKind: true, status: true, reviewNote: true,
             organization: { select: { name: true } },
@@ -78,7 +79,7 @@ export async function GET() {
       replies: comments.map(({ id, createdAt, body, post }) => ({ id, createdAt, body, title: post.book.title })),
       likes: likes.map(({ createdAt, post }) => ({ id: post.id, createdAt, body: post.body, title: post.book.title })),
     }
-    return NextResponse.json({ user: { ...profile, ...organizationalProfile, avatarMimeType: bonyadUser?.avatarMimeType || null, activity, summary: await growthSummary(user.id) } }, {
+    return NextResponse.json({ user: { ...profile, ...organizationalProfile, avatarMimeType: bonyadUser?.avatarMimeType || null, bannerMimeType: bonyadUser?.bannerMimeType || null, activity, summary: await growthSummary(user.id) } }, {
       headers: { 'Cache-Control': 'private, no-store' },
     })
   } catch (e) {
