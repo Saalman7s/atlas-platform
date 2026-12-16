@@ -127,9 +127,35 @@ export default function PaymentPage() {
           </CardContent>
         </Card>
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <Table>
+        <>
+          <div className="space-y-3 md:hidden">
+            {payments.map((payment) => (
+              <Card key={payment.id}>
+                <CardContent className="space-y-2 p-4 text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-medium">{payment.program?.title ?? payment.description}</p>
+                    <PaymentStatusBadge status={payment.status} />
+                  </div>
+                  <p>مبلغ: {formatToman(payment.amountRial)}</p>
+                  <p>روش: {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}</p>
+                  {payment.reviewNote && <p className="text-xs text-destructive">{payment.reviewNote}</p>}
+                  {payment.method === 'CARD_TO_CARD' && (
+                    <div className="space-y-1 text-xs text-muted-foreground">
+                      {payment.destinationCardNumber && <p>مقصد: <span dir="ltr">{formatCardNumber(payment.destinationCardNumber)}</span></p>}
+                      {payment.cardTransferRef && <p>کد پیگیری: <span dir="ltr">{payment.cardTransferRef}</span></p>}
+                      {payment.receiptUploadedAt && (
+                        <a className="inline-block text-primary underline" href={`/api/itekaf/payments/${payment.id}/receipt`} target="_blank" rel="noreferrer">مشاهدهٔ فیش</a>
+                      )}
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">{new Date(payment.createdAt).toLocaleString('fa-IR')}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <Card className="hidden md:block">
+            <CardContent className="overflow-x-auto p-0">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>برنامه</TableHead>
@@ -167,9 +193,10 @@ export default function PaymentPage() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+              </Table>
+            </CardContent>
+          </Card>
+        </>
       )}
     </Container>
   )
