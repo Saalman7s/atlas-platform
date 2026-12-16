@@ -13,6 +13,7 @@ const items = [
   { href: '/dashboard/register-level2', label: 'احراز هویت سطح ۲' },
   { href: '/dashboard/settings/payment-cards', label: 'کارت‌های واریز اعتکاف' },
   { href: '/dashboard/settings/two-step', label: 'احراز هویت دومرحله‌ای' },
+  { href: '/dashboard/settings/payment-cards', label: 'کارت‌های واریز اعتکاف' },
 ]
 
 export default function SettingsPage() {

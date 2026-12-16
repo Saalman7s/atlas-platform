@@ -144,3 +144,13 @@ public/uploads/
 
 # baste-haye baynari-ye app-e terminal-e PAX (PSP) - ~4.3MB, nabayad vared-e tarikhche-ye git shavand
 docs/bazaar/temp/
+
+# Expo / React Native
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/.expo/
+apps/mobile/dist/
+apps/mobile/web-build/
+apps/mobile/expo-env.d.ts
+apps/mobile/*.jks
+apps/mobile/*.keystore

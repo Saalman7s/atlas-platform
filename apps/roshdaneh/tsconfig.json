@@ -61,6 +61,9 @@
       ],
       "@atlas/hosting/core": [
         "../../packages/features/hosting/src/core/index.ts"
+      ],
+      "@atlas/s3": [
+        "../../packages/core/s3/src/index.ts"
       ]
     }
   },

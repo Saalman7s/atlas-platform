@@ -27,6 +27,7 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
+  ...(process.env.ROSHDANEH_LOW_MEMORY_BUILD === "1" ? { experimental: { cpus: 1, webpackMemoryOptimizations: true } } : {}),
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
@@ -66,7 +67,7 @@ const nextConfig: NextConfig = {
  images: {},
  transpilePackages: [
    '@atlas/database', '@atlas/auth', '@atlas/types', '@atlas/config',
-    '@atlas/ui', '@atlas/persian-date', '@atlas/kyc', '@atlas/hosting', '@aatilis/zibal'
+    '@atlas/notify', '@atlas/ui', '@atlas/persian-date', '@atlas/kyc', '@atlas/hosting', '@aatilis/zibal'
   ],
   turbopack: {
     // بدون این، Turbopack وقتی این اپ داخل یک git worktree اجرا می‌شود چون هم worktree و هم

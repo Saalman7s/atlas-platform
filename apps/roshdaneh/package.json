@@ -17,6 +17,8 @@
     "@atlas/auth": "workspace:*",
     "@atlas/database": "workspace:*",
     "@atlas/hosting": "workspace:*",
+    "@atlas/messenger": "workspace:*",
+    "@atlas/notify": "workspace:*",
     "@atlas/kyc": "workspace:*",
     "@atlas/persian-date": "workspace:*",
     "@atlas/s3": "workspace:*",

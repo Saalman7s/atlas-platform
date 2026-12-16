@@ -46,3 +46,7 @@ All messaging responses are private and uncached. The session determines the act
 ## References
 
 [Channel authorization](https://centrifugal.dev/docs/server/channel_token_auth), [SDK lifecycle](https://centrifugal.dev/docs/transports/client_api), [recovery semantics](https://centrifugal.dev/docs/server/history_and_recovery), [metrics](https://centrifugal.dev/docs/server/observability), [PostgreSQL row locks](https://www.postgresql.org/docs/18/explicit-locking.html), [OWASP WebSocket guidance](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html).
+
+### Push queue checks
+
+Run [push-health.sql](push-health.sql) with a read-only Foundation connection and a bounded statement timeout. It reports chat jobs only. Scheduled retries are excluded until due. Compare the oldest due age and due count across successive samples. If both keep rising, inspect worker health, subscription eligibility and gateway availability. A sent job does not prove a device displayed a notification. Keep the broker metrics listener internal. Do not copy payloads, endpoints or keys into monitoring.

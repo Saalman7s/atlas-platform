@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/bonyad/lib/auth'
 import { db, type Prisma } from '@/bonyad/lib/db'
+import { resolveMobileIdentity } from '@/lib/mobile-auth'
 import { loadScopedGrants } from '@/lib/governance/scoped-roles'
 import { levelTwoUserIds } from '@/lib/governance/level-two'
 import { allow, authorize, clubScope, organizationScope, platformScope, policyFor, type Actor, type Permission } from '@/lib/governance/policy'
@@ -94,7 +95,12 @@ export async function loadClubScope(userId: string, organizationId: string, clie
   return scope ?? null
 }
 
-export async function getClubScope() {
+export async function getClubScope(request?: Request) {
+  if (request?.headers.get('authorization')?.startsWith('Bearer ')) {
+    const identity = await resolveMobileIdentity(request)
+    if (!identity) return null
+    return loadClubScope(identity.userId, identity.organizationId)
+  }
   const session = await getServerSession(authOptions)
   if (!session?.user?.id || !session.user.organizationId) return null
   return loadClubScope(session.user.id, session.user.organizationId)

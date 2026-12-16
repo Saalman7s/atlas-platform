@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { recordAttendanceAudit } from '@/lib/attendance-audit'
 import { GovernanceError, governanceResponse } from '@/lib/governance/errors'
+import { findIdempotentResponse, readIdempotencyKey, replayResponse, saveIdempotentResponse } from '@/lib/idempotency'
 
 const recordSchema = z.object({
   membershipId: z.string().min(1).max(100),
@@ -25,8 +26,8 @@ const sessionSchema = z.object({
   message: 'هر عضو فقط یک‌بار می‌تواند در این جلسه ثبت شود.',
 })
 
-export async function GET() {
-  const scope = await getClubScope()
+export async function GET(request: Request) {
+  const scope = await getClubScope(request)
   if (!scope) return NextResponse.json({ error: 'عضویت فعال در مجموعهٔ جاری لازم است.' }, { status: 403 })
 
   const clubRows = await db.growthClub.findMany({
@@ -61,8 +62,12 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const scope = await getClubScope()
+  const scope = await getClubScope(request)
   if (!scope) return NextResponse.json({ error: 'عضویت فعال در مجموعهٔ جاری لازم است.' }, { status: 403 })
+  const idempotency = readIdempotencyKey(request)
+  if (idempotency.error) return NextResponse.json({ error: idempotency.error }, { status: 400 })
+  const replay = await findIdempotentResponse('attendance.create', scope.userId, idempotency.key)
+  if (replay) return replayResponse(replay)
   const parsed = sessionSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || 'اطلاعات حضور و غیاب معتبر نیست.' }, { status: 422 })
   const value = parsed.data
@@ -105,6 +110,9 @@ export async function POST(request: Request) {
         action: 'CREATE', details: { title: value.title, sessionDate: value.sessionDate,
           counts: value.records.reduce<Record<string, number>>((acc, record) => { acc[record.status] = (acc[record.status] ?? 0) + 1; return acc }, {}) },
       })
+      await saveIdempotentResponse(tx, {
+        scope: 'attendance.create', userId: scope.userId, key: idempotency.key, statusCode: 201, response: { session },
+      })
       return { session, roster }
     }, { isolationLevel: 'Serializable' })
 
@@ -139,6 +147,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ session }, { status: 201 })
   } catch (error) {
     if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
+      const concurrentReplay = await findIdempotentResponse('attendance.create', scope.userId, idempotency.key).catch(() => null)
+      if (concurrentReplay) return replayResponse(concurrentReplay)
       return NextResponse.json({ error: 'جلسه‌ای با همین عنوان و تاریخ برای این باشگاه ثبت شده است.' }, { status: 409 })
     }
     return governanceResponse(error) ?? NextResponse.json({ error: 'ثبت حضور و غیاب انجام نشد؛ دوباره تلاش کنید.' }, { status: 500 })

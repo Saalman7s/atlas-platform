@@ -156,13 +156,13 @@
 
 **آنچه کپی نمی‌شود:** کپی‌های محلی `components/ui`، `dir="rtl"` داخل صفحه‌ها،
 `toLocaleDateString('fa-IR')`، رنگ هاردکد و وابستگی‌های مخصوص همان اپ. هر دو اپ هنوز چنین
-مواردی دارند (مثلاً `fa-IR` در شبک ۵۳ و در اعتبار ۸۴ مورد؛ `dir="rtl"` در شبک ۲۸ و در
+مواردی دارند (مثلاً `fa-IR` در شابک ۵۳ و در اعتبار ۸۴ مورد؛ `dir="rtl"` در شابک ۲۸ و در
 اعتبار ۱۰ مورد). در رشدانه الگوی ساختاری آن‌ها با `@atlas/ui`، توکن رنگ و
 `@atlas/persian-date` بازنویسی می‌شود.
 
-**نحوهٔ استفاده در فازها:** فاز ۱ پوسته را بر اساس `MainLayout` شبک و layoutهای اعتبار
+**نحوهٔ استفاده در فازها:** فاز ۱ پوسته را بر اساس `MainLayout` شابک و layoutهای اعتبار
 می‌سازد؛ فازهای ۲ و ۳ جدول‌ها را از الگوی `*-table.tsx` اعتبار و صفحه‌های فهرست/جزئیات را
-از الگوی `page + content + components` شبک می‌گیرند؛ فاز ۴ همان الگو را برای میزبان و
+از الگوی `page + content + components` شابک می‌گیرند؛ فاز ۴ همان الگو را برای میزبان و
 مدیریت به کار می‌برد. در بازبینی PR، import از `apps/shaback/components/ui` یا
 `apps/etebar/components/ui` ممنوع است؛ فقط معادل `@atlas/ui`.
 
@@ -220,7 +220,7 @@ app/dashboard/payment/
 
 ### فاز ۱ — پایه‌ها: پوسته، RTL، تم و تاریخ
 
-- یکسان‌سازی پوستهٔ اصلی و میزبان با `@atlas/ui` و الگوی `MainLayout` شبک/layoutهای
+- یکسان‌سازی پوستهٔ اصلی و میزبان با `@atlas/ui` و الگوی `MainLayout` شابک/layoutهای
   اعتبار؛ حذف `dir="rtl"`های تکراری و اصلاح کلاس‌های فیزیکی به logical؛ رفع رنگ‌های
   هاردکد پوسته و `style={{}}`.
 - یکسان‌سازی helperهای تاریخ/مبلغ و حذف کامل `fa-IR` locale از صفحه‌های زنده.
@@ -252,7 +252,7 @@ app/dashboard/payment/
 - هر صفحه با ساختار `page.tsx` سرور + `_components` + `_hooks` + `schemas` + `constants`؛
   استفاده از Container/Toolbar/DataGrid/Card/Tabs/EmptyState/Skeleton/ErrorState،
   React Query و RHF+Zod، toast/AlertDialog. جدول‌ها از الگوی `*-table.tsx` اعتبار و
-  صفحه‌های فهرست/جزئیات از الگوی `page + content + components` شبک الگو می‌گیرند.
+  صفحه‌های فهرست/جزئیات از الگوی `page + content + components` شابک الگو می‌گیرند.
 - تبدیل جدول‌های دستی به `DataGrid`، فرم‌های دستی به `Form` و مودال‌های دستی به
   `Dialog`/`Sheet`؛ افزودن `loading.tsx`/`error.tsx` و حالت خالی.
 
