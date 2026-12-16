@@ -1,7 +1,9 @@
 'use client'
 
 import { useParams } from 'next/navigation'
-import { Card, CardContent, Button } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { PageHeader } from '@/components/common/page-header'
+import { SectionCard } from '@/components/common/section-card'
 import { useState } from 'react'
 
 export default function ComposePage() {
@@ -9,9 +11,8 @@ export default function ComposePage() {
   const [text, setText] = useState('')
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
-      <h1 className="text-xl font-black">ثبت فعالیت: {params.type}</h1>
-      <Card>
-        <CardContent className="p-4 space-y-3">
+      <PageHeader title={`ثبت فعالیت: ${params.type}`} />
+      <SectionCard contentClassName="p-4 space-y-3">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -20,8 +21,7 @@ export default function ComposePage() {
             className="w-full rounded-md border bg-background p-3 text-sm"
           />
           <Button className="w-full">ثبت</Button>
-        </CardContent>
-      </Card>
+      </SectionCard>
     </div>
   )
 }
