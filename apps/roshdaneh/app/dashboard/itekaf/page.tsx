@@ -8,6 +8,17 @@ import { ITEKAF_APPLICATION_STATUS_LABELS } from '@/bonyad/lib/itekaf/statuses'
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from '@/bonyad/lib/payments/status'
 import { formatCardNumber, formatIban } from '@/bonyad/lib/payments/card-accounts'
 import { PageHeader } from '@/components/common/page-header'
+import { EmptyState } from '@/components/common/empty-state'
+import { LoadingState } from '@/components/common/loading-state'
+
+const normalizeMobile = (value: string): string | null => {
+  if (typeof value !== 'string') return null
+  const digits = value.trim()
+    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/[\s()-]/g, '').replace(/^\+98/, '0').replace(/^0098/, '0')
+  return /^09\d{9}$/.test(digits) ? digits : null
+}
 
 type Program = {
   id: string
@@ -301,6 +312,10 @@ export default function ItekafPage() {
   }, [fetchData])
 
   const apply = async (programId: string) => {
+    if (!normalizeMobile(emergencyContact)) {
+      setError('شمارهٔ تماس اضطراری باید یک شمارهٔ موبایل معتبر (۰۹xxxxxxxxx) باشد.')
+      return
+    }
     setBusy(true)
     setNotice('')
     setError('')
@@ -377,8 +392,8 @@ export default function ItekafPage() {
         </CardContent></Card>
       )}
 
-      {loading ? <div className="flex justify-center py-16"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div> : programs.length === 0 ? (
-        <Card><CardContent className="p-8 text-center text-muted-foreground">هنوز برنامهٔ اعتکافی برای مجموعهٔ شما منتشر نشده است.</CardContent></Card>
+      {loading ? <LoadingState lines={4} /> : programs.length === 0 ? (
+        <EmptyState title="هنوز برنامهٔ اعتکافی منتشر نشده" description="برای مجموعهٔ شما برنامهٔ اعتکافی در دسترس نیست." />
       ) : programs.map((program) => {
         const application = applicationByProgram.get(program.id)
         const capacityFull = program.capacity !== null && program._count.applications >= program.capacity
@@ -420,11 +435,11 @@ export default function ItekafPage() {
               ) : <p className="text-sm text-muted-foreground">{capacityFull ? 'ظرفیت تکمیل شده؛ درخواست جدید در فهرست انتظار قرار می‌گیرد.' : 'مهلت ثبت‌نام این برنامه باز نیست.'}</p>}
               {selected === program.id ? (
                 <form className="space-y-3 rounded-xl border p-4" onSubmit={(event) => { event.preventDefault(); void apply(program.id) }}>
-                  <label className="block space-y-1 text-sm"><span>شمارهٔ تماس اضطراری</span><input required inputMode="tel" autoComplete="tel" value={emergencyContact} onChange={(event) => setEmergencyContact(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2" placeholder="09xxxxxxxxx" /></label>
+                  <label className="block space-y-1 text-sm"><span>شمارهٔ تماس اضطراری</span><input required inputMode="tel" autoComplete="tel" value={emergencyContact} onChange={(event) => setEmergencyContact(event.target.value)} className={`w-full rounded-md border bg-background px-3 py-2 ${emergencyContact && !normalizeMobile(emergencyContact) ? 'border-destructive' : ''}`} placeholder="09xxxxxxxxx" />{emergencyContact && !normalizeMobile(emergencyContact) && <span className="text-xs text-destructive">شمارهٔ موبایل معتبر نیست.</span>}</label>
                   <label className="block space-y-1 text-sm"><span>نکتهٔ سلامت یا نیاز ویژه (اختیاری)</span><textarea maxLength={500} value={healthNotes} onChange={(event) => setHealthNotes(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2" rows={3} /></label>
                   <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={firstParticipation} onChange={(event) => setFirstParticipation(event.target.checked)} />این نخستین حضور من در اعتکاف است.</label>
                   <label className="flex items-start gap-2 text-sm"><input type="checkbox" required checked={commitments} onChange={(event) => setCommitments(event.target.checked)} /><span>قوانین و تعهدهای برنامه را خوانده‌ام و می‌پذیرم.</span></label>
-                  <div className="flex gap-2"><Button type="submit" disabled={busy || !commitments}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="ml-1 h-4 w-4" />}ارسال درخواست</Button><Button type="button" variant="outline" onClick={() => setSelected(null)}>انصراف</Button></div>
+                  <div className="flex gap-2"><Button type="submit" disabled={busy || !commitments || !normalizeMobile(emergencyContact)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="ml-1 h-4 w-4" />}ارسال درخواست</Button><Button type="button" variant="outline" onClick={() => setSelected(null)}>انصراف</Button></div>
                 </form>
               ) : null}
             </CardContent>

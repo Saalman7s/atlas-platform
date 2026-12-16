@@ -12,6 +12,8 @@ import { activityGrowth } from '@/config/activity-growth'
 import type { activityCatalog } from '@/lib/activities/service'
 import type { exploreActivities } from '@/lib/activities/explore'
 import { PageHeader } from '@/components/common/page-header'
+import { EmptyState } from '@/components/common/empty-state'
+import { LoadingState } from '@/components/common/loading-state'
 
 type Catalog = Awaited<ReturnType<typeof activityCatalog>>
 type Discovery = Awaited<ReturnType<typeof exploreActivities>>
@@ -73,13 +75,9 @@ export default function ExplorePage() {
       <Button variant={following ? 'primary' : 'outline'} type="button" aria-pressed={following}
         onClick={() => { setFollowing((value) => !value); setOffset(0) }}>دنبال‌شده‌ها</Button>
     </div>
-    {discovery.isPending && <p role="status" className="text-sm text-muted-foreground">در حال پیدا کردن افراد…</p>}
+    {discovery.isPending && <LoadingState lines={4} />}
     {discovery.error && <p role="alert" className="text-sm text-destructive">{discovery.error.message}</p>}
-    {result && !result.people.length && <div className="space-y-2 rounded-2xl border bg-card p-6">
-      <h2 className="font-bold">نتیجه‌ای برای نمایش پیدا نشد</h2>
-      <p className="text-sm text-muted-foreground">اینجا افرادی نمایش داده می‌شوند که به‌تازگی فعالیت عمومی ثبت کرده‌اند و نمایش در کاوش را فعال کرده‌اند.</p>
-      <Link href="/dashboard/profile/growth#activity-discovery" className="text-sm text-primary">حریم خصوصی کاوش من</Link>
-    </div>}
+    {result && !result.people.length && <EmptyState title="نتیجه‌ای برای نمایش پیدا نشد" description="اینجا افرادی نمایش داده می‌شوند که به‌تازگی فعالیت عمومی ثبت کرده‌اند و نمایش در کاوش را فعال کرده‌اند." actionLabel="حریم خصوصی کاوش من" onAction={() => { window.location.href = '/dashboard/profile/growth#activity-discovery' }} />}
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {result?.people.map((person) => {
         const name = person.displayName || person.username

@@ -4,6 +4,10 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { GrowthSummary, type GrowthSummaryData } from '@/components/activities/growth-summary'
 import { Card, CardContent, Button, Input } from '@atlas/ui'
+import { PageHeader } from '@/components/common/page-header'
+import { SectionCard } from '@/components/common/section-card'
+import { EmptyState } from '@/components/common/empty-state'
+import { LoadingState } from '@/components/common/loading-state'
 import { Settings, ChevronLeft, Edit3, Users, Loader2, Calendar, BadgeCheck, Eye } from 'lucide-react'
 
 const tabs = { posts: 'پست‌ها', replies: 'پاسخ‌ها', likes: 'پسندها' } as const
@@ -132,8 +136,9 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="space-y-4 p-4 md:p-6" dir="rtl">
+        <PageHeader title="پروفایل" />
+        <LoadingState lines={6} />
       </div>
     )
   }
@@ -161,7 +166,7 @@ export default function ProfilePage() {
   return (
     <div className="space-y-0" dir="rtl">
       <div className="px-4 py-3 md:px-6">
-        <Button size="sm" variant="outline" asChild><Link href="/dashboard/profile/growth">باشگاه‌های مجموعه و مسیر رشد من</Link></Button>
+        <PageHeader title="پروفایل" description="مدیریت حساب، بیوگرافی و باشگاه‌های شما" actions={<Button size="sm" variant="outline" asChild><Link href="/dashboard/profile/growth">باشگاه‌های مجموعه و مسیر رشد من</Link></Button>} />
       </div>
       {/* Banner (Twitter/GitHub/LinkedIn style) */}
       <div className="relative h-40 md:h-52 w-full overflow-hidden bg-gradient-to-br from-emerald-600 via-cyan-600 to-blue-700">
@@ -256,15 +261,14 @@ export default function ProfilePage() {
       </div>
 
       <div className="p-4 md:p-6 space-y-4">
-        <Card>
-          <CardContent className="p-4">
-            <h3 className="font-bold mb-3 flex items-center gap-2"><Users className="h-4 w-4 text-primary" /> باشگاه‌های اجتماعی من</h3>
+        <SectionCard title="باشگاه‌های اجتماعی من" description="باشگاه‌هایی که در آن‌ها عضو تأییدشده هستید.">
+          <div className="flex items-center gap-2 mb-3"><Users className="h-4 w-4 text-primary" /></div>
             {loadingClubs ? (
               <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
             ) : clubsError ? (
               <p role="alert">دریافت باشگاه‌ها انجام نشد.</p>
             ) : clubs.length === 0 ? (
-              <p className="text-sm text-muted-foreground">هنوز عضو باشگاه اجتماعی نیستید.</p>
+              <EmptyState title="هنوز عضو باشگاه اجتماعی نیستید" description="با پیوستن به باشگاه‌ها، مسیر رشد شما شخصی‌سازی می‌شود." />
             ) : (
               clubs.map((c) => (
                 <Link key={c.id} href={`/dashboard/roshdaneh/clubs/${c.id}`} className="flex items-center gap-3 py-2 border-b border-border/50 last:border-0 hover:bg-muted/30 rounded">
@@ -278,12 +282,10 @@ export default function ProfilePage() {
                 </Link>
               ))
             )}
-          </CardContent>
-        </Card>
+        </SectionCard>
 
         <GrowthSummary data={u.summary} />
-        <Card><CardContent className="space-y-3 p-4">
-          <h2 className="font-bold">آخرین فعالیت‌ها</h2>
+        <SectionCard title="آخرین فعالیت‌ها" description="پست‌ها، پاسخ‌ها و پسندهای شما.">
           <div className="flex flex-wrap gap-2">
             {(Object.keys(tabs) as (keyof typeof tabs)[]).map((key) => (
               <Button key={key} size="sm" variant={tab === key ? 'primary' : 'outline'}
@@ -300,7 +302,7 @@ export default function ProfilePage() {
               </time>
             </article>
           ))}
-        </CardContent></Card>
+        </SectionCard>
 
         <Link href="/dashboard/settings">
           <Card className="cursor-pointer hover:shadow-md">

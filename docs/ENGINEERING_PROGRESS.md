@@ -312,3 +312,17 @@
   no-store` پاسخ ۲۰۰ گرفتند. مدرک هویتی فقط برای مدیر مجاز همان سازمان قابل دریافت بود.
 - محدودیت: آزمون روی همان ماشین محلی و سرویس‌های ساختگی اجرا شد؛ آزمون staging/عملیاتی،
   مهاجرت دادهٔ واقعی، deploy و اعلامیهٔ عمومی همچنان BLOCKED و نیازمند دسترسی سلمان است.
+# Checkpoint 2026-12-16 — coordination and navigation
+
+- Added `docs/roshdaneh/MIZBAN_PORTING_IMPLEMENTATION_PLAN.md` and `COORDINATED_WORKSTREAM_ROADMAP.md`.
+- Corrected the Frontend plan's app reference from «شابک» to «شبک».
+- Added RTL accordion navigation to `apps/roshdaneh/components/roshdaneh/app-shell.tsx`.
+- Verification passed: app TypeScript check, targeted ESLint, and `git diff --check`.
+- Production deployment, schema migration, and main-branch merge remain blocked pending approval and release-gate evidence.
+
+
+## 2026-12-16 — Messaging and private storage reconciliation
+
+- Rechecked platform 0cfb9904c and core cf0326b against the working remotes. Messaging implementation 0c14f534c remains in the branch. The integrated storage implementation includes card receipts and a dry-run migration utility.
+- Both migration chains passed on fresh disposable PostgreSQL databases. The first focused serial run passed 8 of 9 with a 15-second avatar timeout. The repeat with 60-second limits passed 4 messaging and 5 storage integration cases in 20.02 seconds using a private loopback MinIO bucket and synthetic fixtures. No fresh full build or full-suite result is inferred from these tests.
+- Approved private S3 with security support and an independent backup destination. See DEPLOYMENT.md for remaining controls. Public announcement remains blocked pending authorized staging, migration, backup and restore evidence. No production access. External delegation unavailable, cost unknown.

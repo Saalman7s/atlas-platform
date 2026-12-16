@@ -77,3 +77,12 @@
   target `bonyad-roshd` از `docker/docker-bake.hcl` و اسکریپت `dev:bonyad-roshd` از
   `package.json` حذف شدند.
 - مستندات `docs/bonyad-roshd` به `docs/roshdaneh` منتقل و این پوشه حذف شد.
+
+## File storage release gate — 2026-12-16
+
+Use a private S3-compatible service with active security support. Require TLS with certificate verification, encryption at rest, public access blocked and a dedicated application principal restricted to the asset bucket. Keep provider credentials in deployment secrets. The local MinIO fixture is only for compatibility testing.
+
+- Before cutover, capture both databases, legacy upload volumes and the bucket inventory at a consistent checkpoint. Pause uploads for the final delta. Run the migration in report mode first. Rehearse on an isolated copy before authorizing writes. Retain the original bytes and volumes until evidence is signed off.
+- Use an independent backup destination with separate credentials and recovery keys. The proposed schedule is nightly encrypted snapshots with 30 days of retention. Confirm schedule, retention and destination ownership before deployment. The application principal must not be able to delete backups.
+- Restore both databases and the corresponding objects into an isolated environment. Compare the active file count, sizes and SHA-256 digests with the restored registry. Test owner access, denied cross-organization access, revoked access and missing-object handling. Record restore duration, failures and backup age. Alert on missed backups or checksum discrepancies.
+- Block announcement until real migration reconciliation, restore rehearsal, representative latency tests and authorized staging checks pass. Roll back to a reader compatible with new object references. An older bytes-only image cannot serve new uploads.

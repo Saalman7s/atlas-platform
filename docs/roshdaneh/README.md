@@ -19,6 +19,8 @@ compose در `/opt/atlas/bonyad-roshd`، کانتینر `atlas-bonyad-roshd-prod
 | [`PUSH_NOTIFICATIONS.md`](./PUSH_NOTIFICATIONS.md) | اعلان پوش، VAPID، صف `PushJob` و cronها |
 | [`ACTIVITY_ECOSYSTEM.md`](./ACTIVITY_ECOSYSTEM.md) | ثبت فعالیت، کاوش و پیام‌رسان |
 | [`MESSAGING_PLAN.md`](./MESSAGING_PLAN.md) | طرح پیام‌رسان: چت، گروه باشگاه، کانال و اکسپلور زنده روی Centrifugo (Go) |
+| [`FILE_STORAGE_PLAN.md`](./FILE_STORAGE_PLAN.md) | طرح ذخیره‌سازی فایل‌های اپ: انتقال آپلودها به MinIO/S3 داخلی، دسترسی خصوصی و مهاجرت داده‌های فعلی |
+| [`FRONTEND_AGENT_TEMPLATE_PLAN.md`](./FRONTEND_AGENT_TEMPLATE_PLAN.md) | طرح انطباق فرانت کامل رشدانه با `AGENT_TEMPLATE.md`، Metronic و ساختار مدرن (RTL، توکن رنگ، DataGrid، فرم و پوستهٔ واحد) |
 | [`FOLLOW_UPS.md`](./FOLLOW_UPS.md) | فهرست کارهای باقی‌مانده و اولویت‌بندی |
 | [`registration/PLAN.md`](./registration/PLAN.md) | طرح ثبت‌نام، OTP بله، تکمیل اطلاعات و اعتکاف |
 | [`registration/CARD_TO_CARD_PAYMENT_PLAN.md`](./registration/CARD_TO_CARD_PAYMENT_PLAN.md) | طرح پرداخت کارت‌به‌کارت اعتکاف: کارت‌های فعال، بارگذاری فیش، وضعیت «بررسی واریزی» و تأیید مدیر |
