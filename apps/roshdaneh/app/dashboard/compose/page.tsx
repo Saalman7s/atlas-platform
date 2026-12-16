@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Card, CardContent, Button } from '@atlas/ui'
+import { Button } from '@atlas/ui'
+import { PageHeader } from '@/components/common/page-header'
+import { SectionCard } from '@/components/common/section-card'
 import { Send, ChevronLeft, Image, Smile, X } from 'lucide-react'
 
 export default function ComposePage() {
@@ -23,15 +25,9 @@ export default function ComposePage() {
 
   return (
     <div className="space-y-4 p-4 md:p-6" dir="rtl">
-      <div className="flex items-center gap-3">
-        <Link href="/dashboard/feed" className="text-muted-foreground">
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="text-xl font-black">نوشتن پست</h1>
-      </div>
+      <PageHeader title="نوشتن پست" backHref="/dashboard/feed" />
 
-      <Card>
-        <CardContent className="p-4 space-y-3">
+      <SectionCard contentClassName="p-4 space-y-3">
           <textarea
             className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm min-h-[120px] resize-none"
             placeholder="چه چیزی در ذهن داری؟"
@@ -79,8 +75,7 @@ export default function ComposePage() {
               <Send className="h-4 w-4 ml-1" /> ارسال
             </Button>
           </div>
-        </CardContent>
-      </Card>
+      </SectionCard>
     </div>
   )
 }
