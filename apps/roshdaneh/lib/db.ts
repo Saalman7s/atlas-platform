@@ -1,5 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg'
-import { PrismaClient } from '@prisma/roshdaneh-client'
+import { PrismaClient, type Prisma } from '@prisma/roshdaneh-client'
 
 const globalForPrisma = globalThis as unknown as {
   roshdanehDb: PrismaClient | undefined
@@ -11,8 +11,9 @@ const adapter = new PrismaPg({
 
 export const db =
   globalForPrisma.roshdanehDb ??
-  new PrismaClient({
+  new PrismaClient<Prisma.PrismaClientOptions>({
     adapter,
+    omit: { club: { logoData: true } },
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
   })
 

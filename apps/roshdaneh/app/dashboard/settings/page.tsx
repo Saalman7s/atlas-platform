@@ -10,7 +10,8 @@ const items = [
   { href: '/dashboard/settings/special', label: 'گزینه‌های ویژه' },
   { href: '/dashboard/settings/integrations', label: 'یکپارچه‌سازی‌ها' },
   { href: '/dashboard/settings/find-friends', label: 'یافتن دوستان' },
-  { href: '/dashboard/register-level2', label: 'اهراز هویت سطح ۲' },
+  { href: '/dashboard/register-level2', label: 'احراز هویت سطح ۲' },
+  { href: '/dashboard/settings/payment-cards', label: 'کارت‌های واریز اعتکاف' },
   { href: '/dashboard/settings/two-step', label: 'احراز هویت دومرحله‌ای' },
 ]
 

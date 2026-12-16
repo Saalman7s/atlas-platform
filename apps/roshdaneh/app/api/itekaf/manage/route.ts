@@ -25,7 +25,7 @@ export async function GET() {
   const [programs, registrations] = await Promise.all([
     db.itekafProgram.findMany({
       where: { organizationId: manager.organizationId }, orderBy: { startsAt: 'desc' },
-      include: { applications: { orderBy: { createdAt: 'asc' }, select: { id: true, status: true, reviewNote: true, createdAt: true, answers: true, user: { select: { id: true, name: true, phone: true, registrationApplication: { select: { clubs: true, status: true, membershipKind: true, createdAt: true } } } }, payments: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, amountRial: true, refNumber: true } } } } },
+      include: { applications: { orderBy: { createdAt: 'asc' }, select: { id: true, status: true, reviewNote: true, createdAt: true, answers: true, user: { select: { id: true, name: true, phone: true, registrationApplication: { select: { clubs: true, status: true, membershipKind: true, createdAt: true } } } }, payments: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, method: true, status: true, amountRial: true, refNumber: true, reviewNote: true, destinationCardNumber: true, destinationCardHolder: true, cardTransferRef: true, receiptUploadedAt: true } } } } },
     }),
     db.registrationApplication.findMany({
       where: { organizationId: manager.organizationId },

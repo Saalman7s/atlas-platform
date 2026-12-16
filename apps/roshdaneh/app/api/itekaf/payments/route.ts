@@ -4,6 +4,7 @@ import { authOptions } from '@/bonyad/lib/auth'
 import { db } from '@/bonyad/lib/db'
 import { itekafFeeRial } from '@/bonyad/lib/itekaf/pricing'
 import { startPayment } from '@/bonyad/lib/payments/service'
+import { isZibalConfigured } from '@/bonyad/lib/payment-config'
 
 export const runtime = 'nodejs'
 
@@ -16,11 +17,13 @@ export async function GET() {
     orderBy: { createdAt: 'desc' },
     take: 100,
     select: {
-      id: true, amountRial: true, status: true, refNumber: true, description: true, createdAt: true,
+      id: true, amountRial: true, method: true, status: true, refNumber: true, description: true, createdAt: true,
+      reviewNote: true, reviewedAt: true, destinationCardNumber: true, destinationCardHolder: true,
+      cardTransferRef: true, receiptMime: true, receiptOriginalName: true, receiptUploadedAt: true,
       program: { select: { id: true, title: true } },
     },
   })
-  return NextResponse.json({ payments, gatewayReady: Boolean(process.env.ZIBAL_MERCHANT_ID || process.env.ETEBAR_ZIBAL_MERCHANT) })
+  return NextResponse.json({ payments, gatewayReady: isZibalConfigured() }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
 
 export async function POST(request: Request) {

@@ -27,17 +27,25 @@ export function getPaymentStatusMessage(status: number | null | undefined): stri
   return ZIBAL_STATUS_MESSAGES[status]
 }
 
-export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED'
+export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'AWAITING_REVIEW' | 'REJECTED'
+export type PaymentMethod = 'ZIBAL' | 'CARD_TO_CARD'
 
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   PENDING: 'در انتظار درگاه',
   PAID: 'پرداخت موفق',
   FAILED: 'ناموفق',
+  AWAITING_REVIEW: 'بررسی واریزی',
+  REJECTED: 'واریزی تأییدنشده',
+}
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  ZIBAL: 'درگاه زیبال',
+  CARD_TO_CARD: 'کارت‌به‌کارت',
 }
 
 export function paymentStatusVariant(status: string): 'success' | 'warning' | 'destructive' {
   if (status === 'PAID') return 'success'
-  if (status === 'PENDING') return 'warning'
+  if (status === 'PENDING' || status === 'AWAITING_REVIEW') return 'warning'
   return 'destructive'
 }
 

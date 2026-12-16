@@ -1,5 +1,5 @@
 import { db, PersonStatus, PersonType } from '@/lib/mizban-db'
-import { savePersonPhoto } from '@/lib/upload'
+import { replacePhoto } from '@/lib/storage/photos'
 
 export async function getPersonOrThrow(tenantId: string, eventId: string, personId: string) {
   const person = await db.person.findFirst({ where: { id: personId, tenantId, eventId } })
@@ -14,13 +14,16 @@ export async function getPersonForPhotoView(tenantId: string, personId: string) 
 
 export async function setPersonPhoto(tenantId: string, eventId: string, personId: string, dataUrl: string) {
   const person = await getPersonOrThrow(tenantId, eventId, personId)
-  const relativeKey = await savePersonPhoto(tenantId, person.id, dataUrl)
-  return db.person.update({ where: { id: person.id }, data: { photoUrl: relativeKey } })
+  return replacePhoto('mizban', person, dataUrl, (photoUrl) => db.person.update({
+    where: { id: person.id, tenantId, eventId, photoUrl: person.photoUrl }, data: { photoUrl }, select: { photoUrl: true },
+  }))
 }
 
 export async function clearPersonPhoto(tenantId: string, eventId: string, personId: string) {
   const person = await getPersonOrThrow(tenantId, eventId, personId)
-  return db.person.update({ where: { id: person.id }, data: { photoUrl: null } })
+  return replacePhoto('mizban', person, null, (photoUrl) => db.person.update({
+    where: { id: person.id, tenantId, eventId, photoUrl: person.photoUrl }, data: { photoUrl }, select: { photoUrl: true },
+  }))
 }
 
 /**

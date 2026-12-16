@@ -239,3 +239,47 @@
 - Final serial regression on separate empty databases with the current migrations: 164/164 across 48 files in 140.92 seconds, including synthetic push enqueue, job suppression after read or mute, and disabled-account denial. TypeScript exited 0 and full ESLint reported 0 errors and 43 warnings. The Centrifugo sample passed checkconfig and Compose config validation. The two working remotes of core returned f1a193251b2ee5080d4367362af9f9c6fbd886c7. Upstream platform advanced again to 73a14ac92 with only UI reference documentation. The feature branch has no overlapping upstream code changes.
 - Final standalone build passed (92s compilation, 70s TypeScript, 250 generated pages). The backup trace warning, i18next initialization warning and pg deprecation warning remain. Chromium reverified login, profile to DM, two-way live delivery, reconnection, replay, persistence, manager enrollment, channel restrictions, scoped notices, Explore post/reaction/comment, revocation and no horizontal overflow in the club chat at 320, 390, 768 and 1280 CSS pixels. Four local click-to-render samples were 406, 427, 950 and 411 ms. A separate local run of 25 HTTP sends in five batches of five gave 20 inserts in order, 5 replays, 20 notices, p50 174 ms, p95 252 ms and maximum 254 ms. Anonymous read returned 401 and a foreign-origin write returned 403. These samples are not production capacity estimates.
 - Working-branch sync uses the social app tree and pinned core as the parity check because GitHub excludes the existing large Bazaar archive. Check both remote tips before resuming. Production remains NO-GO pending approved infrastructure and backups, a representative migration and load rehearsal, external push/device verification, and operational review. No production changes were made. Elapsed local work was approximately 34 minutes through final verification.
+
+## یادداشت موانع انتشار — ذخیره‌سازی فایل‌ها، ۲۴ آذر ۱۴۰۵
+
+- به‌دستور سلمان، ذخیره‌سازی فایل‌های برنامه باید پیش از اطلاع‌رسانی عمومی استاندارد شود؛ در غیر این صورت سرعت برنامه پایین می‌آید. این مورد مانع انتشار عمومی است.
+- وضعیت فعلی: عکس پروفایل، لوگوی باشگاه و مدرک هویتی به صورت `Bytes` در PostgreSQL ذخیره می‌شوند و عکس افراد میزبان روی فایل‌سیستم کانتینر است. طرح و چک‌لیست در `docs/roshdaneh/FILE_STORAGE_PLAN.md` ثبت شد و در `AGENTS.md` به‌عنوان مانع پیش از انتشار عمومی اضافه شد. هنوز کدی تغییر نکرده است.
+
+## 2026-12-16 — Private file storage release gate
+
+- Baseline platform 0c14f534c and core f1a1932. Compared the working draft with upstream 73a14ac92. Preserve concurrent documentation edits. The shipping app uses foundation users and applications, social clubs, integrated hosting and legacy Mizban. Payment receipts have no upload route yet.
+- Block public announcement pending real migration, backup, restore and performance evidence. Lab only, no production access. Use protected domain APIs, a private S3 registry, bounded inputs, smaller display images, and read-only legacy fallback.
+
+
+## ذخیره‌سازی فایل و پرداخت کارت‌به‌کارت اعتکاف — ۲۵ آذر ۱۴۰۵ (۲۰۲۶-۱۲-۱۶)
+
+- ذخیره‌سازی استاندارد فایل‌ها پیاده شد: object storage سازگار با S3 با bucket خصوصی و
+  `bucketProvisioned: true`، مدل `StoredFile` در دیتابیس رشدانه، فیلدهای `*FileId` در مدل‌های
+  دامنه، سرویس‌دهی امن با بررسی مرجع زنده و مخاطب در `/api/files/[fileId]` و مسیرهای دامنه‌ای،
+  حذف `lib/upload.ts` و `bonyad/lib/hosting/upload.ts`، و `omit` ستون‌های `Bytes` در `db.ts`ها.
+  ستون‌های `Bytes` فقط خواندنی/fallback ماندند. اسکریپت مهاجرت
+  `apps/roshdaneh/scripts/migrate-files-to-storage.mjs` (dry-run پیش‌فرض، `--apply` idempotent)
+  نوشته و روی دادهٔ ساختگی باشگاه در DB آزمایشی با موفقیت آزمون شد؛ در DB‌های محلی دادهٔ قدیمی
+  صفر بود.
+- پرداخت کارت‌به‌کارت اعتکاف پیاده شد: `CardToCardAccount` سازمانی، snapshot کارت در تراکنش،
+  فیش خصوصی در S3 با `purpose=receipt` و `PaymentTransaction.receiptFileId`، وضعیت‌های
+  `PAYMENT_REVIEW`/`COMPLETED` و `AWAITING_REVIEW`/`REJECTED`، APIهای کارت/روش پرداخت/ارسال
+  فیش/دریافت خصوصی فیش/صف و بررسی مدیر، و صفحه‌های `/dashboard/itekaf`، `/dashboard/payment`،
+  `/dashboard/itekaf/manage` و `/dashboard/settings/payment-cards`. مسیر زیبال فقط `method=ZIBAL`
+  را پردازش می‌کند و پرداخت موفق زیبال درخواست را `COMPLETED` می‌کند؛ تأیید مدیر مبلغ را تغییر
+  نمی‌دهد و ارسال/تأیید تکراری با قفل Serializable و پاسخ 409 جلوگیری می‌شود.
+- مایگریشن‌های هر دو دیتابیس روی DB‌های محلی و آزمایشی `verify_*` اعمال شد؛ backup پیش از
+  مایگریشن روی DB‌های محلی در `/tmp` گرفته شد. سه مایگریشن roshdaneh و سه مایگریشن bonyad-roshd
+  بدون خطا اجرا شدند.
+- آزمون‌های integration با MinIO محلی: `storage.integration.test.ts` ۵ PASS،
+  `card-to-card.integration.test.ts` ۶ PASS، `payment-reconciliation.test.ts` ۶ PASS،
+  `payment-reservation.integration.test.ts` ۱ PASS (مجموع ۱۸/۱۸). `tsc --noEmit` و ESLint
+  فایل‌های مرتبط PASS. ساخت تولیدی Next (`next build`) نیز PASS شد؛ آزمون مرورگر دسکتاپ/موبایل
+  انجام نشد (UNVERIFIED).
+- اندازه‌گیری آزمایشگاهی محلی: تصویر ساختگی ۱۶۰۰×۱۲۰۰ JPEG (۶۳۸KB گرادیانی/۱٫۵۸MB نویزی) با
+  WebP 512×384 به‌ترتیب ۵٫۶KB (۹۹٫۱٪) و ۸۳KB (۹۴٫۷٪) کاهش یافت؛ پردازش ۳۳/۵۵ms. میانهٔ
+  ۱۲ اجرا برای شیء ۶۳۸KB: نوشتن/خواندن bytea در Postgres ۱۲٫۱۵/۸٫۵۰ms و آپلود/دریافت S3
+  (MinIO محلی) ۲۴٫۹۷/۴٫۵۹ms. این اعداد معیار ظرفیت تولید نیستند.
+- **باقی‌مانده/UNVERIFIED:** آزمون کامل مرورگر دسکتاپ/موبایل، ساخت تولیدی، پیکربندی S3 عملیاتی
+  و backup bucket، مهاجرت دادهٔ واقعی (در صورت وجود) و آزمون روی `services`. deploy و اعلامیهٔ
+  عمومی انجام نشد و نیازمند تأیید صریح سلمان است.

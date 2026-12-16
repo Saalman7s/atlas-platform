@@ -8,7 +8,8 @@ export async function levelTwoUserIds(userIds: readonly string[], client: Prisma
     where: {
       userId: { in: [...userIds] }, user: { isActive: true }, status: 'APPROVED',
       reviewedById: { not: null }, reviewedAt: { lte: new Date() },
-      identityDocumentMime: { in: [...identityDocumentMimes] }, identityDocument: { not: new Uint8Array() },
+      identityDocumentMime: { in: [...identityDocumentMimes] },
+      OR: [{ identityDocumentFileId: { not: null } }, { identityDocument: { not: new Uint8Array() } }],
     },
     select: { userId: true, reviewedById: true },
   })

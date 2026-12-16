@@ -148,6 +148,18 @@ Rules:
   3. GitHub
 - Verify sync; report failures explicitly.
 
+### PRE-RELEASE BLOCKER — FILE STORAGE & CARD-TO-CARD PAYMENT
+
+- Standard object storage is implemented in code (`apps/roshdaneh/lib/storage`, S3-compatible
+  private bucket, `StoredFile` metadata, private payment receipts via
+  `PaymentTransaction.receiptFileId`). Plan, decisions and checklist:
+  `docs/roshdaneh/FILE_STORAGE_PLAN.md`; payment flow:
+  `docs/roshdaneh/registration/CARD_TO_CARD_PAYMENT_PLAN.md`. Legacy `Bytes` columns remain
+  read-only fallback; run `apps/roshdaneh/scripts/migrate-files-to-storage.mjs` (dry-run first)
+  if legacy data exists. Do not announce publicly until production S3 env is configured, the
+  migrations are applied, legacy data is migrated/verified and the full browser workflow is
+  tested. Do not deploy or announce without Salman's explicit approval.
+
 ### RELEASE GATE
 
 Return concise Persian report:

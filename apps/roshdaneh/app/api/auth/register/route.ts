@@ -1,3 +1,7 @@
+import { readFormDataWithLimit } from '@/bonyad/lib/form-data'
+import { fileError, store, StorageUnavailable } from '@/lib/storage'
+import { fileImage, InvalidImage, maxForm } from '@/lib/storage/images'
+import { avatarBinding } from '@/lib/storage/domain'
 import bcrypt from 'bcryptjs'
 import { randomUUID } from 'node:crypto'
 import { cookies } from 'next/headers'
@@ -20,15 +24,8 @@ const schema = z.object({
   message: 'تکرار رمز عبور یکسان نیست.',
 })
 
-function avatarMatchesMime(buffer: Buffer, mime: string): boolean {
-  if (mime === 'image/jpeg') return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
-  if (mime === 'image/png') return buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
-  if (mime === 'image/webp') return buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP'
-  return false
-}
-
 export async function POST(request: Request) {
-  const form = await request.formData().catch(() => null)
+  const form = await readFormDataWithLimit(request, maxForm).catch(() => null)
   if (!form) return NextResponse.json({ error: 'فرم ثبت‌نام قابل خواندن نیست.' }, { status: 400 })
 
   const parsed = schema.safeParse({
@@ -44,25 +41,15 @@ export async function POST(request: Request) {
   if (!verified) return NextResponse.json({ error: 'ابتدا شماره همراه را با کد تأیید کنید.' }, { status: 401 })
 
   const avatarEntry = form.get('avatar')
-  let avatarData: Buffer | null = null
-  let avatarMimeType: string | null = null
-  if (avatarEntry instanceof File && (avatarEntry.size > 0 || avatarEntry.name)) {
-    if (avatarEntry.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(avatarEntry.type)) {
-      return NextResponse.json({ error: 'تصویر پروفایل باید JPEG، PNG یا WebP و حداکثر ۵ مگابایت باشد.' }, { status: 422 })
-    }
-    avatarData = Buffer.from(await avatarEntry.arrayBuffer())
-    avatarMimeType = avatarEntry.type
-    if (!avatarMatchesMime(avatarData, avatarMimeType)) {
-      return NextResponse.json({ error: 'محتوای فایل با قالب تصویر اعلام‌شده هم‌خوانی ندارد.' }, { status: 422 })
-    }
-  }
-
   if (await db.user.findUnique({ where: { phone: verified.mobile }, select: { id: true } })) {
     return NextResponse.json({ error: 'این شماره قبلاً ثبت شده است.' }, { status: 409 })
   }
 
   const password = await bcrypt.hash(parsed.data.password, 12)
   try {
+    const id = randomUUID()
+    const avatar = avatarEntry instanceof File && (avatarEntry.size > 0 || avatarEntry.name)
+      ? await store(avatarBinding(id), await fileImage(avatarEntry)) : null
     const user = await db.$transaction(async (transaction) => {
       const currentOtp = await transaction.oTP.findUnique({ where: { id: verified.otpId } })
       if (
@@ -72,14 +59,14 @@ export async function POST(request: Request) {
 
       const created = await transaction.user.create({
         data: {
-          id: randomUUID(),
+          id,
           phone: verified.mobile,
           password,
           name: [parsed.data.firstName, parsed.data.lastName].filter(Boolean).join(' '),
           role: 'OPERATOR',
           isActive: true,
-          avatarData: avatarData ? Uint8Array.from(avatarData) : null,
-          avatarMimeType,
+          avatarFileId: avatar?.id,
+          avatarMimeType: avatar?.mime,
         },
         select: { id: true },
       })
@@ -98,6 +85,7 @@ export async function POST(request: Request) {
     response.cookies.set({ name: REGISTRATION_VERIFICATION_COOKIE, value: '', path: '/api/auth/register', maxAge: 0, secure: (process.env.NEXTAUTH_URL ?? '').startsWith('https://'), sameSite: 'lax' })
     return response
   } catch (error) {
+    if (error instanceof InvalidImage || error instanceof StorageUnavailable) return fileError(error)
     if (error instanceof Error && error.message === 'OTP_INVALID') {
       return NextResponse.json({ error: 'تأیید شماره منقضی یا مصرف شده است؛ کد تازه بگیرید.' }, { status: 400 })
     }

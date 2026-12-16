@@ -9,7 +9,7 @@
  */
 import { db, Prisma } from '@/bonyad/lib/db'
 
-type PaymentStatusLike = 'PENDING' | 'PAID' | 'FAILED'
+type PaymentStatusLike = 'PENDING' | 'PAID' | 'FAILED' | 'AWAITING_REVIEW' | 'REJECTED'
 
 /** وضعیت‌هایی که نتیجهٔ تازهٔ درگاه می‌تواند عوضشان کند. PAID پایانه است. */
 const PROCESSABLE: PaymentStatusLike[] = ['PENDING', 'FAILED']
@@ -26,7 +26,7 @@ export type FinalizeOutcome =
 /** compare-and-set helper: only PENDING/FAILED rows can move to a terminal state. */
 async function markFailed(trackId: string, gatewayStatus: number | null): Promise<FinalizeOutcome> {
   const updated = await db.paymentTransaction.updateMany({
-    where: { trackId, status: { in: PROCESSABLE } },
+    where: { trackId, method: 'ZIBAL', status: { in: PROCESSABLE } },
     data: { status: 'FAILED', gatewayStatus },
   })
   if (updated.count) return 'FAILED'
@@ -54,9 +54,10 @@ export async function finalizePaymentTransaction(input: FinalizePaymentInput): P
 
   const current = await db.paymentTransaction.findUnique({
     where: { trackId },
-    select: { id: true, status: true, amountRial: true },
+    select: { id: true, status: true, amountRial: true, method: true, applicationId: true },
   })
   if (!current) return 'IGNORED'
+  if (current.method !== 'ZIBAL') return 'IGNORED'
   if (current.status === 'PAID') return 'ALREADY_PAID'
 
   if (!paid) {
@@ -76,7 +77,7 @@ export async function finalizePaymentTransaction(input: FinalizePaymentInput): P
 
   try {
     const updated = await db.paymentTransaction.updateMany({
-      where: { trackId, status: { in: PROCESSABLE } },
+      where: { trackId, method: 'ZIBAL', status: { in: PROCESSABLE } },
       data: {
         status: 'PAID',
         refNumber: refNumber ?? null,
@@ -85,7 +86,15 @@ export async function finalizePaymentTransaction(input: FinalizePaymentInput): P
         paidAt: new Date(),
       },
     })
-    if (updated.count > 0) return 'PAID'
+    if (updated.count > 0) {
+      if (current.applicationId) {
+        await db.itekafApplication.updateMany({
+          where: { id: current.applicationId, status: 'APPROVED' },
+          data: { status: 'COMPLETED' },
+        })
+      }
+      return 'PAID'
+    }
   } catch (error) {
     if (!isUniqueViolation(error)) throw error
     console.warn(`[payments] duplicate refNumber for trackId=${trackId}`)

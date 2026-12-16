@@ -60,7 +60,15 @@
 - `ZIBAL_MERCHANT_ID` — درگاه پرداخت اعتکاف
 - `VAPID_PUBLIC_KEY`، `VAPID_PRIVATE_KEY`، `VAPID_SUBJECT` — پوش
 - `CRON_SECRET` — محافظت endpointهای زمان‌بندی‌شده
-- `BONYAD_HOSTING_UPLOAD_DIR` — مسیر آپلود عکس‌های میزبان
+- `BONYAD_HOSTING_UPLOAD_DIR` — فقط مسیر خواندن عکس‌های محلی قدیمی میزبان (fallback مهاجرت؛ آپلود جدید در object storage است)
+- `MIZBAN_UPLOAD_DIR` — فقط مسیر خواندن عکس‌های محلی قدیمی میزبان (fallback مهاجرت)
+- `S3_ENDPOINT`، `S3_PORT`، `S3_USE_SSL`، `S3_REGION`، `S3_ACCESS_KEY`، `S3_SECRET_KEY`،
+  `ROSHDANEH_S3_BUCKET` — object storage سازگار با S3 برای همهٔ فایل‌ها (آواتار، لوگو، مدرک
+  هویتی، عکس میزبان/میزبان و فیش پرداخت). bucket باید خصوصی و پیش‌ساخته باشد. جزئیات در
+  [`FILE_STORAGE_PLAN.md`](./FILE_STORAGE_PLAN.md).
+- پرداخت کارت‌به‌کارت اعتکاف: کارت‌ها و تراکنش‌های بررسی‌شده در `bonyad_roshd_db`؛ فیش در
+  S3 خصوصی و ارجاع آن `PaymentTransaction.receiptFileId` است. جزئیات در
+  [`registration/CARD_TO_CARD_PAYMENT_PLAN.md`](./registration/CARD_TO_CARD_PAYMENT_PLAN.md).
 
 ## پورت‌ها و آدرس‌ها
 

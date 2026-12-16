@@ -41,7 +41,12 @@
 - [ ] `.env` در `/opt/atlas/bonyad-roshd` مقدارهای لازم را دارد: `POSTGRES_*`،
   `BONYAD_ROSHD_IMAGE`، `BONYAD_ROSHD_NEXTAUTH_URL`، `NEXTAUTH_SECRET`،
   `ROSHDANEH_DATABASE_URL`/`BONYAD_ROSHD_DATABASE_URL` (داخل compose از `POSTGRES_*` ساخته
-  می‌شوند)، کلیدهای بله، `ZIBAL_MERCHANT_ID`، `VAPID_*`، `CRON_SECRET`.
+  می‌شوند)، کلیدهای بله، `ZIBAL_MERCHANT_ID`، `VAPID_*`، `CRON_SECRET`، و متغیرهای object storage:
+  `S3_ENDPOINT`، `S3_PORT`، `S3_USE_SSL`، `S3_REGION`، `S3_ACCESS_KEY`، `S3_SECRET_KEY`،
+  `ROSHDANEH_S3_BUCKET` (bucket خصوصی از پیش ساخته‌شده و در backup). بدون این‌ها آپلود/خواندن
+  فایل با 503 پاسخ می‌دهد. پس از deploy، اسکریپت `apps/roshdaneh/scripts/migrate-files-to-storage.mjs`
+  را ابتدا dry-run و سپس در صورت وجود دادهٔ قدیمی با `--apply` اجرا کنید؛ جزئیات در
+  `FILE_STORAGE_PLAN.md`.
 - [ ] از `.env` و `docker-compose.yml` روی services نسخهٔ پشتیبان گرفته شده باشد.
 - [ ] `docker-compose.yml` سرویس `app` با `APP_NAME: roshdaneh` و ایمیج
   `registry.bonyad-roshd.ir/atlas/roshdaneh:latest` باشد.

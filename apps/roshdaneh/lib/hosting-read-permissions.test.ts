@@ -30,7 +30,6 @@ vi.mock('@/bonyad/lib/hosting/services/person-service', () => ({ getPersonForPho
 vi.mock('@/bonyad/lib/hosting/services/deposit-service', () => ({}))
 vi.mock('@/bonyad/lib/hosting/services/entry-service', () => ({}))
 vi.mock('@/bonyad/lib/hosting/services/settings-service', () => ({}))
-vi.mock('@/bonyad/lib/hosting/upload', () => ({}))
 
 const operator = { tenantId: 'tenant', role: 'OPERATOR', modules: ['GATE'] }
 const request = (path: string) => new NextRequest(`http://localhost/api/hosting/${path}`)

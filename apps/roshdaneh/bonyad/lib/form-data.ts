@@ -5,8 +5,8 @@ export class RequestBodyTooLargeError extends Error {
   }
 }
 
-/** Buffers a multipart body only up to the supplied cap before invoking the platform parser. */
-export async function readFormDataWithLimit(request: Request, maxBytes: number): Promise<FormData> {
+/** Buffers a request body only up to the supplied cap before invoking the platform parser. */
+export async function readBodyWithLimit(request: Request, maxBytes: number) {
   const reader = request.body?.getReader()
   if (!reader) throw new Error('REQUEST_BODY_MISSING')
   const chunks: Uint8Array[] = []
@@ -32,5 +32,10 @@ export async function readFormDataWithLimit(request: Request, maxBytes: number):
     body.set(chunk, offset)
     offset += chunk.byteLength
   }
+  return body
+}
+
+export async function readFormDataWithLimit(request: Request, maxBytes: number): Promise<FormData> {
+  const body = await readBodyWithLimit(request, maxBytes)
   return new Request(request.url, { method: request.method, headers: request.headers, body }).formData()
 }

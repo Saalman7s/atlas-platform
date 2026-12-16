@@ -22,7 +22,7 @@ const resultParam = (response: Response) => new URL(response.headers.get('locati
 
 beforeEach(() => {
   vi.resetAllMocks()
-  mocks.find.mockResolvedValue({ id: 'payment', status: 'PENDING', createdAt: new Date(), amountRial: 1200 })
+  mocks.find.mockResolvedValue({ id: 'payment', status: 'PENDING', createdAt: new Date(), amountRial: 1200, method: 'ZIBAL' })
   mocks.update.mockResolvedValue({ count: 1 })
 })
 
@@ -56,6 +56,15 @@ describe('تطبیق نتیجهٔ پرداخت اعتکاف', () => {
 
     await expect(finalizePaymentTransaction({ trackId: 'order', paid: true, verifiedAmountRial: 1200, refNumber: 'existing-ref' }))
       .resolves.toBe('REFERENCE_CONFLICT')
+  })
+
+  it('بازگشت کارت‌به‌کارت را در مسیر درگاه زیبال پردازش نمی‌کند', async () => {
+    mocks.find.mockResolvedValue({ id: 'card', status: 'PENDING', createdAt: new Date(), amountRial: 1200, method: 'CARD_TO_CARD' })
+
+    expect(resultParam(await GET(callback()))).toBe('failed')
+    expect(mocks.inquiry).not.toHaveBeenCalled()
+    expect(mocks.verify).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
   })
 
   it('مبلغ نامنطبق را به پرداخت موفق تبدیل نمی‌کند', async () => {

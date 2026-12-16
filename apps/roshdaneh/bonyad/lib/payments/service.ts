@@ -69,6 +69,7 @@ export async function startPayment(input: StartPaymentInput): Promise<StartPayme
       const pending = await tx.paymentTransaction.findFirst({
         where: {
           ...scope,
+          method: 'ZIBAL',
           status: 'PENDING',
           OR: [{ trackId: { not: null } }, { createdAt: { gt: reuseCutoff } }],
         },
@@ -95,6 +96,7 @@ export async function startPayment(input: StartPaymentInput): Promise<StartPayme
         programId: input.programId ?? null,
         applicationId: input.applicationId ?? null,
         purpose: input.purpose,
+        method: 'ZIBAL',
         amountRial: input.amountRial,
         description: input.description.slice(0, 250),
       },

@@ -1,3 +1,5 @@
+import { boundedJson, InvalidImage } from '@/lib/storage/images'
+import { fileError, StorageUnavailable } from '@/lib/storage'
 import { NextRequest, NextResponse } from 'next/server'
 import { PersonStatus, LinkKind, LinkEventType } from '@/bonyad/lib/hosting/db'
 import { registerGroupSchema, registerGroupUpdateSchema } from '@/bonyad/lib/hosting/validations/reception'
@@ -39,7 +41,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
     return NextResponse.json({ success: false, error: 'در حال حاضر ثبت‌نام فعال نیست' }, { status: 400 })
   }
 
-  const parsed = registerGroupSchema.safeParse(await req.json())
+  const body = await boundedJson(req).catch(fileError)
+  if (body instanceof Response) return body
+  const parsed = registerGroupSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
   }
@@ -90,6 +94,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ten
     }
   } catch (e) {
     await deleteGroupCompletely(tenant.id, event.id, group.id)
+    if (e instanceof InvalidImage || e instanceof StorageUnavailable) return fileError(e)
     const message = e instanceof Error ? e.message.replace(/^NOT_FOUND:\s*/, '') : 'خطا در ثبت‌نام'
     return NextResponse.json({ success: false, error: message }, { status: 500 })
   }
@@ -128,7 +133,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ te
     return NextResponse.json({ success: false, error: 'در حال حاضر ثبت‌نام فعال نیست' }, { status: 400 })
   }
 
-  const parsed = registerGroupUpdateSchema.safeParse(await req.json())
+  const body = await boundedJson(req).catch(fileError)
+  if (body instanceof Response) return body
+  const parsed = registerGroupUpdateSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
   }
@@ -182,6 +189,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ te
 
     return NextResponse.json({ success: true, data: { groupCode: group.code } })
   } catch (e) {
+    if (e instanceof InvalidImage || e instanceof StorageUnavailable) return fileError(e)
     const message = e instanceof Error ? e.message.replace(/^NOT_FOUND:\s*/, '') : 'خطا در بروزرسانی ثبت‌نام'
     return NextResponse.json({ success: false, error: message }, { status: 400 })
   }

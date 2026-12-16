@@ -1,3 +1,5 @@
+import { activeFile, fileError, StorageUnavailable, verifiedBuffer } from '@/lib/storage'
+import { identityBinding } from '@/lib/storage/domain'
 import { NextResponse } from 'next/server'
 import { db, Role } from '@/bonyad/lib/db'
 import { canAccessOrganization, getClubScope, registrationReviewView } from '@/bonyad/lib/clubs/access'
@@ -17,21 +19,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
     if (!scope.levelTwoVerified) throw new GovernanceError('L2_REQUIRED')
     if (!canAccessOrganization(scope, registrationReviewView)) throw new GovernanceError('FORBIDDEN')
     const subject = await db.registrationApplication.findFirst({
-      where: { id: applicationId, organizationId: scope.organizationId, status: 'PENDING' }, select: { userId: true },
+      where: { id: applicationId, organizationId: scope.organizationId, status: 'PENDING' }, select: { userId: true, identityDocumentFileId: true, identityDocumentMime: true },
     })
     if (!subject) throw new Error('APPLICATION_NOT_PENDING')
     if (subject.userId === scope.userId) throw new GovernanceError('SELF_ACTION')
     const approval = parsed.data.status === 'APPROVED'
     const verify = await beginFoundationChange(scope.userId, scope.organizationId, body?.reauthPassword,
       { action: approval ? 'approve' : 'reject', resource: 'registration-review' }, { subjectId: subject.userId })
+    // Verify object integrity before opening the serializable transaction. Pin its ID on re-read.
+    if (approval && subject.identityDocumentFileId) {
+      const file = await activeFile(subject.identityDocumentFileId, identityBinding(subject.userId, scope.organizationId))
+      if (!file || file.mime !== subject.identityDocumentMime || !hasIdentityEvidence(await verifiedBuffer(file), file.mime)) {
+        throw new Error('IDENTITY_DOCUMENT_MISSING')
+      }
+    }
     await db.$transaction(async (transaction) => {
       const actor = await verify(transaction)
       const application = await transaction.registrationApplication.findFirst({
-        where: { id: applicationId, userId: subject.userId, organizationId: actor.organizationId, status: 'PENDING' },
+        where: { id: applicationId, userId: subject.userId, identityDocumentFileId: subject.identityDocumentFileId, organizationId: actor.organizationId, status: 'PENDING' },
         select: { id: true, userId: true, organizationId: true, identityDocument: true, identityDocumentMime: true, wantsItekaf: true, clubs: true },
       })
       if (!application) throw new Error('APPLICATION_NOT_PENDING')
-      if (approval && !hasIdentityEvidence(application.identityDocument, application.identityDocumentMime)) throw new Error('IDENTITY_DOCUMENT_MISSING')
+      if (approval && !subject.identityDocumentFileId && !hasIdentityEvidence(application.identityDocument, application.identityDocumentMime)) throw new Error('IDENTITY_DOCUMENT_MISSING')
       if (approval && application.wantsItekaf && hasItekafClubAccess(application.clubs) && !parsed.data.clubMembershipVerified) {
         throw new Error('ITEKAF_CLUB_UNVERIFIED')
       }
@@ -50,6 +59,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ app
       await auditFoundation(transaction, actor, application.userId, approval ? 'LEVEL_TWO_APPROVE' : 'LEVEL_TWO_REJECT', { applicationId })
     }, { isolationLevel: 'Serializable' })
   } catch (error) {
+    if (error instanceof StorageUnavailable) return fileError(error)
     const denied = governanceResponse(error)
     if (denied) return denied
     if (error instanceof Error && error.message === 'IDENTITY_DOCUMENT_MISSING') {

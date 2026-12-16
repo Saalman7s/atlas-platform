@@ -24,9 +24,9 @@ export async function GET(request: NextRequest) {
 
   const payment = await db.paymentTransaction.findUnique({
     where: { trackId, purpose: 'ITEKAF' },
-    select: { status: true, createdAt: true },
+    select: { status: true, createdAt: true, method: true },
   })
-  if (!payment) return resultUrl(request, 'failed')
+  if (!payment || payment.method !== 'ZIBAL') return resultUrl(request, 'failed')
   if (payment.status === 'PAID') return resultUrl(request, 'success')
 
   try {

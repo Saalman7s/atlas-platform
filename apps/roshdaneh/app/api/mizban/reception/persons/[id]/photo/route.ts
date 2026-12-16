@@ -5,7 +5,9 @@ import { getTenantScope } from '@/lib/tenant-scope'
 import { uploadPhotoSchema } from '@/lib/validations/photo'
 import { getActiveEvent } from '@/lib/services/event-service'
 import { clearPersonPhoto, getPersonForPhotoView, setPersonPhoto } from '@/lib/services/person-service'
-import { readPersonPhoto } from '@/lib/upload'
+import { readPhoto } from '@/lib/storage/photos'
+import { boundedJson } from '@/lib/storage/images'
+import { fileError } from '@/lib/storage'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { user, tenantId } = await getTenantScope()
@@ -15,7 +17,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const { id } = await params
-  const parsed = uploadPhotoSchema.safeParse(await req.json())
+  const body = await boundedJson(req).catch(fileError)
+  if (body instanceof Response) return body
+  const parsed = uploadPhotoSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر' }, { status: 422 })
   }
@@ -27,8 +31,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const person = await setPersonPhoto(tenantId, event.id, id, parsed.data.dataUrl)
     return NextResponse.json({ success: true, data: { photoUrl: person.photoUrl } })
   } catch (e) {
-    const message = e instanceof Error ? e.message.replace(/^NOT_FOUND:\s*/, '') : 'خطا در ثبت عکس'
-    return NextResponse.json({ success: false, error: message }, { status: 400 })
+    if (e instanceof Error && e.message.startsWith('NOT_FOUND:')) return NextResponse.json({ success: false, error: 'فرد یافت نشد' }, { status: 404 })
+    return fileError(e)
   }
 }
 
@@ -47,13 +51,14 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     await clearPersonPhoto(tenantId, event.id, id)
     return NextResponse.json({ success: true, data: { photoUrl: null } })
   } catch (e) {
-    const message = e instanceof Error ? e.message.replace(/^NOT_FOUND:\s*/, '') : 'خطا در حذف عکس'
-    return NextResponse.json({ success: false, error: message }, { status: 400 })
+    if (e instanceof Error && e.message.startsWith('NOT_FOUND:')) return NextResponse.json({ success: false, error: 'فرد یافت نشد' }, { status: 404 })
+    return fileError(e)
   }
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { tenantId } = await getTenantScope()
+  const { user, tenantId } = await getTenantScope()
+  if (!hasModuleAccess(user, Module.RECEPTION)) return NextResponse.json({ success: false, error: 'دسترسی غیرمجاز' }, { status: 403 })
   if (!tenantId) return NextResponse.json({ success: false, error: 'مستأجر مشخص نشده' }, { status: 400 })
 
   const { id } = await params
@@ -62,12 +67,5 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ success: false, error: 'عکس یافت نشد' }, { status: 404 })
   }
 
-  try {
-    const buffer = await readPersonPhoto(person.photoUrl)
-    return new NextResponse(new Uint8Array(buffer), {
-      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' },
-    })
-  } catch {
-    return NextResponse.json({ success: false, error: 'عکس یافت نشد' }, { status: 404 })
-  }
+  return readPhoto('mizban', { id, tenantId, photoUrl: person.photoUrl })
 }

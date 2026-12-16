@@ -8,6 +8,7 @@ import { getItekafManagerScope } from '@/bonyad/lib/itekaf/access'
 import { isLevel2Approved } from '@/bonyad/lib/itekaf/eligibility'
 import { itekafFeeRial } from '@/bonyad/lib/itekaf/pricing'
 import { isZibalConfigured } from '@/bonyad/lib/payment-config'
+import { OCCUPYING_APPLICATION_STATUSES } from '@/bonyad/lib/itekaf/statuses'
 
 const applicationSchema = z.object({
   programId: z.string().min(1),
@@ -35,7 +36,7 @@ export async function GET() {
         id: true, organizationId: true, title: true, description: true, location: true,
         startsAt: true, endsAt: true, registrationOpensAt: true, registrationClosesAt: true, capacity: true, feeAmountRial: true, status: true,
         organization: { select: { name: true } },
-        _count: { select: { applications: { where: { status: { in: ['PENDING', 'APPROVED'] } } } } },
+        _count: { select: { applications: { where: { status: { in: [...OCCUPYING_APPLICATION_STATUSES] } } } } },
       },
     }),
     db.itekafApplication.findMany({ where: { userId: session.user.id }, select: { programId: true, status: true, reviewNote: true, payments: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, amountRial: true, refNumber: true } } } }),
@@ -100,7 +101,7 @@ export async function POST(request: Request) {
       }
       const previous = await tx.itekafApplication.findUnique({ where: { programId_userId: { programId: current.id, userId: session.user.id } }, select: { id: true, status: true } })
       if (previous && previous.status !== 'CANCELLED') throw new Error('ITEKAF_APPLICATION_EXISTS')
-      const count = await tx.itekafApplication.count({ where: { programId: current.id, status: { in: ['PENDING', 'APPROVED'] } } })
+      const count = await tx.itekafApplication.count({ where: { programId: current.id, status: { in: [...OCCUPYING_APPLICATION_STATUSES] } } })
       const status: 'WAITLISTED' | 'PENDING' = current.capacity !== null && count >= current.capacity ? 'WAITLISTED' : 'PENDING'
       const data = { organizationId: current.organizationId, programId: current.id, userId: session.user.id, status, answers: parsed.data.answers, reviewNote: null, reviewedById: null, reviewedAt: null }
       return previous

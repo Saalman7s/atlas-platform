@@ -2,50 +2,35 @@ import { getServerSession } from 'next-auth'
 import { NextResponse } from 'next/server'
 import { authOptions } from '@/bonyad/lib/auth'
 import { db } from '@/bonyad/lib/db'
-
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024
-const MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-
-function matchesMime(buffer: Buffer, mime: string) {
-  if (mime === 'image/jpeg') return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
-  if (mime === 'image/png') return buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
-  return mime === 'image/webp' && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP'
-}
+import { readFormDataWithLimit, RequestBodyTooLargeError } from '@/bonyad/lib/form-data'
+import { fileError, missing, retire, store } from '@/lib/storage'
+import { avatarBinding, readAvatar } from '@/lib/storage/domain'
+import { fileImage, InvalidImage, maxForm } from '@/lib/storage/images'
 
 export async function GET() {
   const session = await getServerSession(authOptions)
   if (!session?.user?.id) return NextResponse.json({ error: 'UNAUTHENTICATED' }, { status: 401 })
-  const user = await db.user.findUnique({
-    where: { id: session.user.id },
-    select: { avatarData: true, avatarMimeType: true },
-  })
-  if (!user?.avatarData || !user.avatarMimeType) return NextResponse.json({ error: 'تصویر پروفایل ثبت نشده است.' }, { status: 404 })
-  return new Response(new Uint8Array(user.avatarData), {
-    headers: {
-      'Content-Type': user.avatarMimeType,
-      'Cache-Control': 'private, no-store, max-age=0',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  })
+  return readAvatar(session.user.id)
 }
 
-export async function PUT(request: Request) {
+async function replace(request?: Request) {
   const session = await getServerSession(authOptions)
-  if (!session?.user?.id) return NextResponse.json({ error: 'برای ادامه وارد حساب شوید.' }, { status: 401 })
-  const form = await request.formData().catch(() => null)
-  const file = form?.get('avatar')
-  if (!(file instanceof File) || file.size === 0 || file.size > MAX_AVATAR_BYTES || !MIME_TYPES.includes(file.type)) {
-    return NextResponse.json({ error: 'تصویر باید JPEG، PNG یا WebP و حداکثر ۵ مگابایت باشد.' }, { status: 422 })
-  }
-  const buffer = Buffer.from(await file.arrayBuffer())
-  if (!matchesMime(buffer, file.type)) return NextResponse.json({ error: 'محتوای فایل با قالب تصویر اعلام‌شده هم‌خوانی ندارد.' }, { status: 422 })
-  await db.user.update({ where: { id: session.user.id }, data: { avatarData: Uint8Array.from(buffer), avatarMimeType: file.type } })
-  return NextResponse.json({ success: true })
+  const id = session?.user?.id
+  if (!id) return NextResponse.json({ error: 'برای ادامه وارد حساب شوید.' }, { status: 401 })
+  const user = await db.user.findFirst({ where: { id, isActive: true }, select: { avatarFileId: true } })
+  if (!user) return missing()
+  const binding = avatarBinding(id)
+  try {
+    const form = request && await readFormDataWithLimit(request, maxForm).catch((error) => {
+      throw new InvalidImage(error instanceof RequestBodyTooLargeError ? 413 : 400)
+    })
+    const file = form ? await store(binding, await fileImage(form.get('avatar'))) : null
+    await db.user.update({ where: { id, isActive: true, avatarFileId: user.avatarFileId },
+      data: { avatarData: null, avatarFileId: file?.id ?? null, avatarMimeType: file?.mime ?? null }, select: { id: true } })
+    await retire(user.avatarFileId, binding)
+    return NextResponse.json({ success: true })
+  } catch (error) { return fileError(error) }
 }
 
-export async function DELETE() {
-  const session = await getServerSession(authOptions)
-  if (!session?.user?.id) return NextResponse.json({ error: 'برای ادامه وارد حساب شوید.' }, { status: 401 })
-  await db.user.update({ where: { id: session.user.id }, data: { avatarData: null, avatarMimeType: null } })
-  return NextResponse.json({ success: true })
-}
+export async function PUT(request: Request) { return replace(request) }
+export async function DELETE() { return replace() }

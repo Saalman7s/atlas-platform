@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { boundedJson, maxLogo } from '@/lib/storage/images'
+import { fileError } from '@/lib/storage'
+import { updateLogo } from '@/lib/storage/domain'
 import { db } from '@/lib/db'
 import { canManageClub, getViewer } from '@/lib/club-access'
 
@@ -107,18 +110,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!viewer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { id } = await params
-  const club = await db.club.findUnique({ where: { id }, select: { id: true, managerId: true } })
+  const club = await db.club.findUnique({ where: { id }, select: { id: true, managerId: true, logoFileId: true } })
   if (!club) return NextResponse.json({ error: 'باشگاه یافت نشد.' }, { status: 404 })
   if (!canManageClub(viewer, club)) return NextResponse.json({ error: 'دسترسی ندارید.' }, { status: 403 })
 
-  const body = await req.json().catch(() => ({}))
+  const body = await boundedJson(req, maxLogo).catch(fileError)
+  if (body instanceof Response) return body
   const data: {
     name?: string
     about?: string | null
     city?: string | null
-    logoUrl?: string | null
-    logoData?: null
-    logoMime?: null
     managerId?: string | null
   } = {}
 
@@ -129,17 +130,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   if ('about' in body) data.about = cleanText(body.about, 1000) || null
   if ('city' in body) data.city = cleanText(body.city, 100) || null
-  if ('logoUrl' in body) {
-    const logo = typeof body.logoUrl === 'string' ? body.logoUrl : ''
-    data.logoUrl = logo ? logo.slice(0, 900_000) : null
-    data.logoData = null
-    data.logoMime = null
-  }
   if ('managerId' in body) {
     return NextResponse.json({ error: 'برای انتقال مدیریت از فهرست اعضای باشگاه استفاده کنید.' }, { status: 422 })
   }
 
-  const updated = await db.club.update({ where: { id }, data })
+  const changeLogo = 'logoUrl' in body && body.logoUrl !== `/api/clubs/${id}/logo`
+  if (changeLogo && body.logoUrl != null && typeof body.logoUrl !== 'string') return NextResponse.json({ error: 'لوگوی نامعتبر' }, { status: 422 })
+  const updated = await (changeLogo
+    ? updateLogo(club, body.logoUrl || null, data)
+    : db.club.update({ where: { id, managerId: club.managerId }, data })).catch(fileError)
+  if (updated instanceof Response) return updated
   return NextResponse.json({
     club: {
       id: updated.id,

@@ -70,7 +70,7 @@ export async function runPaymentReconcile(): Promise<void> {
   try {
     const cutoff = new Date(Date.now() - RECONCILE_MIN_AGE_MS)
     const candidates = await db.paymentTransaction.findMany({
-      where: { status: 'PENDING', trackId: { not: null }, createdAt: { lt: cutoff } },
+      where: { method: 'ZIBAL', status: 'PENDING', trackId: { not: null }, createdAt: { lt: cutoff } },
       select: { trackId: true, createdAt: true },
       take: 200,
     })
