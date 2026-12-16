@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Alert, AlertDescription, Button, Card, CardContent } from '@atlas/ui'
+import { PageHeader } from '@/components/common/page-header'
 import { BarChart3, CalendarDays, ChevronLeft, Download, Loader2 } from 'lucide-react'
 
 type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
@@ -48,7 +49,12 @@ export default function AttendanceReportPage() {
   }
 
   return <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6" dir="rtl">
-    <header className="flex items-center justify-between gap-3"><div className="flex items-center gap-3"><Link href="/dashboard/roshdaneh/attendance" aria-label="بازگشت" className="text-muted-foreground"><ChevronLeft className="size-5" /></Link><div><h1 className="text-xl font-black">کارنامهٔ حضور و غیاب</h1><p className="text-sm text-muted-foreground">بر پایهٔ حضورهای ثبت‌شدهٔ باشگاه‌ها</p></div><BarChart3 className="size-5 text-primary" /></div><Button size="sm" variant="outline" disabled={!filtered.length} onClick={downloadCsv}><Download className="ml-1 size-4" />خروجی CSV</Button></header>
+    <PageHeader
+      title="کارنامهٔ حضور و غیاب"
+      description="بر پایهٔ حضورهای ثبت‌شدهٔ باشگاه‌ها"
+      backHref="/dashboard/roshdaneh/attendance"
+      actions={<Button size="sm" variant="outline" disabled={!filtered.length} onClick={downloadCsv}><Download className="ml-1 size-4" />خروجی CSV</Button>}
+    />
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {loading ? <div className="flex justify-center py-16"><Loader2 className="size-7 animate-spin text-primary" /></div> : <>
       <label className="block max-w-sm space-y-1 text-sm">باشگاه<select value={clubId} onChange={(event) => setClubId(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3"><option value="">همهٔ باشگاه‌ها</option>{clubs.map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>
