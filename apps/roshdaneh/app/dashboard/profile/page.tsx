@@ -54,6 +54,7 @@ export default function ProfilePage() {
   const [username, setUsername] = useState('')
   const [bannerUrl, setBannerUrl] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
+  const [avatarUploading, setAvatarUploading] = useState(false)
   const [visibility, setVisibility] = useState('public')
   const [saving, setSaving] = useState(false)
   const [tab, setTab] = useState<keyof typeof tabs>('posts')
@@ -106,6 +107,26 @@ export default function ProfilePage() {
       setError(e instanceof Error ? e.message : 'ذخیره انجام نشد.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const uploadAvatar = async (file: File) => {
+    setAvatarUploading(true)
+    setError(null)
+    try {
+      const form = new FormData()
+      form.append('avatar', file)
+      const res = await fetch('/api/profile/avatar', { method: 'PUT', body: form })
+      if (!res.ok) throw new Error('آپلود تصویر ناموفق بود.')
+      const profileRes = await fetch('/api/profile')
+      if (profileRes.ok) {
+        const data = await profileRes.json()
+        setUser(data.user)
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'خطا')
+    } finally {
+      setAvatarUploading(false)
     }
   }
 
@@ -163,9 +184,9 @@ export default function ProfilePage() {
         <div className="flex items-end justify-between gap-3">
           <div className="relative">
             <div className="flex h-24 w-24 md:h-28 md:w-28 items-center justify-center rounded-full border-4 border-background bg-gradient-to-br from-emerald-500 to-cyan-500 text-3xl font-bold text-white shadow-lg overflow-hidden">
-              {u.avatarUrl ? (
+              {u.avatarKey || u.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={u.avatarUrl} alt={displayName} className="h-full w-full object-cover" />
+                <img src={u.avatarKey ? '/api/profile/avatar' : (u.avatarUrl ?? '')} alt={displayName} className="h-full w-full object-cover" />
               ) : initial}
             </div>
 
@@ -325,6 +346,14 @@ export default function ProfilePage() {
             <div className="space-y-2">
               <label className="text-sm font-medium">آدرس آواتار (URL)</label>
               <Input value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} placeholder="https://..." dir="ltr" className="text-left" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">آپلود تصویر پروفایل</label>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) void uploadAvatar(file)
+              }} disabled={avatarUploading} />
+              {avatarUploading && <p className="text-xs text-muted-foreground">در حال آپلود...</p>}
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">نمایش کتابخانه</label>
