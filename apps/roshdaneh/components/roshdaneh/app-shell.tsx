@@ -51,6 +51,7 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
   const router = useRouter()
   const cache = useQueryClient()
   const [revision, setRevision] = useState(0)
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
   useEffect(() => {
     if (!userId || hosting || typeof EventSource === 'undefined') return
     const events = new EventSource('/api/governance/access-events')
@@ -131,8 +132,15 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
         <nav aria-label="ناوبری اصلی رشدانه" className="flex-1 space-y-6 overflow-y-auto px-4 py-6">
           {groups.map((group) => (
             <section key={group.title} aria-label={group.title}>
-              <h2 className="mb-2 px-3 text-xs font-bold tracking-wide text-muted-foreground">{group.title}</h2>
-              <ul className="space-y-1">
+              <button
+                type="button"
+                aria-expanded={expandedGroups[group.title] ?? true}
+                onClick={() => setExpandedGroups(current => ({ ...current, [group.title]: !(current[group.title] ?? true) }))}
+                className="mb-2 flex min-h-10 w-full items-center justify-between rounded-lg px-3 text-right text-xs font-bold tracking-wide text-muted-foreground hover:bg-muted"
+              >
+                <span>{group.title}</span><span aria-hidden="true">{(expandedGroups[group.title] ?? true) ? '⌃' : '⌄'}</span>
+              </button>
+              {(expandedGroups[group.title] ?? true) && <ul className="space-y-1">
                 {group.items.map(({ href, label, Icon }) => {
                   const active = activeLink?.href === href
                   return (
@@ -148,7 +156,7 @@ export function RoshdanehAppShell({ children, userId, name = 'حساب من' }: 
                     </li>
                   )
                 })}
-              </ul>
+              </ul>}
             </section>
           ))}
         </nav>
