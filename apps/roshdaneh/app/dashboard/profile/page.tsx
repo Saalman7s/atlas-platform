@@ -22,6 +22,7 @@ interface UserProfile {
   bio: string | null
   avatarUrl: string | null
   avatarKey: string | null
+  avatarMimeType: string | null
   bannerUrl: string | null
   role: string
   membershipKind?: string | null
@@ -189,9 +190,9 @@ export default function ProfilePage() {
         <div className="flex items-end justify-between gap-3">
           <div className="relative">
             <div className="flex h-24 w-24 md:h-28 md:w-28 items-center justify-center rounded-full border-4 border-background bg-gradient-to-br from-emerald-500 to-cyan-500 text-3xl font-bold text-white shadow-lg overflow-hidden">
-              {u.avatarKey || u.avatarUrl ? (
+              {u.avatarMimeType || u.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={u.avatarKey ? '/api/profile/avatar' : (u.avatarUrl ?? '')} alt={displayName} className="h-full w-full object-cover" />
+                <img src={u.avatarMimeType ? '/api/profile/avatar' : (u.avatarUrl ?? '')} alt={displayName} className="h-full w-full object-cover" />
               ) : initial}
             </div>
 

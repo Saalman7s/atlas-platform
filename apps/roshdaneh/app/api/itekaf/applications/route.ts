@@ -6,6 +6,7 @@ import { db } from '@/bonyad/lib/db'
 import { normalizeMobile } from '@/bonyad/lib/registration'
 import { getItekafManagerScope } from '@/bonyad/lib/itekaf/access'
 import { isLevel2Approved } from '@/bonyad/lib/itekaf/eligibility'
+import { getLevel2Identity } from '@/bonyad/lib/itekaf/level2-identity'
 import { itekafFeeRial } from '@/bonyad/lib/itekaf/pricing'
 import { isZibalConfigured } from '@/bonyad/lib/payment-config'
 import { OCCUPYING_APPLICATION_STATUSES } from '@/bonyad/lib/itekaf/statuses'
@@ -44,8 +45,10 @@ export async function GET() {
     getItekafManagerScope(),
   ])
   const now = new Date()
-  const level2Approved = isLevel2Approved(registration)
-  const feeAmountRial = itekafFeeRial(registration?.clubs)
+  const identity = await getLevel2Identity(session.user.id)
+  const level2Approved = identity.approved
+  const effectiveClubs = registration?.clubs?.length ? registration.clubs : identity.clubs
+  const feeAmountRial = itekafFeeRial(effectiveClubs)
   return NextResponse.json({
     gatewayReady: isZibalConfigured(),
     canManage: Boolean(manager),
@@ -55,7 +58,7 @@ export async function GET() {
     programs: programs.map((program) => ({
       ...program,
       feeAmountRial,
-      applicationEligible: level2Approved && registration?.organizationId === program.organizationId,
+      applicationEligible: level2Approved && (registration?.organizationId ?? identity.organizationId) === program.organizationId,
       registrationOpen: program.status === 'OPEN' && now >= program.registrationOpensAt && now <= program.registrationClosesAt,
       registrationClosed: program.status === 'CLOSED' || now > program.registrationClosesAt,
     })),
@@ -77,7 +80,9 @@ export async function POST(request: Request) {
     where: { userId: session.user.id },
     select: membershipSelect,
   })
-  if (!isLevel2Approved(membershipApplication) || membershipApplication?.organizationId !== program.organizationId) {
+  const identity = await getLevel2Identity(session.user.id)
+  const effectiveOrgId = membershipApplication?.organizationId ?? identity.organizationId
+  if (!identity.approved || effectiveOrgId !== program.organizationId) {
     return NextResponse.json({ error: 'برای ثبت‌نام در اعتکاف، ابتدا احراز هویت سطح ۲ شما باید تأیید شود.' }, { status: 403 })
   }
 
@@ -96,7 +101,9 @@ export async function POST(request: Request) {
       const currentMembership = await tx.registrationApplication.findUnique({
         where: { userId: session.user.id }, select: membershipSelect,
       })
-      if (!isLevel2Approved(currentMembership) || currentMembership?.organizationId !== current.organizationId) {
+      const currentIdentity = await getLevel2Identity(session.user.id)
+      const currentOrgId = currentMembership?.organizationId ?? currentIdentity.organizationId
+      if (!currentIdentity.approved || currentOrgId !== current.organizationId) {
         throw new Error('ITEKAF_LEVEL2_REQUIRED')
       }
       const previous = await tx.itekafApplication.findUnique({ where: { programId_userId: { programId: current.id, userId: session.user.id } }, select: { id: true, status: true } })

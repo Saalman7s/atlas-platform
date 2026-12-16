@@ -110,6 +110,12 @@ export default function RegisterLevel2Page() {
     if (kind === 'parent' && children.length === 0) {
       setError('حداقل یک فرزند وارد کنید.'); return
     }
+    if (!joinReason.trim()) {
+      setError('دلیل عضویت الزامی است.'); return
+    }
+    if (kind === 'arkan' && teachingGrades.length === 0) {
+      setError('حداقل یک پایهٔ کلاس انتخاب کنید.'); return
+    }
     setLoading(true)
     setError(null)
     try {

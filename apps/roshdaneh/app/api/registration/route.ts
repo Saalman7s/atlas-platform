@@ -12,9 +12,9 @@ import { readFormDataWithLimit, RequestBodyTooLargeError } from '@/bonyad/lib/fo
 
 const schema = z.object({
   organizationId: z.string().min(1),
-  nationalCode: z.string().trim().optional().transform((value) => normalizeIranianDigits(value || '')).refine((value) => !value || isValidIranianNationalCode(value), 'کد ملی واردشده معتبر نیست.'),
-  birthDate: z.string().optional().or(z.literal('')),
-  gender: z.enum(['WOMAN', 'MAN', 'PREFER_NOT_TO_SAY']),
+  nationalCode: z.string().trim().transform((value) => normalizeIranianDigits(value)).refine((value) => isValidIranianNationalCode(value), 'کد ملی واردشده معتبر نیست.'),
+  birthDate: z.string().min(1, 'تاریخ تولد الزامی است.'),
+  gender: z.enum(['WOMAN', 'MAN']),
   membershipKind: z.enum(['TRAINEE', 'PARENT', 'ARKAN', 'BASIJ', 'PRAYER', 'PERSONAL']),
   clubs: z.array(z.enum(['harakat', 'javanaha', 'basij_sisters'])).max(3),
   membershipReason: z.string().trim().min(15).max(1000),

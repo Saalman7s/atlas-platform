@@ -50,10 +50,12 @@ export async function GET() {
     })
     if (!user) return NextResponse.json({ user: null }, { status: 404 })
     let organizationalProfile: { membershipKind: string | null; organizationName: string | null; organizationRole: string | null; registrationStatus: string | null; reviewNote: string | null } = { membershipKind: null, organizationName: null, organizationRole: null, registrationStatus: null, reviewNote: null }
+    let bonyadUser: any = null
     try {
-      const bonyadUser = await bonyadDb.user.findFirst({
+      bonyadUser = await bonyadDb.user.findFirst({
         where: { id: user.id },
         select: {
+          avatarMimeType: true,
           registrationApplication: { select: {
             organizationId: true, membershipKind: true, status: true, reviewNote: true,
             organization: { select: { name: true } },
@@ -76,7 +78,7 @@ export async function GET() {
       replies: comments.map(({ id, createdAt, body, post }) => ({ id, createdAt, body, title: post.book.title })),
       likes: likes.map(({ createdAt, post }) => ({ id: post.id, createdAt, body: post.body, title: post.book.title })),
     }
-    return NextResponse.json({ user: { ...profile, ...organizationalProfile, activity, summary: await growthSummary(user.id) } }, {
+    return NextResponse.json({ user: { ...profile, ...organizationalProfile, avatarMimeType: bonyadUser?.avatarMimeType || null, activity, summary: await growthSummary(user.id) } }, {
       headers: { 'Cache-Control': 'private, no-store' },
     })
   } catch (e) {

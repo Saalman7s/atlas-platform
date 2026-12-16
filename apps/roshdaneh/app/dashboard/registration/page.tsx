@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { FormEvent, useEffect, useState } from 'react'
-import { Alert, AlertDescription, Button, Card, CardContent, CardHeader, CardTitle } from '@atlas/ui'
+import { Alert, AlertDescription, Button, Card, CardContent, CardHeader, CardTitle, JalaliDatePicker } from '@atlas/ui'
 
 type Organization = { id: string; name: string }
 type Application = {
@@ -22,6 +22,7 @@ export default function RegistrationPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [wantsItekaf, setWantsItekaf] = useState(false)
+  const [birthDate, setBirthDate] = useState(application?.birthDate?.slice(0, 10) || '')
 
   useEffect(() => {
     fetch('/api/registration').then(async (response) => {
@@ -32,6 +33,7 @@ export default function RegistrationPage() {
       const itekafIntent = new URLSearchParams(window.location.search).get('intent') === 'itekaf'
       setPreferredOrganizationId(body.organizations.find((organization: Organization) => organization.name.includes('حرکت'))?.id || '')
       setWantsItekaf(Boolean(body.application?.wantsItekaf || itekafIntent))
+      if (body.application?.birthDate) setBirthDate(body.application.birthDate.slice(0, 10))
     }).catch((cause) => setError(cause instanceof Error ? cause.message : 'بارگذاری اطلاعات انجام نشد.')).finally(() => setLoading(false))
   }, [])
 
@@ -40,6 +42,8 @@ export default function RegistrationPage() {
     const form = new FormData(event.currentTarget)
     const file = form.get('identityDocument')
     if (file instanceof File && file.size > 5 * 1024 * 1024) { setSaving(false); return setError('حجم تصویر مدرک نباید بیشتر از ۵ مگابایت باشد.') }
+    if (!form.get('nationalCode')?.toString().trim()) { setSaving(false); return setError('کد ملی الزامی است.') }
+    if (!birthDate) { setSaving(false); return setError('تاریخ تولد الزامی است.') }
     const response = await fetch('/api/registration', { method: 'POST', body: form })
     const body = await response.json().catch(() => ({}))
     setSaving(false)
@@ -66,9 +70,9 @@ export default function RegistrationPage() {
       <form onSubmit={submit} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="space-y-1.5 text-sm">مجموعهٔ مورد درخواست<select name="organizationId" required defaultValue={application?.organizationId || preferredOrganizationId} className="h-10 w-full rounded-md border bg-background px-3"><option value="" disabled>انتخاب کنید</option>{organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>
-          <label className="space-y-1.5 text-sm">کد ملی (اختیاری)<input name="nationalCode" inputMode="numeric" maxLength={10} defaultValue={application?.nationalCode || ''} className="h-10 w-full rounded-md border bg-background px-3" /></label>
-          <label className="space-y-1.5 text-sm">تاریخ تولد (اختیاری)<input name="birthDate" type="date" defaultValue={application?.birthDate?.slice(0, 10) || ''} className="h-10 w-full rounded-md border bg-background px-3" /></label>
-          <label className="space-y-1.5 text-sm">جنسیت<select name="gender" defaultValue={application?.gender || 'PREFER_NOT_TO_SAY'} className="h-10 w-full rounded-md border bg-background px-3"><option value="PREFER_NOT_TO_SAY">ترجیح می‌دهم نگویم</option><option value="WOMAN">خانم</option><option value="MAN">آقا</option></select></label>
+          <label className="space-y-1.5 text-sm">کد ملی<input name="nationalCode" inputMode="numeric" maxLength={10} required defaultValue={application?.nationalCode || ''} className="h-10 w-full rounded-md border bg-background px-3" /></label>
+          <label className="space-y-1.5 text-sm">تاریخ تولد<JalaliDatePicker value={birthDate} onChange={setBirthDate} placeholder="انتخاب تاریخ تولد" /><input type="hidden" name="birthDate" value={birthDate} /></label>
+          <label className="space-y-1.5 text-sm">جنسیت<select name="gender" required defaultValue={application?.gender === 'PREFER_NOT_TO_SAY' ? 'MAN' : (application?.gender || 'MAN')} className="h-10 w-full rounded-md border bg-background px-3"><option value="MAN">آقا</option><option value="WOMAN">خانم</option></select></label>
           <label className="space-y-1.5 text-sm">جایگاه شما در بنیاد<select name="membershipKind" defaultValue={application?.membershipKind || 'PERSONAL'} className="h-10 w-full rounded-md border bg-background px-3"><option value="TRAINEE">متربی</option><option value="PARENT">والدین</option><option value="ARKAN">ارکان</option><option value="BASIJ">بسیج</option><option value="PRAYER">نمازگزار</option><option value="PERSONAL">کاربر شخصی</option></select></label>
         </div>
         <label className="block space-y-1.5 text-sm">دلیل درخواست و توضیح ارتباط شما<textarea name="membershipReason" minLength={15} maxLength={1000} rows={4} required defaultValue={application?.membershipReason || ''} className="w-full rounded-md border bg-background p-3" placeholder="کوتاه توضیح دهید چرا درخواست عضویت دارید." /></label>

@@ -4,6 +4,7 @@ import { authOptions } from '@/bonyad/lib/auth'
 import { db } from '@/bonyad/lib/db'
 import { itekafFeeRial } from '@/bonyad/lib/itekaf/pricing'
 import { startPayment } from '@/bonyad/lib/payments/service'
+import { getLevel2Identity } from '@/bonyad/lib/itekaf/level2-identity'
 import { isZibalConfigured } from '@/bonyad/lib/payment-config'
 
 export const runtime = 'nodejs'
@@ -45,10 +46,12 @@ export async function POST(request: Request) {
   })
   if (!application) return NextResponse.json({ error: 'پرداخت پس از پذیرش درخواست اعتکاف در دسترس است.' }, { status: 403 })
   if (application.program.startsAt <= new Date()) return NextResponse.json({ error: 'پس از شروع برنامه امکان پرداخت وجود ندارد.' }, { status: 409 })
-  if (application.user.registrationApplication?.status !== 'APPROVED') {
+  const level2 = await getLevel2Identity(application.userId)
+  if (!level2.approved) {
     return NextResponse.json({ error: 'احراز هویت سطح ۲ شما تأیید نشده است؛ پرداخت ممکن نیست.' }, { status: 403 })
   }
-  const feeAmountRial = itekafFeeRial(application.user.registrationApplication.clubs)
+  const clubsForFee = application.user.registrationApplication?.clubs?.length ? application.user.registrationApplication.clubs : level2.clubs
+  const feeAmountRial = itekafFeeRial(clubsForFee)
 
   const result = await startPayment({
     organizationId: application.organizationId,
