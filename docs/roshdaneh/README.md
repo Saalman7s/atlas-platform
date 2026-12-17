@@ -25,6 +25,7 @@ compose در `/opt/atlas/bonyad-roshd`، کانتینر `atlas-bonyad-roshd-prod
 | [`FOLLOW_UPS.md`](./FOLLOW_UPS.md) | فهرست کارهای باقی‌مانده و اولویت‌بندی |
 | [`registration/PLAN.md`](./registration/PLAN.md) | طرح ثبت‌نام، OTP بله، تکمیل اطلاعات و اعتکاف |
 | [`registration/CARD_TO_CARD_PAYMENT_PLAN.md`](./registration/CARD_TO_CARD_PAYMENT_PLAN.md) | طرح پرداخت کارت‌به‌کارت اعتکاف: کارت‌های فعال، بارگذاری فیش، وضعیت «بررسی واریزی» و تأیید مدیر |
+| [طرح انتقال میزبان](MIZBAN_PORTING_PLAN.md) | نسخهٔ نهایی ۱٫۰ با ۱۳ تصمیم مصوب و شرط تکمیل Q8 پیش از پایلوت، همراه [دفتر API و نگاشت](MIZBAN_PORTING_INVENTORY.md) |
 | [`features/hosting-port.md`](./features/hosting-port.md) | انتقال ماژول میزبان از Mizban به رشدانه و وضعیت کارت‌های اولیه |
 
 ## نکته‌های ثابت

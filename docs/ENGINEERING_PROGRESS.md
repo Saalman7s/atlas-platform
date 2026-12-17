@@ -345,3 +345,10 @@
 ## 2026-12-17 — Messaging access enforcement
 
 Covered personal realtime token routing, recipient selection and pending push authorization after tab revocation. Five tests passed across messaging integration and tab routing in 9.05 seconds on local isolated databases. No external delivery. Next verify device push and service deployment separately. Codex usage and Jev cost unknown.
+
+## ۱۷ دسامبر ۲۰۲۶ • نهایی‌سازی طرح میزبان، P0
+
+- سلمان گزینهٔ الف هر ۱۳ پرسش را تأیید کرد. [طرح نهایی ۱٫۰](roshdaneh/MIZBAN_PORTING_PLAN.md) و [دفتر تطبیق و برگهٔ پایلوت](roshdaneh/MIZBAN_PORTING_INVENTORY.md) روی شاخهٔ `feat/roshdaneh-mizban-plan` هستند. فقط مقادیر نامشخص Q8 تا پیش از پایلوت باز می‌مانند.
+- بررسی ایستا شامل سه درخت API، ۱۹ مدل، صفحات، سرویس‌ها، وضعیت مجوز، تردد و تحویل امانت است. در توسعه فقط کاتالوگ بانک و شمارش تجمیعی خوانده شد. کنترل مسیرها، پیوندها، ۱۰ فاز، ۱۲ سناریو و ۱۳ تصمیم انجام شد. ملاک تطبیق دو سند در مقصدها SHA-256 و پین یکسان هسته است.
+- مرور اسناد بین سه بازبین ابری تقسیم شد. معماری و ارزیابی نهایی نزد Codex ماند. از Jev استفاده نشد. هزینه، توکن، صرفه‌جویی و زمان خالص نامعلوم‌اند.
+- شروع توسعه مجوز جدا می‌خواهد. کد، هسته، زیرساخت و داده‌های عملیاتی تغییر نکردند.
