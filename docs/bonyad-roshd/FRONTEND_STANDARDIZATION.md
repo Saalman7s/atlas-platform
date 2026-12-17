@@ -3,12 +3,12 @@
 Status: initial stage.
 
 ## Shared components
-Location: `apps/bonyad-roshd/components/common/`
+Source: `packages/core/ui/components/common/` (imported via `@atlas/ui`).
 
 - `page-header.tsx` — PageHeader: title, description, back link, actions.
 - `section-card.tsx` — SectionCard: Card wrapper with title, description, action slot.
 - `loading-state.tsx` — LoadingState: skeleton lines.
-- `empty-state.tsx` — EmptyState: icon, title, description, action.
+- `empty-state.tsx` — EmptyState: icon, title, description, action (also available in shared package).
 
 ## Conventions
 - Use `@atlas/ui` primitives (Card, Button, etc.) for all new pages.

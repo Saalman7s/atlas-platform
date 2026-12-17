@@ -56,7 +56,7 @@ function HostingNavigation({ onNavigate }: { onNavigate?: () => void }) {
     : canManageMemberships
       ? (ownMembership?.role === 'platform-admin' ? 'SUPER_ADMIN' : 'ADMIN')
       : 'OPERATOR'
-  const modules: string[] = []
+  const modules = (ownMembership as { modules?: string[] })?.modules ?? []
   const isAdmin = canManageMemberships
   const canSee = (item: HostingNavItem) => {
     if (item.roles?.includes(role)) return true

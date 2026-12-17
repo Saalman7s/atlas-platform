@@ -1,6 +1,5 @@
 import { branding } from '@/config/branding'
-import { PageHeader } from '@/components/common/page-header'
-import { SectionCard } from '@/components/common/section-card'
+import { PageHeader, SectionCard } from '@atlas/ui'
 
 export default function DashboardPage() {
   return (
