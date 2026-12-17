@@ -399,3 +399,8 @@ Postgres (roshdaneh_db + bonyad_roshd_db) ◄───────────�
    (`explore:<orgId>` و `post:<postId>`).
 4. **اعلان پیام:** پوش فقط برای DM، اشاره‌ها و کانال رسمی؛ گروه‌های باشگاه اعلان
    درون‌برنامه‌ای می‌گیرند.
+
+### GitHub sync checkpoint — 2026-12-17
+
+- Messaging fallback and reconnect behavior verified against current source.
+- Remaining staging-only gates are Centrifugo, HTTPS push, off-host recovery, and browser acceptance.
