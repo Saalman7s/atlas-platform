@@ -1,6 +1,6 @@
 import { getServerSession } from 'next-auth'
 import { db as foundation } from '@/bonyad/lib/db'
-import { getClubScope, type ClubScope } from '@/bonyad/lib/clubs/access'
+import { canAccessClub, canAccessOrganization, getClubScope, messagingManage, messagingView, type ClubScope } from '@/bonyad/lib/clubs/access'
 import { authOptions } from '@/lib/auth'
 import { db, type Conversation, type ConversationMember, type Prisma } from '@/lib/db'
 import { activeSocialAccountIds } from '@/lib/governance/social-accounts'
@@ -18,6 +18,7 @@ export async function actor() {
 export async function organization(userId: string) {
   const scope = await getClubScope()
   if (!scope || scope.userId !== userId) throw new ChatError(403)
+  if (!canAccessOrganization(scope, messagingView)) throw new ChatError(403)
   return scope
 }
 
@@ -85,6 +86,7 @@ export async function access(tx: Prisma.TransactionClient, id: string, userId: s
       throw error
     })
     if (current.organizationId !== room.organizationId) throw new ChatError(404)
+    if (!canAccessOrganization(current, messagingView)) throw new ChatError(404)
     identity = (await identities(current.organizationId, [userId], tx)).get(userId)
   }
   if (!eligible(room, seat, identity)) throw new ChatError(404)
@@ -101,6 +103,8 @@ export async function management(userId: string) {
   const me = (await identities(scope.organizationId, [userId])).get(userId)
   if (!me || !scope.levelTwoVerified) throw new ChatError(403)
   const clubs = [...me.clubs].filter(([, c]) => c.manager).map(([id, c]) => ({ id, name: c.name }))
-  if (!clubs.length && !me.admin) throw new ChatError(403)
+  const canManageOrganization = me.admin && canAccessOrganization(scope, messagingManage)
+  const canManageClub = clubs.some(({ id }) => canAccessClub(scope, id, messagingManage))
+  if (!canManageOrganization && !canManageClub) throw new ChatError(403)
   return { org: scope.organizationId, admin: me.admin, clubs, me }
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getItekafManagerScope } from '@/bonyad/lib/itekaf/access'
+import { paymentManage } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { cardAccountUpdateSchema } from '@/bonyad/lib/payments/card-accounts'
 
@@ -8,7 +9,7 @@ export const runtime = 'nodejs'
 type Context = { params: Promise<{ id: string }> }
 
 export async function PATCH(request: Request, context: Context) {
-  const manager = await getItekafManagerScope()
+  const manager = await getItekafManagerScope(paymentManage)
   if (!manager) return NextResponse.json({ error: 'دسترسی مدیر مجموعه لازم است.' }, { status: 403 })
   const { id } = await context.params
   const parsed = cardAccountUpdateSchema.safeParse(await request.json().catch(() => null))
@@ -31,7 +32,7 @@ export async function PATCH(request: Request, context: Context) {
 }
 
 export async function DELETE(_request: Request, context: Context) {
-  const manager = await getItekafManagerScope()
+  const manager = await getItekafManagerScope(paymentManage)
   if (!manager) return NextResponse.json({ error: 'دسترسی مدیر مجموعه لازم است.' }, { status: 403 })
   const { id } = await context.params
   const deleted = await db.cardToCardAccount.deleteMany({ where: { id, organizationId: manager.organizationId } })

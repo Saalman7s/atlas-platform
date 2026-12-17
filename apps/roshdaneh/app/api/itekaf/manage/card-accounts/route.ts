@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server'
 import { getItekafManagerScope } from '@/bonyad/lib/itekaf/access'
+import { paymentManage } from '@/bonyad/lib/clubs/access'
 import { db } from '@/bonyad/lib/db'
 import { cardAccountCreateSchema } from '@/bonyad/lib/payments/card-accounts'
 
 export const runtime = 'nodejs'
 
 export async function GET() {
-  const manager = await getItekafManagerScope()
+  const manager = await getItekafManagerScope(paymentManage)
   if (!manager) return NextResponse.json({ error: 'دسترسی مدیر مجموعه لازم است.' }, { status: 403 })
   const cards = await db.cardToCardAccount.findMany({
     where: { organizationId: manager.organizationId },
@@ -17,7 +18,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const manager = await getItekafManagerScope()
+  const manager = await getItekafManagerScope(paymentManage)
   if (!manager) return NextResponse.json({ error: 'دسترسی مدیر مجموعه لازم است.' }, { status: 403 })
   const parsed = cardAccountCreateSchema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || 'اطلاعات کارت معتبر نیست.' }, { status: 422 })

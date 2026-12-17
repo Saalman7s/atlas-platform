@@ -1,0 +1,21 @@
+services:
+  centrifugo-staging:
+    image: centrifugo/centrifugo:v6.10.6
+    profiles: [messaging-staging]
+    command: centrifugo -c /etc/centrifugo/config.json
+    ports:
+      - "127.0.0.1:8800:8000"
+      - "127.0.0.1:8801:8001"
+    volumes:
+      - ./docs/roshdaneh/messaging/centrifugo.staging.json:/etc/centrifugo/config.json:ro
+    environment:
+      CENTRIFUGO_TOKEN_HMAC_SECRET_KEY: ${CENTRIFUGO_TOKEN_SECRET:?set a staging-only token secret}
+      CENTRIFUGO_API_KEY: ${CENTRIFUGO_API_KEY:?set a staging-only API key}
+      CENTRIFUGO_ALLOWED_ORIGINS: ${CENTRIFUGO_ALLOWED_ORIGINS:?set the staging HTTPS origin}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8001/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    restart: unless-stopped
+

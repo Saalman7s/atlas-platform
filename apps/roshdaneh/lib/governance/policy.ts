@@ -1,10 +1,10 @@
-export type Action = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'reject' | 'assign' | 'manage' | 'export' | 'delegate' | 'audit'
+export type Action = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'reject' | 'inspect' | 'export' | 'manage' | 'assign' | 'grant' | 'revoke' | 'delegate' | 'audit'
 export type Resource = 'organization' | 'club-directory' | 'club' | 'subdivision' | 'subdivision-roster' | 'club-membership'
   | 'club-member-role' | 'club-owner-role' | 'attendance-list' | 'attendance' | 'attendance-excuse' | 'attendance-audit'
   | 'attendance-job' | 'attendance-retention' | 'attendance-backup' | 'attendance-notification' | 'registration-document'
   | 'guardian-attendance' | 'guardian-summary' | 'guardian-schedule' | 'guardian-report'
   | 'guardian-announcement' | 'guardian-notification' | 'guardian-links' | 'personal-attendance' | 'profile' | 'report' | 'program' | 'social-club' | 'social-club-roster'
-  | 'registration-review' | 'organization-privilege' | 'social-administration' | 'notification-delivery' | 'personal-activity' | 'activity-catalog' | 'club-activity'
+  | 'registration-review' | 'payment' | 'financial-management' | 'file-storage' | 'messaging' | 'organization-privilege' | 'social-administration' | 'notification-delivery' | 'personal-activity' | 'activity-catalog' | 'club-activity'
 
 export type ScopeSegment = {
   kind: 'organization' | 'club' | 'department' | 'team' | 'group' | 'member' | 'attendance-list' | 'report' | 'program' | 'social-club' | 'subdivision'

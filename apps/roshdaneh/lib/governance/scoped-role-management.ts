@@ -23,7 +23,7 @@ export const scopedChange = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('revoke'), id, reauthPassword: confirm }),
   z.strictObject({ action: z.literal('assign'), userId: id, roleId: id.optional(), positionId: id.optional(),
     clubId: id.optional(), subdivisionId: id.optional(), delegatedFromId: id.optional(),
-    startsAt: date.optional(), expiresAt: date.optional(), reauthPassword: confirm,
+    startsAt: date.optional(), expiresAt: date, reauthPassword: confirm,
   }).refine((input) => Boolean(input.roleId) !== Boolean(input.positionId)
     && (!input.subdivisionId || Boolean(input.clubId)) && (!input.delegatedFromId || Boolean(input.roleId))),
 ])
@@ -114,8 +114,8 @@ async function assign(tx: Prisma.TransactionClient, actor: ClubScope, input: Ass
   if (!admins && !delegatedFromId) throw new GovernanceError('FORBIDDEN')
   const now = new Date()
   const startsAt = input.startsAt ?? now
-  const expiresAt = input.expiresAt ?? null
-  if (!Number.isFinite(startsAt.getTime()) || expiresAt && (!Number.isFinite(expiresAt.getTime()) || expiresAt <= startsAt || expiresAt <= now)) {
+  let expiresAt = input.expiresAt
+  if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(expiresAt.getTime()) || expiresAt <= startsAt || expiresAt <= now) {
     throw new GovernanceError('INVALID_SCOPE_WINDOW')
   }
   const [resolve, role, position, source] = await Promise.all([
@@ -127,6 +127,13 @@ async function assign(tx: Prisma.TransactionClient, actor: ClubScope, input: Ass
     delegatedFromId ? getDelegationSource(tx, organizationId, actor.userId, delegatedFromId, now) : undefined,
   ])
   if (source && !source.length) throw new GovernanceError('FORBIDDEN')
+  if (source) {
+    const sourceExpiry = source.reduce((latest, grant) => {
+      const expiry = grant.expiresAt?.getTime() ?? Infinity
+      return Math.min(latest, expiry)
+    }, Infinity)
+    if (Number.isFinite(sourceExpiry) && expiresAt.getTime() > sourceExpiry) expiresAt = new Date(sourceExpiry)
+  }
   const targetScope = resolve(input)
   if ((!role && !position) || !targetScope) throw new GovernanceError('SCOPE_NOT_FOUND')
   if (role) {
@@ -199,7 +206,8 @@ export async function changeScopedGovernance(initial: ClubScope, input: Change) 
         const replacement = await assign(tx, actor, {
           action: 'assign', userId: previous.userId, roleId: input.roleId, clubId: previous.clubId ?? undefined,
           subdivisionId: previous.subdivisionId ?? undefined, startsAt: previous.startsAt > now ? previous.startsAt : undefined,
-          expiresAt: previous.expiresAt ?? undefined,
+          // Replacing a legacy unbounded assignment starts a bounded assignment.
+          expiresAt: previous.expiresAt ?? new Date(now.getTime() + 24 * 60 * 60 * 1000),
         }, admins)
         await auditFoundation(tx, actor, previous.userId, 'SCOPED_ASSIGNMENT_REPLACE', {
           id: input.id, replacementId: replacement.id, previousRole: previous.roleId, roleId: input.roleId,

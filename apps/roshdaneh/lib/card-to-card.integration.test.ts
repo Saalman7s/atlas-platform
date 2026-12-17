@@ -8,6 +8,7 @@ import { finalizePaymentTransaction } from '@/bonyad/lib/payments/finalize'
 import { normalizeCardNumber, normalizeIban, formatCardNumber } from '@/bonyad/lib/payments/card-accounts'
 import { activeFile } from '@/lib/storage'
 import { receiptBinding } from '@/lib/storage/domain'
+import { seedLevelTwo } from './governance/fixtures.test-helper'
 
 vi.mock('next-auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next-auth')>()
@@ -36,6 +37,7 @@ async function createFixture() {
   const otherUser = await db.user.create({ data: { name: 'عضو دیگر', email: `other-${key}@example.com`, password: '!', organizationId: otherOrg.id } })
   const manager = await db.user.create({ data: { name: 'مدیر مجموعه', email: `manager-${key}@example.com`, password: '!', organizationId: org.id } })
   await db.organizationMembership.create({ data: { userId: manager.id, organizationId: org.id, role: 'ADMIN', active: true } })
+  await seedLevelTwo(manager.id, org.id)
   const now = new Date()
   const program = await db.itekafProgram.create({
     data: {

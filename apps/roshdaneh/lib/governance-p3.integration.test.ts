@@ -44,7 +44,10 @@ function signIn(id: string) {
 }
 
 function mutate(data: Record<string, unknown>, reauthPassword: string | null = governanceTestPassword) {
-  return change(new Request(route, { method: 'POST', body: JSON.stringify({ ...data, reauthPassword: reauthPassword ?? undefined }) }))
+  const bounded = data.action === 'assign' && data.expiresAt === undefined && data.delegatedFromId === undefined
+    ? { expiresAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString() }
+    : {}
+  return change(new Request(route, { method: 'POST', body: JSON.stringify({ ...data, ...bounded, reauthPassword: reauthPassword ?? undefined }) }))
 }
 
 async function saved(data: Record<string, unknown>): Promise<{ id: string }> {
@@ -167,7 +170,7 @@ it('limits delegation to its recorded role, live scope and interval', async () =
   const parent = await saved({ action: 'assign', roleId: delegationRole, userId: coach, clubId, expiresAt })
   signIn(coach)
   const input = { action: 'assign', roleId: recipientRole, userId: childCoach, delegatedFromId: parent.id }
-  expect((await mutate({ ...input, clubId })).status).toBe(403)
+  expect((await mutate({ ...input, clubId })).status).toBe(422)
   expect((await mutate({ ...input, clubId: peerClub, expiresAt })).status).toBe(403)
   expect((await mutate({ ...input, clubId, expiresAt, roleId: delegationRole })).status).toBe(403)
   const child = await saved({ ...input, clubId, expiresAt })
@@ -239,7 +242,7 @@ it('lists one-hop recipient choices and atomically replaces a scoped assignment'
   const choices = assigned.recipients.map((item: { id: string }) => item.id)
   expect(choices).toContain(plain.id)
   expect(choices).not.toContain(donor.id)
-  const delegated = await saved({ action: 'assign', roleId: plain.id, userId: peer, clubId, delegatedFromId: source.id })
+  const delegated = await saved({ action: 'assign', roleId: plain.id, userId: peer, clubId, delegatedFromId: source.id, expiresAt: source.expiresAt })
   signIn(admin)
   const changed = await saved({ action: 'replaceRole', id: source.id, roleId: plain.id })
   const next = await db.governanceAssignment.findUniqueOrThrow({ where: { id: changed.id } })

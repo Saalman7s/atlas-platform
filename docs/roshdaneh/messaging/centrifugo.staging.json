@@ -1,0 +1,14 @@
+{
+  "http_server": { "port": "8000", "internal_port": "8001" },
+  "token_hmac_secret_key": "$CENTRIFUGO_TOKEN_SECRET",
+  "api_key": "$CENTRIFUGO_API_KEY",
+  "client": {
+    "allowed_origins": ["https://staging.example.invalid"],
+    "subscription_token": { "enabled": true },
+    "disallow_anonymous_connection_tokens": true,
+    "channel_limit": 110
+  },
+  "channel": { "namespaces": [{ "name": "user" }, { "name": "explore" }] },
+  "health": { "enabled": true },
+  "prometheus": { "enabled": true }
+}

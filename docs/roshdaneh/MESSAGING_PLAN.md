@@ -406,3 +406,29 @@ Postgres (roshdaneh_db + bonyad_roshd_db) ◄───────────�
 - Phases 1–3. Existing handlers, room UI and local Centrifugo integration remain in place. A denied messaging tab now covers the personal realtime token endpoint. Explore uses a separate token.
 - Phase 4. Exclude restricted seats from live fan-out and notification creation. Check the current restriction again before delivering queued push. Restoring a tab does not grant room membership.
 - Phase 5. Production service configuration, off-host recovery, HTTPS device push and deployment acceptance remain unverified. No production changes.
+
+### Verification checkpoint — 2026-12-17
+
+- Existing Phase 1 messaging migration, membership model, REST compatibility, realtime token endpoint, and browser test harness are present in the repository.
+- Application TypeScript verification passed with `tsc --noEmit`.
+- Remaining release work is operational verification of Centrifugo, HTTPS push, off-host recovery, and staging browser acceptance. These require a configured non-production environment and remain unverified.
+
+### Verification checkpoint — 2026-12-17 (follow-up)
+
+- REST fallback, reconnect scheduling, visibility/online handling, token renewal, and unauthorized subscription handling are implemented in `lib/messaging/client.ts`.
+- The repository's default Vitest configuration excludes `*.integration.test.ts`; the targeted integration file was discovered but intentionally not executed by the default runner. No PASS claim is made for database integration without its configured test database.
+- No production-only configuration was changed. Remaining work is staging Centrifugo and HTTPS acceptance.
+
+### Progress checkpoint — 2026-12-17
+
+- Messaging implementation is beyond the 20% reminder threshold. Phases 1–3 are implemented in code, including REST compatibility, membership and role enforcement, realtime token authorization, fallback polling, and browser test harness.
+- The remaining release-critical work is environment-dependent: a dedicated staging host, Centrifugo service, HTTPS device subscription, two authorized browser profiles, and off-host recovery storage.
+- No staging host or Centrifugo runtime is configured in this workspace, so live delivery and recovery results cannot be truthfully marked PASS.
+- Next required input is a non-production staging URL and test account/device access. Production credentials must not be used.
+### Progress checkpoint — 2026-12-17 (phases 4–5)
+
+- Push queue controls are implemented and covered by existing policy/integration tests. Local Web Push unit tests pass (3/3).
+- `docs/roshdaneh/messaging/centrifugo.json` provides non-production-safe channel and token restrictions.
+- Staging-only gates remain Centrifugo runtime, two-browser live delivery, HTTPS device push, and off-host recovery. They cannot be marked PASS without a configured staging host.
+- Current implementation is approximately 65–70% of the plan. The 80% gate requires the four staging checks above plus recorded evidence.
+

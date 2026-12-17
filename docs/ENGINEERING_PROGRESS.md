@@ -345,3 +345,62 @@
 ## 2026-12-17 — Messaging access enforcement
 
 Covered personal realtime token routing, recipient selection and pending push authorization after tab revocation. Five tests passed across messaging integration and tab routing in 9.05 seconds on local isolated databases. No external delivery. Next verify device push and service deployment separately. Codex usage and Jev cost unknown.
+
+## 2026-12-17 — Dynamic access control plan
+
+- بررسی `AGENTS.md`، چهار طرح مرجع، schema بنیاد و هستهٔ governance انجام شد. مدل فعلی `GovernanceRole`، `GovernanceRule`، `GovernancePosition` و `GovernanceAssignment` به‌عنوان پایهٔ معماری حفظ شد.
+- `docs/roshdaneh/ACCESS_CONTROL_PLAN.md` با تصمیم‌های تأییدشدهٔ محصول تدوین شد: Super Admin سازمان‌محدود، Level 2 برای همهٔ عملیات مدیریتی، Position بدون مجوز ضمنی، deny precedence، تفویض محدود، expiry اجباری، GuardianLink مستقل، مالی field-level، Inspector با اصلاح محدود، preview بدون impersonation و invalidation مشترک.
+- این مرحله فقط طراحی و مستندسازی است. پیاده‌سازی، migration و تغییر production آغاز نشده است. تصمیم‌های غیرمسدودکنندهٔ باقی‌مانده شامل سقف زمانی assignment، retention ممیزی و SLA لغو مجوز است.
+
+## 2026-12-17 — Access control implementation phase 1
+
+- کاتالوگ مرکزی resource/action در `apps/roshdaneh/lib/governance/catalog.ts` اضافه شد و ایجاد Ruleهای قابل تنظیم به آن متصل شد.
+- endpointهای `GET /api/governance/catalog` و `GET /api/governance/effective` برای پنل مدیریتی و نمایش مجوز مؤثر، scope، انقضا و نسخهٔ policy اضافه شدند.
+- assignmentهای مدیریتی جدید از مسیر governance بدون `expiresAt` پذیرفته نمی‌شوند؛ جایگزینی assignmentهای legacy بدون انقضا با بازهٔ محدود انجام می‌شود.
+- TypeScript، ESLint هدفمند و تست‌های pure کاتالوگ/policy PASS شدند. آزمون integration دیتابیس به‌دلیل نبود متغیرهای دیتابیس تست اجرا نشد.
+
+## 2026-12-17 — Access control phase two
+
+- دسترسی مدیریتی اعتکاف از fallback به اولین سازمان فعال حذف شد و اکنون عضویت فعال همان سازمان، Level 2 و مجوز `payment.manage` لازم دارد.
+- resourceهای `payment`، `financial-management`، `file-storage` و `messaging` به catalog و policy اضافه شدند.
+- endpoint پیش‌نمایش مجوز و navigation بدون impersonation در `GET /api/governance/preview?userId=` اضافه شد.
+- TypeScript، ESLint هدفمند و ۱۲ تست policy/catalog PASS شدند. آزمون integration دیتابیس هنوز به متغیرهای دیتابیس تست نیاز دارد.
+
+## 2026-12-17 — Access control phase two follow-up
+
+- Rule editor اکنون resourceهای پرداخت، مدیریت مالی، فایل و پیام‌رسانی را با actionهای صریح نشان می‌دهد.
+- `scopedRule` فقط resource/actionهای ثبت‌شده در catalog را می‌پذیرد و مجوزهای خارج از کاتالوگ رد می‌شوند.
+- وضعیت فعلی بعد از این بسته: backend catalog/effective/preview و حفاظت manager payment پیاده شده‌اند؛ اتصال کامل همهٔ routeهای مالی، فایل و پیام‌رسانی به adapterهای جدید و آزمون دیتابیسی سرتاسری باقی است.
+
+## 2026-12-17 — Financial, file and messaging route enforcement
+
+- routeهای مدیریت پرداخت اعتکاف اکنون permissionهای تفکیک‌شدهٔ `payment.manage`، `payment.inspect` و `payment.approve` را مصرف می‌کنند. دسترسی فیش خصوصی نیز با `payment.inspect` کنترل می‌شود.
+- routeهای پیام‌رسانی سازمانی در `lib/messaging/access.ts` به `messaging.view` و `messaging.manage` متصل شدند و کنترل عضویت، باشگاه، سازمان و حساب فعال همچنان برقرار است.
+- assignmentهای تفویضی در صورت دریافت بازهٔ بزرگ‌تر از منبع، به انقضای منبع محدود می‌شوند. تست fixture برای انقضای اجباری به‌روزرسانی شد.
+- دیتابیس‌های disposable `roshdaneh_access_test` و `bonyad_roshd_access_test` با زنجیرهٔ کامل migration ساخته و تست شدند.
+- suite هدفمند مالی/فایل/پیام‌رسانی: ۵ فایل و ۲۵ تست PASS. suite کامل integration با `--no-file-parallelism`: ۵۲ فایل و ۱۸۰ تست PASS.
+- TypeScript و ESLint فایل‌های تغییرکرده PASS. warningهای شناخته‌شدهٔ pg در تست‌های هم‌زمانی و لاگ‌های مورد انتظار push/storage باقی است.
+
+## 2026-12-17 — Super Admin, masking, Redis invalidation and legacy migration
+
+- پنل Super Admin در governance با جست‌وجوی کاربران سازمان، نمایش نقش legacy/assignment count، preview navigation و مجوزهای مؤثر اضافه شد. endpoint `GET /api/governance/users` دادهٔ تماس را mask می‌کند.
+- field masking مالی برای شماره کارت، تلفن و نام پرداخت‌کننده اضافه شد و فهرست پرداخت‌های مدیریتی از projection ماسک‌شده استفاده می‌کند.
+- invalidation دسترسی به Redis pub/sub متصل شد. در نبود Redis یا خطای اتصال، refresh محلی و polling فعلی fail-safe باقی می‌ماند؛ retry محدود و error handler اضافه شده است.
+- اسکریپت `scripts/migrate-legacy-governance.mjs` با dry-run پیش‌فرض، `--apply`، expiry اجباری، report rollback و `--rollback ... --apply` اضافه شد. نقش legacy تغییر نمی‌کند و assignment تازه bounded است.
+- migration legacy روی fixture disposable به‌صورت dry-run، apply و rollback PASS شد.
+- TypeScript، ESLint و ۱۶ تست unit/integration هدفمند PASS شدند. suite کامل قبلی با `--no-file-parallelism` نیز ۵۲ فایل و ۱۸۰ تست PASS داشت.
+- smoke اتصال Redis در این ماشین به‌دلیل نبود سرویس روی 127.0.0.1:6379 به fallback fail-safe رسید؛ انتشار واقعی Redis نیازمند Redis عملیاتی/staging است.
+
+## 2026-12-17 — Redis staging and legacy migration verification
+
+- Redis 7 disposable staging container `roshdaneh-access-redis-staging` روی `127.0.0.1:6380` راه‌اندازی شد و `redis-cli ping` PASS شد.
+- تست دو client مستقل pub/sub برای channel `roshdaneh:governance:access` PASS شد. تست مستقیم `notifyAccessChanged` نیز پیام سازمانی را دریافت کرد؛ clientهای Redis پس از خطا retry بی‌نهایت نمی‌کنند و error handler دارند.
+- دیتابیس disposable بنیاد با fixture مدیر legacy آزمایش شد. dry-run یک candidate پیدا کرد، apply یک Role/Assignment bounded و audit ساخت، queryهای DB هر سه را تأیید کردند، rollback assignment را revoke و role را retire کرد و audit دوم ثبت شد.
+- هیچ production database، production Redis یا migration واقعی اجرا نشد.
+
+## 2026-12-17 — Final staging verification
+
+- دیتابیس staging disposable `bonyad_roshd_access_staging` با هر ۳۶ migration بنیاد ساخته و راستی‌آزمایی شد.
+- migration legacy روی staging با fixture واقعی اجرا شد: dry-run یک candidate، apply با یک assignment/role/audit، بررسی مستقیم هر سه رکورد، rollback و بررسی `revokedAt`/`retiredAt`/audit rollback همگی PASS.
+- Redis 7 staging با کانتینر `roshdaneh-access-redis-staging` روی `127.0.0.1:6380` فعال است. تست integration جدید دو subscriber مستقل را با `notifyAccessChanged` به‌صورت هم‌زمان بررسی کرد و PASS شد.
+- این staging disposable است و هیچ production credential، دیتابیس یا سرویس production در این بررسی استفاده نشد.

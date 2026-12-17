@@ -28,6 +28,12 @@ export const backupRestore = { action: 'edit', resource: 'attendance-backup' } a
 export const organizationPrivilege = { action: 'manage', resource: 'organization-privilege' } as const
 export const registrationReviewView = { action: 'view', resource: 'registration-review' } as const
 export const registrationDocumentView = { action: 'view', resource: 'registration-document' } as const
+export const paymentManage = { action: 'manage', resource: 'payment' } as const
+export const paymentView = { action: 'view', resource: 'payment' } as const
+export const paymentInspect = { action: 'inspect', resource: 'payment' } as const
+export const paymentApprove = { action: 'approve', resource: 'payment' } as const
+export const messagingView = { action: 'view', resource: 'messaging' } as const
+export const messagingManage = { action: 'manage', resource: 'messaging' } as const
 export const attendanceListCreate = { action: 'create', resource: 'attendance-list' } as const
 export const attendanceListAssign = { action: 'assign', resource: 'attendance-list' } as const
 export const guardianLinksManage = { action: 'manage', resource: 'guardian-links' } as const
@@ -35,15 +41,16 @@ export const guardianLinksApprove = { action: 'approve', resource: 'guardian-lin
 export const clubActivityModerate = { action: 'manage', resource: 'club-activity' } as const
 export const clubCreate = { action: 'create', resource: 'club' } as const
 
-const organizationMember = [directoryView, { action: 'view', resource: 'profile' }] satisfies Permission[]
-const clubMember = [clubView, personalAttendanceView, subdivisionView] satisfies Permission[]
+const organizationMember = [directoryView, { action: 'view', resource: 'profile' }, messagingView] satisfies Permission[]
+const clubMember = [clubView, personalAttendanceView, subdivisionView, messagingView] satisfies Permission[]
 const clubManager = [...clubMember, attendanceView, attendanceExport, attendanceReportView, membershipManage, subdivisionManage, subdivisionRosterView, attendanceNotification, clubActivityModerate,
+  messagingManage,
   attendanceAudit, attendanceAuditExport, { action: 'create', resource: 'attendance' }, { action: 'edit', resource: 'attendance' },
   { action: 'delete', resource: 'attendance' }, { action: 'view', resource: 'attendance-excuse' },
   { action: 'approve', resource: 'attendance-excuse' }, { action: 'reject', resource: 'attendance-excuse' }] satisfies Permission[]
 const organizationAdmin = [...organizationMember, ...clubManager, memberRoleAssign, ownerRoleAssign,
   attendanceAuditDelete, attendanceJobManage, backupExport, backupRestore, registrationDocumentView, registrationReviewView,
-  organizationPrivilege, attendanceListCreate, attendanceListAssign, { action: 'approve', resource: 'registration-review' }, { action: 'reject', resource: 'registration-review' }, clubCreate, { action: 'create', resource: 'attendance-excuse' }] satisfies Permission[]
+  organizationPrivilege, paymentManage, paymentView, paymentInspect, paymentApprove, messagingManage, attendanceListCreate, attendanceListAssign, { action: 'approve', resource: 'registration-review' }, { action: 'reject', resource: 'registration-review' }, clubCreate, { action: 'create', resource: 'attendance-excuse' }] satisfies Permission[]
 const platformAdmin = [attendanceJobManage, attendanceAuditDelete] satisfies Permission[]
 
 export type ClubScope = { userId: string; organizationId: string; role: string; levelTwoVerified: boolean; actor: Actor }

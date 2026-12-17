@@ -11,14 +11,19 @@ import { scopedResources, scopedRule, type ScopedRule } from '@/lib/governance/s
 import type { listScopedGovernance } from '@/lib/governance/scoped-role-management'
 import { control, readJson } from '../attendance/lists/list-settings'
 import { PageHeader } from '@/components/common/page-header'
+import SuperAdminPanel from './super-admin-panel'
 
 const api = '/api/governance/scoped-roles'
 const queryKey = ['scoped-governance']
 const resourceLabel: Record<ScopedRule['resource'], string> = {
   club: 'باشگاه', subdivision: 'بخش یا گروه', 'subdivision-roster': 'اعضای بخش',
   attendance: 'حضور و غیاب', report: 'گزارش', 'attendance-notification': 'اعلان حضور',
+  payment: 'پرداخت', 'financial-management': 'مدیریت مالی', 'file-storage': 'فایل', messaging: 'پیام‌رسانی',
 }
-const actionLabel = { view: 'مشاهده', manage: 'مدیریت', export: 'خروجی' }
+const actionLabel: Record<ScopedRule['action'], string> = {
+  view: 'مشاهده', create: 'ایجاد', edit: 'ویرایش', delete: 'حذف', inspect: 'بازرسی', approve: 'تأیید',
+  reject: 'رد', manage: 'مدیریت', assign: 'تخصیص', export: 'خروجی', audit: 'ممیزی',
+}
 const stateLabel: Record<string, string> = { revoked: 'لغوشده', expired: 'منقضی', scheduled: 'زمان‌بندی‌شده', active: 'در بازهٔ اعتبار' }
 const dateLabel = (value: string | Date) => new Date(value).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' })
 type Data = Awaited<ReturnType<typeof listScopedGovernance>>
@@ -136,7 +141,7 @@ function Assign({ data, save, busy, source, onDone }: { data: Data; save: Save; 
       </>}
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="text-sm">شروع (اختیاری)<Input type="datetime-local" name="starts" /></label>
-      <label className="text-sm">انقضا{source?.expiresAt ? ' (پیش‌فرض تا پایان تخصیص مبدأ)' : ' (اختیاری)'}<Input type="datetime-local" name="expires" /></label>
+      <label className="text-sm">انقضا{source?.expiresAt ? ' (پیش‌فرض تا پایان تخصیص مبدأ)' : ' (الزامی)'}<Input type="datetime-local" name="expires" required={!source?.expiresAt} /></label>
     </div>
     <Button size="sm" disabled={busy || (!source && (!member || restricted && !target))}>{source ? 'ثبت تفویض' : 'ثبت تخصیص'}</Button>
   </form>
@@ -172,6 +177,7 @@ export default function ScopedGovernance() {
     {query.error && <p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
     {query.isPending && <p role="status" className="text-sm text-muted-foreground">در حال دریافت دسترسی‌ها…</p>}
     {data?.canManage && <>
+      <SuperAdminPanel />
       <Card><CardContent className="p-4"><Definition busy={busy} save={save} /></CardContent></Card>
       {(data.roles.length > 0 || data.positions.length > 0) && <Card><CardContent className="space-y-3 p-4">
         <Assign data={data} busy={busy} save={save} />

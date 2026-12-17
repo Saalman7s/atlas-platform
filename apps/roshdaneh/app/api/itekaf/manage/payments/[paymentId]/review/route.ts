@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getItekafManagerScope } from '@/bonyad/lib/itekaf/access'
+import { paymentApprove } from '@/bonyad/lib/clubs/access'
 import { reviewCardToCardPayment } from '@/bonyad/lib/payments/card-to-card'
 
 export const runtime = 'nodejs'
@@ -11,7 +12,7 @@ const reviewSchema = z.object({
 })
 
 export async function POST(request: Request, context: { params: Promise<{ paymentId: string }> }) {
-  const manager = await getItekafManagerScope()
+  const manager = await getItekafManagerScope(paymentApprove)
   if (!manager) return NextResponse.json({ error: 'دسترسی مدیر مجموعه لازم است.' }, { status: 403 })
   const { paymentId } = await context.params
   const parsed = reviewSchema.safeParse(await request.json().catch(() => null))
